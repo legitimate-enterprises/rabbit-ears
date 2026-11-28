@@ -1515,6 +1515,42 @@ describe("tasks", () => {
     expect(root.textContent).toContain("TMDB 429");
   });
 
+  it("says the time a running task has left beside its bar, and nothing without an estimate", async () => {
+    const run = (id: number, extra: Record<string, unknown>) => ({
+      id: uid(id),
+      taskId: uid(id),
+      status: "running",
+      progress: 0.4,
+      startedAt: "2026-01-01T00:00:00Z",
+      ...extra,
+    });
+    const t = (id: number, name: string, lastRun: unknown) => ({
+      id: uid(id),
+      name,
+      kind: "previews",
+      enabled: true,
+      createdAt: "",
+      lastRun,
+    });
+    location.hash = "#/tasks";
+    await boot(root, {
+      fetch: signedIn({
+        "GET /tasks": page([
+          t(1, "Seek previews", run(1, { secondsLeft: 2 * 3600 + 8 * 60 })),
+          t(2, "Local metadata", run(2, {})),
+        ]),
+        [`GET /tasks/${uid(1)}/runs`]: page([]),
+        [`GET /tasks/${uid(2)}/runs`]: page([]),
+        "GET /settings": serverSettings,
+      }),
+    });
+    await settle();
+    const running = [...root.querySelectorAll("[aria-label='Running'] > div")].map(
+      (r) => r.firstElementChild?.textContent,
+    );
+    expect(running).toEqual(["Seek previews about 2 h 10 min left", "Local metadata"]);
+  });
+
   it("shows what a scan did in Scheduled, History and the Dashboard", async () => {
     const run = {
       id: uid(3),

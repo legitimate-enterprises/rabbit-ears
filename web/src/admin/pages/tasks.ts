@@ -2,7 +2,7 @@ import type { Ctx } from "../api";
 import { ok } from "../api";
 import { bar, card, header, table } from "../common";
 import { h, sub, tag } from "../dom";
-import { every, local } from "../format";
+import { every, local, timeLeft } from "../format";
 import { runNow } from "../scan";
 
 export async function tasks(ctx: Ctx): Promise<HTMLElement[]> {
@@ -75,7 +75,14 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       "Running",
       tag(String(running.length)),
       ...(running.length
-        ? running.map((t) => h("div", h("div", h("b", t.name)), bar(t.lastRun!.progress)))
+        ? running.map((t) => {
+            const left = timeLeft(t.lastRun!.secondsLeft);
+            return h(
+              "div",
+              h("div", h("b", t.name), left ? " " : null, left ? sub(left) : null),
+              bar(t.lastRun!.progress),
+            );
+          })
         : [h("p.sub", "Nothing running.")]),
     ),
     card(

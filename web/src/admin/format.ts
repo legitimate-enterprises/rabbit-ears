@@ -69,3 +69,16 @@ export function libraryStats(kind: string, s: Schemas["LibraryStats"]): string {
   if (s.unmatched) parts.push(`${s.unmatched} unmatched`);
   return parts.join(" · ");
 }
+
+/** "about 2 h 10 min left": a server's estimate in seconds, to the minute under an hour, ten minutes under a day, then the hour. */
+export function timeLeft(sec?: number): string | null {
+  if (sec === undefined) return null;
+  if (sec < 60) return "less than a minute left";
+  const min = Math.round(sec / 60);
+  if (min < 60) return `about ${min} min left`;
+  const tens = Math.round(min / 10) * 10;
+  if (tens < 1440)
+    return `about ${Math.floor(tens / 60)} h${tens % 60 ? ` ${tens % 60} min` : ""} left`;
+  const h = Math.round(min / 60);
+  return `about ${Math.floor(h / 24)} d${h % 24 ? ` ${h % 24} h` : ""} left`;
+}

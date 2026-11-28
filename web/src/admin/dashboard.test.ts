@@ -178,6 +178,19 @@ describe("dashboard running tasks", () => {
     expect(fill?.style.width).toBe("99%");
   });
 
+  it("says the time a task or conversion has left", async () => {
+    tasks = [{ ...scan, lastRun: { ...scan.lastRun, secondsLeft: 380 } }];
+    active = [
+      conversion(5, 11, { status: "converting", height: 720, progress: 0.25, secondsLeft: 30 }),
+    ];
+    await boot(root, { fetch: fetch() });
+    await settle();
+    expect(rows()).toEqual([
+      ["Scan Movies · about 6 min left", "50"],
+      ["Heat · Download · 720p · less than a minute left", "25"],
+    ]);
+  });
+
   it("names a conversion of a file in no item as the UI names an unknown title", async () => {
     active = [conversion(7, 14, { height: 720 })];
     const loose = { ...file(14, 0), itemId: undefined };

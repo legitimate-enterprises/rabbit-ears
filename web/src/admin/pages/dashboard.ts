@@ -2,7 +2,7 @@ import type { Ctx } from "../api";
 import { ApiError, ok, paged } from "../api";
 import { bar, card, gauge, header, table } from "../common";
 import { h, sub, tag } from "../dom";
-import { ago, bytes, libraryStats, share } from "../format";
+import { ago, bytes, libraryStats, share, timeLeft } from "../format";
 import { runNow, scanTasks } from "../scan";
 import type { Schemas } from "../../api/client";
 import { clock, VERDICT } from "../../viewer/format";
@@ -126,7 +126,13 @@ async function conversionRows(api: Ctx["api"], k: Known) {
       const name =
         (await playingTitle(api, itemId, k.titles)) ??
         (itemId === undefined ? "Untitled" : `Item ${itemId}`);
-      const detail = ["Download", target(c), ...(c.status === "queued" ? ["Queued"] : [])];
+      const left = timeLeft(c.secondsLeft);
+      const detail = [
+        "Download",
+        target(c),
+        ...(c.status === "queued" ? ["Queued"] : []),
+        ...(left ? [left] : []),
+      ];
       return h("div", h("div", name, " ", sub(`· ${detail.join(" · ")}`)), bar(c.progress));
     }),
   );
@@ -135,7 +141,14 @@ async function conversionRows(api: Ctx["api"], k: Known) {
 function runningTasks(tasks: Schemas["Task"][], converting: HTMLElement[]) {
   const running = tasks
     .filter((t) => t.lastRun?.status === "running")
-    .map((t) => h("div", h("div", t.name), bar(t.lastRun!.progress)));
+    .map((t) => {
+      const left = timeLeft(t.lastRun!.secondsLeft);
+      return h(
+        "div",
+        h("div", t.name, left ? " " : null, left ? sub(`· ${left}`) : null),
+        bar(t.lastRun!.progress),
+      );
+    });
   return card(
     "Running tasks",
     ...(running.length || converting.length
