@@ -5,7 +5,7 @@ import { ok, paged } from "../../admin/api";
 import type { Schemas } from "../../api/client";
 import { color, title, type Ctx } from "../data";
 import { plural } from "../format";
-import { back, guard, icon, refresh, section, smartBadge } from "../ui";
+import { back, guard, icon, refresh, section, smartBadge, statusMarks } from "../ui";
 import { createSmart, rulesDialog } from "../rules";
 import { addButton, addToPlaylist, addToStation, confirmDelete, nameDialog } from "./playlists";
 import { reorder, row } from "./music";
@@ -16,20 +16,27 @@ type Collection = Schemas["Collection"];
 
 const listHref = "#/movies?view=collections";
 const orderLabel = "In your order";
-// A tile of a hand-ordered collection carries its mark, so only then is the artwork exposed.
-const cover = (c: Collection, cls: string, marked = false) =>
-  h(
+// A tile with marks (smart, hand-ordered) exposes its artwork so they are read.
+const cover = (c: Collection, cls: string, marked = false) => {
+  const marks = marked
+    ? statusMarks(
+        c,
+        ...(c.customOrder
+          ? [h("span", { role: "img", "aria-label": orderLabel }, icon("order", 14))]
+          : []),
+      )
+    : null;
+  return h(
     `div.art.${cls}`,
     {
-      "aria-hidden": marked && c.customOrder ? undefined : "true",
+      "aria-hidden": marks ? undefined : "true",
       style: `background:${color(c.id)}`,
       "data-art": artOf(c.posterUrl),
       "data-ph": "collection",
     },
-    marked &&
-      c.customOrder &&
-      h("div.marks", h("span", { role: "img", "aria-label": orderLabel }, icon("order", 14))),
+    marks,
   );
+};
 
 const list = (ctx: Ctx) =>
   paged((offset) => ok(ctx.api.GET("/collections", { params: { query: { limit: 200, offset } } })));

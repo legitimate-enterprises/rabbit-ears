@@ -254,6 +254,32 @@ describe("Stations lists", () => {
     expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=tv");
   });
 
+  it("marks a smart station's tile, of either kind, and no plain one", async () => {
+    for (const [view, kind] of [
+      ["#/movies?view=stations", "movies"],
+      ["#/music?view=stations", "music"],
+    ]) {
+      document.body.replaceChildren();
+      await at(view);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          ...base(),
+          "GET /stations": page([
+            station(4, "Rules", { kind, smart: true }),
+            station(5, "Plain", { kind }),
+          ]),
+        }),
+      });
+      await until(() => r.querySelector(".grid .art"));
+      const tiles = [...r.querySelectorAll(".grid .art")];
+      expect(tiles.map((t) => t.querySelector(".marks [aria-label=Smart]") !== null)).toEqual([
+        true,
+        false,
+      ]);
+    }
+  });
+
   it("lists music stations as square tiles, the next song with no time", async () => {
     await at("#/music?view=stations");
     const r = root();

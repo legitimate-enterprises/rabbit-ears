@@ -9,7 +9,17 @@ import { color, epCode, title, type Ctx } from "../data";
 import { askEdition, named, needsEdition } from "../editions";
 import { minutes, plural } from "../format";
 import { artOf, placeholderKind } from "../artwork";
-import { avatar, back, formEnd, guard, icon, refresh, smartBadge } from "../ui";
+import {
+  avatar,
+  back,
+  formEnd,
+  guard,
+  icon,
+  nameBadges,
+  refresh,
+  smartBadge,
+  statusMarks,
+} from "../ui";
 import { createSmart, rulesDialog } from "../rules";
 import { reorder, row } from "./music";
 
@@ -40,19 +50,20 @@ const sharedBy = (p: Playlist) => (p.ownerName ? `Shared by ${p.ownerName}` : ""
 /** Whether the profile adds, removes and reorders the playlist's entries; a smart one's follow its rules. */
 export const editable = (ctx: Ctx, p: Playlist) =>
   ctx.profile.kind === "adult" && p.access !== "read" && !p.smart;
-// A shared playlist's artwork carries its Shared badge, so only then is it exposed.
-const cover = (p: Playlist, cls: string) =>
-  h(
+// A marked playlist's artwork carries its badges, so only then is it exposed.
+const cover = (p: Playlist, cls: string) => {
+  const marks = statusMarks(p);
+  return h(
     `div.art.${cls}`,
     {
-      "aria-hidden": p.shared ? undefined : "true",
+      "aria-hidden": marks ? undefined : "true",
       style: `background:${color(p.id)}`,
       "data-art": p.imageUrl ? imageKey(p.imageUrl) : artOf(p.posterUrl),
       "data-ph": "playlist",
     },
-    p.shared &&
-      h("div.marks", h("span", { role: "img", "aria-label": "Shared" }, icon("users", 14))),
+    marks,
   );
+};
 
 const path = (ctx: Ctx) => ({ profileId: ctx.profile.id });
 const list = (ctx: Ctx, kind: Kind) =>
@@ -520,7 +531,9 @@ export function confirmDelete(heading: string, note: string, act: () => Promise<
 }
 
 /** A button that opens a dialog of choices from list, or a new one made by make, and adds to the pick. Adults only. */
-export function addButton<T extends { id: string; name: string }>(
+export function addButton<
+  T extends { id: string; name: string; shared?: boolean; smart?: boolean },
+>(
   ctx: Ctx,
   label: string,
   noun: string,
@@ -567,6 +580,7 @@ export function addButton<T extends { id: string; name: string }>(
               onclick: () => add(c).then(d.close, (x: Error) => showError(e, x.message)),
             },
             c.name,
+            ...nameBadges(c),
           ),
         ),
       );

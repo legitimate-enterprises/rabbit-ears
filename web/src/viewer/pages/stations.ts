@@ -27,7 +27,19 @@ import {
   type Station,
   type Weekday,
 } from "../stations";
-import { back, bar, brand, playmark, chip, guard, icon, logo, refresh, section } from "../ui";
+import {
+  back,
+  bar,
+  brand,
+  playmark,
+  chip,
+  guard,
+  icon,
+  logo,
+  refresh,
+  section,
+  statusMarks,
+} from "../ui";
 import { rulesDialog } from "../rules";
 import { cannotPlay, player } from "./player";
 import { askReschedule, confirmDelete, editable, entryRows } from "./playlists";
@@ -79,6 +91,7 @@ const stationTile = (s: Station, home = false) => {
     stationArt(
       s,
       s.kind === "music" ? "sq" : "st",
+      statusMarks(s),
       ...(home ? [playmark()] : []),
       done === undefined ? null : bar(done * 100),
     ),

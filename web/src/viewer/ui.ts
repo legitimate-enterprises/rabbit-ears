@@ -356,6 +356,30 @@ export function sel(label: string, options: string[], value: string, on: (v: str
   return h("label.sel", label, s);
 }
 
+const BADGE_ICONS = { Shared: "users", Smart: "sparkle" } as const;
+
+/** The one place that decides which status badges a list carries and their order: Shared, then Smart. */
+export const statusBadges = (e: { shared?: boolean; smart?: boolean }) => [
+  ...(e.shared ? (["Shared"] as const) : []),
+  ...(e.smart ? (["Smart"] as const) : []),
+];
+
+const badge = (label: keyof typeof BADGE_ICONS, size: number) =>
+  h("span", { role: "img", "aria-label": label, title: label }, icon(BADGE_ICONS[label], size));
+
+/**
+ * The marks over a tile's artwork, stacking leftward from its bottom-right corner in DOM order;
+ * extra marks follow the badges, so they sit left of them. Null when there are none.
+ */
+export const statusMarks = (e: { shared?: boolean; smart?: boolean }, ...extra: HTMLElement[]) => {
+  const marks = [...statusBadges(e).map((l) => badge(l, 14)), ...extra];
+  return marks.length ? h("div.marks", ...marks) : null;
+};
+
+/** The badges after the name of a list shown without artwork. */
+export const nameBadges = (e: { shared?: boolean; smart?: boolean }) =>
+  statusBadges(e).map((l) => h("span.nb", badge(l, 12)));
+
 /** The mark beside a smart list's name. */
 export const smartBadge = () =>
   h("span.smart", { role: "img", "aria-label": "Smart", title: "Smart" }, icon("sparkle", 18));

@@ -1519,7 +1519,13 @@ kbd {
   right: 8px;
   bottom: 8px;
   display: flex;
+  flex-direction: row-reverse;
   gap: 4px;
+}
+.nb {
+  margin-left: 6px;
+  color: var(--amber);
+  vertical-align: middle;
 }
 .marks span {
   width: 22px;

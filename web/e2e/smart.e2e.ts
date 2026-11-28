@@ -45,7 +45,9 @@ test("an adult makes a plain playlist, and a smart playlist and collection whose
   await sheet.getByLabel("Value").fill(first);
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Only one" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Smart" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Only one" }).getByRole("img", { name: "Smart" }),
+  ).toBeVisible();
   const entries = page.getByRole("region", { name: "Entries" });
   await expect(entries.getByRole("listitem")).toHaveCount(1);
   await expect(entries).toContainText(first);

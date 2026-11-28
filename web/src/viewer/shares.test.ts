@@ -179,6 +179,26 @@ describe("the Shared badge", () => {
     expect(stored.querySelector("[aria-label=Shared]")).toBeNull();
   });
 
+  it("stacks Shared then Smart on a tile, leaving no gap for what does not apply", async () => {
+    await at("#/movies?view=playlists");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET /profiles/${uid(1)}/playlists`]: page([
+          pl(5, "Both", { shared: true, smart: true }),
+          pl(6, "Rules", { smart: true }),
+          pl(7, "Plain"),
+        ]),
+      }),
+    });
+    await until(() => r.querySelectorAll(".poster").length === 3);
+    const marks = [...r.querySelectorAll(".poster")].map((t) =>
+      [...t.querySelectorAll(".art .marks [role=img]")].map((m) => m.getAttribute("aria-label")),
+    );
+    expect(marks).toEqual([["Shared", "Smart"], ["Smart"], []]);
+  });
+
   it("marks a shared playlist's artwork on its page", async () => {
     await at(`#/playlist/${uid(5)}`);
     const r = root();

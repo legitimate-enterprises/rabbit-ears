@@ -285,6 +285,23 @@ describe("hand order", () => {
     expect(plain.querySelector(".meta")!.textContent).not.toContain("In your order");
   });
 
+  it("marks a smart collection's tile and no plain one", async () => {
+    await at("#/movies?view=collections");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        "GET /collections": page([{ ...col(8, "Lynch"), smart: true }, col(9, "Plain")]),
+      }),
+    });
+    await until(() => r.querySelector(".grid .poster"));
+    const tiles = [...r.querySelectorAll(".grid .poster")];
+    expect(tiles.map((t) => t.querySelector(".art .marks [aria-label=Smart]") !== null)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it("moves a movie to a position among all of them and reads the list back", async () => {
     const r = await open(server());
     expect(order(r)).toEqual(["Dune", "Arri", "Sica"]);
