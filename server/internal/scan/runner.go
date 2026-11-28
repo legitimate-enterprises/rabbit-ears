@@ -267,11 +267,22 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 	if err := r.Tasks.Reschedule(t.ID, r.nextRun(t, now), nil); err != nil {
 		return err
 	}
+	base := r.carried(t)
 	run, err := r.Tasks.StartRun(t.ID, now)
 	if err != nil {
 		return err
 	}
-	summary, runErr := r.work(ctx, t, func(p float64) { _ = r.Tasks.SetProgress(run.ID, p) })
+	// The work reports its share of what it found left; the run's progress
+	// is that share of what was left of its task's progress at the start.
+	report := func(p float64) {
+		p = base + (1-base)*p
+		_ = r.Tasks.SetProgress(run.ID, p)
+	}
+	report(0)
+	summary, more, runErr := r.work(ctx, t, report)
+	if runErr == nil && !more {
+		report(1)
+	}
 	if summary != "" {
 		_ = r.Tasks.SetSummary(run.ID, summary)
 	}
@@ -281,6 +292,21 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 		logstore.Log("task").Error("Task failed", "task", t.Name, "err", runErr)
 	}
 	return r.Tasks.FinishRun(run.ID, msg, r.S.Now().UTC())
+}
+
+// carried is where a run of a task that carries its work over between runs
+// (phase above 0) starts: the progress its last run ended at short of 1, so
+// the runs it gives way between, is stopped between or fails between read as
+// one, or 0.
+func (r *Runner) carried(t *task.Task) float64 {
+	if phase(t.Kind) == 0 {
+		return 0
+	}
+	last, err := r.Tasks.LastRun(t.ID)
+	if err != nil || last.Status == task.Running || last.Progress >= 1 {
+		return 0
+	}
+	return last.Progress
 }
 
 func (r *Runner) nextRun(t *task.Task, now time.Time) *time.Time {
@@ -304,14 +330,16 @@ func (r *Runner) nextRun(t *task.Task, now time.Time) *time.Time {
 	return &n
 }
 
-func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64)) (string, error) {
+// work does a run's work and reports whether it gave way with more to do.
+func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64)) (string, bool, error) {
+	plain := func(sum string, err error) (string, bool, error) { return sum, false, err }
 	switch {
 	case t.Kind == StationsKind && r.Stations != nil:
-		return r.Stations(ctx)
+		return plain(r.Stations(ctx))
 	case t.Kind == PurgeKind && r.Purge != nil:
-		return r.Purge(ctx)
+		return plain(r.Purge(ctx))
 	case t.Kind == SmartKind && r.Smart != nil:
-		return r.Smart(ctx)
+		return plain(r.Smart(ctx))
 	case t.Kind == MetadataKind || t.Kind == PreviewsKind || t.Kind == LocalKind:
 		makeAll := r.S.MakePreviews
 		switch t.Kind {
@@ -326,15 +354,15 @@ func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64))
 			// at the next start after a stop.
 			err = errors.Join(err, r.makeDue(t.Kind))
 		}
-		return sum, err
+		return sum, more, err
 	case strings.HasPrefix(t.Kind, scanKindPrefix):
 		id, err := uid.Parse(strings.TrimPrefix(t.Kind, scanKindPrefix))
 		if err != nil {
-			return "", fmt.Errorf("bad task kind %q", t.Kind)
+			return "", false, fmt.Errorf("bad task kind %q", t.Kind)
 		}
 		lib, err := r.S.Libraries.Get(id)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		log := logstore.Log("scan")
 		log.Info("Scan started: " + lib.Name)
@@ -345,13 +373,13 @@ func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64))
 		}
 		if err != nil {
 			log.Error("Scan of "+lib.Name+" failed: "+sum.String(), "err", err)
-			return sum.String(), err
+			return sum.String(), false, err
 		}
 		log.Info("Scan of " + lib.Name + " finished: " + sum.String())
-		return sum.String(), errors.Join(r.S.Libraries.MarkScanned(id, r.S.Now().UTC()),
+		return sum.String(), false, errors.Join(r.S.Libraries.MarkScanned(id, r.S.Now().UTC()),
 			r.makeDue(MetadataKind), r.makeDue(LocalKind), r.makeDue(PreviewsKind))
 	}
-	return "", fmt.Errorf("unknown task kind %q", t.Kind)
+	return "", false, fmt.Errorf("unknown task kind %q", t.Kind)
 }
 
 // refreshMetadata is a Refresh metadata run (see Scanner.RetryDue) and its

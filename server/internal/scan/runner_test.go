@@ -439,6 +439,55 @@ func TestSeekPreviewsYieldToADueTask(t *testing.T) {
 	}
 }
 
+// Seek previews' progress runs across the runs it gives way between, and a
+// restart, to the run that finishes its work; the next run starts again.
+func TestSeekPreviewsProgressCarriesAcrossRuns(t *testing.T) {
+	e := newEnv(t, library.Movies, "")
+	for _, n := range []string{"A (2001)", "B (2002)", "C (2003)", "D (2004)"} {
+		fixtureCopy(t, "h264-high41.mp4", filepath.Join(e.root, n, "a.mp4"))
+	}
+	e.mustScan()
+	r, tasks := newRunner(t, e)
+	must(t, r.Sync())
+	pt, _ := tasks.ByName("Seek previews")
+	progress := func(want float64) {
+		t.Helper()
+		run, _ := tasks.LastRun(pt.ID)
+		if run.Progress < want-1e-9 || run.Progress > want+1e-9 {
+			t.Fatalf("progress %v, want %v: %+v", run.Progress, want, run)
+		}
+	}
+	// A due scan makes each run give way after its first file.
+	must(t, r.Trigger(e.lib.ID))
+	must(t, r.execute(context.Background(), pt))
+	progress(0.25)
+
+	// A restart while the next run is a file further on.
+	run, err := tasks.StartRun(pt.ID, *e.clock)
+	must(t, err)
+	_, _, err = e.s.MakePreviews(context.Background(), nil, func() bool { return true })
+	must(t, err)
+	must(t, tasks.SetProgress(run.ID, 0.5))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r.Run(ctx)
+	if run, _ := tasks.Run(run.ID); run.Status != task.Failed || run.Progress != 0.5 {
+		t.Fatalf("interrupted %+v", run)
+	}
+
+	must(t, r.execute(context.Background(), pt))
+	progress(0.75)
+	must(t, r.execute(context.Background(), pt))
+	progress(1)
+
+	fixtureCopy(t, "h264-high41.mp4", filepath.Join(e.root, "F (2006)", "a.mp4"))
+	fixtureCopy(t, "h264-high41.mp4", filepath.Join(e.root, "E (2005)", "a.mp4"))
+	e.mustScan()
+	must(t, r.Trigger(e.lib.ID))
+	must(t, r.execute(context.Background(), pt))
+	progress(0.5)
+}
+
 // A library deleted while its previews are being made fails nothing and
 // leaves no frames behind.
 func TestSeekPreviewsOfADeletedLibraryGoQuietly(t *testing.T) {

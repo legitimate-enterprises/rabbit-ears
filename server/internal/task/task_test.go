@@ -84,6 +84,9 @@ func TestRuns(t *testing.T) {
 	if err := r.FinishRun(ok.ID, "", t0.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.SetProgress(bad.ID, 0.25); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.FinishRun(bad.ID, "tmdb down", t0.Add(2*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -94,11 +97,11 @@ func TestRuns(t *testing.T) {
 		t.Fatalf("progress on finished run: %v", err)
 	}
 	g, _ := r.Run(ok.ID)
-	if g.Status != task.Succeeded || g.Progress != 1 || g.FinishedAt == nil || g.Error != "" {
-		t.Fatalf("%+v", g)
+	if g.Status != task.Succeeded || g.Progress != 0.5 || g.FinishedAt == nil || g.Error != "" {
+		t.Fatalf("finishing keeps progress: %+v", g)
 	}
 	last, _ := r.LastRun(tk.ID)
-	if last.ID != bad.ID || last.Status != task.Failed || last.Error != "tmdb down" {
+	if last.ID != bad.ID || last.Status != task.Failed || last.Error != "tmdb down" || last.Progress != 0.25 {
 		t.Fatalf("%+v", last)
 	}
 	if h, _ := r.History(&tk.ID, 10); len(h) != 2 || h[0].ID != bad.ID {

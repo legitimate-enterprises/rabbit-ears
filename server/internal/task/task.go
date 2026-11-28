@@ -179,13 +179,15 @@ func (r *Repo) SetSummary(id uid.ID, summary string) error {
 	return db.ExecOne(r.d, `UPDATE task_run SET summary = ?, modified_at = ? WHERE id = ? AND status = 'running'`, db.NullStr(summary), db.Ms(time.Now()), id)
 }
 
-// FinishRun closes a running run as succeeded (empty errText) or failed.
+// FinishRun closes a running run as succeeded (empty errText) or failed,
+// keeping its progress: a run that gave way with more to do succeeds short
+// of 1.
 func (r *Repo) FinishRun(id uid.ID, errText string, at time.Time) error {
-	status, progress := Succeeded, "progress = 1, "
+	status := Succeeded
 	if errText != "" {
-		status, progress = Failed, ""
+		status = Failed
 	}
-	return db.ExecOne(r.d, `UPDATE task_run SET `+progress+`status = ?1, error = ?2, finished_at = ?3, modified_at = ?3 WHERE id = ?4 AND status = 'running'`,
+	return db.ExecOne(r.d, `UPDATE task_run SET status = ?1, error = ?2, finished_at = ?3, modified_at = ?3 WHERE id = ?4 AND status = 'running'`,
 		status, db.NullStr(errText), db.Ms(at), id)
 }
 
