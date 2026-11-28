@@ -540,7 +540,7 @@ describe("Station page", () => {
     );
     expect(
       calls.find((c) => c.key === `PUT /profiles/${uid(1)}/playlists/${uid(9)}/rules`)!.body,
-    ).toEqual(rules);
+    ).toEqual({ ...rules, order: { descending: false } });
   });
 
   it("shows a smart station's contents without editing and offers Edit rules…", async () => {

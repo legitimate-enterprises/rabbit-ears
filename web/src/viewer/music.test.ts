@@ -641,7 +641,10 @@ describe("playlists", () => {
         name: "Only Radiohead",
         kind: "music",
       });
-      expect(calls.find((c) => c.key === `PUT ${P}/${uid(10)}/rules`)!.body).toEqual(rules);
+      expect(calls.find((c) => c.key === `PUT ${P}/${uid(10)}/rules`)!.body).toEqual({
+        ...rules,
+        order: { descending: false },
+      });
     });
 
     it("deletes the new playlist when its rules are refused and keeps the sheet open", async () => {

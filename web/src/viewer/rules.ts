@@ -10,6 +10,7 @@ type Condition = Schemas["SmartCondition"];
 type Field = Schemas["SmartField"];
 type Operator = Schemas["SmartOperator"];
 type Match = Schemas["SmartMatch"];
+type Order = Schemas["SmartOrder"];
 type Type = "text" | "number" | "bool";
 /** A playlist kind, or "collection": movie fields without the owner's. */
 export type RulesKind = Schemas["PlaylistKind"] | "collection";
@@ -41,6 +42,7 @@ const OPERATORS: Record<Type, [Operator, string][]> = {
     ["isFalse", "No"],
   ],
 };
+const AGO = "days ago";
 const FIELDS: Record<Field, { label: string; type: Type; unit?: string }> = {
   title: { label: "Title", type: "text" },
   show: { label: "Show", type: "text" },
@@ -62,9 +64,14 @@ const FIELDS: Record<Field, { label: string; type: Type; unit?: string }> = {
   watched: { label: "Watched", type: "bool" },
   playCount: { label: "Plays", type: "number" },
   favorite: { label: "Favorite", type: "bool" },
+  added: { label: "Added", type: "number", unit: AGO },
+  released: { label: "Released", type: "number", unit: AGO },
+  lastPlayed: { label: "Last played", type: "number", unit: AGO },
+  favorited: { label: "Favorited", type: "number", unit: AGO },
 };
 /** The owner's own data, which collections, shared by a household, never read. */
-const PERSONAL: Field[] = ["watched", "playCount", "favorite"];
+const OWN: Field[] = ["watched", "playCount", "favorite"];
+const PERSONAL: Field[] = [...OWN, "lastPlayed", "favorited"];
 const MOVIE: Field[] = [
   "title",
   "year",
@@ -75,7 +82,7 @@ const MOVIE: Field[] = [
   "director",
   "hdr",
   "uhd",
-  ...PERSONAL,
+  ...OWN,
 ];
 const CATALOG: Record<RulesKind, Field[]> = {
   movies: MOVIE,
@@ -91,7 +98,7 @@ const CATALOG: Record<RulesKind, Field[]> = {
     "cast",
     "hdr",
     "uhd",
-    ...PERSONAL,
+    ...OWN,
   ],
   music: [
     "title",
@@ -104,6 +111,10 @@ const CATALOG: Record<RulesKind, Field[]> = {
     "lossless",
     "playCount",
     "favorite",
+    "added",
+    "released",
+    "lastPlayed",
+    "favorited",
   ],
   collection: MOVIE.filter((f) => !PERSONAL.includes(f)),
 };
@@ -114,6 +125,8 @@ const KINDS: [Schemas["PlaylistKind"], string][] = [
 ];
 const MAX_GROUPS = 20;
 const MAX_CONDITIONS = 50;
+const MAX_LIMIT = 1000;
+const MAX_PLAY_DAYS = 3650;
 
 interface Row {
   field: Field;
@@ -162,6 +175,13 @@ function check(r: Row): string | undefined {
   if (t === "number" && !/^-?\d+$/.test(r.value.trim())) return "Enter a whole number.";
 }
 
+/** A blank, or a whole number from 1 to max; the message when it is neither. */
+function bounded(v: string, max: number): string | undefined {
+  const t = v.trim();
+  if (t && !(/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= max))
+    return `Enter a whole number from 1 to ${max}, or leave it blank.`;
+}
+
 function condition(r: Row): Condition {
   const t = FIELDS[r.field].type;
   const c: Condition = { field: r.field, operator: r.operator };
@@ -196,6 +216,7 @@ export function rulesDialog(o: {
       err: errorLine(),
     })),
   })) ?? [{ match: "all", rows: [blank(kind)] }];
+  const order: Order = { descending: false, ...o.rules?.order };
   const general = errorLine();
   const nameErr = errorLine();
   const name =
@@ -210,7 +231,9 @@ export function rulesDialog(o: {
           kind = v as RulesKind;
           for (const g of groups)
             g.rows = g.rows.map((r) => (CATALOG[kind].includes(r.field) ? r : blank(kind)));
+          if (order.field && !CATALOG[kind].includes(order.field)) order.field = undefined;
           draw();
+          drawOrder();
         });
   if (kindSel) kindSel.disabled = choice === "locked";
   const ratings = `r-${Math.random().toString(36).slice(2, 8)}`;
@@ -231,6 +254,63 @@ export function rulesDialog(o: {
     "+ Group",
   ) as HTMLButtonElement;
   const total = () => groups.reduce((n, g) => n + g.rows.length, 0);
+
+  // How the matches are ordered and cut; an order the server holds is sent back as read.
+  const orderErr = errorLine();
+  const limit = input("text", {
+    "aria-label": "Limit",
+    inputMode: "numeric",
+    value: order.limit === undefined ? "" : String(order.limit),
+  });
+  const playDays = input("text", {
+    "aria-label": "Plays from the last days",
+    inputMode: "numeric",
+    value: order.playDays === undefined ? "" : String(order.playDays),
+  });
+  const orderLine = h("div.conds");
+  const drawOrder = () => {
+    const f = order.field;
+    const recent = f !== undefined && FIELDS[f].unit === AGO;
+    orderLine.replaceChildren(
+      "Order by ",
+      choose(
+        "Order by",
+        [
+          ["", "the usual order"],
+          ...CATALOG[kind]
+            .filter((c) => FIELDS[c].type === "number")
+            .map((c): [string, string] => [c, FIELDS[c].label]),
+        ],
+        f ?? "",
+        (v) => ((order.field = (v || undefined) as Field | undefined), drawOrder()),
+      ),
+      f === undefined
+        ? ""
+        : choose(
+            "Direction",
+            recent
+              ? [
+                  ["asc", "most recent first"],
+                  ["desc", "least recent first"],
+                ]
+              : [
+                  ["asc", "lowest first"],
+                  ["desc", "highest first"],
+                ],
+            order.descending ? "desc" : "asc",
+            (v) => (order.descending = v === "desc"),
+          ),
+    );
+  };
+  drawOrder();
+  const orderCard = h(
+    "div.ordercard",
+    { role: "group", "aria-label": "Order" },
+    orderLine,
+    h("div.conds", "Keep the first ", limit, " titles"),
+    kind === "collection" ? null : h("div.conds", "Count plays from the last ", playDays, " days"),
+    orderErr,
+  );
 
   const rowEl = (g: Group, r: Row): HTMLElement => {
     const t = FIELDS[r.field].type;
@@ -342,6 +422,9 @@ export function rulesDialog(o: {
         showError(general);
         showError(nameErr, name && !name.value.trim() ? "Enter a name." : undefined);
         let bad = !!name && !name.value.trim();
+        const cut = bounded(limit.value, MAX_LIMIT) ?? bounded(playDays.value, MAX_PLAY_DAYS);
+        showError(orderErr, cut);
+        bad ||= !!cut;
         for (const g of groups)
           for (const r of g.rows) {
             const m = check(r);
@@ -356,6 +439,14 @@ export function rulesDialog(o: {
           rules: {
             match: one ? "all" : match,
             groups: groups.map((g) => ({ match: g.match, conditions: g.rows.map(condition) })),
+            order: {
+              ...(order.field ? { field: order.field } : {}),
+              descending: !!order.field && !!order.descending,
+              ...(limit.value.trim() ? { limit: Number(limit.value.trim()) } : {}),
+              ...(kind !== "collection" && playDays.value.trim()
+                ? { playDays: Number(playDays.value.trim()) }
+                : {}),
+            },
           },
         }).then(d.close, (x: Error) => {
           const rest: string[] = [];
@@ -363,6 +454,7 @@ export function rulesDialog(o: {
             const at = /^groups\.(\d+)\.conditions\.(\d+)\b/.exec(f.field);
             const r = at && groups[Number(at[1])]?.rows[Number(at[2])];
             if (r) showError(r.err, f.message);
+            else if (f.field.startsWith("order.")) showError(orderErr, f.message);
             else rest.push(`${f.field}: ${f.message}`);
           }
           if (!(x instanceof ApiError) || !x.fields.length) rest.push(x.message);
@@ -376,6 +468,7 @@ export function rulesDialog(o: {
     head,
     cards,
     addGroup,
+    orderCard,
     note,
     suggestions,
     general,

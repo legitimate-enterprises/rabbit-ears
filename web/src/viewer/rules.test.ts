@@ -89,6 +89,10 @@ describe("fields", () => {
       "Lossless",
       "Plays",
       "Favorite",
+      "Added",
+      "Released",
+      "Last played",
+      "Favorited",
     ]);
     expect(labels("collection")).toEqual([
       "Title",
@@ -231,6 +235,7 @@ describe("saving", () => {
           },
           { match: "all", conditions: [{ field: "watched", operator: "isFalse" }] },
         ],
+        order: { descending: false },
       } satisfies Rules,
     });
     await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
@@ -281,6 +286,130 @@ describe("saving", () => {
     );
     expect(rows()[0].parentElement!.querySelector(".err:not([hidden])")).toBeNull();
     expect(dlg().querySelector(".end")!.previousElementSibling!.textContent).toBe("name: taken");
+  });
+});
+
+describe("order", () => {
+  const orderOf = () => dlg().querySelector<HTMLElement>("[role=group][aria-label=Order]")!;
+  const osel = (label: string) =>
+    orderOf().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const one = (c: Schemas["SmartCondition"], order: Schemas["SmartOrder"]): Rules => ({
+    match: "all",
+    groups: [{ match: "all", conditions: [c] }],
+    order,
+  });
+  // The server's built-in playlists, as getPlaylistRules answers them.
+  const defaults: [string, Rules][] = [
+    [
+      "New to the library",
+      one(
+        { field: "added", operator: "lt", number: 90 },
+        { field: "added", descending: false, limit: 100 },
+      ),
+    ],
+    [
+      "Newly released",
+      one(
+        { field: "released", operator: "lt", number: 90 },
+        { field: "released", descending: false, limit: 100 },
+      ),
+    ],
+    [
+      "Most played",
+      one(
+        { field: "playCount", operator: "ge", number: 1 },
+        { field: "playCount", descending: true, limit: 100, playDays: 90 },
+      ),
+    ],
+    [
+      "Least recently played",
+      one(
+        { field: "playCount", operator: "ge", number: 1 },
+        { field: "lastPlayed", descending: true, limit: 100 },
+      ),
+    ],
+    [
+      "Favorites",
+      one(
+        { field: "favorite", operator: "isTrue" },
+        { field: "favorited", descending: false, limit: 100 },
+      ),
+    ],
+  ];
+
+  it.each(defaults)("opens %s on its rules and saves them back unchanged", async (name, rules) => {
+    const save = open("music", { rules, name, kindChoice: "locked", heading: "Edit rules" });
+    const o = rules.order!;
+    expect(osel("Order by").value).toBe(o.field);
+    expect(osel("Direction").value).toBe(o.descending ? "desc" : "asc");
+    expect(orderOf().querySelector<HTMLInputElement>("input[aria-label=Limit]")!.value).toBe("100");
+    submit();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toEqual({ name, kind: "music", rules });
+  });
+
+  it("orders, cuts and windows plays as chosen, in words that fit the field", async () => {
+    const save = open("music", { name: "Mine" });
+    type(value(rows()[0])!, "x");
+    expect(osel("Direction")).toBeNull();
+    pick(osel("Order by"), "year");
+    expect(text(osel("Direction").options)).toEqual(["lowest first", "highest first"]);
+    pick(osel("Order by"), "lastPlayed");
+    expect(text(osel("Direction").options)).toEqual(["most recent first", "least recent first"]);
+    expect(text(osel("Order by").options)).toEqual([
+      "the usual order",
+      "Year",
+      "Duration",
+      "Plays",
+      "Added",
+      "Released",
+      "Last played",
+      "Favorited",
+    ]);
+    pick(osel("Direction"), "desc");
+    const limit = orderOf().querySelector<HTMLInputElement>("input[aria-label=Limit]")!;
+    const days = orderOf().querySelector<HTMLInputElement>(
+      "input[aria-label='Plays from the last days']",
+    )!;
+    type(limit, "1001");
+    submit();
+    expect(orderOf().querySelector(".err:not([hidden])")!.textContent).toBe(
+      "Enter a whole number from 1 to 1000, or leave it blank.",
+    );
+    type(limit, " 25 ");
+    type(days, "30");
+    submit();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0].rules.order).toEqual({
+      field: "lastPlayed",
+      descending: true,
+      limit: 25,
+      playDays: 30,
+    });
+  });
+
+  it("drops an order field the new kind lacks, and offers a collection no play window", () => {
+    open("music", { name: "x" });
+    pick(osel("Order by"), "added");
+    pick(dlg().querySelector<HTMLSelectElement>("select[aria-label=Kind]")!, "movies");
+    expect(osel("Order by").value).toBe("");
+    document.body.replaceChildren();
+    open("collection", { kindChoice: "none" });
+    expect(orderOf().querySelector("input[aria-label='Plays from the last days']")).toBeNull();
+  });
+
+  it("puts a 400 about the order under the order", async () => {
+    open("music", {
+      name: "x",
+      save: vi.fn(async () => {
+        throw new ApiError("bad", 400, [{ field: "order.field", message: "not a number field" }]);
+      }),
+    });
+    type(value(rows()[0])!, "a");
+    submit();
+    await vi.waitFor(() =>
+      expect(orderOf().querySelector(".err:not([hidden])")?.textContent).toBe("not a number field"),
+    );
   });
 });
 

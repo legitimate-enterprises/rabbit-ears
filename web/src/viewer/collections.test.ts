@@ -531,7 +531,10 @@ describe("smart collections", () => {
     dlg.querySelector("form")!.requestSubmit();
     await until(() => r.querySelector("h1")?.textContent === "Lynch");
     expect(calls.find((c) => c.key === "POST /collections")!.body).toEqual({ name: "Lynch" });
-    expect(calls.find((c) => c.key === `PUT /collections/${uid(9)}/rules`)!.body).toEqual(rules);
+    expect(calls.find((c) => c.key === `PUT /collections/${uid(9)}/rules`)!.body).toEqual({
+      ...rules,
+      order: { descending: false },
+    });
 
     document.body.replaceChildren();
     await at("#/movies?view=collections");
