@@ -169,6 +169,15 @@ describe("dashboard running tasks", () => {
     expect(root.querySelector("[aria-label='Transcodes']")?.textContent).toContain("0 of 3");
   });
 
+  it("fills a bar to 100% only once its work is done", async () => {
+    tasks = [{ ...scan, lastRun: { ...scan.lastRun, progress: 0.996 } }];
+    await boot(root, { fetch: fetch() });
+    await settle();
+    expect(rows()).toEqual([["Scan Movies", "99"]]);
+    const fill = root.querySelector<HTMLElement>("[aria-label='Running tasks'] .bar i");
+    expect(fill?.style.width).toBe("99%");
+  });
+
   it("names a conversion of a file in no item as the UI names an unknown title", async () => {
     active = [conversion(7, 14, { height: 720 })];
     const loose = { ...file(14, 0), itemId: undefined };

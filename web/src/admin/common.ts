@@ -6,17 +6,15 @@ export const header = (title: string, caption: string, ...actions: HTMLElement[]
 export const card = (title: string, ...kids: (Node | string | null)[]) =>
   h("section.card", { "aria-label": title }, h("h2", title), ...kids);
 
-export const bar = (fraction: number) =>
-  h(
+// Rounded down, so a bar reads 100% only once its work is done.
+export const bar = (fraction: number) => {
+  const pct = Math.floor(Math.min(1, Math.max(0, fraction)) * 100);
+  return h(
     "div.bar",
-    {
-      role: "progressbar",
-      "aria-valuemin": 0,
-      "aria-valuemax": 100,
-      "aria-valuenow": Math.round(fraction * 100),
-    },
-    h("i", { style: `width:${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%` }),
+    { role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct },
+    h("i", { style: `width:${pct}%` }),
   );
+};
 
 export function table(cols: string[], rows: (Node | string | null)[][], empty: string) {
   if (!rows.length) return h("p.sub", empty);
