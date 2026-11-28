@@ -290,3 +290,39 @@ func TestAdminEditOfAKidSuggestsMissingCeilings(t *testing.T) {
 		t.Fatalf("allow list suggests nothing: %+v", k)
 	}
 }
+
+// A running run's last run carries the time it has left at its recent rate;
+// a finished one carries none.
+func TestTaskRunSecondsLeft(t *testing.T) {
+	e := newEnv(t)
+	var tk api.Task
+	e.expect(201, "POST", "/tasks", e.admin.token, map[string]any{"name": "Seek previews", "kind": "previews"}, &tk)
+	now := time.Now()
+	run, err := e.svc.Tasks.Repo().StartRun(tk.Id, now.Add(-4*time.Minute))
+	must(t, err)
+	id := "/tasks/" + itoa(tk.Id)
+	e.expect(200, "GET", id, e.admin.token, nil, &tk)
+	if tk.LastRun == nil || tk.LastRun.SecondsLeft != nil {
+		t.Fatalf("no pace yet: %+v", tk.LastRun)
+	}
+	// 0.25 to 0.5 over the last 3 minutes: 6 minutes for the half left.
+	paces := e.svc.Tasks.Paces
+	paces.Add(run.ID, now.Add(-4*time.Minute), 0)
+	paces.Add(run.ID, now.Add(-3*time.Minute), 0.25)
+	paces.Add(run.ID, now, 0.5)
+	must(t, e.svc.Tasks.Repo().SetProgress(run.ID, 0.5))
+	e.expect(200, "GET", id, e.admin.token, nil, &tk)
+	if l := tk.LastRun.SecondsLeft; l == nil || *l < 359 || *l > 363 {
+		t.Fatalf("seconds left %v", l)
+	}
+	var page api.TaskPage
+	e.expect(200, "GET", "/tasks", e.admin.token, nil, &page)
+	if l := page.Items[0].LastRun.SecondsLeft; l == nil || *l < 359 || *l > 363 {
+		t.Fatalf("listed seconds left %v", l)
+	}
+	must(t, e.svc.Tasks.Repo().FinishRun(run.ID, "", time.Now()))
+	e.expect(200, "GET", id, e.admin.token, nil, &tk)
+	if tk.LastRun.SecondsLeft != nil {
+		t.Fatalf("finished: %v", *tk.LastRun.SecondsLeft)
+	}
+}

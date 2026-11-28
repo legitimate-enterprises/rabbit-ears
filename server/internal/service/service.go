@@ -496,11 +496,15 @@ func NewFavoriteService(repo *favorite.Repo) *FavoriteService { return &Favorite
 // Repo exposes the repository.
 func (s *FavoriteService) Repo() *favorite.Repo { return s.repo }
 
-// TaskService manages tasks and their runs.
-type TaskService struct{ repo *task.Repo }
+// TaskService manages tasks and their runs. Paces is what the task runner
+// reports each running run's progress to, for its estimate.
+type TaskService struct {
+	repo  *task.Repo
+	Paces *task.Paces
+}
 
 // NewTaskService returns a TaskService over repo.
-func NewTaskService(repo *task.Repo) *TaskService { return &TaskService{repo} }
+func NewTaskService(repo *task.Repo) *TaskService { return &TaskService{repo, &task.Paces{}} }
 
 // Repo exposes the repository.
 func (s *TaskService) Repo() *task.Repo { return s.repo }

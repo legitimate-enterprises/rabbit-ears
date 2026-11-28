@@ -457,10 +457,23 @@ func TestSeekPreviewsProgressCarriesAcrossRuns(t *testing.T) {
 			t.Fatalf("progress %v, want %v: %+v", run.Progress, want, run)
 		}
 	}
-	// A due scan makes each run give way after its first file.
+	// A due scan makes each run give way after its first file. Asked then,
+	// the run's pace has 0.25 done in no time, which after three minutes
+	// without more is three minutes a quarter.
+	var paced time.Duration
+	r.Paused = func() bool {
+		if run, err := tasks.LastRun(pt.ID); err == nil && run.Status == task.Running {
+			paced, _ = r.Paces.Left(run.ID, e.clock.Add(3*time.Minute))
+		}
+		return false
+	}
 	must(t, r.Trigger(e.lib.ID))
 	must(t, r.execute(context.Background(), pt))
 	progress(0.25)
+	if paced != 9*time.Minute {
+		t.Fatalf("paced %v", paced)
+	}
+	r.Paused = nil
 
 	// A restart while the next run is a file further on.
 	run, err := tasks.StartRun(pt.ID, *e.clock)

@@ -478,8 +478,14 @@ func (s *Server) task(t *task.Task) (api.Task, error) {
 	last, err := s.svc.Tasks.Repo().LastRun(t.ID)
 	if errors.Is(err, db.ErrNotFound) {
 		return toTask(t, nil), nil
+	} else if err != nil {
+		return api.Task{}, err
 	}
-	return toTask(t, last), err
+	out := toTask(t, last)
+	if last.Status == task.Running {
+		out.LastRun.SecondsLeft = secondsLeft(s.svc.Tasks.Paces.Left(last.ID, time.Now()))
+	}
+	return out, nil
 }
 
 func taskFrom(in *api.TaskInput, t *task.Task) {

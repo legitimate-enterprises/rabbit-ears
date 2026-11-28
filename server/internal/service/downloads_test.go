@@ -9,6 +9,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -145,5 +146,38 @@ func TestConversionsTakeTurnsByDevice(t *testing.T) {
 	must(t, err)
 	if got := run(2); got != "B3 A5" {
 		t.Fatalf("ran %s", got)
+	}
+}
+
+// A conversion being made has its estimate at its recent rate, none while it
+// waits on a live transcode, and none once it is not converting.
+func TestConversionSecondsLeft(t *testing.T) {
+	p := newPlayed(t, 1)
+	d := p.s.Downloads
+	c := &download.Conversion{ID: uid.N(5), Status: download.Converting}
+	if left, ok := d.Left(c); ok {
+		t.Fatalf("not started: %v", left)
+	}
+	now := time.Now()
+	d.Converting(c.ID, now.Add(-3*time.Minute), 0)
+	d.Converting(c.ID, now, 0.5)
+	if left, ok := d.Left(c); !ok || left < 3*time.Minute || left > 3*time.Minute+5*time.Second {
+		t.Fatalf("converting: %v %v", left, ok)
+	}
+	must(t, p.s.Playback.Engine.Acquire(uid.N(77)))
+	if left, ok := d.Left(c); ok {
+		t.Fatalf("paused for playback: %v", left)
+	}
+	p.s.Playback.Engine.Release(uid.N(77))
+	if _, ok := d.Left(c); !ok {
+		t.Fatal("resumed")
+	}
+	other := &download.Conversion{ID: uid.N(6), Status: download.Converting}
+	if left, ok := d.Left(other); ok {
+		t.Fatalf("another conversion: %v", left)
+	}
+	c.Status = download.Ready
+	if left, ok := d.Left(c); ok {
+		t.Fatalf("ready: %v", left)
 	}
 }

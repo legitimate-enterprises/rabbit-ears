@@ -5826,11 +5826,14 @@ export interface components {
             error?: string;
             /** @description One line on what the run did, such as 3 movies added. Absent when the task reports none. */
             summary?: string;
+            secondsLeft?: components["schemas"]["SecondsLeft"];
             /** Format: date-time */
             startedAt: string;
             /** Format: date-time */
             finishedAt?: string;
         };
+        /** @description Estimated seconds until a running run or conversion finishes, at the rate its progress rose over the last two minutes. Absent until it has reported for two minutes, while its progress does not rise (as for a task whose total is unknown, or a conversion paused for playback), beyond 30 days, and once it is finished. */
+        SecondsLeft: number;
         TaskRunPage: {
             items: components["schemas"]["TaskRun"][];
             nextOffset?: number;
@@ -7547,6 +7550,7 @@ export interface components {
             estimated: boolean;
             /** Format: double */
             progress: number;
+            secondsLeft?: components["schemas"]["SecondsLeft"];
             /** @description The downloads that need it. */
             downloads: number;
             error?: string;

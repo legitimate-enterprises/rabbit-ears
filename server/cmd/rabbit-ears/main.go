@@ -100,7 +100,7 @@ func dataDir(dbFile string) string {
 // stations task, and the daily purge of sync history, and tells events of
 // each scan that changed its library.
 func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *tmdb.Client, data string, stations, smart func(context.Context) (string, error),
-	events *live.Hub, engine *transcode.Manager) error {
+	events *live.Hub, engine *transcode.Manager, paces *task.Paces) error {
 	if !client.Enabled() {
 		logstore.Log("server").Info("No TMDB key is set; no metadata will be fetched from TMDB until one is saved in Settings")
 	}
@@ -116,7 +116,7 @@ func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *t
 			return err
 		}})
 	runner := scan.NewRunner(sc, task.New(d))
-	runner.Stations, runner.Smart, runner.Events = stations, smart, events
+	runner.Stations, runner.Smart, runner.Events, runner.Paces = stations, smart, events, paces
 	runner.Purge = func(context.Context) (string, error) { return replica.Purge(d, time.Now()) }
 	runner.Paused = func() bool {
 		i, err := info.Get()
@@ -393,7 +393,7 @@ func run() error {
 	go func() { defer bg.Done(); expire(ctx, svc.Friends) }()
 	go func() { defer bg.Done(); air(ctx, svc.Stations) }()
 	go func() { defer bg.Done(); svc.Downloads.Run(ctx) }()
-	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Events, svc.Playback.Engine); err != nil {
+	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Events, svc.Playback.Engine, svc.Tasks.Paces); err != nil {
 		stop()
 		bg.Wait()
 		return err

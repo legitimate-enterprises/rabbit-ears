@@ -22,6 +22,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
@@ -48,11 +49,12 @@ type DownloadService struct {
 
 	wake chan struct{}
 	mu   sync.Mutex
-	// current is the conversion being made, cancel stops it and progress
-	// is its share done.
+	// current is the conversion being made, cancel stops it, progress is
+	// its share done and pace follows that share for its estimate.
 	current  *uid.ID
 	cancel   context.CancelFunc
 	progress float64
+	pace     task.Pace
 	// settled is closed, and forgotten, when a conversion ends or goes, or
 	// a download goes.
 	settled chan struct{}
@@ -276,6 +278,27 @@ func (s *DownloadService) Progress(c *download.Conversion) float64 {
 	return 0
 }
 
+func (s *DownloadService) report(at time.Time, f float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.progress = f
+	s.pace.Add(at, f)
+}
+
+// Left estimates the time a conversion being made has left (see
+// task.Pace.Left); none while live transcodes hold it paused.
+func (s *DownloadService) Left(c *download.Conversion) (time.Duration, bool) {
+	if c.Status != download.Converting || s.playback.Engine.Busy() {
+		return 0, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil || *s.current != c.ID {
+		return 0, false
+	}
+	return s.pace.Left(time.Now())
+}
+
 // ExpiresAt is when an unreleased download goes: TTL after it was asked
 // for or its conversion finished, whichever is later; nil while its
 // conversion is still to finish.
@@ -437,7 +460,8 @@ func (s *DownloadService) convert(ctx context.Context, c *download.Conversion) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s.mu.Lock()
-	s.current, s.cancel, s.progress = &c.ID, cancel, 0
+	s.current, s.cancel, s.progress, s.pace = &c.ID, cancel, 0, task.Pace{}
+	s.pace.Add(time.Now(), 0)
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
@@ -445,11 +469,7 @@ func (s *DownloadService) convert(ctx context.Context, c *download.Conversion) {
 		s.mu.Unlock()
 	}()
 	busy := s.playback.Engine.Busy
-	progress := func(f float64) {
-		s.mu.Lock()
-		s.progress = f
-		s.mu.Unlock()
-	}
+	progress := func(f float64) { s.report(time.Now(), f) }
 	out := s.path(c)
 	err = transcode.ConvertFile(cctx, job, out, durationMs, busy, progress, log)
 	if errors.Is(err, transcode.ErrEncoder) && job.Entry.Encoder == session.EncoderHardware && cctx.Err() == nil {

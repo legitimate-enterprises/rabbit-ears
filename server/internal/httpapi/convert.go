@@ -254,6 +254,15 @@ func toRun(r *task.Run) api.TaskRun {
 		Error: optStr(r.Error), Summary: optStr(r.Summary), StartedAt: r.StartedAt, FinishedAt: r.FinishedAt}
 }
 
+// secondsLeft is an estimate in whole seconds, nil with none.
+func secondsLeft(left time.Duration, ok bool) *int {
+	if !ok {
+		return nil
+	}
+	n := int(left.Round(time.Second) / time.Second)
+	return &n
+}
+
 func toGenre(g *genre.Genre) api.Genre { return api.Genre{Id: g.ID, Name: g.Name, TmdbId: g.TMDBID} }
 
 func toPerson(p *person.Person) api.Person {

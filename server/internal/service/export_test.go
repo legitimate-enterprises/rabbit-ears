@@ -1,9 +1,12 @@
 package service
 
 import (
+	"time"
+
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -13,6 +16,17 @@ func (s *WatchTogetherService) Waited() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.changed)
+}
+
+// Converting makes id the conversion being made, as the worker does, and
+// reports its progress at at.
+func (s *DownloadService) Converting(id uid.ID, at time.Time, progress float64) {
+	s.mu.Lock()
+	if s.current == nil || *s.current != id {
+		s.current, s.pace = &id, task.Pace{}
+	}
+	s.mu.Unlock()
+	s.report(at, progress)
 }
 
 // Next is the conversion the worker makes next.

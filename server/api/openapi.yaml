@@ -8730,8 +8730,19 @@ components:
         progress: { type: number, format: double, minimum: 0, maximum: 1 }
         error: { type: string }
         summary: { type: string, description: "One line on what the run did, such as 3 movies added. Absent when the task reports none." }
+        secondsLeft: { $ref: "#/components/schemas/SecondsLeft" }
         startedAt: { type: string, format: date-time }
         finishedAt: { type: string, format: date-time }
+
+    SecondsLeft:
+      type: integer
+      minimum: 0
+      description: >-
+        Estimated seconds until a running run or conversion finishes, at the
+        rate its progress rose over the last two minutes. Absent until it has
+        reported for two minutes, while its progress does not rise (as for a
+        task whose total is unknown, or a conversion paused for playback),
+        beyond 30 days, and once it is finished.
 
     TaskRunPage:
       type: object
@@ -10960,6 +10971,7 @@ components:
         sizeBytes: { type: integer, format: int64 }
         estimated: { type: boolean }
         progress: { type: number, format: double, minimum: 0, maximum: 1 }
+        secondsLeft: { $ref: "#/components/schemas/SecondsLeft" }
         downloads: { type: integer, description: The downloads that need it. }
         error: { type: string }
         createdAt: { type: string, format: date-time }

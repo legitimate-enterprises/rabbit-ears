@@ -397,8 +397,8 @@ func (s *Server) toConversion(c *download.Conversion) (api.Conversion, error) {
 	e := c.Entry
 	out := api.Conversion{Id: c.ID, MediaFileId: c.MediaFileID, Status: api.ConversionStatus(c.Status), Verdict: api.Verdict(e.Verdict),
 		Container: api.ConversionContainer(c.Container), Bitrate: e.TopBitrate, SizeBytes: c.PredictedBytes, Estimated: c.SizeBytes == nil,
-		Progress: s.svc.Downloads.Progress(c), Downloads: n, Error: optStr(c.Error), CreatedAt: c.CreatedAt, ModifiedAt: c.ModifiedAt,
-		StartedAt: c.StartedAt, FinishedAt: c.FinishedAt}
+		Progress: s.svc.Downloads.Progress(c), SecondsLeft: secondsLeft(s.svc.Downloads.Left(c)), Downloads: n, Error: optStr(c.Error),
+		CreatedAt: c.CreatedAt, ModifiedAt: c.ModifiedAt, StartedAt: c.StartedAt, FinishedAt: c.FinishedAt}
 	if c.SizeBytes != nil {
 		out.SizeBytes = *c.SizeBytes
 	}

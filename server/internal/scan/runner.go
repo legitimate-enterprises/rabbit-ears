@@ -63,12 +63,15 @@ type Runner struct {
 	Smart func(context.Context) (string, error)
 	// Events, when set, hears of each scan that changed its library.
 	Events *live.Hub
-	wake   chan struct{}
+	// Paces follows each running run's progress for its estimate of the
+	// time left.
+	Paces *task.Paces
+	wake  chan struct{}
 }
 
 // NewRunner returns a Runner that checks for due tasks every 15 seconds.
 func NewRunner(s *Scanner, tasks *task.Repo) *Runner {
-	return &Runner{S: s, Tasks: tasks, Interval: 15 * time.Second, wake: make(chan struct{}, 1)}
+	return &Runner{S: s, Tasks: tasks, Interval: 15 * time.Second, Paces: &task.Paces{}, wake: make(chan struct{}, 1)}
 }
 
 // nextNightly is the next occurrence of hour:00 in now's zone after now.
@@ -272,10 +275,12 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 	if err != nil {
 		return err
 	}
+	defer r.Paces.Done(run.ID)
 	// The work reports its share of what it found left; the run's progress
 	// is that share of what was left of its task's progress at the start.
 	report := func(p float64) {
 		p = base + (1-base)*p
+		r.Paces.Add(run.ID, r.S.Now().UTC(), p)
 		_ = r.Tasks.SetProgress(run.ID, p)
 	}
 	report(0)
