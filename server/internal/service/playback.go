@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -53,9 +54,11 @@ type PlaybackService struct {
 type liveSession struct {
 	snap playback.Snapshot
 	sel  playback.Selection
-	// serverMoved is set when the server failed the entry the client was
-	// playing, so the client's own failure report for it is not a second one.
+	// serverMoved is set when the server failed movedFrom, the entry the
+	// client was playing, so the client's own failure report for it is not a
+	// second one.
 	serverMoved bool
+	movedFrom   int
 }
 
 // NewPlaybackService returns a PlaybackService over the repositories and engine.
@@ -357,11 +360,14 @@ func (p *PlaybackService) ClientFailed(s *session.Session, reason string) error 
 	p.mu.Lock()
 	l := p.live[s.ID]
 	moved := l != nil && l.serverMoved
+	from := 0
 	if moved {
-		l.serverMoved = false
+		l.serverMoved, from = false, l.movedFrom
 	}
 	p.mu.Unlock()
 	if moved {
+		logstore.Log("playback").Info(fmt.Sprintf("Session %s: client failure on plan entry %d, which the server already left for plan entry %d", s.ID, from, s.CurrentEntry),
+			"session_id", s.ID, "item_id", s.ItemID, "device_id", s.DeviceID, "reason", reason)
 		return nil
 	}
 	plan, err := p.sessions.Plan(s.ID)
@@ -398,17 +404,22 @@ func (p *PlaybackService) ClientFailed(s *session.Session, reason string) error 
 	return p.activate(s)
 }
 
-// ServerFailed marks entry bad after an encoder failure, if the session is
+// ServerFailed marks entry bad after an encoder failure, or after a wait
+// for keyframes that ran out (context.DeadlineExceeded), if the session is
 // still on it, and moves down the plan.
 func (p *PlaybackService) ServerFailed(s *session.Session, entry int, cause error) {
 	if s.CurrentEntry != entry {
 		return
 	}
-	log := logstore.Log("playback").With("session_id", s.ID, "item_id", s.ItemID)
-	log.Error(fmt.Sprintf("Session %s: encoder failure on plan entry %d", s.ID, entry), "err", cause)
 	next, err := p.sessions.FailEntry(s.ID, entry, session.ServerFailure+cause.Error())
 	if errors.Is(err, session.ErrMoved) {
 		return // another report moved it, and the encoder is the new entry's
+	}
+	log := logstore.Log("playback").With("session_id", s.ID, "item_id", s.ItemID)
+	if errors.Is(cause, context.DeadlineExceeded) {
+		log.Warn(fmt.Sprintf("Session %s: keyframes not ready for plan entry %d; converting instead", s.ID, entry), "err", cause)
+	} else {
+		log.Error(fmt.Sprintf("Session %s: encoder failure on plan entry %d", s.ID, entry), "err", cause)
 	}
 	p.Engine.Stop(s.ID)
 	if errors.Is(err, db.ErrNotFound) {
@@ -421,6 +432,9 @@ func (p *PlaybackService) ServerFailed(s *session.Session, entry int, cause erro
 	}
 	p.mu.Lock()
 	if l := p.live[s.ID]; l != nil {
+		if !l.serverMoved {
+			l.movedFrom = entry
+		}
 		l.serverMoved = true
 	}
 	p.mu.Unlock()

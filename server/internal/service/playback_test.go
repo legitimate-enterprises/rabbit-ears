@@ -1,12 +1,17 @@
 package service_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -162,6 +167,7 @@ func TestRacingServerFailuresMoveOnce(t *testing.T) {
 	if len(plan) < 2 {
 		t.Fatalf("need two entries: %d", len(plan))
 	}
+	logs := captureLogs(t)
 	a, b := *sess, *sess
 	p.s.Playback.ServerFailed(&a, 0, errors.New("ffmpeg exited"))
 	p.s.Playback.ServerFailed(&b, 0, errors.New("ffmpeg exited"))
@@ -170,6 +176,86 @@ func TestRacingServerFailuresMoveOnce(t *testing.T) {
 	if g.CurrentEntry != 1 || !plan[0].Bad || plan[1].Bad {
 		t.Fatalf("current %d, %+v %+v", g.CurrentEntry, plan[0], plan[1])
 	}
+	if got := logs.with("level=ERROR", "encoder failure on plan entry 0"); len(got) != 1 {
+		t.Fatalf("logged %q", got)
+	}
+}
+
+// Keyframes not probed in time are an expected fallback, not an encoder
+// failure, and are logged as one.
+func TestKeyframeTimeoutIsLoggedAsAFallback(t *testing.T) {
+	p := newPlayed(t, 3)
+	p.s.Playback.Hardware = true // for a plan of two entries
+	sess := p.sess()
+	if err := p.s.Playback.Start(sess, p.snap, playback.Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	logs := captureLogs(t)
+	a, b := *sess, *sess
+	cause := fmt.Errorf("keyframes: %w", context.DeadlineExceeded)
+	p.s.Playback.ServerFailed(&a, 0, cause)
+	p.s.Playback.ServerFailed(&b, 0, cause)
+	if got := logs.with("level=WARN", "keyframes not ready", "plan entry 0", "converting instead"); len(got) != 1 {
+		t.Fatalf("logged %q", logs.with("plan entry 0"))
+	}
+	if got := logs.with("level=ERROR"); len(got) != 0 {
+		t.Fatalf("logged %q", got)
+	}
+}
+
+// A client's failure report for an entry the server already left moves
+// nothing, and says so.
+func TestClientReportOfALeftEntryIsLogged(t *testing.T) {
+	p := newPlayed(t, 3)
+	p.s.Playback.Hardware = true // for a plan of two entries
+	sess := p.sess()
+	if err := p.s.Playback.Start(sess, p.snap, playback.Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	a := *sess
+	p.s.Playback.ServerFailed(&a, 0, errors.New("ffmpeg exited"))
+	logs := captureLogs(t)
+	g, _ := p.s.Sessions.Repo().Get(sess.ID)
+	if err := p.s.Playback.ClientFailed(g, "cannot decode"); err != nil || g.CurrentEntry != 1 {
+		t.Fatalf("on %d: %v", g.CurrentEntry, err)
+	}
+	if got := logs.with("level=INFO", sess.ID.String(), "plan entry 0", "plan entry 1"); len(got) != 1 {
+		t.Fatalf("logged %q", logs.with())
+	}
+}
+
+// logLines holds what slog logs while a test runs.
+type logLines struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logLines) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+// with lists the lines holding every one of parts.
+func (l *logLines) with(parts ...string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []string
+	for line := range strings.Lines(l.b.String()) {
+		if !slices.ContainsFunc(parts, func(s string) bool { return !strings.Contains(line, s) }) {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func captureLogs(t *testing.T) *logLines {
+	t.Helper()
+	l := &logLines{}
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(l, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	return l
 }
 
 // A server failure on the plan's last entry ends the session and frees its
