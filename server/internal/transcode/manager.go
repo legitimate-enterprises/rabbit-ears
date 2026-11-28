@@ -69,6 +69,10 @@ type Manager struct {
 	slots    map[uid.ID]bool
 	bounds   map[string][]Bound
 	probes   singleflight.Group
+	// plays counts the Bounds calls that wait on a probe; idle is closed
+	// when the count falls to zero.
+	plays int
+	idle  chan struct{}
 	// locks serialize, per session, choosing an encoder with starting or
 	// stopping one, so racing requests never run two, and with deleting the
 	// session's segments; m.mu is not held while a process starts or dies.

@@ -112,7 +112,7 @@ func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *t
 		Previews: seekpreview.New(d), PreviewDir: filepath.Join(data, "previews"), YouTube: youtube.New(d),
 		Avatars: youtube.NewAvatars(filepath.Join(data, "cache", "youtube")), Settings: info, Reviews: review.New(d),
 		Bounds: func(ctx context.Context, f *mediafile.File) error {
-			_, err := engine.Bounds(ctx, f)
+			_, err := engine.BoundsAhead(ctx, f)
 			return err
 		}})
 	runner := scan.NewRunner(sc, task.New(d))

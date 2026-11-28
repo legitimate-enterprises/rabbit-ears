@@ -109,7 +109,7 @@ type Config struct {
 	// and while Settings is nil, no provider is called.
 	Settings *serverinfo.Repo
 	// Bounds probes and keeps a file's keyframes for copied video
-	// (transcode.Manager.Bounds); nil probes none.
+	// (transcode.Manager.BoundsAhead); nil probes none.
 	Bounds func(ctx context.Context, f *mediafile.File) error
 }
 

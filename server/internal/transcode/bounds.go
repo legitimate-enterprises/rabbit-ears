@@ -25,14 +25,51 @@ type Bound struct{ At float64 }
 // Seeking reads only the container's index and one packet per slot. The
 // encoder seeks just past a bound, so its runs start on these keyframes.
 // Cached per file and modification time, and kept in Config.Files so they
-// outlive the process.
+// outlive the process. While it waits on a probe, BoundsAhead starts none.
 func (m *Manager) Bounds(ctx context.Context, f *mediafile.File) ([]Bound, error) {
+	return m.keyframes(ctx, f, true)
+}
+
+// BoundsAhead is Bounds for a file no one is playing: it starts its probe
+// only while no Bounds call waits on one, so plays never queue behind it.
+func (m *Manager) BoundsAhead(ctx context.Context, f *mediafile.File) ([]Bound, error) {
+	for {
+		m.mu.Lock()
+		free, idle := m.plays == 0, m.idle
+		m.mu.Unlock()
+		if free {
+			return m.keyframes(ctx, f, false)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-idle:
+		}
+	}
+}
+
+// keyframes is Bounds; with play, it counts in m.plays while it waits.
+func (m *Manager) keyframes(ctx context.Context, f *mediafile.File, play bool) ([]Bound, error) {
 	key, mod, err := boundsKey(f)
 	if err != nil {
 		return nil, err
 	}
 	if b, ok := m.known(f, key, mod); ok {
 		return b, nil
+	}
+	if play {
+		m.mu.Lock()
+		if m.plays++; m.plays == 1 {
+			m.idle = make(chan struct{})
+		}
+		m.mu.Unlock()
+		defer func() {
+			m.mu.Lock()
+			if m.plays--; m.plays == 0 {
+				close(m.idle)
+			}
+			m.mu.Unlock()
+		}()
 	}
 	// The probe runs on its own clock, so a player abandoning the request
 	// that started it neither kills it nor turns that into a failure for the

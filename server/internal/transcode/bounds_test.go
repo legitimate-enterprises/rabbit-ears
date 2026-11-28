@@ -299,6 +299,32 @@ func TestBoundsProbeIsSharedAndOutlivesItsCaller(t *testing.T) {
 	}
 }
 
+// A probe ahead of play starts none while a play waits on one, and starts
+// once none does.
+func TestBoundsAheadGivesWayToPlays(t *testing.T) {
+	clip := gopClip(t)
+	other := filepath.Join(t.TempDir(), "other.mp4")
+	b, err := os.ReadFile(clip) //nolint:gosec // test temp path
+	must(t, err)
+	must(t, os.WriteFile(other, b, 0o600)) //nolint:gosec // test temp path
+	count := slowTool(t, "ffprobe", "0.5")
+	m := New(Config{Root: t.TempDir()})
+	played := make(chan error, 1)
+	go func() { _, err := m.Bounds(context.Background(), fileOf(clip, 80_000)); played <- err }()
+	time.Sleep(20 * time.Millisecond)
+	short, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := m.BoundsAhead(short, fileOf(other, 80_000)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("while a play waits: %v", err)
+	}
+	if must(t, <-played); runs(t, count) != 1 {
+		t.Fatalf("%d probes while a play waited", runs(t, count))
+	}
+	if b, err := m.BoundsAhead(context.Background(), fileOf(other, 80_000)); err != nil || len(b) == 0 || runs(t, count) != 2 {
+		t.Fatalf("once none does: %v %v, %d probes", b, err, runs(t, count))
+	}
+}
+
 // clipFile records clip as a probed file in a fresh database, the way a
 // scan does, and returns the repository that keeps its keyframes.
 func clipFile(t *testing.T, clip string, durationMs int64) (*mediafile.Repo, *mediafile.File) {
