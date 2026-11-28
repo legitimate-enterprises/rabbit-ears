@@ -2964,14 +2964,20 @@ export interface paths {
         };
         /**
          * The profile's own playlists and those shared with it, by name.
-         * @description A playlist belongs to one adult's profile and holds one library
-         *     kind: movies, tv or music. Its owner may share it with other
-         *     profiles (listPlaylistShares) and with households
+         * @description A playlist belongs to one profile and holds one library kind:
+         *     movies, tv or music. Its owner may share it with other profiles
+         *     (listPlaylistShares) and with households
          *     (listPlaylistHouseholdShares); it is then listed for everyone it
-         *     reaches too, with access and ownerName. A kid owns none, so a
-         *     kid's page holds only playlists shared with the kid or a
-         *     household of theirs. A playlist a station owns is
-         *     not listed. Another household's
+         *     reaches too, with access and ownerName. While a music library
+         *     exists, the server gives each profile, once, its own smart music
+         *     playlists of 100 songs at most: New to the library, Newly
+         *     released, Most played (in the last 90 days), Least recently
+         *     played and Favorites. The profile owns them like any other, so an
+         *     adult renames, changes or deletes them, and a deleted one never
+         *     comes back. A kid owns only those and only reads them, so a kid's
+         *     page holds them and the playlists shared with the kid or a
+         *     household of theirs. A playlist
+         *     a station owns is not listed. Another household's
          *     profile is not found, and other profiles answer 403 while a kid is
          *     active.
          */

@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -256,4 +257,52 @@ func TestSmartStation(t *testing.T) {
 		}
 	}
 	e.expect(409, "PUT", "/stations/"+itoa(st.Id), e.plain.token, map[string]any{"name": "Films", "kind": "tv"}, nil)
+}
+
+// Each profile, a kid's too, is given the built-in music playlists; a kid
+// reads theirs and changes none, and its adult owns theirs outright.
+func TestTheBuiltInPlaylists(t *testing.T) {
+	e := newEnv(t)
+	music := e.library("music")
+	for _, explicit := range []bool{false, true} {
+		s, err := e.svc.Items.Repo().Get(e.song(music, fmt.Sprint("Explicit ", explicit)))
+		must(t, err)
+		s.Explicit = &explicit
+		must(t, e.svc.Items.Repo().Update(s))
+	}
+	k := e.kid(e.plain, "Kit")
+	if _, err := e.svc.Smart.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	names := func(p api.PlaylistPage) (out []string) {
+		for _, pl := range p.Items {
+			out = append(out, pl.Name)
+		}
+		return out
+	}
+	want := []string{"Favorites", "Least recently played", "Most played", "New to the library", "Newly released"}
+	var mine, kids api.PlaylistPage
+	e.expect(200, "GET", "/profiles/"+itoa(e.plain.account.ID)+"/playlists", e.plain.token, nil, &mine)
+	kid := e.kidDevice(e.plain, k.Id)
+	e.expect(200, "GET", "/profiles/"+itoa(k.Id)+"/playlists", kid, nil, &kids)
+	if !slices.Equal(names(mine), want) || !slices.Equal(names(kids), want) {
+		t.Fatalf("%v %v", names(mine), names(kids))
+	}
+	for _, pl := range kids.Items {
+		if pl.Smart == nil || !*pl.Smart || pl.Kind != api.PlaylistKindMusic {
+			t.Fatalf("%+v", pl)
+		}
+	}
+	at := "/profiles/" + itoa(k.Id) + "/playlists/" + itoa(kids.Items[3].Id)
+	var page api.PlaylistEntryPage
+	e.expect(200, "GET", at+"/entries", kid, nil, &page)
+	if len(page.Items) != 1 || kids.Items[3].ItemCount != 1 || mine.Items[3].ItemCount != 2 {
+		t.Fatalf("a kid's new to the library holds only the clean song: %+v", page)
+	}
+	e.expect(403, "PUT", at, kid, map[string]any{"name": "Mine", "kind": "music"}, nil)
+	e.expect(403, "PUT", at+"/rules", kid, rated("G"), nil)
+	e.expect(403, "DELETE", at, kid, nil, nil)
+	own := "/profiles/" + itoa(e.plain.account.ID) + "/playlists/" + itoa(mine.Items[3].Id)
+	e.expect(200, "PUT", own, e.plain.token, map[string]any{"name": "Fresh", "kind": "music"}, nil)
+	e.expect(204, "DELETE", own, e.plain.token, nil, nil)
 }

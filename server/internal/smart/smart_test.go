@@ -425,7 +425,8 @@ func TestApplyingAgainKeepsEntries(t *testing.T) {
 			t.Errorf("entry of %d changed id", n)
 		}
 	}
-	if sum, err := s.Run(context.Background()); err != nil || sum != "0 of 1 smart lists changed" {
+	// Ada's and Bo's five built-in playlists are smart lists too.
+	if sum, err := s.Run(context.Background()); err != nil || sum != "0 of 11 smart lists changed" {
 		t.Errorf("a run with nothing new: %q %v", sum, err)
 	}
 }

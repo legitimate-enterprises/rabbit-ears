@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, seed, signIn } from "./support";
+import { api, seed, seedMusic, signIn } from "./support";
 
 test("an adult makes a plain playlist, and a smart playlist and collection whose titles follow their rules", async ({
   page,
@@ -85,4 +85,49 @@ test("an adult makes a plain playlist, and a smart playlist and collection whose
     expect(
       (await request.delete(`${api}/profiles/${me.account.id}/playlists/${id}`, { headers })).ok(),
     ).toBeTruthy();
+});
+
+test("a profile is given its built-in music playlists, ordered and cut by their rules", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  await seedMusic(request, headers);
+  const me = await (await request.get(`${api}/me`, { headers })).json();
+  const lists = `${api}/profiles/${me.account.id}/playlists?kind=music`;
+  await expect
+    .poll(
+      async () =>
+        (await (await request.get(lists, { headers })).json()).items.find(
+          (p: { name: string }) => p.name === "New to the library",
+        )?.itemCount,
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe(4);
+  await signIn(page);
+  await expect(page.getByRole("main").getByRole("region").first()).toBeVisible();
+  await page.evaluate(() => (location.hash = "#/music?view=playlists"));
+  for (const name of ["Favorites", "Least recently played", "Most played", "Newly released"])
+    await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+  const tile = page.getByRole("link", { name: /New to the library/ });
+  await expect(tile.getByRole("img", { name: "Smart" })).toBeVisible();
+  await tile.click();
+  const entries = page.getByRole("region", { name: "Entries" });
+  await expect(entries.getByRole("listitem")).toHaveCount(4);
+
+  await page.getByRole("button", { name: "Edit rules…" }).click();
+  const sheet = page.getByRole("dialog", { name: "Edit rules" });
+  await expect(sheet.getByLabel("Field")).toHaveValue("added");
+  await expect(sheet.getByLabel("Order by")).toHaveValue("added");
+  await expect(sheet.getByLabel("Limit")).toHaveValue("100");
+  await sheet.getByLabel("Limit").fill("2");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(entries.getByRole("listitem")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Edit rules…" }).click();
+  await expect(sheet.getByLabel("Limit")).toHaveValue("2");
+  await sheet.getByLabel("Limit").fill("100");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(entries.getByRole("listitem")).toHaveCount(4);
 });

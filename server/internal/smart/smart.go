@@ -449,10 +449,55 @@ func apply(d db.DBTX, l list, r Rules, now time.Time) (bool, error) {
 	return collection.New(d).SetMovies(*l.collectionID, ids)
 }
 
-// Run applies every smart list's rules again, each list alone, and tells
-// those who see a playlist it changed. A list that fails keeps what it
-// held; the run goes on and fails naming them.
+// give gives each profile not revoked, while a music library exists, every
+// one of Defaults it was never given: its own smart music playlist of that
+// name and rules, made by no one. The record of it keeps it from being
+// given again, whatever becomes of the playlist. It reports how many it
+// gave.
+func (s *Service) give() (int, error) {
+	var music bool
+	if err := s.d.QueryRow(`SELECT EXISTS (SELECT 1 FROM library WHERE kind = 'music')`).Scan(&music); err != nil || !music {
+		return 0, db.Wrap(err)
+	}
+	n := 0
+	for _, def := range Defaults {
+		rows, err := s.d.Query(`SELECT id FROM account WHERE revoked_at IS NULL
+			AND id NOT IN (SELECT account_id FROM default_playlist_given WHERE key = ?) ORDER BY id`, def.Key)
+		owners, err := db.Collect(rows, err, db.Column[uid.ID])
+		if err != nil {
+			return n, err
+		}
+		for _, owner := range owners {
+			p := &playlist.Playlist{AccountID: owner, Name: def.Name, Kind: "music"}
+			err := db.InTx(s.d, func(d db.DBTX) error {
+				if err := playlist.New(d).Create(p, nil); err != nil {
+					return err
+				}
+				r := def.Rules
+				if err := (&Service{d: d, Now: s.Now}).PutPlaylist(p, &r, nil); err != nil {
+					return err
+				}
+				_, err := d.Exec(`INSERT INTO default_playlist_given (account_id, key, created_at) VALUES (?, ?, ?)`, owner, def.Key, db.Ms(time.Now()))
+				return db.Wrap(err)
+			})
+			if err != nil {
+				return n, fmt.Errorf("give %s %s: %w", owner, def.Key, err)
+			}
+			n++
+			if s.Events != nil {
+				s.Events.Publish(live.Event{Kind: live.Playlist, PlaylistID: &p.ID, AccountIDs: []uid.ID{owner}})
+			}
+		}
+	}
+	return n, nil
+}
+
+// Run gives the built-in playlists, then applies every smart list's rules
+// again, each list alone, and tells those who see a playlist it changed. A
+// list, or a playlist to give, that fails keeps what it held; the run goes
+// on and fails naming them.
 func (s *Service) Run(ctx context.Context) (string, error) {
+	given, giveErr := s.give()
 	rows, err := s.d.Query(listOf + ` ORDER BY l.id`)
 	lists, err := db.Collect(rows, err, scanList)
 	if err != nil {
@@ -491,8 +536,11 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		}
 	}
 	sum := fmt.Sprintf("%d of %d smart lists changed", changed, len(lists))
-	if len(failed) > 0 {
-		return sum, fmt.Errorf("%d smart lists failed: %w", len(failed), errors.Join(failed...))
+	if given > 0 {
+		sum = fmt.Sprintf("%d playlists given, %s", given, sum)
 	}
-	return sum, nil
+	if len(failed) > 0 {
+		return sum, errors.Join(giveErr, fmt.Errorf("%d smart lists failed: %w", len(failed), errors.Join(failed...)))
+	}
+	return sum, giveErr
 }
