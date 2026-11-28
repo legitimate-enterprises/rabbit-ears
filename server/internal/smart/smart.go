@@ -34,12 +34,28 @@ const (
 	MaxGroups     = 20
 	MaxConditions = 50
 	MaxText       = 200
+	MaxLimit      = 1000
+	MaxPlayDays   = 3650
 )
 
-// Rules are what a smart list holds: the titles matching Match of Groups.
+// Rules are what a smart list holds: the titles matching Match of Groups,
+// as Order orders and cuts them. Rules put with no Order keep the list's.
 type Rules struct {
 	Match  string
 	Groups []Group
+	Order  *Order
+}
+
+// Order orders a list by Field, a number field of its kind, ascending or
+// Descending, a missing value last and ties in the kind's fixed order; with
+// no Field, by the fixed order alone. A Limit keeps the first so many, 0
+// all. PlayDays, when set, makes playCount count only the plays of that
+// many last days, in the conditions and the order alike.
+type Order struct {
+	Field      string
+	Descending bool
+	Limit      int
+	PlayDays   int
 }
 
 // Group matches Match of its Conditions.
@@ -89,6 +105,20 @@ func Validate(kind string, r *Rules) error {
 	if r.Match != All && r.Match != Any {
 		return &Invalid{"match", "must be all or any"}
 	}
+	if o := r.Order; o != nil {
+		if f, ok := fields[o.Field]; o.Field != "" && (!ok || f.typ != number) {
+			return &Invalid{"order.field", "not a number field of " + what(kind)}
+		}
+		if o.Limit < 0 || o.Limit > MaxLimit {
+			return &Invalid{"order.limit", "from 1 to " + strconv.Itoa(MaxLimit)}
+		}
+		if o.PlayDays < 0 || o.PlayDays > MaxPlayDays {
+			return &Invalid{"order.playDays", "from 1 to " + strconv.Itoa(MaxPlayDays)}
+		}
+		if _, ok := fields["playCount"]; o.PlayDays > 0 && !ok {
+			return &Invalid{"order.playDays", what(kind) + " has no playCount"}
+		}
+	}
 	if len(r.Groups) == 0 || len(r.Groups) > MaxGroups {
 		return &Invalid{"groups", "from 1 to " + strconv.Itoa(MaxGroups) + " groups"}
 	}
@@ -110,11 +140,7 @@ func Validate(kind string, r *Rules) error {
 			}
 			f, ok := fields[c.Field]
 			if !ok {
-				what := "a " + kind + " playlist"
-				if kind == Collection {
-					what = "a collection"
-				}
-				return &Invalid{at + ".field", "not a field of " + what}
+				return &Invalid{at + ".field", "not a field of " + what(kind)}
 			}
 			if !has(operators[f.typ], c.Operator) {
 				return &Invalid{at + ".operator", "not an operator of " + c.Field}
@@ -152,6 +178,14 @@ func Validate(kind string, r *Rules) error {
 	return nil
 }
 
+// what names a list of kind.
+func what(kind string) string {
+	if kind == Collection {
+		return "a collection"
+	}
+	return "a " + kind + " playlist"
+}
+
 // positive is the test of operator op on value x against the bound value v,
 // for an operator and its negation alike; negated reports which.
 func positive(typ int, op, x, v string) (test string, negated bool) {
@@ -186,15 +220,29 @@ func positive(typ int, op, x, v string) (test string, negated bool) {
 }
 
 // compile is the query of the titles a list of kind holds under r, which
-// Validate passed, with its arguments after the owner's at ?1. Every field
-// and operator comes from the catalog and every value is bound, so nothing
-// a profile wrote reaches the SQL but as a parameter.
-func compile(kind string, r Rules) (string, []any) {
+// Validate passed, as of now, with its arguments after the owner's at ?1.
+// Every field and operator comes from the catalog and every value is
+// bound, so nothing a profile wrote reaches the SQL but as a parameter.
+func compile(kind string, r Rules, now time.Time) (string, []any) {
 	fields := catalog[kind]
-	var args []any
+	args := []any{db.Ms(now)}
 	bind := func(v any) string {
 		args = append(args, v)
 		return "?" + strconv.Itoa(len(args)+1)
+	}
+	o := Order{}
+	if r.Order != nil {
+		o = *r.Order
+	}
+	since := ""
+	if o.PlayDays > 0 {
+		since = bind(db.Ms(now) - int64(o.PlayDays)*86400000)
+	}
+	value := func(f field) string {
+		if f.since != nil && since != "" {
+			return f.since(since)
+		}
+		return f.expr
 	}
 	join := map[string]string{All: " AND ", Any: " OR "}
 	groups := make([]string, len(r.Groups))
@@ -209,7 +257,7 @@ func compile(kind string, r Rules) (string, []any) {
 			case c.Number != nil:
 				v = bind(*c.Number)
 			}
-			test, negated := positive(f.typ, c.Operator, f.expr, v)
+			test, negated := positive(f.typ, c.Operator, value(f), v)
 			switch {
 			case f.from != "" && negated:
 				conds[j] = `NOT EXISTS (SELECT 1 ` + f.from + ` AND ` + test + `)`
@@ -223,7 +271,20 @@ func compile(kind string, r Rules) (string, []any) {
 		}
 		groups[i] = `(` + strings.Join(conds, join[g.Match]) + `)`
 	}
-	return fmt.Sprintf(leaves[kind], strings.Join(groups, join[r.Match])), args
+	by := ""
+	if o.Field != "" {
+		x := value(fields[o.Field])
+		by = x + ` IS NULL, ` + x
+		if o.Descending {
+			by += ` DESC`
+		}
+		by += `, `
+	}
+	q := fmt.Sprintf(leaves[kind], strings.Join(groups, join[r.Match]), by)
+	if o.Limit > 0 {
+		q += ` LIMIT ` + bind(o.Limit)
+	}
+	return q, args
 }
 
 // Service stores and applies the rules.
@@ -231,10 +292,12 @@ type Service struct {
 	d db.DBTX
 	// Events, when set, hears of each playlist a run changed.
 	Events *live.Hub
+	// Now is the instant rules are applied as of.
+	Now func() time.Time
 }
 
 // New returns a Service over d.
-func New(d db.DBTX) *Service { return &Service{d: d} }
+func New(d db.DBTX) *Service { return &Service{d: d, Now: time.Now} }
 
 // list is one smart list as a run applies it.
 type list struct {
@@ -258,11 +321,15 @@ func scanList(s db.Scanner) (list, error) {
 // db.ErrNotFound when it has none.
 func (s *Service) Rules(playlistID, collectionID *uid.ID) (*Rules, error) {
 	var id uid.ID
-	r := &Rules{}
-	err := s.d.QueryRow(`SELECT id, match FROM smart_list WHERE playlist_id = ? OR collection_id = ?`, playlistID, collectionID).Scan(&id, &r.Match)
+	r := &Rules{Order: &Order{}}
+	var field sql.NullString
+	var limit, days sql.NullInt64
+	err := s.d.QueryRow(`SELECT id, match, sort_field, sort_descending, item_limit, play_days FROM smart_list WHERE playlist_id = ? OR collection_id = ?`,
+		playlistID, collectionID).Scan(&id, &r.Match, &field, &r.Order.Descending, &limit, &days)
 	if err != nil {
 		return nil, db.Wrap(err)
 	}
+	r.Order.Field, r.Order.Limit, r.Order.PlayDays = field.String, int(limit.Int64), int(days.Int64)
 	rows, err := s.d.Query(`SELECT g.position, g.match, c.field, c.operator, c.text_value, c.number_value FROM smart_group g
 		JOIN smart_condition c ON c.group_id = g.id WHERE g.list_id = ? ORDER BY g.position, c.position`, id)
 	if err != nil {
@@ -310,15 +377,39 @@ func (s *Service) put(l list, r *Rules, by *uid.ID) error {
 		return err
 	}
 	return db.InTx(s.d, func(d db.DBTX) error {
+		if r.Order == nil {
+			had, err := New(d).Rules(l.playlistID, l.collectionID)
+			switch {
+			case errors.Is(err, db.ErrNotFound):
+				r.Order = &Order{}
+			case err != nil:
+				return err
+			default:
+				r.Order = had.Order
+			}
+		}
+		o := r.Order
+		var field, limit, days any
+		if o.Field != "" {
+			field = o.Field
+		}
+		if o.Limit > 0 {
+			limit = o.Limit
+		}
+		if o.PlayDays > 0 {
+			days = o.PlayDays
+		}
 		now := db.Ms(time.Now())
 		err := d.QueryRow(`SELECT id FROM smart_list WHERE playlist_id = ? OR collection_id = ?`, l.playlistID, l.collectionID).Scan(&l.id)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			l.id = uid.New()
-			_, err = d.Exec(`INSERT INTO smart_list (id, playlist_id, collection_id, match, created_at, modified_at, created_by, modified_by)
-				VALUES (?,?,?,?,?,?,?,?)`, l.id, l.playlistID, l.collectionID, r.Match, now, now, by, by)
+			_, err = d.Exec(`INSERT INTO smart_list (id, playlist_id, collection_id, match, sort_field, sort_descending, item_limit, play_days,
+				created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+				l.id, l.playlistID, l.collectionID, r.Match, field, o.Descending, limit, days, now, now, by, by)
 		case err == nil:
-			if _, err = d.Exec(`UPDATE smart_list SET match = ?, modified_at = ?, modified_by = ? WHERE id = ?`, r.Match, now, by, l.id); err == nil {
+			if _, err = d.Exec(`UPDATE smart_list SET match = ?, sort_field = ?, sort_descending = ?, item_limit = ?, play_days = ?, modified_at = ?,
+				modified_by = ? WHERE id = ?`, r.Match, field, o.Descending, limit, days, now, by, l.id); err == nil {
 				_, err = d.Exec(`DELETE FROM smart_group WHERE list_id = ?`, l.id)
 			}
 		}
@@ -338,14 +429,15 @@ func (s *Service) put(l list, r *Rules, by *uid.ID) error {
 				}
 			}
 		}
-		_, err = apply(d, l, *r)
+		_, err = apply(d, l, *r, s.Now())
 		return err
 	})
 }
 
-// apply writes the titles r matches into l, reporting whether it changed.
-func apply(d db.DBTX, l list, r Rules) (bool, error) {
-	q, args := compile(l.kind, r)
+// apply writes the titles r matches as of now into l, reporting whether
+// it changed.
+func apply(d db.DBTX, l list, r Rules, now time.Time) (bool, error) {
+	q, args := compile(l.kind, r, now)
 	rows, err := d.Query(q, append([]any{l.owner}, args...)...)
 	ids, err := db.Collect(rows, err, db.Column[uid.ID])
 	if err != nil {
@@ -380,7 +472,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		if err == nil {
 			err = db.InTx(s.d, func(d db.DBTX) error {
 				var err error
-				moved, err = apply(d, l, *r)
+				moved, err = apply(d, l, *r, s.Now())
 				return err
 			})
 		}

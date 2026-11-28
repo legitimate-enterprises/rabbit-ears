@@ -1,5 +1,7 @@
 package smart
 
+import "github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+
 // Field types: what operators a field takes and whether a condition carries
 // text, a number or neither.
 const (
@@ -11,13 +13,18 @@ const (
 // field is one thing a condition can test, as SQL over a leaf. A scalar's
 // expr is the value; a list's from is "FROM … WHERE <its link to the leaf>"
 // and expr its element's value there. personal reads the owner, bound at
-// ?1.
+// ?1, and now is bound at ?2. since, when set, is the value counting only
+// what came after the instant it is given.
 type field struct {
 	typ      int
 	personal bool
 	expr     string
 	from     string
+	since    func(at string) string
 }
+
+// daysSince is the whole days from the Unix ms instant at to now.
+func daysSince(at string) string { return `(?2 - ` + at + `) / 86400000` }
 
 // shown is column col of item_shown for item alias a.
 func shown(col, a string) string {
@@ -60,8 +67,20 @@ func watched(a string) field {
 
 func playCount(a string) field {
 	return field{typ: number, personal: true,
-		expr: `COALESCE((SELECT w.play_count FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = ` + a + `.id), 0)`}
+		expr: `COALESCE((SELECT w.play_count FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = ` + a + `.id), 0)`,
+		since: func(at string) string {
+			return `(SELECT COUNT(*) FROM play p WHERE p.account_id = ?1 AND p.item_id = ` + a + `.id AND p.played_at > ` + at + `)`
+		}}
 }
+
+// released is the whole days since the song's release: the date its song
+// or album shows, else their year, a date known to its year or month alone
+// counting from its last day.
+const released = `(SELECT CAST(julianday(?2 / 1000, 'unixepoch')
+		- julianday(CASE length(r) WHEN 4 THEN r || '-12-31' WHEN 7 THEN date(r || '-01', '+1 month', '-1 day') ELSE r END) AS INTEGER)
+	FROM (SELECT COALESCE(NULLIF((SELECT m.release_date FROM item_shown m WHERE m.item_id = s.id), ''),
+		NULLIF((SELECT m.release_date FROM item_shown m WHERE m.item_id = al.id), ''),
+		CAST(COALESCE(s.parsed_year, al.parsed_year) AS TEXT)) AS r))`
 
 // favorite is whether the owner starred any item of set (an SQL list).
 func favorite(set string) field {
@@ -133,22 +152,31 @@ var catalog = map[string]map[string]field{
 		"lossless":  {typ: boolean, expr: fileOf("s", "audio", `(t.codec IN ('flac','alac','wavpack') OR substr(t.codec, 1, 4) = 'pcm_')`)},
 		"playCount": playCount("s"),
 		"favorite":  favorite("s.id, al.id, ar.id, s.artist_id"),
+		"added":     {typ: number, expr: daysSince(`s.added_at`)},
+		"released":  {typ: number, expr: released},
+		"lastPlayed": {typ: number, personal: true,
+			expr: daysSince(`(SELECT w.last_played_at FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = s.id)`)},
+		// The latest star of what favorite reads.
+		"favorited": {typ: number, personal: true,
+			expr: daysSince(`(SELECT MAX(f.created_at) FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (s.id, al.id, ar.id, s.artist_id))`)},
 	},
 }
 
 // leaves is, for each kind of list, the query of every title it may hold,
-// in the order it holds them, with %s standing for the rules.
+// with %[1]s standing for the rules and %[2]s for the order before the
+// kind's fixed one. A kid owner's music list holds only what a kid hears.
 var leaves = map[string]string{
-	"movies": `SELECT item.id FROM item WHERE item.kind = 'movie' AND (%s)
-		ORDER BY COALESCE(item.sort_title, item.parsed_title) COLLATE NOCASE, item.id`,
+	"movies": `SELECT item.id FROM item WHERE item.kind = 'movie' AND (%[1]s)
+		ORDER BY %[2]sCOALESCE(item.sort_title, item.parsed_title) COLLATE NOCASE, item.id`,
 	"tv": `SELECT item.id FROM item CROSS JOIN item se ON se.id = item.parent_id CROSS JOIN item sh ON sh.id = se.parent_id
-		WHERE item.kind = 'episode' AND (%s)
-		ORDER BY COALESCE(sh.sort_title, sh.parsed_title) COLLATE NOCASE, sh.id, COALESCE(se.season_number, 0) = 0, se.season_number, se.id,
+		WHERE item.kind = 'episode' AND (%[1]s)
+		ORDER BY %[2]sCOALESCE(sh.sort_title, sh.parsed_title) COLLATE NOCASE, sh.id, COALESCE(se.season_number, 0) = 0, se.season_number, se.id,
 			item.episode_number, item.id`,
 	"music": `SELECT s.id FROM item s CROSS JOIN item al ON al.id = s.parent_id CROSS JOIN item ar ON ar.id = al.parent_id
-		LEFT JOIN item pa ON pa.id = s.artist_id WHERE s.kind = 'song' AND (%s)
-		ORDER BY COALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) COLLATE NOCASE,
+		LEFT JOIN item pa ON pa.id = s.artist_id WHERE s.kind = 'song' AND (%[1]s)
+		AND (NOT EXISTS (SELECT 1 FROM account o WHERE o.id = ?1 AND o.kind = 'kid') OR ` + item.CleanOf("s") + `)
+		ORDER BY %[2]sCOALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) COLLATE NOCASE,
 			COALESCE(al.sort_title, al.parsed_title) COLLATE NOCASE, al.id, COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number,
 			COALESCE(s.sort_title, s.parsed_title) COLLATE NOCASE, s.id`,
-	Collection: `SELECT item.id FROM item WHERE item.kind = 'movie' AND (%s) ORDER BY item.id`,
+	Collection: `SELECT item.id FROM item WHERE item.kind = 'movie' AND (%[1]s) ORDER BY %[2]sitem.id`,
 }

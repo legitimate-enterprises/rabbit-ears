@@ -122,7 +122,7 @@ func matches(t *testing.T, d *sql.DB, kind string, r Rules) []uid.ID {
 	if err := Validate(kind, &r); err != nil {
 		t.Fatal(err)
 	}
-	q, args := compile(kind, r)
+	q, args := compile(kind, r, now)
 	rows, err := d.Query(q, append([]any{uid.N(10)}, args...)...)
 	if err != nil {
 		t.Fatalf("%s: %v", q, err)
@@ -296,6 +296,15 @@ func TestValidateNamesTheFault(t *testing.T) {
 		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "year", Operator: "is", Text: str("1999")})},
 		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "hdr", Operator: "isTrue", Text: str("yes")})},
 		{"movies", "groups.0.conditions.1.number", cond(Condition{Field: "hdr", Operator: "isFalse", Number: num(1)})},
+		{"movies", "groups.0.conditions.1.field", cond(Condition{Field: "added", Operator: "lt", Number: num(1)})},
+		{"music", "order.field", ordered(Order{Field: "title"})},
+		{"music", "order.field", ordered(Order{Field: "watched"})},
+		{"movies", "order.field", ordered(Order{Field: "favorited"})},
+		{"music", "order.limit", ordered(Order{Limit: -1})},
+		{"music", "order.limit", ordered(Order{Limit: MaxLimit + 1})},
+		{"music", "order.playDays", ordered(Order{PlayDays: -1})},
+		{"music", "order.playDays", ordered(Order{PlayDays: MaxPlayDays + 1})},
+		{Collection, "order.playDays", ordered(Order{PlayDays: 30})},
 	} {
 		err := Validate(c.kind, &c.r)
 		var bad *Invalid
@@ -311,6 +320,18 @@ func TestValidateNamesTheFault(t *testing.T) {
 	if err := Validate("movies", &r); err != nil {
 		t.Errorf("200 characters: %v", err)
 	}
+	for _, o := range []Order{{}, {Field: "year", Descending: true, Limit: MaxLimit, PlayDays: MaxPlayDays}, {Field: "playCount", Limit: 1, PlayDays: 1}} {
+		if r := ordered(o); Validate("music", &r) != nil {
+			t.Errorf("order %+v refused", o)
+		}
+	}
+}
+
+// ordered is rules matching every song, in o.
+func ordered(o Order) Rules {
+	r := one("title", "isNot", str("-"), nil)
+	r.Order = &o
+	return r
 }
 
 // entries is the playlist's entries as item -> entry id and rank, in order.
@@ -494,6 +515,33 @@ func TestRulesReadBack(t *testing.T) {
 	if back, _ := s.Rules(&p.ID, nil); len(back.Groups) != 1 || len(back.Groups[0].Conditions) != 1 {
 		t.Errorf("replaced %+v", back)
 	}
+	// An order reads back as written; rules put without one keep it, as a
+	// client that knows no order sends them, and an empty one clears it.
+	in = ordered(Order{Field: "duration", Descending: true, Limit: 1, PlayDays: 7})
+	if err := s.PutPlaylist(p, &in, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(303)) {
+		t.Errorf("ordered entries %v", got)
+	}
+	again = one("title", "contains", str("a"), nil)
+	if err := s.PutPlaylist(p, &again, nil); err != nil {
+		t.Fatal(err)
+	}
+	if back, _ := s.Rules(&p.ID, nil); deref(*back) != `all [all title contains "a"] order duration desc limit 1 days 7` {
+		t.Errorf("rules without an order became %s", deref(*back))
+	}
+	again.Order = &Order{}
+	if err := s.PutPlaylist(p, &again, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(302, 303)) {
+		t.Errorf("cleared order entries %v", got)
+	}
+	again = one("title", "is", str("Airbag"), nil)
+	if err := s.PutPlaylist(p, &again, nil); err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(302)) {
 		t.Errorf("entries %v", got)
 	}
@@ -519,6 +567,13 @@ func deref(r Rules) string {
 			}
 		}
 		fmt.Fprint(&b, "]")
+	}
+	if o := r.Order; o != nil && *o != (Order{}) {
+		fmt.Fprint(&b, " order ", o.Field)
+		if o.Descending {
+			fmt.Fprint(&b, " desc")
+		}
+		fmt.Fprint(&b, " limit ", o.Limit, " days ", o.PlayDays)
 	}
 	return b.String()
 }
@@ -620,6 +675,11 @@ func TestEveryInputMakesTheTaskDue(t *testing.T) {
 		`INSERT INTO favorite (account_id, item_id, created_at) VALUES (uid(10), uid(103), 0)`,
 		`DELETE FROM favorite WHERE account_id = uid(10) AND item_id = uid(103)`,
 		`UPDATE playlist SET account_id = uid(11) WHERE id = uid(500)`,
+		`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(10), uid(103), 0)`,
+		`INSERT INTO play (account_id, item_id, played_at) VALUES (uid(10), uid(103), 5)`,
+		`DELETE FROM play WHERE account_id = uid(10)`,
+		`INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (uid(12), 'adult', 'cy@example.test', 'Cy', 0, 0)`,
+		`INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (uid(5), 'More music', 'music', 0, 0)`,
 	} {
 		if !due(q) {
 			t.Errorf("not due after %s", q)
@@ -635,6 +695,7 @@ func TestEveryInputMakesTheTaskDue(t *testing.T) {
 		`UPDATE track SET language = 'fre', bitrate = 9 WHERE id = uid(1)`,
 		`UPDATE playlist SET name = 'Q', last_played_at = 5 WHERE id = uid(500)`,
 		`UPDATE server_info SET tasks_paused = 1`,
+		`INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (uid(6), 'More films', 'movies', 0, 0)`,
 		`INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at) VALUES (uid(9), uid(500), uid(100), 'a0', 0, 0, 0)`,
 	} {
 		if due(q) {

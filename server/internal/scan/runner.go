@@ -35,8 +35,9 @@ const (
 	purgeName     = "Purge sync history"
 	purgeEvery    = 24 * time.Hour
 
-	// SmartKind is the kind of the on-demand Smart lists task, which a
-	// migration's triggers make due by its kind on any change a rule reads.
+	// SmartKind is the kind of the hourly Smart lists task, which a
+	// migration's triggers also make due by its kind on any change a rule
+	// reads; the hour keeps rules that count days current.
 	SmartKind = "smart"
 	smartName = "Smart lists"
 )
@@ -58,7 +59,7 @@ type Runner struct {
 	// Purge, when set, is the daily Purge sync history task, and reports
 	// what it purged.
 	Purge func(context.Context) (string, error)
-	// Smart, when set, is the on-demand Smart lists task: it applies every
+	// Smart, when set, is the hourly Smart lists task: it applies every
 	// smart list's rules again and reports what changed.
 	Smart func(context.Context) (string, error)
 	// Events, when set, hears of each scan that changed its library.
@@ -92,7 +93,7 @@ func ScanKind(libraryID uid.ID) string { return scanKindPrefix + libraryID.Strin
 // library scans promptly), the hourly metadata task, the on-demand Seek
 // previews and Local metadata tasks, with Stations set the hourly Schedule
 // stations task, with Purge set the daily Purge sync history task and with
-// Smart set the on-demand Smart lists task, and removes the scan tasks of
+// Smart set the hourly Smart lists task, and removes the scan tasks of
 // deleted libraries.
 func (r *Runner) Sync() error {
 	libs, err := r.S.Libraries.List()
@@ -114,11 +115,7 @@ func (r *Runner) Sync() error {
 			return err
 		}
 	}
-	onDemand := [][2]string{{PreviewsKind, previewsName}, {LocalKind, localName}}
-	if r.Smart != nil {
-		onDemand = append(onDemand, [2]string{SmartKind, smartName})
-	}
-	for _, k := range onDemand {
+	for _, k := range [][2]string{{PreviewsKind, previewsName}, {LocalKind, localName}} {
 		if byKind[k[0]] == nil {
 			if err := r.Tasks.Create(&task.Task{Name: k[1], Kind: k[0], Enabled: true, NextRunAt: &now}); err != nil {
 				return err
@@ -126,16 +123,21 @@ func (r *Runner) Sync() error {
 		}
 	}
 	hourly := int(stationsEvery.Seconds())
-	switch t := byKind[StationsKind]; {
-	case r.Stations == nil:
-	case t == nil:
-		if err := r.Tasks.Create(&task.Task{Name: stationsName, Kind: StationsKind, IntervalSeconds: &hourly, Enabled: true, NextRunAt: &now}); err != nil {
-			return err
-		}
-	case t.IntervalSeconds == nil || *t.IntervalSeconds != hourly:
-		t.IntervalSeconds = &hourly
-		if err := r.Tasks.Update(t); err != nil {
-			return err
+	for _, k := range []struct {
+		kind, name string
+		on         bool
+	}{{StationsKind, stationsName, r.Stations != nil}, {SmartKind, smartName, r.Smart != nil}} {
+		switch t := byKind[k.kind]; {
+		case !k.on:
+		case t == nil:
+			if err := r.Tasks.Create(&task.Task{Name: k.name, Kind: k.kind, IntervalSeconds: &hourly, Enabled: true, NextRunAt: &now}); err != nil {
+				return err
+			}
+		case t.IntervalSeconds == nil || *t.IntervalSeconds != hourly:
+			t.IntervalSeconds = &hourly
+			if err := r.Tasks.Update(t); err != nil {
+				return err
+			}
 		}
 	}
 	if r.Purge != nil && byKind[PurgeKind] == nil {

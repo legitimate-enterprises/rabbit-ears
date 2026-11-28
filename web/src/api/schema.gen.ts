@@ -3125,15 +3125,20 @@ export interface paths {
          *     playlist songs, each title once and without an edition (its default
          *     plays), in a fixed order: movies by sort title; episodes by show,
          *     season (specials last) and number; songs by artist, album and track.
-         *     An entry keeps its id while its title still matches. watched,
-         *     playCount and favorite read the owner's, whoever the playlist is
-         *     shared with; every profile sees only the entries it may see. While
-         *     it has rules, adding, moving and removing entries, and changing its
-         *     kind, answer 409. The server applies the rules again whenever the
-         *     library or the owner's watch state or favorites change. A field or
+         *     The rules' order (SmartOrder) can order by a field first and keep
+         *     only the first titles. An entry keeps its id while its title still
+         *     matches. watched, playCount, favorite, lastPlayed and favorited read
+         *     the owner's, whoever the playlist is shared with; a kid's music
+         *     playlist holds only songs a kid hears; every profile sees only the
+         *     entries it may see. While it has rules, adding, moving and removing
+         *     entries, and changing its kind, answer 409. The server applies the
+         *     rules again whenever the library or the owner's watch state or
+         *     favorites change, and every hour, so rules that count days stay
+         *     current. Rules without an order keep the playlist's order, so a
+         *     client that knows no order edits the conditions alone. A field or
          *     operator the kind lacks, or a missing, blank or extra value, answers
-         *     400 naming it, as groups.0.conditions.2.text. A station's own
-         *     playlist takes rules through its owner's profile.
+         *     400 naming it, as groups.0.conditions.2.text or order.limit. A
+         *     station's own playlist takes rules through its owner's profile.
          */
         put: operations["replacePlaylistRules"];
         post?: never;
@@ -6792,10 +6797,19 @@ export interface components {
          * @enum {string}
          */
         SmartMatch: "all" | "any";
-        /** @description What a smart playlist or collection holds: the titles that match `match` of its groups, each group matching `match` of its conditions. At most 50 conditions in all. */
+        /** @description What a smart playlist or collection holds: the titles that match `match` of its groups, each group matching `match` of its conditions, as `order` orders and cuts them. At most 50 conditions in all. The server always sends `order`; rules replaced without one keep the list's. */
         SmartRules: {
             match: components["schemas"]["SmartMatch"];
             groups: components["schemas"]["SmartGroup"][];
+            order?: components["schemas"]["SmartOrder"];
+        };
+        /** @description How a smart list orders and cuts the titles its conditions match. With `field`, a number field of the list's kind, by it ascending, or descending, a missing value last and ties in the kind's fixed order; without, the fixed order alone. With `limit`, only the first that many titles; without, all. With `playDays`, playCount counts only the plays of the last that many days, in the conditions and the order alike (not for a collection); without, every play. The server dates plays from the release that added playDays on, so playDays counts none before it. An empty order is the fixed order of every title. */
+        SmartOrder: {
+            field?: components["schemas"]["SmartField"];
+            /** @default false */
+            descending: boolean;
+            limit?: number;
+            playDays?: number;
         };
         SmartGroup: {
             match: components["schemas"]["SmartMatch"];
@@ -6820,8 +6834,13 @@ export interface components {
          *     runtime, playCount (number); hdr, uhd, watched, favorite (boolean,
          *     favorite also of its season or show). music, of each song: title,
          *     artist, album, genre (text, genre the album's or its artist's);
-         *     year, duration in seconds, playCount (number); explicit, lossless,
-         *     favorite (boolean, favorite also of its album or an artist of it).
+         *     year, duration in seconds, playCount, and in whole days since:
+         *     added (to the library), released (the date the song or its album
+         *     shows, else their year; a date known to its year or month alone
+         *     counts from its last day, so may lie ahead, below 0), lastPlayed
+         *     (by the owner) and favorited (the owner's latest star of what
+         *     favorite reads) (number); explicit, lossless, favorite (boolean,
+         *     favorite also of its album or an artist of it).
          */
         SmartCondition: {
             field: components["schemas"]["SmartField"];
@@ -6831,7 +6850,7 @@ export interface components {
             number?: number;
         };
         /** @enum {string} */
-        SmartField: "title" | "year" | "runtime" | "contentRating" | "genre" | "cast" | "director" | "hdr" | "uhd" | "watched" | "playCount" | "favorite" | "show" | "season" | "episode" | "artist" | "album" | "duration" | "explicit" | "lossless";
+        SmartField: "title" | "year" | "runtime" | "contentRating" | "genre" | "cast" | "director" | "hdr" | "uhd" | "watched" | "playCount" | "favorite" | "show" | "season" | "episode" | "artist" | "album" | "duration" | "explicit" | "lossless" | "added" | "released" | "lastPlayed" | "favorited";
         /** @enum {string} */
         SmartOperator: "is" | "isNot" | "contains" | "notContains" | "startsWith" | "endsWith" | "lt" | "le" | "gt" | "ge" | "isTrue" | "isFalse";
         CollectionInput: {

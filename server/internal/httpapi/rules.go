@@ -20,6 +20,10 @@ func fromRules(b api.SmartRules) smart.Rules {
 				smart.Condition{Field: string(c.Field), Operator: string(c.Operator), Text: c.Text, Number: c.Number})
 		}
 	}
+	if o := b.Order; o != nil {
+		r.Order = &smart.Order{Field: string(or(o.Field, "")), Descending: or(o.Descending, false), Limit: or(o.Limit, 0),
+			PlayDays: or(o.PlayDays, 0)}
+	}
 	return r
 }
 
@@ -31,6 +35,17 @@ func toRules(r *smart.Rules) api.SmartRules {
 			out.Groups[i].Conditions[j] = api.SmartCondition{Field: api.SmartField(c.Field), Operator: api.SmartOperator(c.Operator), Text: c.Text,
 				Number: c.Number}
 		}
+	}
+	out.Order = &api.SmartOrder{Descending: &r.Order.Descending}
+	if o := r.Order; o.Field != "" {
+		f := api.SmartField(o.Field)
+		out.Order.Field = &f
+	}
+	if o := r.Order; o.Limit > 0 {
+		out.Order.Limit = &o.Limit
+	}
+	if o := r.Order; o.PlayDays > 0 {
+		out.Order.PlayDays = &o.PlayDays
 	}
 	return out
 }

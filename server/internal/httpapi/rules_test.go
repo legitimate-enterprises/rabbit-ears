@@ -79,6 +79,37 @@ func TestSmartPlaylist(t *testing.T) {
 		t.Fatalf("a refused put changes nothing: %+v", back)
 	}
 
+	// An order rides with the rules; rules without one, as a client that
+	// knows none sends them, keep it, and an empty one clears it.
+	ordered := rated("G")
+	ordered["order"] = map[string]any{"field": "year", "descending": true, "limit": 1, "playDays": 30}
+	e.expect(200, "PUT", rules, tok, ordered, &got)
+	o := got.Order
+	if o == nil || o.Field == nil || *o.Field != api.SmartFieldYear || !*o.Descending || *o.Limit != 1 || *o.PlayDays != 30 {
+		t.Fatalf("order %+v", o)
+	}
+	e.expect(200, "PUT", rules, tok, rated("R"), &got)
+	if o := got.Order; o == nil || o.Limit == nil || *o.Limit != 1 || *o.PlayDays != 30 {
+		t.Fatalf("rules without an order dropped it: %+v", o)
+	}
+	ordered = rated("R")
+	ordered["order"] = map[string]any{}
+	e.expect(200, "PUT", rules, tok, ordered, nil)
+	e.expect(200, "GET", rules, tok, nil, &back)
+	if o := back.Order; o == nil || o.Field != nil || o.Limit != nil || o.PlayDays != nil || *o.Descending {
+		t.Fatalf("an empty order kept %+v", o)
+	}
+	for path, order := range map[string]map[string]any{"order.field": {"field": "title"}, "order.limit": {"limit": 1001},
+		"order.playDays": {"playDays": 0}} {
+		bad := rated("R")
+		bad["order"] = order
+		if got := fieldOf(t, e.expect(400, "PUT", rules, tok, bad, nil)); got != path {
+			t.Errorf("named %s, want %s", got, path)
+		}
+	}
+	e.expect(200, "PUT", rules, tok, map[string]any{"match": "any", "groups": []any{map[string]any{"match": "all",
+		"conditions": []any{map[string]any{"field": "title", "operator": "contains", "text": "gent"}}}}}, nil)
+
 	// Who else may see it reads the rules; only the owner writes them.
 	other := e.admin.account.ID
 	e.link(e.plain.account.ID, other, false)

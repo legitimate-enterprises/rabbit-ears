@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
@@ -269,8 +270,8 @@ func TestAWatchedFileIsLookedUpNextThenThumbnailed(t *testing.T) {
 }
 
 // The Smart lists task runs after the local metadata its rules read and
-// before thumbnails; a change a rule reads makes it due again, under any
-// clock, and a failed run is recorded with its summary.
+// before thumbnails, and hourly; a change a rule reads makes it due again,
+// under any clock, and a failed run is recorded with its summary.
 func TestSmartListsRunAfterMetadataAndWhenTheLibraryChanges(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	r, tasks := newRunner(t, e)
@@ -281,17 +282,18 @@ func TestSmartListsRunAfterMetadataAndWhenTheLibraryChanges(t *testing.T) {
 		}
 		return "0 of 2 smart lists changed", nil
 	}
+	must(t, tasks.Create(&task.Task{Name: "Smart lists", Kind: SmartKind, Enabled: true, NextRunAt: e.clock}))
 	must(t, r.Sync())
 	sm, err := tasks.ByName("Smart lists")
-	if err != nil || sm.Kind != SmartKind || sm.IntervalSeconds != nil || sm.NextRunAt == nil || !sm.Enabled {
+	if err != nil || sm.Kind != SmartKind || sm.IntervalSeconds == nil || *sm.IntervalSeconds != 3600 || sm.NextRunAt == nil || !sm.Enabled {
 		t.Fatalf("%+v %v", sm, err)
 	}
 	must(t, r.Tick(context.Background()))
 	if got, want := runOrder(t, tasks), []string{"scan", MetadataKind, LocalKind, SmartKind, PreviewsKind}; !slices.Equal(got, want) {
 		t.Fatalf("ran %v, want %v", got, want)
 	}
-	if sm, _ = tasks.ByName("Smart lists"); sm.NextRunAt != nil {
-		t.Fatalf("an on-demand task waits for a change: %v", sm.NextRunAt)
+	if sm, _ = tasks.ByName("Smart lists"); sm.NextRunAt == nil || !sm.NextRunAt.Equal(e.clock.Add(time.Hour)) {
+		t.Fatalf("next run %v, want in an hour", sm.NextRunAt)
 	}
 
 	must(t, e.items.Create(&item.Item{LibraryID: e.lib.ID, Kind: item.Movie, ParsedTitle: "New"}))
@@ -305,6 +307,11 @@ func TestSmartListsRunAfterMetadataAndWhenTheLibraryChanges(t *testing.T) {
 	}
 	must(t, r.Tick(context.Background()))
 	if runs != 2 {
-		t.Fatalf("a failed run is not retried until something changes: %d runs", runs)
+		t.Fatalf("a failed run is not retried until something changes or the hour: %d runs", runs)
+	}
+	*e.clock = e.clock.Add(time.Hour)
+	must(t, r.Tick(context.Background()))
+	if runs != 3 {
+		t.Fatalf("%d runs an hour on", runs)
 	}
 }
