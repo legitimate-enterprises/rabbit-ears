@@ -411,7 +411,7 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
         "div.occgrid",
         h(
           "div.col",
-          field("Name", name, "The occasion page's title, and the Home row's without phrases."),
+          field("Name", name),
           h(
             "div.field",
             { role: "radiogroup", "aria-labelledby": "o-anchor" },
@@ -442,19 +442,8 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
         phraseChips,
         h("div.row", phrase, h("button.ib", { type: "button", onclick: addPhrase }, "Add phrase")),
         phraseErr,
-        sub(
-          "Home titles the row with one of these at random, or with the name when there are none.",
-        ),
       ),
-      h(
-        "div.field",
-        h("span.lb", "Colors"),
-        swatches,
-        sub("Washed behind the occasion's page."),
-        washBox,
-      ),
-      id === undefined &&
-        sub("A holiday occasion saved without phrases or colors starts with the holiday's own."),
+      h("div.field", h("span.lb", "Colors"), swatches, washBox),
     ),
     saved && titlesCard(api, saved.id, found),
     h(

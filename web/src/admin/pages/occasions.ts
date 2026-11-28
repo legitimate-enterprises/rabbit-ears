@@ -75,10 +75,6 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
       `${all.length} occasion${all.length === 1 ? "" : "s"} · ${active} active today, ${longDate(today)}`,
       h("a.ib.p", { href: "#/occasions/new" }, "Add occasion"),
     ),
-    h(
-      "p.sub",
-      "While today falls inside an occasion's window, every Home shows a row of its titles under its name, after Next up. Kids see only the titles their filter allows. Home and this page each use the calendar date of the device they run on.",
-    ),
     rows.length
       ? card(
           "Every occasion",
