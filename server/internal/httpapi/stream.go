@@ -247,7 +247,7 @@ func (h *streams) master(w http.ResponseWriter, r *http.Request, s *streamReq) {
 // boundsWait is how long a copied stream's request waits for a keyframe
 // probe, well inside the 20 s AVPlayer gives a playlist; the probe runs on
 // and is kept for the next play.
-var boundsWait = 8 * time.Second
+var boundsWait = 15 * time.Second
 
 // leaveCopies fails the session's entries from its current one while they
 // copy video: each would wait on the same keyframes.

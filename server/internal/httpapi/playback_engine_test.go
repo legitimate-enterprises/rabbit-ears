@@ -776,6 +776,14 @@ func TestCopiedPlaylistUsesKeptKeyframes(t *testing.T) {
 	}
 }
 
+// A first play outwaits an on-demand keyframe probe on a slow disk, and
+// still gives up inside the 20 s AVPlayer allows a playlist.
+func TestKeyframeWaitFitsASlowDiskInsideAVPlayersPatience(t *testing.T) {
+	if w := httpapi.BoundsWait(); w < 15*time.Second || w >= 20*time.Second {
+		t.Fatalf("waits %v", w)
+	}
+}
+
 // A keyframe probe that outlasts the wait fails every entry that copies
 // the video, so the player starts on one that converts it at once; the
 // probe finishes behind it and is kept.
