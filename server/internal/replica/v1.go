@@ -168,13 +168,21 @@ var V1 = Schema{
 			"pixel_format", "color_primaries", "color_transfer", "hdr_format", "channels", "channel_layout", "sample_rate",
 			"subtitle_is_text")},
 		{Name: "chapter", Source: "chapter", Key: []string{"id"}, Cols: plain("id", "media_file_id", "position", "start_ms", "end_ms", "title")},
-		{Name: "occasion", Source: "occasion", Key: []string{"id"}, Cols: plain("id", "name", "holiday", "month", "day", "days_before",
-			"days_after", "color1", "color2", "color3", "created_at", "modified_at", "created_by", "modified_by", "wash_strength",
-			"wash_brightness", "wash_sharpness", "wash_reach")},
-		{Name: "occasion_keyword", Source: "occasion_keyword", Key: []string{"occasion_id", "keyword_id"}, Cols: plain("occasion_id", "keyword_id")},
-		{Name: "occasion_item", Source: "occasion_item", Key: []string{"occasion_id", "item_id"}, Cols: plain("occasion_id", "item_id")},
-		{Name: "occasion_exclusion", Source: "occasion_exclusion", Key: []string{"occasion_id", "item_id"}, Cols: plain("occasion_id", "item_id")},
-		{Name: "occasion_phrase", Source: "occasion_phrase", Key: []string{"occasion_id", "phrase"}, Cols: plain("occasion_id", "phrase")},
+		// Only active occasions. One without a month and day names, as its
+		// holiday, the key of its dates in the snapshot's holiday_date.
+		{Name: "occasion", Source: "occasion", Key: []string{"id"}, Cols: append(plain("id", "name"),
+			append([]Col{{Name: "holiday", Expr: `CASE WHEN month IS NULL THEN ` + holidayKey("id") + ` END`, Watch: []string{"month"}, Type: "TEXT"}},
+				plain("month", "day", "days_before", "days_after", "color1", "color2", "color3", "created_at", "modified_at", "created_by",
+					"modified_by", "wash_strength", "wash_brightness", "wash_sharpness", "wash_reach")...)...),
+			Scope: `active AND ?1 IS NOT NULL`},
+		{Name: "occasion_keyword", Source: "occasion_keyword", Key: []string{"occasion_id", "keyword_id"}, Cols: plain("occasion_id", "keyword_id"),
+			Scope: activeOccasion},
+		{Name: "occasion_item", Source: "occasion_item", Key: []string{"occasion_id", "item_id"}, Cols: plain("occasion_id", "item_id"),
+			Scope: activeOccasion},
+		{Name: "occasion_exclusion", Source: "occasion_exclusion", Key: []string{"occasion_id", "item_id"}, Cols: plain("occasion_id", "item_id"),
+			Scope: activeOccasion},
+		{Name: "occasion_phrase", Source: "occasion_phrase", Key: []string{"occasion_id", "phrase"}, Cols: plain("occasion_id", "phrase"),
+			Scope: activeOccasion},
 		// Admin settings, but item_shown and metadata_setting read them and
 		// every item response shows their effect.
 		{Name: "server_info", Source: "server_info", Key: []string{"id"}, Cols: plain("id", "name", "metadata_source", "metadata_mode")},
@@ -297,6 +305,8 @@ var V1 = Schema{
 		"friend_request": {"modified_at", "created_by", "modified_by"},
 		// Editing the rules changes no synced row.
 		"smart_list": {"match", "modified_at", "created_by", "modified_by"},
+		// Every occasion a replica holds is active.
+		"occasion": {"active"},
 	},
 	Defines: map[string]Defines{
 		"household_member":         {Rows: true},
@@ -311,14 +321,24 @@ var V1 = Schema{
 		"station":                  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
 		"playlist_entry":           {Rows: true, Update: []string{"playlist_id", "collection_id"}, When: crossing},
 		"device":                   {Update: []string{"household_id"}},
+		"occasion":                 {Update: []string{"active"}},
+		// A snapshot alone carries the dates, as holiday_date.
+		"occasion_date": {Rows: true, Update: []string{"at"}},
 	},
 	NotSynced: []string{
 		"account_identity", "client_log_entry", "conversion", "device_link", "identity_evidence", "identity_review", "join_code",
-		"library_folder", "log_entry", "occasion_seed", "playback_session", "seek_preview", "session_plan_entry", "song_release",
+		"library_folder", "log_entry", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
 	},
 }
+
+// activeOccasion is whether the row's occasion is active, as only those
+// reach a replica.
+const activeOccasion = `occasion_id IN (SELECT id FROM occasion WHERE active) AND ?1 IS NOT NULL`
+
+// holidayKey is the key an occasion of id c gives its dates in holiday_date.
+func holidayKey(c string) string { return `lower(hex(` + c + `))` }
 
 // gone is whether the row of table that key part k names no longer
 // exists. Deleting it deletes its rows elsewhere, and their tombstones go to

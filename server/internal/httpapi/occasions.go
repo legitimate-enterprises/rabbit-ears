@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
@@ -15,11 +17,12 @@ import (
 )
 
 func toOccasion(o *occasion.Occasion) api.Occasion {
-	v := api.Occasion{Id: o.ID, Name: o.Name, DaysBefore: o.DaysBefore, DaysAfter: o.DaysAfter, KeywordIds: append([]int64{}, o.Keywords...),
-		Phrases: append([]string{}, o.Phrases...), Colors: colorsOf(o), Wash: washOf(o), CreatedAt: o.CreatedAt, ModifiedAt: o.ModifiedAt,
-		CreatedBy: o.CreatedBy, ModifiedBy: o.ModifiedBy}
-	if o.Holiday != "" {
-		v.Holiday = &o.Holiday
+	v := api.Occasion{Id: o.ID, Name: o.Name, DaysBefore: o.DaysBefore, DaysAfter: o.DaysAfter, Active: o.Active,
+		KeywordIds: append([]int64{}, o.Keywords...), Phrases: append([]string{}, o.Phrases...), Colors: colorsOf(o), Wash: washOf(o),
+		CreatedAt: o.CreatedAt, ModifiedAt: o.ModifiedAt, CreatedBy: o.CreatedBy, ModifiedBy: o.ModifiedBy}
+	if o.Month == 0 {
+		dates := mapAll(o.Dates, func(d time.Time) openapi_types.Date { return openapi_types.Date{Time: d} })
+		v.Dates = &dates
 	} else {
 		v.Month, v.Day = &o.Month, &o.Day
 	}
@@ -38,9 +41,9 @@ func colorsOf(o *occasion.Occasion) *[]string {
 }
 
 // occasionFrom copies the input after checking what the schema cannot:
-// one anchor, a holiday the server knows, a day the month has in a leap
-// year, no phrase blank once trimmed, none or three colors. Phrases,
-// colors or a wash absent are left as o has them.
+// one anchor, a day the month has in a leap year, at most one date a year,
+// no phrase blank once trimmed, none or three colors. Phrases, colors, a
+// wash or active absent are left as o has them.
 func occasionFrom(in *api.OccasionInput, o *occasion.Occasion) error {
 	if in.Phrases != nil {
 		o.Phrases = []string{}
@@ -65,27 +68,36 @@ func occasionFrom(in *api.OccasionInput, o *occasion.Occasion) error {
 	if w := in.Wash; w != nil {
 		o.Wash = &occasion.Wash{Strength: w.Strength, Brightness: w.Brightness, Sharpness: w.Sharpness, Reach: w.Reach}
 	}
+	o.Dates = nil
 	switch {
-	case (in.Holiday != nil) == (in.Month != nil || in.Day != nil):
-		return invalid("holiday", "give a holiday, or a month and day")
-	case in.Holiday != nil:
-		if _, ok := occasion.HolidayByKey(*in.Holiday); !ok {
-			return invalid("holiday", "not a holiday of listHolidays")
+	case (in.Dates != nil) == (in.Month != nil || in.Day != nil):
+		return invalid("dates", "give dates, or a month and day")
+	case in.Dates != nil:
+		years := map[int]bool{}
+		for _, d := range *in.Dates {
+			y, m, dd := d.Date()
+			if years[y] {
+				return invalid("dates", "give at most one date a year")
+			}
+			years[y] = true
+			o.Dates = append(o.Dates, time.Date(y, m, dd, 0, 0, 0, 0, time.UTC))
 		}
+		slices.SortFunc(o.Dates, time.Time.Compare)
 	case in.Month == nil || in.Day == nil:
 		return invalid("day", "give a month and day together")
 	case time.Date(2028, time.Month(*in.Month), *in.Day, 0, 0, 0, 0, time.UTC).Day() != *in.Day:
 		return invalid("day", "not a day of that month")
 	}
-	o.Name, o.Holiday, o.Month, o.Day = in.Name, or(in.Holiday, ""), or(in.Month, 0), or(in.Day, 0)
+	o.Name, o.Month, o.Day, o.Active = in.Name, or(in.Month, 0), or(in.Day, 0), or(in.Active, o.Active)
 	o.DaysBefore, o.DaysAfter, o.Keywords = in.DaysBefore, in.DaysAfter, in.KeywordIds
 	return nil
 }
 
-// ListOccasions pages occasions by name.
-func (s *Server) ListOccasions(_ context.Context, r api.ListOccasionsRequestObject) (api.ListOccasionsResponseObject, error) {
+// ListOccasions pages occasions by name, only the active ones but to an
+// admin.
+func (s *Server) ListOccasions(ctx context.Context, r api.ListOccasionsRequestObject) (api.ListOccasionsResponseObject, error) {
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.Occasions.Repo().List(limit+1, offset)
+	rows, err := s.svc.Occasions.Repo().List(limit+1, offset, !caller(ctx).asAdmin())
 	if err != nil {
 		return nil, err
 	}
@@ -93,13 +105,9 @@ func (s *Server) ListOccasions(_ context.Context, r api.ListOccasionsRequestObje
 	return api.ListOccasions200JSONResponse{Items: mapAll(rows, toOccasion), NextOffset: next}, nil
 }
 
-// CreateOccasion adds an occasion, one anchored to a holiday starting with
-// the holiday's phrases and colors where the input gives none.
+// CreateOccasion adds an occasion, active unless the input says not.
 func (s *Server) CreateOccasion(ctx context.Context, r api.CreateOccasionRequestObject) (api.CreateOccasionResponseObject, error) {
-	o := occasion.Occasion{ID: or(r.Body.Id, uid.ID{})}
-	if h, ok := occasion.HolidayByKey(or(r.Body.Holiday, "")); ok {
-		o.Phrases, o.Colors = occasion.BuiltInPhrases(h.Key), h.Colors
-	}
+	o := occasion.Occasion{ID: or(r.Body.Id, uid.ID{}), Active: true}
 	if err := occasionFrom(r.Body, &o); err != nil {
 		return nil, err
 	}
@@ -109,11 +117,14 @@ func (s *Server) CreateOccasion(ctx context.Context, r api.CreateOccasionRequest
 	return api.CreateOccasion201JSONResponse(toOccasion(&o)), nil
 }
 
-// GetOccasion returns an occasion.
-func (s *Server) GetOccasion(_ context.Context, r api.GetOccasionRequestObject) (api.GetOccasionResponseObject, error) {
+// GetOccasion returns an occasion; one not active only to an admin.
+func (s *Server) GetOccasion(ctx context.Context, r api.GetOccasionRequestObject) (api.GetOccasionResponseObject, error) {
 	o, err := s.svc.Occasions.Repo().Get(r.OccasionId)
 	if err != nil {
 		return nil, err
+	}
+	if !o.Active && !caller(ctx).asAdmin() {
+		return nil, db.ErrNotFound
 	}
 	return api.GetOccasion200JSONResponse(toOccasion(o)), nil
 }
@@ -203,13 +214,6 @@ func (s *Server) RemoveOccasionMember(_ context.Context, r api.RemoveOccasionMem
 		return nil, err
 	}
 	return api.RemoveOccasionMember204Response{}, s.svc.Occasions.Repo().RemoveMember(r.OccasionId, r.ItemId)
-}
-
-// ListHolidays lists the built-in holidays.
-func (s *Server) ListHolidays(context.Context, api.ListHolidaysRequestObject) (api.ListHolidaysResponseObject, error) {
-	return api.ListHolidays200JSONResponse{Items: mapAll(occasion.Holidays(), func(h occasion.Holiday) api.Holiday {
-		return api.Holiday{Key: h.Key, Name: h.Name, Colors: &h.Colors, Dates: mapAll(h.Dates, func(d time.Time) openapi_types.Date { return openapi_types.Date{Time: d} })}
-	})}, nil
 }
 
 // ListActiveOccasions lists the occasions in season on the client's day

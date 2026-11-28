@@ -122,9 +122,9 @@ var (
 		"edition_file", "station_day", "station_loop", "playlist_share", "watch_together_member",
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
-		"song_release", "favorite", "friendship", "friend_request_decline", "keyframe_probe", "keyframe",
+		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "keyframe_probe", "keyframe",
 		"client_log_entry"}
-	bookTables = []string{"server_info", "occasion_seed", "sync_clock",
+	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
 		"collection_movie", "cover", "credit", "download", "edition", "edition_file", "favorite", "genre", "household",
@@ -321,7 +321,10 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 }
 
 func TestBaselineSeedsItsRows(t *testing.T) {
-	d := migrated(t)
+	d := open(t)
+	if err := db.MigrateTo(d, 10); err != nil {
+		t.Fatal(err)
+	}
 	var clock string
 	if err := d.QueryRow(`SELECT id || version || scope_version || purged_version || '[' || release || ']' FROM sync_clock`).Scan(&clock); err != nil {
 		t.Fatal(err)
@@ -566,7 +569,7 @@ func TestMigrationGivesEveryOccasionTheDefaultWash(t *testing.T) {
 	if err := db.MigrateTo(d, 6); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Migrate(d); err != nil {
+	if err := db.MigrateTo(d, 8); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := d.Query(`SELECT name || '=' || wash_strength || ',' || wash_brightness || ',' || wash_sharpness || ',' || wash_reach
@@ -600,7 +603,7 @@ func TestMigrationAddsMayThe4thAndNationalDogDay(t *testing.T) {
 		VALUES (?, 'may the 4TH', 5, 4, 3, 0, 1, 1)`, uid.N(1)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Migrate(d); err != nil {
+	if err := db.MigrateTo(d, 8); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := d.Query(`SELECT name || ':' || COALESCE(holiday, month || '/' || day) || ':' || days_before || ':' || days_after || ':' ||

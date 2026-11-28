@@ -43,6 +43,12 @@ func (s Schema) Triggers() map[string]string {
 		if keys[name] == nil {
 			out["sync_"+name+"_update"] = `CREATE TRIGGER sync_` + name + `_update AFTER UPDATE OF ` + strings.Join(def.Update, ", ") +
 				` ON ` + name + ` WHEN ` + changed(def.Update) + ` BEGIN ` + bump(changed(def.Update)) + ` END`
+			if def.Rows {
+				for _, ev := range []string{"insert", "delete"} {
+					out["sync_"+name+"_"+ev] = `CREATE TRIGGER sync_` + name + `_` + ev + ` AFTER ` + strings.ToUpper(ev) + ` ON ` + name +
+						` BEGIN ` + bump("1") + ` END`
+				}
+			}
 		}
 	}
 	for name, key := range keys {

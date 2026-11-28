@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"mime"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -244,6 +246,16 @@ func (s *Server) ListItems(ctx context.Context, r api.ListItemsRequestObject) (a
 	a, kidsOnly := browse(ctx), or(r.Params.KidsContent, false)
 	if kidsOnly || r.Params.ParentId != nil {
 		a = audience(ctx)
+	}
+	// An occasion not active has no member any viewer sees.
+	if id := r.Params.OccasionId; id != nil {
+		o, err := s.svc.Occasions.Repo().Get(*id)
+		if err != nil && !errors.Is(err, db.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil && !o.Active {
+			return api.ListItems200JSONResponse{Items: []api.Item{}}, nil
+		}
 	}
 	sort := or(r.Params.Sort, api.ItemSortTitle)
 	var daily time.Time

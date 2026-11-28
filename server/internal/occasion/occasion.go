@@ -4,28 +4,27 @@ package occasion
 
 import (
 	"database/sql"
-	_ "embed"
-	"encoding/json"
-	"slices"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// Occasion is anchored to a Holiday key, or to Month and Day when Holiday
-// is empty. Its window runs from DaysBefore before the anchor to DaysAfter
-// after it. Keywords are TMDB keyword ids. Phrases title its Home row in
-// place of Name; Colors are none or three #RRGGBB, washed behind its
-// screens as Wash says.
+// Occasion falls on Month and Day each year, or, when they are 0, on its
+// date in each year Dates holds, each at midnight UTC. Its window runs from
+// DaysBefore before that date to DaysAfter after it. Keywords are TMDB
+// keyword ids. Phrases title its Home row in place of Name; Colors are none
+// or three #RRGGBB, washed behind its screens as Wash says. An occasion
+// not Active is shown to no viewer.
 type Occasion struct {
 	ID                    uid.ID
 	CreatedAt, ModifiedAt time.Time
 	CreatedBy, ModifiedBy *uid.ID
 	Name                  string
-	Holiday               string
 	Month, Day            int
+	Dates                 []time.Time
 	DaysBefore, DaysAfter int
+	Active                bool
 	Keywords              []int64
 	Phrases               []string
 	Colors                []string
@@ -45,85 +44,19 @@ type Wash struct {
 // year's window and On need look only one year either side.
 const MaxDays = 90
 
-// Holiday is one of the server's built-in holidays, its date in each year
-// the table covers, and the colors an occasion anchored to it starts with.
-type Holiday struct {
-	Key    string
-	Name   string
-	Colors []string
-	Dates  []time.Time
-}
-
-//go:embed holidays.json
-var holidaysJSON []byte
-
-var holidays = func() []Holiday {
-	var raw []struct {
-		Key    string   `json:"key"`
-		Name   string   `json:"name"`
-		Colors []string `json:"colors"`
-		Dates  []string `json:"dates"`
-	}
-	if err := json.Unmarshal(holidaysJSON, &raw); err != nil {
-		panic(err)
-	}
-	out := make([]Holiday, len(raw))
-	for i, h := range raw {
-		out[i] = Holiday{Key: h.Key, Name: h.Name, Colors: h.Colors}
-		for _, s := range h.Dates {
-			d, err := time.Parse(time.DateOnly, s)
-			if err != nil {
-				panic(err)
-			}
-			out[i].Dates = append(out[i].Dates, d)
-		}
-	}
-	return out
-}()
-
-//go:embed phrases.json
-var phrasesJSON []byte
-
-var builtInPhrases = func() map[string][]string {
-	var out map[string][]string
-	if err := json.Unmarshal(phrasesJSON, &out); err != nil {
-		panic(err)
-	}
-	return out
-}()
-
-// BuiltInPhrases are the phrases an occasion anchored to the holiday key
-// starts with; nil for none.
-func BuiltInPhrases(key string) []string { return slices.Clone(builtInPhrases[key]) }
-
-// Holidays lists the built-in holidays in calendar order.
-func Holidays() []Holiday { return holidays }
-
-// HolidayByKey returns the built-in holiday with key.
-func HolidayByKey(key string) (Holiday, bool) {
-	for _, h := range holidays {
-		if h.Key == key {
-			return h, true
-		}
-	}
-	return Holiday{}, false
-}
-
 // AnchorIn is the occasion's date in year, at midnight UTC; false when it has
-// none: a holiday the table has no date for that year, or Feb 29 outside a
-// leap year.
+// none: a year Dates lacks, or Feb 29 outside a leap year.
 func (o *Occasion) AnchorIn(year int) (time.Time, bool) {
-	if o.Holiday == "" {
-		t := time.Date(year, time.Month(o.Month), o.Day, 0, 0, 0, 0, time.UTC)
-		return t, t.Day() == o.Day
-	}
-	h, _ := HolidayByKey(o.Holiday)
-	for _, d := range h.Dates {
-		if d.Year() == year {
-			return d, true
+	if o.Month == 0 {
+		for _, d := range o.Dates {
+			if d.Year() == year {
+				return d, true
+			}
 		}
+		return time.Time{}, false
 	}
-	return time.Time{}, false
+	t := time.Date(year, time.Month(o.Month), o.Day, 0, 0, 0, 0, time.UTC)
+	return t, t.Day() == o.Day
 }
 
 // Activation is one year's window of an occasion: its anchor, first and
@@ -149,7 +82,8 @@ func (o *Occasion) On(d time.Time) (Activation, bool) {
 	return Activation{}, false
 }
 
-// Repo persists occasions, their keywords, phrases and hand-picked members.
+// Repo persists occasions, their dates, keywords, phrases and hand-picked
+// members.
 type Repo struct{ d db.DBTX }
 
 // New returns a repository over d.
@@ -157,40 +91,40 @@ func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const (
 	washCols = `wash_strength, wash_brightness, wash_sharpness, wash_reach`
-	cols     = `id, name, holiday, month, day, days_before, days_after, color1, color2, color3, created_at, modified_at, created_by, modified_by, ` +
+	cols     = `id, name, month, day, days_before, days_after, color1, color2, color3, active, created_at, modified_at, created_by, modified_by, ` +
 		washCols
 )
 
 func scan(s db.Scanner) (*Occasion, error) {
 	o := Occasion{Wash: &Wash{}}
-	var holiday, c1, c2, c3 sql.NullString
+	var c1, c2, c3 sql.NullString
 	var month, day sql.NullInt64
 	var created, modified int64
-	if err := s.Scan(&o.ID, &o.Name, &holiday, &month, &day, &o.DaysBefore, &o.DaysAfter, &c1, &c2, &c3,
+	if err := s.Scan(&o.ID, &o.Name, &month, &day, &o.DaysBefore, &o.DaysAfter, &c1, &c2, &c3, &o.Active,
 		&created, &modified, &o.CreatedBy, &o.ModifiedBy, &o.Wash.Strength, &o.Wash.Brightness, &o.Wash.Sharpness, &o.Wash.Reach); err != nil {
 		return nil, db.Wrap(err)
 	}
 	o.CreatedAt, o.ModifiedAt = db.FromMs(created), db.FromMs(modified)
-	o.Holiday, o.Month, o.Day = holiday.String, int(month.Int64), int(day.Int64)
+	o.Month, o.Day = int(month.Int64), int(day.Int64)
 	if c1.Valid {
 		o.Colors = []string{c1.String, c2.String, c3.String}
 	}
 	return &o, nil
 }
 
-// fields binds o's columns after id in cols order, a color NULL unless o
-// has three.
+// fields binds o's columns after id in cols order through active, a color
+// NULL unless o has three.
 func fields(o *Occasion) []any {
 	c := []any{nil, nil, nil}
 	if len(o.Colors) == 3 {
 		c = []any{o.Colors[0], o.Colors[1], o.Colors[2]}
 	}
-	return append([]any{o.Name, db.NullStr(o.Holiday), nullZero(o.Month), nullZero(o.Day), o.DaysBefore, o.DaysAfter}, c...)
+	return append(append([]any{o.Name, nullZero(o.Month), nullZero(o.Day), o.DaysBefore, o.DaysAfter}, c...), o.Active)
 }
 
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
-// Create inserts o with its keywords and phrases, filling a zero ID and the
+// Create inserts o with its dates, keywords and phrases, filling a zero ID and the
 // audit fields.
 func (r *Repo) Create(o *Occasion, by *uid.ID) error {
 	if o.ID.IsZero() {
@@ -199,7 +133,7 @@ func (r *Repo) Create(o *Occasion, by *uid.ID) error {
 	o.CreatedAt = now()
 	o.ModifiedAt, o.CreatedBy, o.ModifiedBy = o.CreatedAt, by, by
 	return db.InTx(r.d, func(tx db.DBTX) error {
-		if _, err := tx.Exec(`INSERT INTO occasion (name, holiday, month, day, days_before, days_after, color1, color2, color3,
+		if _, err := tx.Exec(`INSERT INTO occasion (name, month, day, days_before, days_after, color1, color2, color3, active,
 			id, created_at, modified_at, created_by, modified_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			append(fields(o), o.ID, db.Ms(o.CreatedAt), db.Ms(o.ModifiedAt), by, by)...); err != nil {
 			return db.Wrap(err)
@@ -223,12 +157,12 @@ func setWash(tx db.DBTX, o *Occasion) error {
 	return db.Wrap(err)
 }
 
-// Update rewrites an occasion and replaces its keywords and phrases.
+// Update rewrites an occasion and replaces its dates, keywords and phrases.
 func (r *Repo) Update(o *Occasion, by *uid.ID) error {
 	o.ModifiedAt, o.ModifiedBy = now(), by
 	return db.InTx(r.d, func(tx db.DBTX) error {
-		if err := db.ExecOne(tx, `UPDATE occasion SET name = ?, holiday = ?, month = ?, day = ?, days_before = ?, days_after = ?,
-			color1 = ?, color2 = ?, color3 = ?, modified_at = ?, modified_by = ? WHERE id = ?`,
+		if err := db.ExecOne(tx, `UPDATE occasion SET name = ?, month = ?, day = ?, days_before = ?, days_after = ?,
+			color1 = ?, color2 = ?, color3 = ?, active = ?, modified_at = ?, modified_by = ? WHERE id = ?`,
 			append(fields(o), db.Ms(o.ModifiedAt), by, o.ID)...); err != nil {
 			return err
 		}
@@ -236,31 +170,6 @@ func (r *Repo) Update(o *Occasion, by *uid.ID) error {
 			return err
 		}
 		return setLists(tx, o)
-	})
-}
-
-// SeedBuiltIns gives each holiday occasion the schema seeds waiting in
-// occasion_seed its holiday's built-in phrases and colors, once.
-func (r *Repo) SeedBuiltIns() error {
-	return db.InTx(r.d, func(tx db.DBTX) error {
-		rows, err := tx.Query(`SELECT ` + cols + ` FROM occasion WHERE id IN (SELECT occasion_id FROM occasion_seed)`)
-		waiting, err := db.Collect(rows, err, scan)
-		if err != nil {
-			return err
-		}
-		for _, o := range waiting {
-			h, _ := HolidayByKey(o.Holiday)
-			o.Colors, o.Phrases = h.Colors, BuiltInPhrases(o.Holiday)
-			if err := db.ExecOne(tx, `UPDATE occasion SET color1 = ?, color2 = ?, color3 = ?, modified_at = ?, modified_by = NULL WHERE id = ?`,
-				append(fields(o)[6:], db.Ms(now()), o.ID)...); err != nil {
-				return err
-			}
-			if err := setPhrases(tx, o); err != nil {
-				return err
-			}
-		}
-		_, err = tx.Exec(`DELETE FROM occasion_seed`)
-		return db.Wrap(err)
 	})
 }
 
@@ -275,7 +184,40 @@ func setLists(tx db.DBTX, o *Occasion) error {
 	if err := setKeywords(tx, o); err != nil {
 		return err
 	}
+	if err := setDates(tx, o); err != nil {
+		return err
+	}
 	return setPhrases(tx, o)
+}
+
+// setDates writes the dates of an occasion without a month and day; one
+// with them has none. A date kept is not rewritten, since each change of
+// the dates makes every client snapshot.
+func setDates(tx db.DBTX, o *Occasion) error {
+	keep := map[int64]bool{}
+	if o.Month == 0 {
+		for _, d := range o.Dates {
+			keep[db.Ms(d)] = true
+		}
+	}
+	rows, err := tx.Query(`SELECT at FROM occasion_date WHERE occasion_id = ?`, o.ID)
+	held, err := db.Collect(rows, err, db.Column[int64])
+	if err != nil {
+		return err
+	}
+	for _, at := range held {
+		if keep[at] {
+			delete(keep, at)
+		} else if _, err := tx.Exec(`DELETE FROM occasion_date WHERE occasion_id = ? AND at = ?`, o.ID, at); err != nil {
+			return db.Wrap(err)
+		}
+	}
+	for at := range keep {
+		if _, err := tx.Exec(`INSERT INTO occasion_date (occasion_id, at) VALUES (?, ?)`, o.ID, at); err != nil {
+			return db.Wrap(err)
+		}
+	}
+	return nil
 }
 
 // setPhrases writes the phrases in order, so rowid order is theirs; a
@@ -304,13 +246,13 @@ func setKeywords(tx db.DBTX, o *Occasion) error {
 	return nil
 }
 
-// Delete removes an occasion with its keywords, phrases and hand-picked
-// members.
+// Delete removes an occasion with its dates, keywords, phrases and
+// hand-picked members.
 func (r *Repo) Delete(id uid.ID) error {
 	return db.ExecOne(r.d, `DELETE FROM occasion WHERE id = ?`, id)
 }
 
-// Get returns one occasion with its keywords and phrases, or
+// Get returns one occasion with its dates, keywords and phrases, or
 // db.ErrNotFound.
 func (r *Repo) Get(id uid.ID) (*Occasion, error) {
 	o, err := scan(r.d.QueryRow(`SELECT `+cols+` FROM occasion WHERE id = ?`, id))
@@ -320,10 +262,10 @@ func (r *Repo) Get(id uid.ID) (*Occasion, error) {
 	return o, r.withLists([]*Occasion{o})
 }
 
-// List pages occasions with their keywords and phrases by name; a negative
-// limit is none.
-func (r *Repo) List(limit, offset int) ([]*Occasion, error) {
-	rows, err := r.d.Query(`SELECT `+cols+` FROM occasion ORDER BY name, id LIMIT ? OFFSET ?`, limit, offset)
+// List pages occasions, or only the active ones, with their dates,
+// keywords and phrases by name; a negative limit is none.
+func (r *Repo) List(limit, offset int, activeOnly bool) ([]*Occasion, error) {
+	rows, err := r.d.Query(`SELECT `+cols+` FROM occasion WHERE active OR NOT ? ORDER BY name, id LIMIT ? OFFSET ?`, activeOnly, limit, offset)
 	os, err := db.Collect(rows, err, scan)
 	if err != nil {
 		return nil, err
@@ -338,7 +280,7 @@ func (r *Repo) withLists(os []*Occasion) error {
 	byID := map[uid.ID]*Occasion{}
 	ids := make([]uid.ID, len(os))
 	for i, o := range os {
-		byID[o.ID], ids[i], o.Keywords, o.Phrases = o, o.ID, nil, nil
+		byID[o.ID], ids[i], o.Keywords, o.Phrases, o.Dates = o, o.ID, nil, nil, nil
 	}
 	in, args := db.In(ids)
 	phrases, err := r.d.Query(`SELECT occasion_id, phrase FROM occasion_phrase WHERE occasion_id IN `+in+` ORDER BY rowid`, args...)
@@ -355,6 +297,22 @@ func (r *Repo) withLists(os []*Occasion) error {
 		byID[id].Phrases = append(byID[id].Phrases, p)
 	}
 	if err := phrases.Err(); err != nil {
+		return err
+	}
+	dates, err := r.d.Query(`SELECT occasion_id, at FROM occasion_date WHERE occasion_id IN `+in+` ORDER BY at`, args...)
+	if err != nil {
+		return db.Wrap(err)
+	}
+	defer func() { _ = dates.Close() }()
+	for dates.Next() {
+		var id uid.ID
+		var at int64
+		if err := dates.Scan(&id, &at); err != nil {
+			return db.Wrap(err)
+		}
+		byID[id].Dates = append(byID[id].Dates, db.FromMs(at))
+	}
+	if err := dates.Err(); err != nil {
 		return err
 	}
 	rows, err := r.d.Query(`SELECT occasion_id, keyword_id FROM occasion_keyword WHERE occasion_id IN `+in+` ORDER BY keyword_id`, args...)

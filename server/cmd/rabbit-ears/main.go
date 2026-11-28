@@ -34,7 +34,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/musicbrainz"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/person"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
@@ -332,9 +331,6 @@ func run() error {
 	}
 	version := doc.Info.Version
 	if err := replica.Migrate(d, version); err != nil {
-		return err
-	}
-	if err := occasion.New(d).SeedBuiltIns(); err != nil {
 		return err
 	}
 	logs := logstore.NewWriter(logstore.New(d))

@@ -35,12 +35,12 @@ type ActiveOccasion struct {
 	Headline string
 }
 
-// Active lists the occasions in season on the calendar day d, given at
+// Active lists the active occasions in season on the calendar day d, given at
 // midnight UTC, that have a member the audience sees, nearest their
 // anchor first, then by name. An itemID keeps those with that item among
 // the members the audience sees.
 func (s *OccasionService) Active(d time.Time, a item.Audience, itemID *uid.ID) ([]ActiveOccasion, error) {
-	all, err := s.repo.List(-1, 0)
+	all, err := s.repo.List(-1, 0, true)
 	if err != nil {
 		return nil, err
 	}

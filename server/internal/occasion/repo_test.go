@@ -25,36 +25,38 @@ func must(t *testing.T, err error) {
 func TestCRUDAndSeeds(t *testing.T) {
 	d := dbtest.Open(t)
 	r := occasion.New(d)
-	seeded, err := r.List(100, 0)
+	seeded, err := r.List(100, 0, false)
 	must(t, err)
 	bolder := &occasion.Wash{Strength: 200, Brightness: 15, Sharpness: 0, Reach: 100}
-	want := []occasion.Occasion{{Name: "Christmas", Holiday: "christmas", DaysBefore: 30, DaysAfter: 5, Keywords: []int64{207317}, Wash: bolder},
-		{Name: "Halloween", Holiday: "halloween", DaysBefore: 30, DaysAfter: 1, Keywords: []int64{3335}, Wash: bolder},
-		{Name: "May the 4th", Holiday: "may-the-4th", DaysBefore: 14, DaysAfter: 1, Keywords: []int64{371623}, Wash: bolder},
-		{Name: "National Dog Day", Holiday: "national-dog-day", DaysBefore: 14, DaysAfter: 1, Keywords: []int64{15162}, Wash: bolder}}
-	if len(seeded) != len(want) {
-		t.Fatalf("%+v", seeded)
+	if len(seeded) != 16 {
+		t.Fatalf("%d seeded", len(seeded))
 	}
-	for i, o := range seeded {
-		if o.ID != (uid.ID{6: 0x70, 8: 0x90, 15: byte(i + 1)}) {
+	byName := map[string]*occasion.Occasion{}
+	for _, o := range seeded {
+		byName[o.Name] = o
+		if o.ID[15] < 1 || o.ID[15] > 16 || o.ID != (uid.ID{6: 0x70, 8: 0x90, 15: o.ID[15]}) {
 			t.Errorf("seeded %s with id %s", o.Name, o.ID)
 		}
-		if !o.CreatedAt.Equal(db.FromMs(0)) || !o.ModifiedAt.Equal(db.FromMs(0)) {
-			t.Errorf("seeded %+v at %v %v", *o, o.CreatedAt, o.ModifiedAt)
-		}
-		o.ID, o.CreatedAt, o.ModifiedAt = uid.ID{}, want[i].CreatedAt, want[i].ModifiedAt
-		if !reflect.DeepEqual(*o, want[i]) {
-			t.Errorf("seeded %+v, want %+v", *o, want[i])
+		if !o.Active || len(o.Phrases) != 50 || len(o.Colors) != 3 || len(o.Keywords) == 0 || !reflect.DeepEqual(o.Wash, bolder) ||
+			!o.CreatedAt.Equal(db.FromMs(0)) || o.CreatedBy != nil {
+			t.Errorf("seeded %+v", *o)
 		}
 	}
+	if c := byName["Christmas"]; c.ID[15] != 1 || c.Month != 12 || c.Day != 25 || c.Dates != nil || c.DaysBefore != 30 || c.DaysAfter != 5 ||
+		!slices.Equal(c.Keywords, []int64{207317}) || c.Colors[0] != "#1F6B45" {
+		t.Errorf("Christmas %+v", *c)
+	}
+	if e := byName["Easter"]; e.Month != 0 || len(e.Dates) != 11 || !e.Dates[1].Equal(day(2027, 3, 28)) || !slices.Equal(e.Keywords, []int64{9921, 9923}) {
+		t.Errorf("Easter %+v", *e)
+	}
 
-	o := &occasion.Occasion{Name: "Groundhog Day", Month: 2, Day: 2, DaysBefore: 1, Keywords: []int64{9, 3}}
+	o := &occasion.Occasion{Name: "Groundhog Day", Month: 2, Day: 2, DaysBefore: 1, Active: true, Keywords: []int64{9, 3}}
 	by, editor := uid.N(7), uid.N(8)
 	_, err = d.Exec(`INSERT INTO account (id, kind, name, created_at, modified_at) VALUES (?, 'adult', 'A', 0, 0), (?, 'adult', 'B', 0, 0)`, by, editor)
 	must(t, err)
 	must(t, r.Create(o, &by))
 	if got, err := r.Get(o.ID); err != nil || o.ID.IsZero() || !reflect.DeepEqual(got, &occasion.Occasion{ID: o.ID, Name: "Groundhog Day", Month: 2, Day: 2,
-		DaysBefore: 1, Keywords: []int64{3, 9}, Wash: bolder, CreatedAt: o.CreatedAt, ModifiedAt: o.CreatedAt, CreatedBy: &by, ModifiedBy: &by}) {
+		DaysBefore: 1, Active: true, Keywords: []int64{3, 9}, Wash: bolder, CreatedAt: o.CreatedAt, ModifiedAt: o.CreatedAt, CreatedBy: &by, ModifiedBy: &by}) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	if err := r.Create(&occasion.Occasion{Name: "christmas", Month: 1, Day: 1}, nil); !errors.Is(err, db.ErrConflict) {
@@ -63,14 +65,28 @@ func TestCRUDAndSeeds(t *testing.T) {
 	if err := r.Create(&occasion.Occasion{ID: o.ID, Name: "Other", Month: 1, Day: 1}, nil); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("a taken id: %v", err)
 	}
-	o.Name, o.Holiday, o.Month, o.Day, o.Keywords = "Easter", "easter", 0, 0, nil
+	o.Name, o.Month, o.Day, o.Keywords, o.Active = "Eggs", 0, 0, nil, false
+	o.Dates = []time.Time{day(2026, 4, 5), day(2027, 3, 28)}
 	must(t, r.Update(o, &editor))
-	if got, err := r.Get(o.ID); err != nil || got.Holiday != "easter" || got.Month != 0 || len(got.Keywords) != 0 ||
-		*got.CreatedBy != by || *got.ModifiedBy != editor || got.ModifiedAt.Before(got.CreatedAt) {
-		t.Fatalf("keywords are replaced: %+v %v", got, err)
+	if got, err := r.Get(o.ID); err != nil || got.Month != 0 || !slices.EqualFunc(got.Dates, o.Dates, time.Time.Equal) || len(got.Keywords) != 0 ||
+		got.Active || *got.CreatedBy != by || *got.ModifiedBy != editor || got.ModifiedAt.Before(got.CreatedAt) {
+		t.Fatalf("dates and keywords are replaced: %+v %v", got, err)
 	}
-	if page, _ := r.List(1, 1); len(page) != 1 || page[0].Name != "Easter" {
+	o.Dates = []time.Time{day(2027, 3, 28), day(2028, 4, 16)}
+	must(t, r.Update(o, nil))
+	if got, _ := r.Get(o.ID); !slices.EqualFunc(got.Dates, o.Dates, time.Time.Equal) {
+		t.Fatalf("dates replaced: %v", got.Dates)
+	}
+	if page, _ := r.List(1, 2, false); len(page) != 1 || page[0].Name != "Eggs" {
 		t.Fatalf("paged by name: %+v", page)
+	}
+	if all, _ := r.List(-1, 0, true); len(all) != 16 || slices.ContainsFunc(all, func(x *occasion.Occasion) bool { return x.ID == o.ID }) {
+		t.Fatalf("the active ones leave out the inactive: %d", len(all))
+	}
+	o.Month, o.Day = 4, 1
+	must(t, r.Update(o, nil))
+	if got, _ := r.Get(o.ID); got.Dates != nil || got.Month != 4 {
+		t.Fatalf("a month and day drop the dates: %+v", got)
 	}
 	must(t, r.Delete(o.ID))
 	if _, err := r.Get(o.ID); !errors.Is(err, db.ErrNotFound) {
@@ -149,7 +165,7 @@ func (w world) members(t *testing.T, occasionID *uid.ID, a item.Audience) []uid.
 
 func TestMembership(t *testing.T) {
 	w := newWorld(t, "remote", "only")
-	o := &occasion.Occasion{Name: "Sevens", Month: 7, Day: 7, Keywords: []int64{7}}
+	o := &occasion.Occasion{Name: "Sevens", Month: 7, Day: 7, Active: true, Keywords: []int64{7}}
 	must(t, w.r.Create(o, nil))
 	if got := w.members(t, &o.ID, item.Audience{}); !reflect.DeepEqual(got, []uid.ID{w.g, w.rated, w.show}) {
 		t.Fatalf("movies and shows carrying a keyword, never episodes: %v", got)
@@ -196,7 +212,7 @@ func TestMembership(t *testing.T) {
 
 func TestLocalOnlyMetadataHasNoKeywordMembers(t *testing.T) {
 	w := newWorld(t, "local", "only")
-	o := &occasion.Occasion{Name: "Sevens", Month: 7, Day: 7, Keywords: []int64{7}}
+	o := &occasion.Occasion{Name: "Sevens", Month: 7, Day: 7, Active: true, Keywords: []int64{7}}
 	must(t, w.r.Create(o, nil))
 	must(t, w.r.AddMember(o.ID, w.plain))
 	if got := w.members(t, &o.ID, item.Audience{}); !reflect.DeepEqual(got, []uid.ID{w.plain}) {

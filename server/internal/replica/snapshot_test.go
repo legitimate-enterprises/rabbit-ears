@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -109,6 +108,8 @@ func count(t *testing.T, d *sql.DB, q string, args ...any) int64 {
 
 func TestSnapshotHoldsTheHouseholdAndNoOther(t *testing.T) {
 	d := twoHouseholds(t)
+	mustExec(t, d, `UPDATE occasion SET active = 0 WHERE name = 'Hanukkah'`)
+	mustExec(t, d, `INSERT INTO occasion_item (occasion_id, item_id) VALUES (x'0000000000007000900000000000000f', uid(3))`)
 	r, f := snapshotOf(t, syncOf(t, d), uid.N(201))
 	v, _ := clock(t, d)
 	if f.Version != v {
@@ -161,25 +162,31 @@ func TestSnapshotHoldsTheHouseholdAndNoOther(t *testing.T) {
 			AND wash_reach = 140`: 1,
 		`SELECT count(*) FROM occasion WHERE name = 'Sun' AND wash_strength = 200 AND wash_brightness = 15 AND wash_sharpness = 0
 			AND wash_reach = 100`: 1,
-		`SELECT count(*) FROM item_genre WHERE source = 'local'`:     1,
-		`SELECT count(*) FROM holiday`:                               int64(len(occasion.Holidays())),
-		`SELECT count(*) FROM holiday_date WHERE key = 'christmas'`:  int64(len(holiday(t, "christmas").Dates)),
-		`SELECT count(*) FROM holiday_color WHERE key = 'christmas'`: int64(len(holiday(t, "christmas").Colors)),
-		`SELECT count(*) FROM holiday_date WHERE day = '2030-12-25'`: 1,
+		`SELECT count(*) FROM item_genre WHERE source = 'local'`: 1,
+		// Only active occasions, and only what is theirs.
+		`SELECT count(*) FROM occasion WHERE name = 'Hanukkah'`:                                         0,
+		`SELECT count(*) FROM occasion_keyword WHERE occasion_id = x'0000000000007000900000000000000f'`: 0,
+		`SELECT count(*) FROM occasion_item WHERE occasion_id = x'0000000000007000900000000000000f'`:    0,
+		`SELECT count(*) FROM occasion_phrase WHERE occasion_id = x'0000000000007000900000000000000f'`:  0,
+		`SELECT count(*) FROM occasion_member WHERE occasion_id = x'0000000000007000900000000000000f'`:  0,
+		`SELECT count(*) FROM occasion`: 17,
+		`SELECT count(*) FROM occasion_phrase WHERE occasion_id = x'00000000000070009000000000000001'`:           50,
+		`SELECT count(*) FROM occasion WHERE holiday IS NULL AND month = 12 AND day = 25 AND name = 'Christmas'`: 1,
+		// Each active occasion that moves names its dates' key as its holiday.
+		`SELECT count(*) FROM occasion o JOIN holiday h ON h.key = o.holiday AND h.name = o.name WHERE o.month IS NULL`: 6,
+		`SELECT count(*) FROM holiday`: 6,
+		`SELECT count(*) FROM holiday WHERE key = '0000000000007000900000000000000f'`:                                               0,
+		`SELECT count(*) FROM holiday_date WHERE key = '0000000000007000900000000000000f'`:                                          0,
+		`SELECT count(*) FROM holiday_date`:                                                                                         66,
+		`SELECT count(*) FROM holiday_date d JOIN occasion o ON o.holiday = d.key WHERE o.name = 'Easter' AND d.day = '2027-03-28'`: 1,
+		`SELECT count(*) FROM holiday_color c JOIN occasion o ON o.holiday = c.key
+			WHERE o.name = 'Easter' AND c.position = 0 AND c.color = o.color1`: 1,
+		`SELECT count(*) FROM holiday_color`: 18,
 	} {
 		if got := count(t, r, q); got != want {
 			t.Errorf("%s = %d, want %d", q, got, want)
 		}
 	}
-}
-
-func holiday(t *testing.T, key string) occasion.Holiday {
-	t.Helper()
-	h, ok := occasion.HolidayByKey(key)
-	if !ok {
-		t.Fatalf("no holiday %s", key)
-	}
-	return h
 }
 
 // Nothing secret, no path on the server and no image's bytes reach a

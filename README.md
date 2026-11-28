@@ -12,7 +12,7 @@ and TubeArchivist with native apps for many screen types.
 - Households: Manage access & visibility for friends & family
 - Kid accounts: Control age-appropriate content visibility
 - Stations: Easy-to-configure streaming channels; no more analysis paralysis
-- Occasions: Seasonal movies and shows on Home while their holiday is near
+- Occasions: Seasonal movies and shows on Home while their occasion is near
 - Watch Together: Synchronized playback with someone else
 - Downloads: For offline consumption
 

@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -107,26 +106,13 @@ func (s *Sync) define(ctx context.Context, path string) error {
 			return fmt.Errorf("replica schema: %w\n%s", err, q)
 		}
 	}
-	for _, h := range occasion.Holidays() {
-		if _, err := f.ExecContext(ctx, `INSERT INTO holiday (key, name) VALUES (?, ?)`, h.Key, h.Name); err != nil {
-			return err
-		}
-		for _, d := range h.Dates {
-			if _, err := f.ExecContext(ctx, `INSERT INTO holiday_date (key, day) VALUES (?, ?)`, h.Key, d.Format("2006-01-02")); err != nil {
-				return err
-			}
-		}
-		for i, c := range h.Colors {
-			if _, err := f.ExecContext(ctx, `INSERT INTO holiday_color (key, position, color) VALUES (?, ?, ?)`, h.Key, i, c); err != nil {
-				return err
-			}
-		}
-	}
 	return nil
 }
 
-// static are the tables a snapshot carries from the server's binary, not
-// its database: the built-in holidays, each date a calendar day.
+// static are the tables a snapshot carries beyond V1's. The holiday tables
+// hold each active occasion without a month and day under the key its
+// holiday column names: its name, colors and dates, each a calendar day.
+// No diff carries them, so a change to the dates makes clients snapshot.
 var static = []string{
 	`CREATE TABLE holiday (key TEXT, name TEXT, PRIMARY KEY (key))`,
 	`CREATE TABLE holiday_date (key TEXT, day TEXT, PRIMARY KEY (key, day))`,
@@ -276,6 +262,19 @@ func (s *Sync) fill(ctx context.Context, path string, household uid.ID) (version
 			` FROM main.` + tb.Source + ` WHERE ` + scoped(tb.Scope)
 		if _, err := tx.ExecContext(ctx, q, household); err != nil {
 			return 0, fmt.Errorf("%s: %w", tb.Name, err)
+		}
+	}
+	moving := `SELECT id FROM main.occasion WHERE active AND month IS NULL`
+	for _, q := range []string{
+		`INSERT INTO snap.holiday (key, name) SELECT ` + holidayKey("id") + `, name FROM main.occasion WHERE id IN (` + moving + `)`,
+		`INSERT INTO snap.holiday_date (key, day) SELECT ` + holidayKey("occasion_id") + `, strftime('%Y-%m-%d', at / 1000, 'unixepoch')
+			FROM main.occasion_date WHERE occasion_id IN (` + moving + `)`,
+		`INSERT INTO snap.holiday_color (key, position, color) SELECT ` + holidayKey("id") + `, p.n, CASE p.n WHEN 0 THEN color1 WHEN 1 THEN color2
+			ELSE color3 END FROM main.occasion CROSS JOIN (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2) p
+			WHERE id IN (` + moving + `) AND color1 IS NOT NULL`,
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return 0, fmt.Errorf("holidays: %w", err)
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO snap.replica_meta (schema, version, household_id) VALUES (?, ?, ?)`,

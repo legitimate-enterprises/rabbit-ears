@@ -271,6 +271,11 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 		{`UPDATE account SET household_id = uid(2) WHERE id = uid(2)`, true, true},
 		{`UPDATE device SET household_id = uid(2) WHERE id = uid(1)`, true, true},
 		{`UPDATE device SET name = 'E' WHERE id = uid(1)`, false, false},
+		{`UPDATE occasion SET active = 0 WHERE name = 'Easter'`, true, true},
+		{`UPDATE occasion SET name = 'Eggs' WHERE name = 'Easter'`, true, false},
+		{`INSERT INTO occasion_date (occasion_id, at) SELECT id, 86400000 FROM occasion WHERE name = 'Eggs'`, true, true},
+		{`UPDATE occasion_date SET at = 2 * 86400000 WHERE at = 86400000`, true, true},
+		{`DELETE FROM occasion_date WHERE at = 2 * 86400000`, true, true},
 	} {
 		v0, s0 := clock(t, d)
 		mustExec(t, d, c.write)

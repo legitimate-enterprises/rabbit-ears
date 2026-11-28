@@ -28,9 +28,10 @@ func TestActiveOccasions(t *testing.T) {
 	g := movie("G")
 	repo := s.Occasions.Repo()
 	for _, o := range []*occasion.Occasion{
-		{Name: "Turkey", Holiday: "thanksgiving", DaysBefore: 3, DaysAfter: 3},
-		{Name: "Feast", Holiday: "thanksgiving", DaysAfter: 1},
-		{Name: "Empty", Holiday: "thanksgiving", DaysAfter: 1},
+		{Name: "Turkey", Dates: thanksgivings, DaysBefore: 3, DaysAfter: 3, Active: true},
+		{Name: "Feast", Dates: thanksgivings, DaysAfter: 1, Active: true},
+		{Name: "Empty", Dates: thanksgivings, DaysAfter: 1, Active: true},
+		{Name: "Hidden", Dates: thanksgivings, DaysAfter: 1},
 	} {
 		must(t, repo.Create(o, nil))
 		if o.Name != "Empty" {
@@ -64,7 +65,23 @@ func TestActiveOccasions(t *testing.T) {
 	if got := names(thanksgiving.AddDate(0, 0, -6), item.Audience{}); len(got) != 0 {
 		t.Fatalf("out of season: %v", got)
 	}
+	if got := names(time.Date(2027, 11, 24, 0, 0, 0, 0, time.UTC), item.Audience{}); !slices.Equal(got, []string{"Turkey"}) {
+		t.Fatalf("a moving occasion's window in another year: %v", got)
+	}
+	christmas := got[len(got)-1].Occasion
+	christmas.Active = false
+	must(t, repo.Update(christmas, nil))
+	if got := names(thanksgiving, item.Audience{}); slices.Contains(got, "Christmas") {
+		t.Fatalf("an inactive occasion is never in season: %v", got)
+	}
+	christmas.Active = true
+	must(t, repo.Update(christmas, nil))
+	if got := names(thanksgiving, item.Audience{}); !slices.Contains(got, "Christmas") {
+		t.Fatalf("turned back on, it is: %v", got)
+	}
 }
+
+var thanksgivings = []time.Time{time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), time.Date(2027, 11, 25, 0, 0, 0, 0, time.UTC)}
 
 func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 	s := service.New(dbtest.OpenPreferLocal(t))
@@ -78,8 +95,8 @@ func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 	}
 	g, r, outside := movie("G"), movie("R"), movie("PG")
 	repo := s.Occasions.Repo()
-	feast := &occasion.Occasion{Name: "Feast", Holiday: "thanksgiving", DaysAfter: 1, Phrases: []string{"Gobble", "Stuffed", "Pie"}}
-	plain := &occasion.Occasion{Name: "Plain", Holiday: "thanksgiving", DaysAfter: 1}
+	feast := &occasion.Occasion{Name: "Feast", Dates: thanksgivings, DaysAfter: 1, Active: true, Phrases: []string{"Gobble", "Stuffed", "Pie"}}
+	plain := &occasion.Occasion{Name: "Plain", Dates: thanksgivings, DaysAfter: 1, Active: true}
 	for _, o := range []*occasion.Occasion{feast, plain} {
 		must(t, repo.Create(o, nil))
 		must(t, repo.AddMember(o.ID, g))

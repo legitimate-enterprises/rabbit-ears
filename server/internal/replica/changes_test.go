@@ -140,7 +140,7 @@ func TestChangesSnapshotWhenMostChanged(t *testing.T) {
 	}
 	for _, q := range []string{`UPDATE item SET parsed_title = parsed_title || '!'`, `UPDATE track SET title = 'T' || hex(id)`,
 		`UPDATE item_metadata SET title = 'T'`, `UPDATE playlist_entry SET added_at = 1`, `UPDATE edition SET tag = 'T' || hex(id)`,
-		`UPDATE media_file SET size_bytes = 2`, `UPDATE account SET name = name || '!'`} {
+		`UPDATE media_file SET size_bytes = 2`, `UPDATE account SET name = name || '!'`, `UPDATE occasion_phrase SET phrase = phrase || '!'`} {
 		mustExec(t, d, q)
 	}
 	if p := changes(t, s, uid.N(201), &v, "", 1000); p.Mode != replica.Snapshot {
@@ -241,9 +241,8 @@ func TestTombstonesReachTheirTables(t *testing.T) {
 	mustExec(t, d, `DELETE FROM account WHERE id = uid(105)`)
 	mustExec(t, d, `DELETE FROM item_genre`)
 	mustExec(t, d, `DELETE FROM watch_state`)
-	mustExec(t, d, `DELETE FROM occasion_phrase`)
 	mustExec(t, d, `INSERT INTO occasion_phrase (occasion_id, phrase) VALUES (uid(301), 'Let It Snow')`)
-	mustExec(t, d, `DELETE FROM occasion_phrase`)
+	mustExec(t, d, `DELETE FROM occasion_phrase WHERE occasion_id = uid(301)`)
 	p := changes(t, s, uid.N(201), &v, "", 100)
 	if p.Mode != replica.Diff {
 		t.Fatalf("mode %s", p.Mode)
@@ -334,5 +333,42 @@ func TestBadCursor(t *testing.T) {
 		if _, err := s.Changes(context.Background(), uid.N(201), &since, c, 10); !errors.Is(err, replica.ErrCursor) {
 			t.Errorf("cursor %q: %v", c, err)
 		}
+	}
+}
+
+// An occasion not active, and what is its, never reach a diff, and
+// turning it on or off makes clients snapshot.
+func TestChangesLeaveOutInactiveOccasions(t *testing.T) {
+	d := twoHouseholds(t)
+	s := syncOf(t, d)
+	v, _ := clock(t, d)
+	mustExec(t, d, `UPDATE occasion SET active = 0 WHERE id = uid(302)`)
+	if p := changes(t, s, uid.N(201), &v, "", 100); p.Mode != replica.Snapshot {
+		t.Fatalf("turned off: %s", p.Mode)
+	}
+	v, _ = clock(t, d)
+	mustExec(t, d, `UPDATE occasion SET name = name || '!' WHERE id IN (uid(301), uid(302))`)
+	mustExec(t, d, `INSERT INTO occasion_phrase (occasion_id, phrase) VALUES (uid(301), 'Brr'), (uid(302), 'Hot')`)
+	mustExec(t, d, `INSERT INTO occasion_keyword (occasion_id, keyword_id) VALUES (uid(301), 5), (uid(302), 5)`)
+	got, _ := pass(t, s, uid.N(201), v, 100, nil)
+	slices.Sort(got)
+	want := []string{
+		fmt.Sprintf("occasion_keyword:[%s 5]=[%s 5]", u(301), u(301)),
+		fmt.Sprintf("occasion_phrase:[%s Brr]=[%s Brr]", u(301), u(301)),
+	}
+	var occasions []string
+	for _, g := range got {
+		if strings.HasPrefix(g, "occasion:") {
+			occasions = append(occasions, g)
+		}
+	}
+	got = slices.DeleteFunc(got, func(g string) bool { return strings.HasPrefix(g, "occasion:") })
+	if !slices.Equal(got, want) || len(occasions) != 1 || !strings.HasPrefix(occasions[0], "occasion:["+u(301)+"]") {
+		t.Fatalf("%v %v", got, occasions)
+	}
+	v, _ = clock(t, d)
+	mustExec(t, d, `UPDATE occasion SET active = 1 WHERE id = uid(302)`)
+	if p := changes(t, s, uid.N(201), &v, "", 100); p.Mode != replica.Snapshot {
+		t.Fatalf("turned on: %s", p.Mode)
 	}
 }

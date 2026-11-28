@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -20,13 +19,9 @@ func occasionBody(kv ...any) map[string]any {
 
 func TestOccasionPhrasesAndColors(t *testing.T) {
 	e := newEnv(t)
-	christmas, _ := occasion.HolidayByKey("christmas")
 	var o api.Occasion
-	e.expect(201, "POST", "/occasions", e.admin.token, occasionBody("name", "Yule", "holiday", "christmas"), &o)
-	if !reflect.DeepEqual(o.Phrases, occasion.BuiltInPhrases("christmas")) || o.Colors == nil || !reflect.DeepEqual(*o.Colors, christmas.Colors) {
-		t.Fatalf("a holiday occasion without phrases or colors starts with its holiday's: %+v", o)
-	}
-	e.expect(201, "POST", "/occasions", e.admin.token, occasionBody("name", "Bare", "holiday", "christmas", "phrases", []string{}, "colors", []string{}), &o)
+	e.expect(201, "POST", "/occasions", e.admin.token, occasionBody("name", "Bare", "dates", []string{"2027-03-28"}, "phrases", []string{},
+		"colors", []string{}), &o)
 	if len(o.Phrases) != 0 || o.Phrases == nil || o.Colors != nil {
 		t.Fatalf("empty arrays mean none: %+v", o)
 	}
@@ -82,22 +77,13 @@ func TestOccasionPhrasesAndColors(t *testing.T) {
 	e.expect(404, "PUT", "/occasions/"+itoa(uid.N(999)), e.admin.token, occasionBody("name", "Gone", "month", 7, "day", 7), nil)
 }
 
-func TestHolidaysCarryTheirColors(t *testing.T) {
-	e := newEnv(t)
-	var hs api.HolidayList
-	e.expect(200, "GET", "/holidays", e.plain.token, nil, &hs)
-	for _, h := range hs.Items {
-		want, _ := occasion.HolidayByKey(h.Key)
-		if h.Colors == nil || !reflect.DeepEqual(*h.Colors, want.Colors) || len(want.Colors) != 3 {
-			t.Errorf("%s: %v", h.Key, h.Colors)
-		}
-	}
-}
-
 func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 	e := newEnv(t)
 	c := e.catalog()
 	e.expect(204, "PUT", "/occasions/"+christmasID+"/members/"+itoa(c.g), e.admin.token, nil, nil)
+	// Christmas without the phrases and colors it ships with.
+	e.expect(200, "PUT", "/occasions/"+christmasID, e.admin.token, occasionBody("name", "Christmas", "month", 12, "day", 25, "daysBefore", 30,
+		"daysAfter", 5, "phrases", []string{}, "colors", []string{}), nil)
 	colors := []string{"#112233", "#445566", "#778899"}
 	var o api.Occasion
 	e.expect(201, "POST", "/occasions", e.admin.token, occasionBody("name", "Advent", "month", 12, "day", 1, "daysAfter", 30,

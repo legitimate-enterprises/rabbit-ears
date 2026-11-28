@@ -1584,7 +1584,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Occasions by name. */
+        /** Occasions by name; an admin's include those not active. */
         get: operations["listOccasions"];
         put?: never;
         post: operations["createOccasion"];
@@ -1603,6 +1603,7 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** @description One not active is not found except by an admin. */
         get: operations["getOccasion"];
         put: operations["replaceOccasion"];
         post?: never;
@@ -1655,23 +1656,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/holidays": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The holidays built into the server that an occasion may be anchored to, in calendar order. */
-        get: operations["listHolidays"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/profiles/{profileId}/occasions": {
         parameters: {
             query?: never;
@@ -1682,8 +1666,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The occasions in season on a day, nearest its anchor first.
-         * @description An occasion is listed when the day falls in its window for some year's anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion's headline afresh, at random from its phrases.
+         * The active occasions in season on a day, nearest its anchor first.
+         * @description An active occasion is listed when the day falls in its window for some year's anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion's headline afresh, at random from its phrases.
          */
         get: operations["listActiveOccasions"];
         put?: never;
@@ -5270,16 +5254,19 @@ export interface components {
             items: components["schemas"]["Genre"][];
             nextOffset?: number;
         };
-        /** @description A seasonal label, anchored to a holiday or to a month and day, in season from daysBefore days before its anchor through daysAfter days after it. */
+        /** @description A seasonal label, anchored to a month and day each year or to its own date in each year of dates, in season from daysBefore days before its anchor through daysAfter days after it, and in no year dates lacks. Viewers see only an active one. */
         Occasion: {
             id: components["schemas"]["Id"];
             name: string;
-            /** @description A Holiday key; absent when anchored to month and day. */
-            holiday?: string;
+            /** @description With day; absent when dates is given. */
             month?: number;
             day?: number;
+            /** @description Its date in each year it has one, oldest first; absent with month and day. */
+            dates?: string[];
             daysBefore: number;
             daysAfter: number;
+            /** @description False keeps it from every viewer: Home, its page, its wash and listActiveOccasions. */
+            active: boolean;
             /** @description TMDB keyword ids; movies and shows carrying any are members. */
             keywordIds: number[];
             /** @description Phrases to title the occasion's Home row in place of its name, in the order given; ActiveOccasion.headline is one of them. */
@@ -5296,17 +5283,17 @@ export interface components {
             /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
             modifiedBy?: components["schemas"]["Id"];
         };
-        /** @description Exactly one of holiday, or month with day. February 29 anchors only leap years. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give an occasion anchored to a holiday that holiday's built-in phrases or colors, and any other occasion none; an empty array gives none. On replaceOccasion, phrases or colors absent are left as stored, and an empty array clears them. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion. */
+        /** @description Exactly one of dates, or month with day. February 29 anchors only leap years. dates holds at most one date a year. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give none, and active absent gives true. On replaceOccasion, phrases, colors or active absent are left as stored, and an empty array clears phrases or colors. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion. */
         OccasionInput: {
             /** @description On createOccasion: the new occasion's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On replaceOccasion, an id other than the path's answers 400. */
             id?: components["schemas"]["Id"];
             name: string;
-            /** @description A key of listHolidays. */
-            holiday?: string;
             month?: number;
             day?: number;
+            dates?: string[];
             daysBefore: number;
             daysAfter: number;
+            active?: boolean;
             keywordIds: number[];
             phrases?: string[];
             /** @description Three colors, as #RRGGBB, for the wash behind the occasion's screen; absent or empty keeps the plain background. */
@@ -5368,17 +5355,6 @@ export interface components {
         };
         ActiveOccasionList: {
             items: components["schemas"]["ActiveOccasion"][];
-        };
-        Holiday: {
-            key: string;
-            name: string;
-            /** @description The three colors, as #RRGGBB, an occasion anchored to this holiday starts with. */
-            colors?: string[];
-            /** @description Its date in each year the server knows, oldest first; an occasion is not in season around a year missing here. */
-            dates: string[];
-        };
-        HolidayList: {
-            items: components["schemas"]["Holiday"][];
         };
         Person: {
             id: components["schemas"]["Id"];
@@ -9862,7 +9838,7 @@ export interface operations {
                 genreId?: components["schemas"]["Id"];
                 /** @description Items crediting this person in cast or crew. */
                 personId?: components["schemas"]["Id"];
-                /** @description Members of this occasion (listOccasionMembers). */
+                /** @description Members of this occasion (listOccasionMembers); none while it is not active. */
                 occasionId?: components["schemas"]["Id"];
                 /** @description uhd, the 4K chip: only movies and episodes with a file whose video is at least 3200 wide or 2000 tall, and shows and seasons with such an episode. */
                 resolution?: components["schemas"]["Resolution"];
@@ -10657,27 +10633,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    listHolidays: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Holidays. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HolidayList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     listActiveOccasions: {
