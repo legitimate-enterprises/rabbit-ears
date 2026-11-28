@@ -354,6 +354,7 @@ func (r *Repo) Fold(into, from uid.ID) error {
 				AND COALESCE(g.last_played_at, g.changed_at) > COALESCE(k.last_played_at, k.changed_at)`,
 			`UPDATE watch_state AS k SET watched = 1 FROM watch_state g
 				WHERE k.item_id = ?1 AND g.item_id = ?2 AND g.account_id = k.account_id AND g.watched = 1`,
+			`UPDATE OR IGNORE play SET item_id = ?1 WHERE item_id = ?2`,
 			`UPDATE OR IGNORE watch_state SET item_id = ?1 WHERE item_id = ?2`,
 			`UPDATE OR IGNORE account_allow SET item_id = ?1 WHERE item_id = ?2`,
 			`UPDATE OR IGNORE favorite SET item_id = ?1 WHERE item_id = ?2`,

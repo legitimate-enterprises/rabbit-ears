@@ -123,7 +123,7 @@ var (
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "keyframe_probe", "keyframe",
-		"client_log_entry"}
+		"client_log_entry", "play", "default_playlist_given"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -309,12 +309,12 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 	// Sync triggers are installed by internal/replica, never by a migration.
 	if got := names(t, d, "trigger"); !slices.Equal(got, []string{"collection_tmdb_empty", "edition_file_orphan",
 		"item_sort_insert", "item_sort_metadata_delete", "item_sort_metadata_insert", "item_sort_metadata_update",
-		"item_sort_setting_update", "item_sort_update", "smart_credit_delete", "smart_credit_insert", "smart_credit_update",
+		"item_sort_setting_update", "item_sort_update", "play_forgotten", "smart_account_insert", "smart_credit_delete", "smart_credit_insert", "smart_credit_update",
 		"smart_edition_delete", "smart_edition_file_delete", "smart_edition_file_insert", "smart_edition_insert",
 		"smart_edition_update", "smart_favorite_delete", "smart_favorite_insert", "smart_genre_update", "smart_item_delete",
 		"smart_item_genre_delete", "smart_item_genre_insert", "smart_item_genre_update", "smart_item_insert", "smart_item_update",
-		"smart_media_file_update", "smart_metadata_delete", "smart_metadata_insert", "smart_metadata_update",
-		"smart_person_update", "smart_playlist_owner", "smart_server_info_update", "smart_track_delete", "smart_track_insert",
+		"smart_library_insert", "smart_media_file_update", "smart_metadata_delete", "smart_metadata_insert", "smart_metadata_update",
+		"smart_person_update", "smart_play_delete", "smart_play_insert", "smart_playlist_owner", "smart_server_info_update", "smart_track_delete", "smart_track_insert",
 		"smart_track_update", "smart_watch_delete", "smart_watch_insert", "smart_watch_update"}) {
 		t.Errorf("triggers %v", got)
 	}

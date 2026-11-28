@@ -414,6 +414,8 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 		_, err := e.db.Exec(q.sql, q.a, q.b)
 		must(t, err)
 	}
+	_, err := e.db.Exec(`INSERT INTO default_playlist_given (account_id, key, created_at) VALUES (?, 'new', 0)`, owner)
+	must(t, err)
 	for _, other := range []uid.ID{e.admin.account.ID, inv.Account.Id} {
 		a, b := ordered(owner, other)
 		_, err := e.db.Exec(`INSERT INTO adult_link (a_id, b_id, created_at) VALUES (?,?,0)`, a, b)

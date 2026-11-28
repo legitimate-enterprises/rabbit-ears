@@ -146,11 +146,19 @@ func (r *Repo) DismissAt(accountID, itemID uid.ID, at time.Time) error {
 	return err
 }
 
-// RecordPlay counts one play of editionID (nil for none) that ended at
-// instant at. The count only adds and the rest goes to the later instant,
-// so plays and SaveAt commute.
+// LogPlay logs one play of the item, by then counted in its state, that
+// ended at instant at.
+func (r *Repo) LogPlay(accountID, itemID uid.ID, at time.Time) error {
+	_, err := r.d.Exec(`INSERT OR IGNORE INTO play (account_id, item_id, played_at) VALUES (?, ?, ?)`, accountID, itemID, db.Ms(at))
+	return db.Wrap(err)
+}
+
+// RecordPlay counts and logs one play of editionID (nil for none) that
+// ended at instant at. The count only adds and the rest goes to the later
+// instant, so plays and SaveAt commute.
 func (r *Repo) RecordPlay(accountID, itemID uid.ID, editionID *uid.ID, at time.Time) (*State, error) {
-	_, err := r.d.Exec(`INSERT INTO watch_state (`+cols+`) VALUES (?1, ?2, 0, 1, 1, ?3, ?3, ?4)
+	err := r.InTx(func(r *Repo) error {
+		if _, err := r.d.Exec(`INSERT INTO watch_state (`+cols+`) VALUES (?1, ?2, 0, 1, 1, ?3, ?3, ?4)
 		ON CONFLICT (account_id, item_id) DO UPDATE SET
 			play_count = play_count + 1,
 			last_played_at = MAX(COALESCE(last_played_at, 0), excluded.last_played_at),
@@ -158,9 +166,13 @@ func (r *Repo) RecordPlay(accountID, itemID uid.ID, editionID *uid.ID, at time.T
 			position_ms = CASE WHEN changed_at <= excluded.changed_at THEN 0 ELSE position_ms END,
 			edition_id = CASE WHEN changed_at <= excluded.changed_at THEN excluded.edition_id ELSE edition_id END,
 			changed_at = MAX(changed_at, excluded.changed_at)`,
-		accountID, itemID, db.Ms(at), editionID)
+			accountID, itemID, db.Ms(at), editionID); err != nil {
+			return db.Wrap(err)
+		}
+		return r.LogPlay(accountID, itemID, at)
+	})
 	if err != nil {
-		return nil, db.Wrap(err)
+		return nil, err
 	}
 	return r.Get(accountID, itemID)
 }

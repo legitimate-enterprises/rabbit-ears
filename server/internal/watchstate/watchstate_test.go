@@ -166,3 +166,39 @@ func TestDismissAtOrdersByInstant(t *testing.T) {
 		t.Fatalf("%+v %v", g, err)
 	}
 }
+
+// plays is each logged play of the item by the account, in Unix ms, in
+// order.
+func plays(t *testing.T, r *watchstate.Repo, a, item uid.ID) []int64 {
+	t.Helper()
+	got, err := r.Plays(a, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// Each recorded play is logged at its own instant, whatever order plays
+// arrive in, and only for its account; forgetting the state forgets them.
+func TestRecordPlayLogsEachPlay(t *testing.T) {
+	r, a, b, eps := setup(t)
+	t0 := time.Now().UTC().Truncate(time.Millisecond).Add(-time.Hour)
+	for _, m := range []int{20, 5, 10} {
+		if _, err := r.RecordPlay(a, eps[0], nil, t0.Add(time.Duration(m)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []int64{db.Ms(t0.Add(5 * time.Minute)), db.Ms(t0.Add(10 * time.Minute)), db.Ms(t0.Add(20 * time.Minute))}
+	if got := plays(t, r, a, eps[0]); len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Errorf("plays %v, want %v", got, want)
+	}
+	if got := plays(t, r, b, eps[0]); len(got) != 0 {
+		t.Errorf("another account's plays %v", got)
+	}
+	if err := r.Delete(a, eps[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := plays(t, r, a, eps[0]); len(got) != 0 {
+		t.Errorf("plays outlived their state: %v", got)
+	}
+}

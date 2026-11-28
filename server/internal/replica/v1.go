@@ -304,7 +304,7 @@ var V1 = Schema{
 		// A request is never edited; who made it is its sender.
 		"friend_request": {"modified_at", "created_by", "modified_by"},
 		// Editing the rules changes no synced row.
-		"smart_list": {"match", "modified_at", "created_by", "modified_by"},
+		"smart_list": {"match", "modified_at", "created_by", "modified_by", "sort_field", "sort_descending", "item_limit", "play_days"},
 		// Every occasion a replica holds is active.
 		"occasion": {"active"},
 	},
@@ -330,6 +330,7 @@ var V1 = Schema{
 		"library_folder", "log_entry", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
+		"play", "default_playlist_given",
 	},
 }
 

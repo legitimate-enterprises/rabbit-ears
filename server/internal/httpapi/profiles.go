@@ -743,6 +743,9 @@ func saveWatchStateIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.
 			return w, false, err
 		}
 	}
+	if err == nil && w.PlayCount > was.PlayCount {
+		err = repo.LogPlay(accountID, itemID, *w.LastPlayedAt)
+	}
 	if err != nil {
 		return nil, false, err
 	}

@@ -118,3 +118,38 @@ func TestTelemetryCarriesThePositionAndKeepsTheSessionLive(t *testing.T) {
 		t.Fatalf("telemetry is a sign of life: %+v %v", v, err)
 	}
 }
+
+// plays is how many plays of item are logged for the plain adult.
+func (e *env) plays(item uid.ID) int {
+	e.t.Helper()
+	var n int
+	must(e.t, e.db.QueryRow(`SELECT COUNT(*) FROM play WHERE account_id = ? AND item_id = ?`, e.plain.account.ID, item).Scan(&n))
+	return n
+}
+
+// Every way a play is counted logs it once: reaching 90%, a mark, and a
+// play the server did not see; a position or an unmark logs none.
+func TestEachCountedPlayIsLogged(t *testing.T) {
+	e := newEnv(t)
+	dur := int64(100_000)
+	m, sid, _ := e.timed(&dur)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 50_000}, nil)
+	if n := e.plays(m); n != 0 {
+		t.Fatalf("a position logged %d plays", n)
+	}
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 95_000}, nil)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 99_000}, nil)
+	if n := e.plays(m); n != 1 {
+		t.Fatalf("reaching the end logged %d plays", n)
+	}
+	path := "/profiles/" + itoa(e.plain.account.ID) + "/watch-state/" + itoa(m)
+	e.expect(200, "PUT", path, e.plain.token, map[string]any{"watched": false}, nil)
+	e.expect(200, "PUT", path, e.plain.token, map[string]any{"watched": true}, nil)
+	if n := e.plays(m); n != 2 {
+		t.Fatalf("a mark logged %d plays in all", n-1)
+	}
+	e.expect(200, "POST", path+"/plays", e.plain.token, map[string]any{"at": time.Now().Add(-time.Hour).UTC().Format(time.RFC3339Nano)}, nil)
+	if ws := e.watchState(m); ws.PlayCount != 3 || e.plays(m) != 3 {
+		t.Fatalf("play count %d, %d logged", ws.PlayCount, e.plays(m))
+	}
+}
