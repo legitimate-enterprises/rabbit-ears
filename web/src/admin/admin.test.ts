@@ -1344,9 +1344,6 @@ describe("users", () => {
         [`DELETE /adult-links/${uid(1)}/${uid(3)}`]: noContent,
       });
       const c = card("Connected adults");
-      expect(c.textContent).toContain(
-        "Adults in different households never see each other unless you connect them here.",
-      );
       const r = c.querySelector("tbody tr")!;
       expect(cells(r).slice(0, 2)).toEqual(["AAdaAda's household", "MMarkMark's household"]);
       const sw = r.querySelector<HTMLInputElement>(
@@ -1863,9 +1860,7 @@ describe("settings", () => {
     expect(cardText("Metadata sources")).toContain("not endorsed or certified by TMDB");
     const about = root.querySelector("[aria-label='About this server']")!;
     expect(about.querySelector("input, select, button, textarea")).toBeNull();
-    expect(about.querySelector("p.sub")?.textContent).toBe(
-      "Nothing here changes from this page. A row that names a variable is read once, when the server starts: set it in the env file in the server's folder, then restart.",
-    );
+    expect(about.querySelector("p.sub")).toBeNull();
     const rows = [...about.querySelectorAll(".set")].map((r) => [
       r.querySelector("b")?.textContent,
       [...r.children].slice(1).map((c) => c.textContent),
@@ -1879,18 +1874,13 @@ describe("settings", () => {
       ["Processor", ["Apple M2 Max · 12 cores"]],
       ["Memory", ["32 GB"]],
       ["Video encoder", ["Apple VideoToolbox"]],
-      ["Subtitles", []],
     ]);
     expect([...about.querySelectorAll("span.path")].map((e) => e.textContent)).toEqual([
-      "env",
       "RABBIT_EARS_PORT",
       "RABBIT_EARS_DB",
       "RABBIT_EARS_DATA",
     ]);
     expect(about.textContent).toContain("Detected when the server starts");
-    expect(about.textContent).toContain(
-      "A subtitle shows on its own only when the file marks it forced; viewers choose any other in the player. Text subtitles are sent beside the video; bitmap ones are converted, or burned in as a last resort.",
-    );
     expect(cardText("YouTube")).toBeUndefined();
   });
 
@@ -2123,7 +2113,6 @@ describe("settings", () => {
 
   it("turns Gravatar pictures on from the Profiles card", async () => {
     await open({ "GET /settings": { ...serverSettings, gravatar: false } });
-    expect(cardText("Profiles")).toContain("never contact gravatar.com");
     const sw = root.querySelector<HTMLInputElement>("[role=switch][aria-label='Gravatar']")!;
     expect(sw.checked).toBe(false);
     click(sw);

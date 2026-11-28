@@ -59,15 +59,7 @@ function profilesCard(ctx: Ctx, s: Schemas["Settings"]) {
       }
     },
   }) as HTMLInputElement;
-  return card(
-    "Profiles",
-    setting(
-      "Gravatar",
-      "Adults with a Gravatar show it as their picture. The server fetches and caches each picture; clients never contact gravatar.com.",
-      status,
-      sw,
-    ),
-  );
+  return card("Profiles", setting("Gravatar", null, status, sw));
 }
 
 type Draw = (sourcesNote?: string, keyNote?: string) => void;
@@ -93,7 +85,7 @@ function menuRow(
   s: Schemas["Settings"],
   key: "readAheadSeconds" | "maxTranscodes" | "transcodeCacheCapBytes",
   label: string,
-  caption: string,
+  caption: string | null,
   values: number[],
   text: (n: number) => string,
 ) {
@@ -153,7 +145,7 @@ function transcodingCard(ctx: Ctx, s: Schemas["Settings"]) {
       s,
       "readAheadSeconds",
       "Read-ahead",
-      "How far ahead of the viewer a stream is converted and players buffer. More rides out a poor connection; it takes more disk, and more work after each seek.",
+      null,
       Object.keys(READ_AHEADS).map(Number),
       (n) => READ_AHEADS[n] ?? `${n} seconds`,
     ),
@@ -193,12 +185,7 @@ function sourcesRow(ctx: Ctx, s: Schemas["Settings"], draw: Draw, note: string) 
   const remote = m.source === "remote" || m.mode === "preferred";
   return h(
     "div",
-    setting(
-      "Source",
-      "Local reads each file's tags and pictures, else a frame of the video, and music's covers and YouTube's sidecar files. Remote fetches from TMDB, MusicBrainz, the Cover Art Archive and YouTube. Only uses one; Preferred fills what it lacks from the other.",
-      status,
-      h("div.row", source, mode),
-    ),
+    setting("Source", null, status, h("div.row", source, mode)),
     remote && !m.tmdbConfigured
       ? h(
           "p.sub",
@@ -349,12 +336,6 @@ function aboutCard(ctx: Ctx, s: Schemas["Settings"]) {
   const fromEnv = (name: string, value: string) => [h("span.path", name), sub(value)];
   return card(
     "About this server",
-    h(
-      "p.sub",
-      "Nothing here changes from this page. A row that names a variable is read once, when the server starts: set it in the ",
-      h("span.path", "env"),
-      " file in the server's folder, then restart.",
-    ),
     setting("Version", null, sub(`Rabbit Ears ${ctx.health.version}`)),
     setting("Port", null, ...fromEnv("RABBIT_EARS_PORT", String(s.port))),
     setting("Database", null, ...fromEnv("RABBIT_EARS_DB", s.databasePath)),
@@ -374,10 +355,6 @@ function aboutCard(ctx: Ctx, s: Schemas["Settings"]) {
       "Video encoder",
       "Detected when the server starts",
       hw.videoToolbox ? tag("Apple VideoToolbox", "ok") : tag("Software only", "warn"),
-    ),
-    setting(
-      "Subtitles",
-      "A subtitle shows on its own only when the file marks it forced; viewers choose any other in the player. Text subtitles are sent beside the video; bitmap ones are converted, or burned in as a last resort.",
     ),
   );
 }
@@ -400,7 +377,7 @@ export async function settings(ctx: Ctx): Promise<HTMLElement[]> {
     ),
     setting(
       "Refresh all metadata",
-      "Fetches titles, ratings, cast and artwork from TMDB again for every item, 200 items per hourly Refresh metadata run, while metadata uses remote data.",
+      null,
       confirming("Refresh all", "Refresh metadata for every item?", async () => {
         await ok(api.POST("/metadata/refresh"));
         return "Queued";

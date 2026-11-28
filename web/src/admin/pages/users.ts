@@ -469,10 +469,6 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       `${households.length} households - ${members(accts)} profiles - ${live.length} devices`,
       h("button.ib.p", { onclick: () => addAdult(ctx, reload) }, "Add adult"),
     ),
-    h(
-      "p.sub",
-      "Each household has an owner. The owner adds other adults from the client; any adult there adds kids and chooses each kid's filter. A device shows the household of the adult who signed in on it.",
-    ),
     ...(cards.length ? cards : [h("p.sub", "No households yet. Add an adult to get started.")]),
     connected(ctx, links, byId, named, joined, reload),
     ...(pendingRows.length
@@ -586,9 +582,6 @@ function connected(
           "Connect adults",
         ),
       ),
-    ),
-    sub(
-      "Adults in different households never see each other unless you connect them here. Connected adults can share playlists with each other, watch together, and offer to share a profile into each other's household. They see each other on phones, tablets, computers and the web; turn on TVs to include TVs.",
     ),
     err,
     table(["Adult", "Adult", "On TVs", ""], rows, "No adults connected yet."),

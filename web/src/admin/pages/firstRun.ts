@@ -61,10 +61,6 @@ export function firstRun(root: HTMLElement, d: Deps) {
         },
       },
       h("h1", "Create the admin account"),
-      h(
-        "p.sub",
-        "This is the only admin. It manages libraries and the server, and invites the adults who will use it.",
-      ),
       field("Name", name),
       field("Email", email),
       field("Password", pw),
@@ -109,7 +105,6 @@ export function firstRun(root: HTMLElement, d: Deps) {
         },
       },
       h("h1", "Name your server"),
-      h("p.sub", "Shown beside the logo in every app, and where people sign in."),
       field("Server name", server),
       err,
       h("button.ib.p", { type: "submit" }, "Continue"),

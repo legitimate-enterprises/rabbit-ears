@@ -141,10 +141,6 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       `${list.length} provider${list.length === 1 ? "" : "s"}`,
       h("button.ib.p", { onclick: () => editDialog(ctx, undefined, reload) }, "Add provider"),
     ),
-    h(
-      "p.sub",
-      "Adults sign in with an OpenID Connect provider beside their password. Single sign-on never creates an account: add the adult under Users & profiles first.",
-    ),
     err,
     card(
       "Callback URL",

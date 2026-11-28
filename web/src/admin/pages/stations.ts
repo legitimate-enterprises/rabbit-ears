@@ -54,14 +54,9 @@ export async function stations(ctx: Ctx): Promise<HTMLElement[]> {
   };
   return [
     h("div.head", h("h1", "Stations"), caption),
-    h(
-      "p.sub",
-      "An adult makes a station and shows it to themselves or to their household. Only an admin makes a station server wide: every household then sees it, kids within its rating.",
-    ),
     err,
     card(
       "Every station",
-      tag("Ratings recalculated daily"),
       table(
         ["Station", "Type", "Owner", "Household", "Rating", "Visibility", "Server wide"],
         list.map(row),
