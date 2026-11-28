@@ -274,7 +274,9 @@ test("an occasion's wash fills the viewport, and the admin editor previews and s
     headers,
     data: {
       name: o.name,
-      holiday: o.holiday,
+      month: o.month,
+      day: o.day,
+      active: true,
       daysBefore: o.daysBefore,
       daysAfter: o.daysAfter,
       keywordIds: o.keywordIds,
@@ -310,4 +312,40 @@ test("an occasion's wash fills the viewport, and the admin editor previews and s
   await expect(page.getByText("Saved")).toBeVisible();
   const saved = await (await request.get(path, { headers })).json();
   expect(saved.wash).toEqual({ strength: 320, brightness: 15, sharpness: 0, reach: 100 });
+});
+
+test("the admin lists all 16 occasions and turns one off and on with its switch", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  const path = `${api}/occasions/00000000-0000-7000-9000-000000000001`;
+  const before = await (await request.get(path, { headers })).json();
+  await signIn(page);
+  await page.getByRole("region", { name: "Recently added" }).waitFor();
+  await page.goto("/admin/#/occasions");
+  const sw = page.getByRole("switch", { name: "Christmas active" });
+  await expect(sw).toBeChecked();
+  await expect(page.locator("tbody tr")).toHaveCount(16);
+  await expect(page.getByRole("switch", { name: /active$/ })).toHaveCount(16);
+  await sw.focus();
+  await page.keyboard.press("Space");
+  await expect(sw).not.toBeChecked();
+  await expect(page.locator("tr.off")).toHaveCount(1);
+  await expect
+    .poll(async () => (await (await request.get(path, { headers })).json()).active)
+    .toBe(false);
+
+  await page.goto(`/#/occasion/${before.id}`);
+  await expect(page.locator("main p.err")).toHaveText("Not found");
+  await expect(page.locator("main .wash")).toHaveCount(0);
+
+  await page.goto("/admin/#/occasions");
+  await page.getByRole("switch", { name: "Christmas active" }).click();
+  await expect(page.locator("tr.off")).toHaveCount(0);
+  await expect
+    .poll(async () => (await (await request.get(path, { headers })).json()).active)
+    .toBe(true);
+  const after = await (await request.get(path, { headers })).json();
+  expect({ ...after, modifiedAt: 0 }).toEqual({ ...before, active: true, modifiedAt: 0 });
 });

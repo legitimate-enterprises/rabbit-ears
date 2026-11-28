@@ -1,6 +1,6 @@
 // An occasion's own page, and the rows of its other members on a title's details.
 import { h } from "../../admin/dom";
-import { ok } from "../../admin/api";
+import { ApiError, ok } from "../../admin/api";
 import { items, today, type Ctx, type Item } from "../data";
 import { plural, runtime } from "../format";
 import { back, section, tile } from "../ui";
@@ -15,6 +15,8 @@ export async function occasion(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]>
     ok(ctx.api.GET("/occasions/{occasionId}", { params: { path: { occasionId } } })),
     items(ctx.api, { occasionId }),
   ]);
+  // An admin may read one turned off; no viewer sees it.
+  if (!o.active) throw new ApiError("Not found", 404, [], "not_found");
   const wash = washBackground(o.colors, o.wash);
   return [
     ...(wash ? [h("div.wash", { "aria-hidden": "true", style: `--wash:${wash}` })] : []),

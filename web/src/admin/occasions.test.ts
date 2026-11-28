@@ -84,19 +84,6 @@ const submit = () =>
 const alertText = () => document.querySelector("[role=alert]:not([hidden])")?.textContent;
 const body = (key: string) => calls.find((c) => c.key === key)!.body;
 
-const holidays = [
-  {
-    key: "christmas",
-    name: "Christmas",
-    colors: ["#1F6B45", "#B3263E", "#E0B252"],
-    dates: ["2026-12-25", "2027-12-25"],
-  },
-  { key: "easter", name: "Easter", dates: ["2027-03-28"] },
-  { key: "halloween", name: "Halloween", dates: ["2026-10-31", "2027-10-31"] },
-  { key: "nye", name: "New Year's Eve", dates: ["2026-12-31", "2027-12-31"] },
-  { key: "thanksgiving", name: "Thanksgiving (US)", dates: ["2026-11-26", "2027-11-25"] },
-  { key: "valentine", name: "Valentine's Day", dates: ["2026-02-14", "2027-02-14"] },
-];
 const bolder = { strength: 200, brightness: 15, sharpness: 0, reach: 100 };
 const occ = (id: number, name: string, extra: object) => ({
   id: uid(id),
@@ -106,10 +93,12 @@ const occ = (id: number, name: string, extra: object) => ({
   keywordIds: [],
   phrases: [],
   wash: bolder,
+  active: true,
   ...extra,
 });
 const christmas = occ(1, "Christmas", {
-  holiday: "christmas",
+  month: 12,
+  day: 25,
   daysBefore: 40,
   daysAfter: 5,
   keywordIds: [207317, 65],
@@ -124,10 +113,14 @@ const swatches = () =>
   );
 const six = [
   occ(6, "Halloween", { month: 10, day: 31, daysBefore: 30, daysAfter: 1 }),
-  occ(5, "Valentine's Day", { holiday: "valentine", daysBefore: 10 }),
+  occ(5, "Valentine's Day", { month: 2, day: 14, daysBefore: 10 }),
   occ(4, "Snow days", { month: 1, day: 15, daysBefore: 14, daysAfter: 30 }),
-  occ(3, "Thanksgiving", { holiday: "thanksgiving", daysBefore: 7, daysAfter: 1 }),
-  occ(2, "New Year's Eve", { holiday: "nye", daysBefore: 40, daysAfter: 1 }),
+  occ(3, "Thanksgiving", {
+    dates: ["2026-11-26", "2027-11-25"],
+    daysBefore: 7,
+    daysAfter: 1,
+  }),
+  occ(2, "New Year's Eve", { month: 12, day: 31, daysBefore: 40, daysAfter: 1 }),
   christmas,
 ];
 const title = (id: number, name: string, kind = "movie", year = 2020) => ({
@@ -159,7 +152,6 @@ const routes = () => {
       household: { id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" },
       profiles: [adult],
     },
-    "GET /holidays": page(holidays),
     "GET /occasions": () => page(occasions),
     ...Object.fromEntries(
       [1, 2, 3, 4, 5, 6, 7].flatMap((n) => [
@@ -203,11 +195,11 @@ describe("occasions list", () => {
     expect(document.title).toBe("Occasions - Rabbit Ears Admin");
   });
 
-  it("lists active occasions first, then by next start, each with its window and count", async () => {
+  it("lists those in season first, then by next start, each with its window and count", async () => {
     members[1] = Array.from({ length: 3 }, (_, i) => member(10 + i, `Film ${i}`));
     members[6] = [member(20, "Carved")];
     await open("#/occasions");
-    expect(root.textContent).toContain("6 occasions · 3 active today, Sun, Nov 22");
+    expect(root.textContent).toContain("6 occasions · 3 in season today, Sun, Nov 22");
     const rows = [...root.querySelectorAll("tbody tr")].map((tr) =>
       [...tr.querySelectorAll("td")].map((td) => td.textContent),
     );
@@ -221,17 +213,20 @@ describe("occasions list", () => {
     ]);
     expect(rows[0]).toEqual([
       "Christmas",
-      "ChristmasHoliday · Fri, Dec 25",
+      "December 25Every year",
       "40 days before, 5 afterNov 15 – Dec 30",
       "3",
-      "Active",
+      "In season",
+      "",
       "Edit",
     ]);
+    expect(rows[1].slice(1, 2)).toEqual(["Thu, Nov 26Moves · 2 years of dates"]);
     expect(rows[3].slice(1)).toEqual([
-      "January 15Fixed date",
+      "January 15Every year",
       "14 days before, 30 afterJan 1 – Feb 14",
       "0",
       "Starts Jan 1",
+      "",
       "Edit",
     ]);
     expect(rows[4][4]).toBe("Starts Feb 4");
@@ -251,20 +246,74 @@ describe("occasions list", () => {
     expect(root.querySelector("tbody tr")!.querySelectorAll("td")[3].textContent).toBe("3");
   });
 
-  it("says when a holiday has no date this year, and still names its next start", async () => {
-    occasions = [occ(7, "Spring", { holiday: "easter", daysBefore: 7 })];
+  it("says when an occasion has no date this year, and still names its next start", async () => {
+    occasions = [occ(7, "Spring", { dates: ["2027-03-28"], daysBefore: 7 })];
     await open("#/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
-    expect(cells[1]).toBe("EasterNo date for 2026");
+    expect(cells[1]).toBe("No date for 2026Moves · 1 year of dates");
     expect(cells[4]).toBe("Starts Mar 21");
   });
 
-  it("says so when a holiday has no date to come", async () => {
-    occasions = [occ(7, "Lost", { holiday: "gone" })];
+  it("says so when an occasion has no date to come", async () => {
+    occasions = [occ(7, "Lost", { dates: ["2025-04-20"] })];
     await open("#/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
-    expect(cells[1]).toBe("goneNo date for 2026");
     expect(cells[4]).toBe("No date for 2026");
+  });
+
+  it("lists every occasion, an inactive one dimmed and labeled Off", async () => {
+    occasions = [...six.slice(0, 5), { ...christmas, active: false }];
+    await open("#/occasions");
+    const tr = aria<HTMLInputElement>("Christmas active").closest("tr")!;
+    expect(tr.classList.contains("off")).toBe(true);
+    expect(tr.querySelectorAll("td")[4].textContent).toBe("Off");
+    expect(aria<HTMLInputElement>("Christmas active").checked).toBe(false);
+    expect(
+      aria<HTMLInputElement>("Halloween active").closest("tr")!.classList.contains("off"),
+    ).toBe(false);
+    expect(root.textContent).toContain("6 occasions · 2 in season today");
+    expect(root.querySelectorAll("tbody tr")).toHaveLength(6);
+  });
+
+  it("turns an occasion off and on with its switch, keeping all else", async () => {
+    extra[`PUT /occasions/${uid(1)}`] = (b: object) => ({ ...christmas, ...b });
+    await open("#/occasions");
+    const sw = aria<HTMLInputElement>("Christmas active");
+    expect(sw.type).toBe("checkbox");
+    expect(sw.getAttribute("role")).toBe("switch");
+    expect(sw.checked).toBe(true);
+    click(sw);
+    await settle();
+    expect(body(`PUT /occasions/${uid(1)}`)).toEqual({
+      name: "Christmas",
+      month: 12,
+      day: 25,
+      daysBefore: 40,
+      daysAfter: 5,
+      keywordIds: [207317, 65],
+      active: false,
+    });
+    const tr = sw.closest("tr")!;
+    expect(tr.classList.contains("off")).toBe(true);
+    expect(tr.querySelectorAll("td")[4].textContent).toBe("Off");
+    expect(root.textContent).toContain("6 occasions · 2 in season today");
+    calls.length = 0;
+    click(sw);
+    await settle();
+    expect(body(`PUT /occasions/${uid(1)}`)).toMatchObject({ active: true });
+    expect(tr.classList.contains("off")).toBe(false);
+    expect(tr.querySelectorAll("td")[4].textContent).toBe("In season");
+  });
+
+  it("flips a refused switch back and says why", async () => {
+    extra[`PUT /occasions/${uid(1)}`] = () => err(400, "bad_request", "nope");
+    await open("#/occasions");
+    const sw = aria<HTMLInputElement>("Christmas active");
+    click(sw);
+    await settle();
+    expect(sw.checked).toBe(true);
+    expect(alertText()).toBe("nope");
+    expect(sw.closest("tr")!.classList.contains("off")).toBe(false);
   });
 
   it("shows an empty state", async () => {
@@ -284,32 +333,72 @@ describe("new occasion", () => {
     };
   });
 
-  it("saves a holiday anchor and moves to the occasion's page", async () => {
+  it("saves dates of its own and moves to the occasion's page", async () => {
     await open("#/occasions/new");
     expect(root.querySelector("h1")!.textContent).toBe("New occasion");
     expect(document.querySelector("section[aria-label=Titles]")).toBeNull();
-    expect(control("Holiday").checked).toBe(true);
+    expect(root.textContent).not.toMatch(/holiday/i);
+    expect(aria<HTMLInputElement>("Active").checked).toBe(true);
+    expect(control("Fixed date").checked).toBe(true);
+    click(control("Moves each year"));
     expect(aria<HTMLSelectElement>("Month").disabled).toBe(true);
     set(control("Name"), "  Yule ");
-    set(aria<HTMLSelectElement>("Choose a holiday"), "christmas");
+    set(aria<HTMLInputElement>("Date to add"), "2027-12-21");
+    click(byText("button", "Add date"));
+    set(aria<HTMLInputElement>("Date to add"), "2026-12-21");
+    const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    aria<HTMLInputElement>("Date to add").dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    set(aria<HTMLInputElement>("Date to add"), "2026-12-22");
+    click(byText("button", "Add date"));
+    expect(alertText()).toBe("2026 already has a date.");
+    expect(
+      [...document.querySelectorAll("[aria-label=Dates] .kw")].map(
+        (k) => k.firstChild?.textContent,
+      ),
+    ).toEqual(["Mon, Dec 21, 2026", "Tue, Dec 21, 2027"]);
     set(control("Days before"), "40");
     set(control("Days after"), "5");
+    expect(root.textContent).toContain("Shows from Wed, Nov 11 through Sat, Dec 26.");
     submit();
     await settle();
     expect(body("POST /occasions")).toEqual({
       name: "Yule",
-      holiday: "christmas",
+      dates: ["2026-12-21", "2027-12-21"],
       daysBefore: 40,
       daysAfter: 5,
+      active: true,
       keywordIds: [],
+      phrases: [],
+      colors: [],
     });
     expect(location.hash).toBe(`#/occasions/${uid(7)}`);
   });
 
+  it("asks for a date before saving one that moves", async () => {
+    await open("#/occasions/new");
+    set(control("Name"), "Yule");
+    click(control("Moves each year"));
+    submit();
+    await settle();
+    expect(alertText()).toBe("Add at least one date.");
+    expect(calls.some((c) => c.key === "POST /occasions")).toBe(false);
+  });
+
+  it("saves one turned off", async () => {
+    await open("#/occasions/new");
+    set(control("Name"), "Later");
+    set(aria<HTMLSelectElement>("Month"), "3");
+    set(aria<HTMLInputElement>("Day"), "1");
+    click(aria("Active"));
+    submit();
+    await settle();
+    expect(body("POST /occasions")).toMatchObject({ month: 3, day: 1, active: false });
+  });
+
   it("saves a fixed month and day, with keyword ids", async () => {
     await open("#/occasions/new");
-    click(control("Fixed date"));
-    expect(aria<HTMLSelectElement>("Choose a holiday").disabled).toBe(true);
+    expect(aria<HTMLInputElement>("Date to add").disabled).toBe(true);
     expect(aria<HTMLSelectElement>("Month").disabled).toBe(false);
     set(control("Name"), "Spooky");
     set(aria<HTMLSelectElement>("Month"), "10");
@@ -324,18 +413,20 @@ describe("new occasion", () => {
       day: 31,
       daysBefore: 0,
       daysAfter: 0,
+      active: true,
       keywordIds: [3335],
+      phrases: [],
+      colors: [],
     });
   });
 
-  it("shows the window under the days, and the holiday's date beside the choice", async () => {
+  it("shows the window under the days", async () => {
     await open("#/occasions/new");
-    set(aria<HTMLSelectElement>("Choose a holiday"), "christmas");
+    set(aria<HTMLSelectElement>("Month"), "12");
+    set(aria<HTMLInputElement>("Day"), "25");
     set(control("Days before"), "40");
     set(control("Days after"), "5");
-    expect(root.textContent).toContain("This year: Fri, Dec 25, 2026");
     expect(root.textContent).toContain("Shows from Sun, Nov 15 through Wed, Dec 30.");
-    click(control("Fixed date"));
     set(aria<HTMLSelectElement>("Month"), "1");
     set(aria<HTMLInputElement>("Day"), "5");
     expect(root.textContent).toContain("Shows from Thu, Nov 26 through Sun, Jan 10.");
@@ -344,10 +435,12 @@ describe("new occasion", () => {
     expect(root.textContent).toContain("Shows from Thu, Jan 20, 2028 through Sun, Mar 5, 2028.");
   });
 
-  it("names a holiday year without a date", async () => {
+  it("names a year without a date", async () => {
     await open("#/occasions/new");
-    set(aria<HTMLSelectElement>("Choose a holiday"), "easter");
-    expect(root.textContent).toContain("This year: No date for 2026");
+    click(control("Moves each year"));
+    set(aria<HTMLInputElement>("Date to add"), "2025-04-20");
+    click(byText("button", "Add date"));
+    expect(root.textContent).toContain("No date for 2026.");
   });
 
   it.each([
@@ -418,9 +511,10 @@ describe("new occasion", () => {
     ]);
   });
 
-  it("sends phrases and colors only once given, so a holiday's own fill the rest", async () => {
+  it("sends the phrases and colors given, and no wash before the server's", async () => {
     await open("#/occasions/new");
     set(control("Name"), "Yule");
+    set(aria<HTMLInputElement>("Day"), "21");
     set(aria<HTMLInputElement>("Phrase to add"), "  Yuletide  ");
     const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     aria<HTMLInputElement>("Phrase to add").dispatchEvent(e);
@@ -435,13 +529,8 @@ describe("new occasion", () => {
     expect(body("POST /occasions")).not.toHaveProperty("wash");
   });
 
-  it("starts Add colors from the chosen holiday's own, else from neutral ones", async () => {
+  it("starts Add colors from neutral ones", async () => {
     await open("#/occasions/new");
-    set(aria<HTMLSelectElement>("Choose a holiday"), "christmas");
-    click(byText("button", "Add colors"));
-    expect(swatches().map((c) => c?.toLowerCase())).toEqual(["#1f6b45", "#b3263e", "#e0b252"]);
-    click(byText("button", "Clear colors"));
-    click(control("Fixed date"));
     click(byText("button", "Add colors"));
     expect(swatches()).toEqual(["#2e6b8a", "#6b3a2e", "#5b6b3f"]);
   });
@@ -501,6 +590,7 @@ describe("new occasion", () => {
     extra["POST /occasions"] = () => err(status, code, message);
     await open("#/occasions/new");
     set(control("Name"), "Christmas");
+    set(aria<HTMLInputElement>("Day"), "25");
     submit();
     await settle();
     expect(alertText()).toBe(message);
@@ -517,14 +607,16 @@ describe("edit occasion", () => {
     ];
   });
 
-  it("fills the form from the occasion and says it is active", async () => {
+  it("fills the form from the occasion and says it is in season", async () => {
     await open(`#/occasions/${uid(1)}`);
     expect(root.querySelector("h1")!.textContent).toBe("Christmas");
-    expect(root.textContent).toContain("Active today");
+    expect(root.textContent).toContain("In season today");
     expect(root.textContent).toContain("Shows Nov 15 – Dec 30");
     expect(control("Name").value).toBe("Christmas");
-    expect(control("Holiday").checked).toBe(true);
-    expect(aria<HTMLSelectElement>("Choose a holiday").value).toBe("christmas");
+    expect(aria<HTMLInputElement>("Active").checked).toBe(true);
+    expect(control("Fixed date").checked).toBe(true);
+    expect(aria<HTMLSelectElement>("Month").value).toBe("12");
+    expect(aria<HTMLInputElement>("Day").value).toBe("25");
     expect(control("Days before").value).toBe("40");
     expect(control("Days after").value).toBe("5");
     expect([...document.querySelectorAll(".kw")].map((k) => k.firstChild?.textContent)).toEqual([
@@ -536,32 +628,62 @@ describe("edit occasion", () => {
     expect(document.querySelector("nav a[aria-current=page]")!.textContent).toBe("Occasions");
   });
 
-  it("fills a fixed anchor", async () => {
-    await open(`#/occasions/${uid(4)}`);
-    expect(control("Fixed date").checked).toBe(true);
-    expect(aria<HTMLSelectElement>("Month").value).toBe("1");
-    expect(aria<HTMLInputElement>("Day").value).toBe("15");
-    expect(aria<HTMLSelectElement>("Choose a holiday").disabled).toBe(true);
-    expect(root.textContent).not.toContain("Active today");
-    expect(root.textContent).toContain("Shows Jan 1 – Feb 14");
+  it("fills dates that move", async () => {
+    await open(`#/occasions/${uid(3)}`);
+    expect(control("Moves each year").checked).toBe(true);
+    expect(aria<HTMLSelectElement>("Month").disabled).toBe(true);
+    expect(
+      [...document.querySelectorAll("[aria-label=Dates] .kw")].map(
+        (k) => k.firstChild?.textContent,
+      ),
+    ).toEqual(["Thu, Nov 26, 2026", "Thu, Nov 25, 2027"]);
+    expect(root.textContent).toContain("Shows Nov 19 – Nov 27");
   });
 
-  it("replaces the occasion with the changed form, switching anchor kinds", async () => {
+  it("says when one is off, and turns it back on keeping all else", async () => {
+    occasions = [{ ...christmas, active: false }];
+    extra[`PUT /occasions/${uid(1)}`] = (b: object) => ({ ...christmas, ...b });
+    await open(`#/occasions/${uid(1)}`);
+    expect(byText(".tag", "Off")).toBeTruthy();
+    expect(root.textContent).not.toContain("In season today");
+    expect(aria<HTMLInputElement>("Active").checked).toBe(false);
+    click(aria("Active"));
+    submit();
+    await settle();
+    expect(body(`PUT /occasions/${uid(1)}`)).toEqual({
+      name: "Christmas",
+      month: 12,
+      day: 25,
+      daysBefore: 40,
+      daysAfter: 5,
+      active: true,
+      keywordIds: [207317, 65],
+      phrases: ["Ho, Ho, Ho!", "Merry Movies"],
+      colors: ["#1f6b45", "#b3263e", "#e0b252"],
+      wash: bolder,
+    });
+    expect(root.textContent).toContain("In season today");
+  });
+
+  it("replaces the occasion with the changed form, switching to dates that move", async () => {
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => occ(1, "x", b);
     await open(`#/occasions/${uid(1)}`);
-    click(control("Fixed date"));
-    set(aria<HTMLSelectElement>("Month"), "12");
-    set(aria<HTMLInputElement>("Day"), "24");
+    click(control("Moves each year"));
+    set(aria<HTMLInputElement>("Date to add"), "2026-12-24");
+    click(byText("button", "Add date"));
+    set(aria<HTMLInputElement>("Date to add"), "2027-12-24");
+    click(byText("button", "Add date"));
+    click(aria("Remove date 2027-12-24"));
     set(control("Days after"), "7");
     click(aria("Remove keyword 207317"));
     submit();
     await settle();
     expect(body(`PUT /occasions/${uid(1)}`)).toEqual({
       name: "Christmas",
-      month: 12,
-      day: 24,
+      dates: ["2026-12-24"],
       daysBefore: 40,
       daysAfter: 7,
+      active: true,
       keywordIds: [65],
       phrases: ["Ho, Ho, Ho!", "Merry Movies"],
       colors: ["#1f6b45", "#b3263e", "#e0b252"],

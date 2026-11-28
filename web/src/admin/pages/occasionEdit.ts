@@ -5,7 +5,7 @@ import type { Ctx } from "../api";
 import { ok, paged } from "../api";
 import { confirming, table } from "../common";
 import { errorLine, field, h, input, showError, sub, tag } from "../dom";
-import { anchorDate, far, longDate, range, season, startOfDay } from "../occasionDates";
+import { far, longDate, range, season, startOfDay } from "../occasionDates";
 
 type Occasion = Schemas["Occasion"];
 type Member = Schemas["OccasionMember"];
@@ -23,7 +23,7 @@ const WASH: [keyof Wash, string, number, number][] = [
   ["sharpness", "Sharpness", 0, 70],
   ["reach", "Reach", 60, 160],
 ];
-// What Add colors starts from without a holiday's own: the viewer's palette, for the admin to change.
+// What Add colors starts from: the viewer's palette, for the admin to change.
 const NEW_COLORS = ["#2e6b8a", "#6b3a2e", "#5b6b3f"];
 const MONTHS = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(2028, i, 1)),
@@ -46,6 +46,11 @@ const kindOf = (i: Item) => (i.kind === "show" ? "Show" : "Movie");
 const yearOf = (i: Item) => i.metadata?.releaseDate?.slice(0, 4) ?? String(i.parsedYear ?? "");
 const thumb = (i: Item) => h("i.th", { "data-art": artOf(i.posterUrl), "aria-hidden": "true" });
 // A leap year, so February 29 is a day of February.
+// A YYYY-MM-DD date as this browser's local day.
+const local = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
 const dayOfMonth = (month: number, day: number) =>
   new Date(2028, month - 1, day).getMonth() === month - 1;
 const whole = (el: HTMLInputElement, min: number, max: number) => {
@@ -56,8 +61,7 @@ const whole = (el: HTMLInputElement, min: number, max: number) => {
 
 export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]> {
   const { api } = ctx;
-  const [holidays, saved, found] = await Promise.all([
-    ok(api.GET("/holidays")).then((r) => r.items),
+  const [saved, found] = await Promise.all([
     id === undefined
       ? undefined
       : ok(api.GET("/occasions/{occasionId}", { params: { path: { occasionId: id } } })),
@@ -70,31 +74,30 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
   const title = h("h1", saved?.name ?? "New occasion");
   const status = h("span");
   const paintHead = (o: Occasion) => {
-    const s = season(o, holidays, today);
+    const s = season(o, today);
     put(
       status,
-      s.active && tag("Active today", "ok"),
+      !o.active && tag("Off", "warn"),
+      o.active && s.inSeason && tag("In season today", "ok"),
       sub(s.window ? `Shows ${range(s.window, today)}` : `No date for ${year}`),
     );
   };
   if (saved) paintHead(saved);
 
   const name = input("text", { value: saved?.name ?? "", maxLength: 100 });
-  const fixed = saved !== undefined && saved.holiday === undefined;
-  const holidayRadio = h("input", { type: "radio", name: "anchor", checked: !fixed });
+  const active = h("input", {
+    type: "checkbox",
+    role: "switch",
+    "aria-label": "Active",
+    checked: saved?.active ?? true,
+  }) as HTMLInputElement;
+  const moves = saved?.dates !== undefined;
   const fixedRadio = h("input", {
     type: "radio",
     name: "anchor",
-    checked: fixed,
+    checked: !moves,
   }) as HTMLInputElement;
-  const pick = h(
-    "select.in",
-    { "aria-label": "Choose a holiday" },
-    ...holidays.map((x) =>
-      h("option", { value: x.key, selected: x.key === saved?.holiday }, x.name),
-    ),
-  ) as HTMLSelectElement;
-  const holidayDate = sub("");
+  const movingRadio = h("input", { type: "radio", name: "anchor", checked: moves });
   const month = h(
     "select.in",
     { "aria-label": "Month" },
@@ -109,15 +112,68 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
     value: String(saved?.day ?? ""),
     style: "width:80px",
   });
-  const holidayBox = h(
-    "div.opt",
-    h("label", holidayRadio, "Holiday"),
-    h("div.optbody", pick, holidayDate),
-  );
+
+  let dates = [...(saved?.dates ?? [])];
+  const dateChips = h("div.chips", { role: "list", "aria-label": "Dates" });
+  const drawDates = () =>
+    put(
+      dateChips,
+      ...dates.map((x) =>
+        h(
+          "span.kw",
+          { role: "listitem" },
+          longDate(local(x), true),
+          h(
+            "button.x",
+            {
+              type: "button",
+              "aria-label": `Remove date ${x}`,
+              onclick: () => {
+                dates = dates.filter((y) => y !== x);
+                drawDates();
+                update();
+              },
+            },
+            "×",
+          ),
+        ),
+      ),
+    );
+  drawDates();
+  const date = input("date", { "aria-label": "Date to add" });
+  const dateErr = errorLine();
+  const addDate = () => {
+    const v = date.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return showError(dateErr, "Choose a date to add.");
+    if (dates.some((x) => x.slice(0, 4) === v.slice(0, 4)))
+      return showError(dateErr, `${v.slice(0, 4)} already has a date.`);
+    dates = [...dates, v].sort();
+    date.value = "";
+    showError(dateErr);
+    drawDates();
+    update();
+  };
+  date.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    // Enter here adds the date; it must not save the form.
+    e.preventDefault();
+    addDate();
+  });
+
   const fixedBox = h(
     "div.opt",
     h("label", fixedRadio, "Fixed date"),
     h("div.optbody", month, day, sub("Every year")),
+  );
+  const movingBox = h(
+    "div.opt",
+    h("label", movingRadio, "Moves each year"),
+    h(
+      "div.optbody.dates",
+      dateChips,
+      h("div.row", date, h("button.ib", { type: "button", onclick: addDate }, "Add date")),
+      dateErr,
+    ),
   );
   const before = input("number", { min: 0, max: 90, value: String(saved?.daysBefore ?? 0) });
   const after = input("number", { min: 0, max: 90, value: String(saved?.daysAfter ?? 0) });
@@ -125,12 +181,10 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
 
   const update = () => {
     const fixedNow = fixedRadio.checked;
-    pick.disabled = fixedNow;
     month.disabled = day.disabled = !fixedNow;
-    holidayBox.classList.toggle("on", !fixedNow);
+    date.disabled = fixedNow;
     fixedBox.classList.toggle("on", fixedNow);
-    const date = anchorDate({ holiday: pick.value }, holidays, year);
-    holidayDate.textContent = `This year: ${date ? longDate(date, true) : `No date for ${year}`}`;
+    movingBox.classList.toggle("on", !fixedNow);
     const b = whole(before, 0, 90);
     const f = whole(after, 0, 90);
     const m = Number(month.value);
@@ -140,12 +194,7 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
       b !== undefined && f !== undefined && (!fixedNow || (d !== undefined && dayOfMonth(m, d)));
     const w = known
       ? season(
-          {
-            ...(fixedNow ? { month: m, day: d } : { holiday: pick.value }),
-            daysBefore: b,
-            daysAfter: f,
-          },
-          holidays,
+          { ...(fixedNow ? { month: m, day: d } : { dates }), daysBefore: b, daysAfter: f },
           today,
         ).window
       : undefined;
@@ -326,11 +375,7 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
               {
                 type: "button",
                 onclick: () => {
-                  const own = fixedRadio.checked
-                    ? undefined
-                    : holidays.find((x) => x.key === pick.value)?.colors;
-                  // Lowercase, as a color input reports what it holds.
-                  colors = (own?.length === 3 ? own : NEW_COLORS).map((c) => c.toLowerCase());
+                  colors = [...NEW_COLORS];
                   drawColors();
                 },
               },
@@ -360,8 +405,8 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
           ? "Days before must be a whole number from 0 to 90."
           : f === undefined
             ? "Days after must be a whole number from 0 to 90."
-            : !isFixed && !pick.value
-              ? "Choose a holiday."
+            : !isFixed && !dates.length
+              ? "Add at least one date."
               : isFixed && (d === undefined || !dayOfMonth(m, d))
                 ? "Day must be a day of that month."
                 : undefined;
@@ -369,13 +414,13 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
     if (bad) return;
     const body = {
       name: n,
-      ...(isFixed ? { month: m, day: d } : { holiday: pick.value }),
+      ...(isFixed ? { month: m, day: d } : { dates: [...dates] }),
       daysBefore: b!,
       daysAfter: f!,
+      active: active.checked,
       keywordIds: [...keywords],
-      // A new occasion left without them takes its holiday's own; a replace sets them as shown.
-      ...(id === undefined && !phrases.length ? {} : { phrases: [...phrases] }),
-      ...(id === undefined && !colors.length ? {} : { colors: [...colors] }),
+      phrases: [...phrases],
+      colors: [...colors],
       ...(wash ? { wash: { ...wash } } : {}),
     };
     save.disabled = true;
@@ -412,12 +457,13 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
         h(
           "div.col",
           field("Name", name),
+          h("div.field", h("label.check", active, "Active")),
           h(
             "div.field",
             { role: "radiogroup", "aria-labelledby": "o-anchor" },
-            h("span.lb", { id: "o-anchor" }, "Anchor"),
-            holidayBox,
+            h("span.lb", { id: "o-anchor" }, "Dates"),
             fixedBox,
+            movingBox,
           ),
         ),
         h(

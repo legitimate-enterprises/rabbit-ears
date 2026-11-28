@@ -790,3 +790,16 @@ input[type="radio"] {
     flex-wrap: wrap;
   }
 }
+/* An occasion turned off, which no viewer sees. */
+tr.off > td:not(:nth-last-child(-n + 2)) {
+  opacity: 0.5;
+}
+.field label.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.optbody.dates {
+  flex-direction: column;
+  align-items: flex-start;
+}

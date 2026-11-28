@@ -1,7 +1,8 @@
+import type { Schemas } from "../../api/client";
 import type { Ctx } from "../api";
 import { ok, paged } from "../api";
-import { card, header, table } from "../common";
-import { h, sub, tag } from "../dom";
+import { card, header, saveSwitch, table } from "../common";
+import { errorLine, h, sub, tag } from "../dom";
 import {
   anchorDate,
   describeWindow,
@@ -26,60 +27,96 @@ const fixedDay = (month: number, day: number) =>
     new Date(2028, month - 1, day),
   );
 
+/** What a replace takes from an occasion as it is, with active as given. */
+export const inputOf = (o: Schemas["Occasion"], active: boolean) => ({
+  name: o.name,
+  ...(o.dates ? { dates: o.dates } : { month: o.month, day: o.day }),
+  daysBefore: o.daysBefore,
+  daysAfter: o.daysAfter,
+  keywordIds: o.keywordIds,
+  active,
+});
+
 async function list(ctx: Ctx): Promise<HTMLElement[]> {
   const { api } = ctx;
-  const [all, holidays] = await Promise.all([
-    paged((offset) => ok(api.GET("/occasions", { params: { query: { limit: 200, offset } } }))),
-    ok(api.GET("/holidays")).then((r) => r.items),
-  ]);
+  const all = await paged((offset) =>
+    ok(api.GET("/occasions", { params: { query: { limit: 200, offset } } })),
+  );
   // The server sends no member total, so each occasion's titles are counted by reading them.
   const counts = await Promise.all(all.map((o) => members(api, o.id).then((m) => m.length)));
   const today = startOfDay(new Date());
   const year = today.getFullYear();
   const rows = all
-    .map((o, i) => ({ o, count: counts[i], s: season(o, holidays, today) }))
+    .map((o, i) => ({ o, count: counts[i], s: season(o, today) }))
     .sort(
       (a, b) =>
-        Number(b.s.active) - Number(a.s.active) ||
+        Number(b.o.active && b.s.inSeason) - Number(a.o.active && a.s.inSeason) ||
         (a.s.window?.first.getTime() ?? Infinity) - (b.s.window?.first.getTime() ?? Infinity) ||
         a.o.name.localeCompare(b.o.name),
     );
   const noDate = `No date for ${year}`;
-  const cells = ({ o, count, s }: (typeof rows)[number]) => {
-    const date = anchorDate(o, holidays, year);
+  const err = errorLine();
+  const caption = () => {
+    const shown = rows.filter((r) => r.o.active && r.s.inSeason).length;
+    return `${all.length} occasion${all.length === 1 ? "" : "s"} · ${shown} in season today, ${longDate(today)}`;
+  };
+  const head = header(
+    "Occasions",
+    caption(),
+    h("a.ib.p", { href: "#/occasions/new" }, "Add occasion"),
+  );
+  const todayOf = ({ o, s }: (typeof rows)[number]) =>
+    !o.active
+      ? sub("Off")
+      : s.inSeason
+        ? tag("In season", "ok")
+        : sub(s.window ? `Starts ${shortDate(s.window.first, today)}` : noDate);
+  const cells = (r: (typeof rows)[number]) => {
+    const { o, count, s } = r;
+    const date = anchorDate(o, year);
+    const now = h("span", todayOf(r));
+    const sw = saveSwitch(`${o.name} active`, o.active, err, async (on) => {
+      const out = await ok(
+        api.PUT("/occasions/{occasionId}", {
+          params: { path: { occasionId: o.id } },
+          body: inputOf(o, on),
+        }),
+      );
+      Object.assign(o, out);
+      sw.closest("tr")?.classList.toggle("off", !o.active);
+      now.replaceChildren(todayOf(r));
+      head.querySelector(".sub")!.textContent = caption();
+    });
     return [
       h("b", o.name),
-      o.holiday !== undefined
+      o.dates !== undefined
         ? h(
             "span",
-            holidays.find((x) => x.key === o.holiday)?.name ?? o.holiday,
-            sub(date ? `Holiday · ${longDate(date)}` : noDate),
+            date ? longDate(date) : noDate,
+            sub(`Moves · ${o.dates.length} year${o.dates.length === 1 ? "" : "s"} of dates`),
           )
-        : h("span", fixedDay(o.month!, o.day!), sub("Fixed date")),
+        : h("span", fixedDay(o.month!, o.day!), sub("Every year")),
       h(
         "span",
         describeWindow(o.daysBefore, o.daysAfter),
         sub(s.window ? range(s.window, today) : noDate),
       ),
       h("span.num", String(count)),
-      s.active
-        ? tag("Active", "ok")
-        : sub(s.window ? `Starts ${shortDate(s.window.first, today)}` : noDate),
+      now,
+      sw,
       h("a.ib", { href: `#/occasions/${o.id}`, "aria-label": `Edit ${o.name}` }, "Edit"),
     ];
   };
-  const active = rows.filter((r) => r.s.active).length;
+  const body = rows.length
+    ? table(["Name", "Dates", "Window", "Titles", "Today", "Active", ""], rows.map(cells), "")
+    : undefined;
+  body
+    ?.querySelectorAll("tbody tr")
+    .forEach((tr, i) => tr.classList.toggle("off", !rows[i].o.active));
   return [
-    header(
-      "Occasions",
-      `${all.length} occasion${all.length === 1 ? "" : "s"} · ${active} active today, ${longDate(today)}`,
-      h("a.ib.p", { href: "#/occasions/new" }, "Add occasion"),
-    ),
-    rows.length
-      ? card(
-          "Every occasion",
-          table(["Name", "Anchor", "Window", "Titles", "Today", ""], rows.map(cells), ""),
-        )
+    head,
+    body
+      ? card("Every occasion", body, err)
       : card(
           "No occasions yet.",
           h("p.sub", "Add one to show seasonal titles on Home while it is in season."),

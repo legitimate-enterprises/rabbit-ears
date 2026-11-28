@@ -132,10 +132,12 @@ describe("Home occasions", () => {
 });
 
 describe("occasion page", () => {
-  const occasion = (colors?: string[]) => ({
+  const occasion = (colors?: string[], active = true) => ({
     id: uid(7),
     name: "Christmas",
-    holiday: "christmas",
+    month: 12,
+    day: 25,
+    active,
     daysBefore: 30,
     daysAfter: 5,
     keywordIds: [],
@@ -181,5 +183,21 @@ describe("occasion page", () => {
   it("keeps the plain background without colors", async () => {
     const r = await open(occasion());
     expect(r.querySelector(".wash")).toBeNull();
+  });
+
+  it("shows nothing of one turned off, as an admin may still read it", async () => {
+    location.hash = `#/occasion/${uid(7)}`;
+    await new Promise((r) => setTimeout(r, 0));
+    const r = document.body.appendChild(document.createElement("div"));
+    await boot(r, {
+      fetch: server(() => page([]), {
+        [`GET /occasions/${uid(7)}`]: () => occasion(["#1F6B45", "#B3263E", "#E0B252"], false),
+        "GET /items": () => page([title(70, "Elf")]),
+      }),
+    });
+    await vi.waitFor(() => expect(r.querySelector("p.err")?.textContent).toBe("Not found"));
+    expect(r.querySelector("h1")).toBeNull();
+    expect(r.querySelector(".wash")).toBeNull();
+    expect(r.querySelector(".grid")).toBeNull();
   });
 });
