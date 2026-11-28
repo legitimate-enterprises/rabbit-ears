@@ -754,13 +754,7 @@ async function shareDialog(ctx: Ctx, pl: Playlist) {
   const d = dialog(
     "Share",
     h("p.sub", pl.name),
-    h(
-      "section",
-      { "aria-label": "Households" },
-      h("h2", "Households"),
-      houses,
-      h("p.sub", "Everyone in the household can see it."),
-    ),
+    h("section", { "aria-label": "Households" }, h("h2", "Households"), houses),
     h("section", { "aria-label": "Profiles" }, h("h2", "Profiles"), people),
     e,
     h("div.end", h("button.btn.s", { type: "button", onclick: () => done() }, "Done")),

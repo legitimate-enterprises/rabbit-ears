@@ -307,8 +307,8 @@ describe("the owner's Share sheet", () => {
       "Can view",
       "Can edit",
     ]);
-    expect(dlg.querySelector("[aria-label=Households]")!.textContent).toContain(
-      "Everyone in the household can see it.",
+    expect(dlg.querySelector("[aria-label=Households]")!.textContent).not.toContain(
+      "Everyone in the household",
     );
   });
 

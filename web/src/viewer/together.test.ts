@@ -389,9 +389,7 @@ describe("details", () => {
     await until(() => r.querySelector(".pill.sync"));
     expect(r.querySelector(".pill.sync")!.textContent).toBe("In sync with HelgaLeave");
     expect(r.querySelector(".btn.p")!.textContent).toBe("Play together");
-    expect(r.querySelector(".tgnote")!.textContent).toBe(
-      "Pause and play on either device apply to both. Helga is on Apple TV.",
-    );
+    expect(r.querySelector(".tgnote")!.textContent).toBe("Helga is on Apple TV.");
     r.querySelector<HTMLElement>(".pill .leave")!.click();
     await until(() => calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`));
     await until(() => !r.querySelector(".pill.sync"));

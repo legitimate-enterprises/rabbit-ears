@@ -315,7 +315,7 @@ export async function watchTogether(
         void playTogether();
       };
       const dev = wt.members.find((m) => m.accountId !== me);
-      note.textContent = `Pause and play on either device apply to both.${dev ? ` ${dev.name} is on ${dev.deviceName}.` : ""}`;
+      note.textContent = dev ? `${dev.name} is on ${dev.deviceName}.` : "";
       slot.replaceChildren(
         h(
           "span.pill.sync",
@@ -325,7 +325,7 @@ export async function watchTogether(
         ),
       );
     } else if (isMember(wt, me)) {
-      note.textContent = `Someone else who opens ${item.title} and taps Watch together in the next 5 minutes will play in sync with you. Pause and play on either device apply to both.`;
+      note.textContent = `Someone else who opens ${item.title} and taps Watch together in the next 5 minutes will play in sync with you.`;
       slot.replaceChildren(
         h(
           "span.pill.wait",
