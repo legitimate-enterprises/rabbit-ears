@@ -23,7 +23,7 @@ test("an error the viewer did not catch reaches the admin's Logs as a client's",
     })
     .toEqual(["web"]);
 
-  await page.goto("/admin/#/logs");
+  await page.goto("/#/admin/logs");
   await page.getByLabel("Source").selectOption("client");
   await page.getByLabel("Platform").selectOption("web");
   const row = page.getByRole("row", { name: new RegExp(message) });

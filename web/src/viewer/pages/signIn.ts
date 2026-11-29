@@ -1,7 +1,7 @@
 import type { Api, Schemas } from "../../api/client";
 import { ApiError, MIN_PASSWORD, ok, setToken, tooMany } from "../../shared/api";
 import { errorLine, field, h, input, showError } from "../../shared/dom";
-import { ssoButtons, ssoReturn } from "../../admin/sso";
+import { ssoButtons, ssoReturn } from "../sso";
 import { icon, serverName } from "../ui";
 
 type D = { api: Api; done: () => void; brand: () => HTMLElement };
@@ -59,7 +59,7 @@ export function signIn(root: HTMLElement, d: D & { invite: (code: string) => voi
   void ssoReturn(d.api, deviceName(), (r) => whichHousehold(root, d, r)).then(
     (m) => m && showError(err, m),
   );
-  void ssoButtons(d.api, "viewer", "a.btn.s.wide").then((b) =>
+  void ssoButtons(d.api, "a.btn.s.wide").then((b) =>
     form.querySelector("button[type=submit]")!.after(...b),
   );
 }

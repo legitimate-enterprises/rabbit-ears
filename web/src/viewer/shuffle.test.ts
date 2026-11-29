@@ -2,7 +2,7 @@
 // following it against a mocked API.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { shuffled } from "./shuffle";
 import type { Item } from "./data";
 import { at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";

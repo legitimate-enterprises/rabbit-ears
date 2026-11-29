@@ -1,6 +1,6 @@
 // Component tests: the dashboard's Running tasks card against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { boot } from "./app";
+import { boot } from "../app";
 import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
 import { calls, mockFetch, type Handler } from "../shared/testSupport";
@@ -126,7 +126,7 @@ beforeEach(() => {
   calls.length = 0;
   document.body.replaceChildren((root = document.createElement("div")));
   localStorage.clear();
-  location.hash = "";
+  location.hash = "#/admin";
   tasks = [];
   active = [];
 });

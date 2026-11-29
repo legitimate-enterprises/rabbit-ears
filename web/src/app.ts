@@ -1,95 +1,112 @@
-import { ApiError, createApi, getToken, ok, setToken } from "../shared/api";
-import { knowVersion } from "../api/client";
-import { h } from "../shared/dom";
-import { avatar, brand, icon, menu, nameServer, opt, placeholder } from "./ui";
-import { watchArt } from "./artwork";
-import type { Ctx, Me } from "./data";
-import { profileTabs, remembered } from "./device";
-import { signIn, accept } from "./pages/signIn";
-import { who, addKid, addAdult, password, editKid, preferences } from "./pages/who";
-import { household } from "./pages/household";
-import { friends } from "./pages/friends";
-import { search, personPage } from "./pages/search";
-import { home } from "./pages/home";
-import { grid } from "./pages/grid";
-import { movie, show, season, episode, video } from "./pages/details";
-import { player } from "./pages/player";
-import { link } from "./pages/link";
-import { music, artist, album, nowPlaying } from "./pages/music";
-import { playlist } from "./pages/playlists";
-import { collection } from "./pages/collections";
-import { occasion } from "./pages/occasion";
-import { editStation, newStation, stationPage, stations, tune } from "./pages/stations";
-import { channel, youtube } from "./pages/youtube";
-import { mini, music as musicEngine, resetMusic } from "./audio";
-import { command, helpSheet, SECTIONS } from "./keys";
-import { follow, onLive, type LiveEvent } from "./live";
-import { loadSections, rememberedSections, SECTION_KINDS } from "./sections";
-import { report, reporter } from "./report";
+import { ApiError, createApi, getToken, ok, setToken } from "./shared/api";
+import { knowVersion } from "./api/client";
+import { h } from "./shared/dom";
+import { avatar, brand, icon, menu, nameServer, opt, placeholder } from "./viewer/ui";
+import { watchArt } from "./viewer/artwork";
+import type { Ctx, Me } from "./viewer/data";
+import { profileTabs, remembered } from "./viewer/device";
+import { signIn, accept } from "./viewer/pages/signIn";
+import { who, addKid, addAdult, password, editKid, preferences } from "./viewer/pages/who";
+import { household } from "./viewer/pages/household";
+import { friends } from "./viewer/pages/friends";
+import { search, personPage } from "./viewer/pages/search";
+import { home } from "./viewer/pages/home";
+import { grid } from "./viewer/pages/grid";
+import { movie, show, season, episode, video } from "./viewer/pages/details";
+import { player } from "./viewer/pages/player";
+import { link } from "./viewer/pages/link";
+import { music, artist, album, nowPlaying } from "./viewer/pages/music";
+import { playlist } from "./viewer/pages/playlists";
+import { collection } from "./viewer/pages/collections";
+import { occasion } from "./viewer/pages/occasion";
+import { editStation, newStation, stationPage, stations, tune } from "./viewer/pages/stations";
+import { channel, youtube } from "./viewer/pages/youtube";
+import { mini, music as musicEngine, resetMusic } from "./viewer/audio";
+import { command, helpSheet, SECTIONS } from "./viewer/keys";
+import { follow, onLive, type LiveEvent } from "./viewer/live";
+import { loadSections, rememberedSections, SECTION_KINDS } from "./viewer/sections";
+import { report, reporter } from "./viewer/report";
+import type { Page as AdminPage } from "./admin/app";
 
 export interface BootOptions {
   fetch?: (req: Request) => Promise<Response>;
 }
 export type Page = (ctx: Ctx, args: string[], query: URLSearchParams) => Promise<HTMLElement[]>;
+type Admin = typeof import("./admin/app");
+type Live = LiveEvent["kind"];
 
-const routes: Record<string, Page> = {
-  home,
-  tv: (c, _a, q) => grid(c, "tv", q),
-  movies: (c, _a, q) => grid(c, "movies", q),
-  movie,
-  collection,
-  occasion,
-  station: stationPage,
-  stations,
-  "station-new": adult(newStation),
-  "station-edit": adult(editStation),
-  tune,
-  preferences: adult(preferences),
-  friends: adult(friends),
-  household,
-  show,
-  season,
-  episode,
-  search,
-  person: personPage,
-  music,
-  artist,
-  album,
-  "now-playing": nowPlaying,
-  playlist,
-  youtube,
-  channel,
-  video,
-};
+interface Route {
+  page?: Page;
+  /** An admin page at #/admin/<slug>: its title in the admin nav, and itself in the admin module. */
+  admin?: [title: string, page: (a: Admin) => AdminPage];
+  /** Drawn without the top bar: the player and the forms. */
+  bare?: true;
+  /** A form only an adult may open; a kid who types one lands on Home. */
+  adult?: true;
+  /** The top bar's section it belongs to, when it is not a section itself. */
+  section?: string;
+  /** The kinds of live event that change what it shows; the player follows its own. */
+  live?: Live[];
+}
 
-/** The routes that show what each kind of event changes; the player follows its own. */
-const WATCHED = ["home", "movie", "show", "season", "episode", "video", "tv", "movies"];
-const SHOWS: Partial<Record<LiveEvent["kind"], string[]>> = {
-  watch_state: [...WATCHED, "youtube", "channel", "collection"],
-  playback: [...WATCHED, "youtube", "channel", "collection"],
-  station: ["home", "stations", "station", "tv", "movies", "music"],
-  watch_together: ["movie", "episode", "video"],
-  playlist: ["playlist", "tv", "movies", "music"],
-  library: ["home", "tv", "movies"],
-  household: ["household"],
+const WATCHED: Live[] = ["watch_state", "playback"];
+/** Every route by its hash's first segment; admin pages by "admin/<slug>", in nav order. */
+const ROUTES: Record<string, Route> = {
+  home: { page: home, live: [...WATCHED, "station", "library"] },
+  tv: {
+    page: (c, _a, q) => grid(c, "tv", q),
+    live: [...WATCHED, "station", "playlist", "library"],
+  },
+  movies: {
+    page: (c, _a, q) => grid(c, "movies", q),
+    live: [...WATCHED, "station", "playlist", "library"],
+  },
+  movie: { page: movie, section: "movies", live: [...WATCHED, "watch_together"] },
+  collection: { page: collection, section: "movies", live: WATCHED },
+  occasion: { page: occasion },
+  station: { page: stationPage, section: "stations", live: ["station"] },
+  stations: { page: stations, live: ["station"] },
+  "station-new": { page: adult(newStation), bare: true },
+  "station-edit": { page: adult(editStation), bare: true },
+  tune: { page: tune, bare: true },
+  preferences: { page: adult(preferences) },
+  friends: { page: adult(friends) },
+  household: { page: household, bare: true, live: ["household"] },
+  show: { page: show, section: "tv", live: WATCHED },
+  season: { page: season, section: "tv", live: WATCHED },
+  episode: { page: episode, section: "tv", live: [...WATCHED, "watch_together"] },
+  search: { page: search },
+  person: { page: personPage },
+  music: { page: music, live: ["station", "playlist"] },
+  artist: { page: artist, section: "music" },
+  album: { page: album, section: "music" },
+  "now-playing": { page: nowPlaying, section: "music" },
+  playlist: { page: playlist, live: ["playlist"] },
+  youtube: { page: youtube, live: WATCHED },
+  channel: { page: channel, section: "youtube", live: WATCHED },
+  video: { page: video, section: "youtube", live: [...WATCHED, "watch_together"] },
+  who: { page: (c, _a, q) => who(c, q), bare: true },
+  "add-kid": { page: async (c) => addKid(c), bare: true, adult: true },
+  "add-adult": { page: addAdult, bare: true, adult: true },
+  password: { page: password, bare: true, adult: true },
+  kid: { page: (c, a) => editKid(c, a[0]), bare: true, adult: true },
+  play: { page: (c, a, q) => player(c, a[0], q), bare: true },
+  "admin/dashboard": { admin: ["Dashboard", (a) => a.dashboard] },
+  "admin/attention": { admin: ["Needs attention", (a) => a.attention] },
+  "admin/libraries": { admin: ["Libraries", (a) => a.libraries] },
+  "admin/stations": { admin: ["Stations", (a) => a.stations] },
+  "admin/occasions": { admin: ["Occasions", (a) => a.occasions] },
+  "admin/users": { admin: ["Users & profiles", (a) => a.users] },
+  "admin/sso": { admin: ["Single sign-on", (a) => a.sso] },
+  "admin/tasks": { admin: ["Tasks", (a) => a.tasks] },
+  "admin/logs": { admin: ["Logs", (a) => a.logs] },
+  "admin/settings": { admin: ["Settings", (a) => a.settings] },
 };
 const routeKey = () => location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] || "home";
-/** The pages drawn without the top bar: the player and the forms. */
-const BARE = [
-  "who",
-  "add-kid",
-  "add-adult",
-  "password",
-  "play",
-  "tune",
-  "household",
-  "kid",
-  "station-new",
-  "station-edit",
-];
-/** The forms only an adult may open; a kid who types one lands on Home. */
-const ADULT_FORMS = ["add-kid", "add-adult", "password", "kid"];
-/** Ends the last boot's following. */
+const atAdmin = () => routeKey() === "admin";
+/** Which stylesheet applies: the admin pages' or the viewer's. */
+const surface = (s: "admin" | "viewer") => (document.documentElement.dataset.surface = s);
+/** Ends the last boot's following, or its admin pages' polling. */
 let unfollow = () => {};
 /** The sections of the top navigation the server has libraries for; all until it has answered. */
 let shown = rememberedSections();
@@ -102,7 +119,6 @@ function adult(p: Page): Page {
 }
 
 export async function boot(root: HTMLElement, opts: BootOptions = {}, start = true): Promise<void> {
-  root.dataset.surface = "viewer";
   const mine = ++boots;
   unfollow();
   resetMusic();
@@ -130,26 +146,38 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
   knowVersion(health.version);
   nameServer(health.serverName);
   if (join)
-    return accept(root, {
+    return (
+      surface("viewer"),
+      accept(root, {
       api,
       code: join,
       done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
       brand,
-    });
+      })
+    );
+  if (health.setupRequired && atAdmin()) {
+    const a = await import("./admin/app");
+    if (mine !== boots) return;
+    surface("admin");
+    return a.firstRun(root, { api, fetch: opts.fetch, done: again, brand: a.adminBrand });
+  }
+  // Each surface's styles take over as it draws, so neither shows in the other's.
+  if (health.setupRequired || !token) surface("viewer");
   if (health.setupRequired)
     return void root.replaceChildren(
       h(
         "main.solo",
         brand(),
         h("p", "This server is not set up yet. "),
-        h("a", { href: "/admin/" }, "Open the admin console"),
+        h("a", { href: "#/admin" }, "Open the admin console"),
       ),
     );
   if (!token)
     return signIn(root, {
       api,
-      // Signing in for /link returns to it; the signed-in adult is already the active profile.
-      done: () => (isLink() || (location.hash = "#/who"), again()),
+      // Signing in for /link or an admin page returns to it; the signed-in adult is already the
+      // active profile.
+      done: () => (isLink() || atAdmin() || (location.hash = "#/who"), again()),
       brand,
       invite: (code) => (history.pushState(null, "", `/join/${code}`), again()),
     });
@@ -161,6 +189,13 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
     throw e;
   }
   if (mine !== boots) return;
+  if (atAdmin()) {
+    // Only an admin acting as themselves may use the admin pages, as the server requires.
+    if (me.account.isAdmin && me.activeProfileId === me.account.id)
+      return admin(root, mine, again, { api, me, health, signedOut: () => (setToken(), again()) });
+    history.replaceState(null, "", "#/");
+  }
+  surface("viewer");
   const atWho = /^#\/who\b/.test(location.hash);
   if (start && !atWho && !isLink()) resume(me);
   else if (me.locked && !atWho) toWho();
@@ -185,6 +220,26 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
     cache: new Map(),
   };
   mount(root, ctx);
+}
+
+/** Shows the admin pages until the hash leaves #/admin, which boots the viewer again. */
+async function admin(
+  root: HTMLElement,
+  mine: number,
+  again: () => void,
+  base: Parameters<Admin["mount"]>[1],
+) {
+  const a = await import("./admin/app");
+  if (mine !== boots) return;
+  surface("admin");
+  window.onkeydown = null;
+  unfollow = a.stop;
+  const routes = Object.entries(ROUTES).flatMap(([key, r]): [string, string, AdminPage][] =>
+    r.admin ? [[key.slice("admin/".length), r.admin[0], r.admin[1](a)]] : [],
+  );
+  const render = a.mount(root, base, routes);
+  window.onhashchange = () => void (atAdmin() ? render() : again());
+  void render();
 }
 
 /**
@@ -224,7 +279,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
   const quietly = () => {
     if (busy()) return void (due = setTimeout(quietly, 2000));
     // The viewer may have left for a page that is not redrawn, such as the player.
-    if (!Object.values(SHOWS).some((keys) => keys.includes(routeKey()))) return;
+    if (!ROUTES[routeKey()]?.live) return;
     quiet = true;
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   };
@@ -235,11 +290,8 @@ function mount(root: HTMLElement, ctx: Ctx) {
     if (!events.length || events.some((e) => e.kind === "library")) ctx.cache.clear();
     if (events.some((e) => e.kind === "library")) void refresh();
     if (!events.length || events.some((e) => e.kind === "household")) void preferences();
-    const key = routeKey();
-    const shown = events.length
-      ? events.some((e) => SHOWS[e.kind]?.includes(key))
-      : Object.values(SHOWS).some((keys) => keys.includes(key));
-    if (!shown) return;
+    const live = ROUTES[routeKey()]?.live;
+    if (!live || (events.length && !events.some((e) => live.includes(e.kind)))) return;
     // A burst of events is one redraw.
     clearTimeout(due);
     due = setTimeout(quietly, 250);
@@ -254,7 +306,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     if (busy()) return void setTimeout(refresh, 2000);
     shown = next;
     // A page without the bar has nothing to redraw, and a hashchange would end what the player plays.
-    if (!BARE.includes(routeKey())) window.dispatchEvent(new HashChangeEvent("hashchange"));
+    if (!ROUTES[routeKey()]?.bare) window.dispatchEvent(new HashChangeEvent("hashchange"));
   };
   // A preference saved on another device takes effect here as the local toggle does: by booting again.
   const preferences = async () => {
@@ -279,13 +331,16 @@ function mount(root: HTMLElement, ctx: Ctx) {
     const [name, ...args] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
     const query = new URLSearchParams(location.hash.split("?")[1] ?? "");
     const key = name || "home";
+    if (key === "admin") return ctx.reload();
+    const route = ROUTES[key];
+    const page = route?.page ?? home;
     // A section the server has no library for is Home.
     if (SECTION_KINDS.includes(key) && !shown.has(key)) return location.replace("#/");
-    if (ADULT_FORMS.includes(key) && ctx.profile.kind === "kid") return location.replace("#/");
+    if (route?.adult && ctx.profile.kind === "kid") return location.replace("#/");
     if (key === "favorites") return location.replace("#/");
     if (inPlace) {
       try {
-        const kids = await (routes[key] ?? home)(ctx, args, query);
+        const kids = await page(ctx, args, query);
         if (mine !== gen) return;
         // The viewer may have opened a menu or dialog while the page was read.
         if (busy()) return void (due = setTimeout(quietly, 2000));
@@ -297,7 +352,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
       return;
     }
     document.querySelectorAll(".scrim").forEach((e) => e.remove());
-    const bare = BARE.includes(key);
+    const bare = !!route?.bare;
     const bar = root.querySelector<HTMLElement>("header.top");
     // Typing searches on: the header holding the focused field stays in place, so it keeps focus.
     if (key === "search" && bar?.contains(document.activeElement)) {
@@ -315,14 +370,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     main.className = bare ? "" : "page";
     main.replaceChildren(h("p.sub", "Loading"));
     try {
-      let kids: HTMLElement[];
-      if (key === "who") kids = await who(ctx, query);
-      else if (key === "add-kid") kids = await addKid(ctx);
-      else if (key === "add-adult") kids = await addAdult(ctx);
-      else if (key === "password") kids = await password(ctx);
-      else if (key === "kid") kids = await editKid(ctx, args[0]);
-      else if (key === "play") kids = await player(ctx, args[0], query);
-      else kids = await (routes[key] ?? home)(ctx, args, query);
+      const kids = await page(ctx, args, query);
       if (mine === gen) main.replaceChildren(...kids);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return ctx.signOut();
@@ -388,13 +436,7 @@ function topbar(ctx: Ctx, current: string, q: string) {
   };
   let typing: ReturnType<typeof setTimeout> | undefined;
   field.oninput = () => (clearTimeout(typing), (typing = setTimeout(find, 300)));
-  const here = (to: string) =>
-    current === to ||
-    (to === "tv" && ["show", "season", "episode"].includes(current)) ||
-    (to === "movies" && ["movie", "collection"].includes(current)) ||
-    (to === "music" && ["artist", "album", "now-playing"].includes(current)) ||
-    (to === "youtube" && ["channel", "video"].includes(current)) ||
-    (to === "stations" && current === "station");
+  const here = (to: string) => current === to || ROUTES[current]?.section === to;
   const sections = (
     [
       ["home", "Home"],
@@ -461,7 +503,7 @@ function profileMenu(ctx: Ctx) {
       adult && opt("Preferences", "#/preferences"),
       adult && opt("Friends", "#/friends"),
       adult && opt("Manage household", "#/household"),
-      adult && ctx.me.account.isAdmin && opt("Admin", "/admin/"),
+      adult && ctx.me.account.isAdmin && opt("Admin", "#/admin"),
       adult && opt("Password", "#/password"),
       opt("Sign out", ctx.signOut),
     ],

@@ -2,7 +2,7 @@
 // generated client against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { at, mockFetch, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 

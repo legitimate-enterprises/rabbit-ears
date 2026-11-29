@@ -1,5 +1,5 @@
 import { API_BASE, type Schemas } from "../../api/client";
-import type { Ctx } from "../../shared/api";
+import type { Ctx } from "../app";
 import { ApiError, ok } from "../../shared/api";
 import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
 import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";

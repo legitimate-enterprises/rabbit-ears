@@ -1,5 +1,5 @@
 import type { Schemas } from "../../api/client";
-import type { Ctx } from "../../shared/api";
+import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
 import { card, header, saveSwitch, table } from "../common";
 import { errorLine, h, sub, tag } from "../../shared/dom";
@@ -57,7 +57,7 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
   const head = header(
     "Occasions",
     caption(),
-    h("a.ib.p", { href: "#/occasions/new" }, "Add occasion"),
+    h("a.ib.p", { href: "#/admin/occasions/new" }, "Add occasion"),
   );
   const todayOf = ({ o, s }: (typeof rows)[number]) =>
     !o.active
@@ -96,7 +96,7 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
       h("span.num", String(count)),
       now,
       sw,
-      h("a.ib", { href: `#/occasions/${o.id}`, "aria-label": `Edit ${o.name}` }, "Edit"),
+      h("a.ib", { href: `#/admin/occasions/${o.id}`, "aria-label": `Edit ${o.name}` }, "Edit"),
     ];
   };
   const body = rows.length

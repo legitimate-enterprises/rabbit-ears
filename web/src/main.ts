@@ -1,5 +1,5 @@
 import "./viewer/style.css";
-import { boot } from "./viewer/app";
+import { boot } from "./app";
 import { listen } from "./viewer/report";
 
 listen();

@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       command: `RABBIT_EARS_API=http://localhost:${API} npx vite --port ${WEB} --strictPort`,
-      url: `http://localhost:${WEB}/admin/`,
+      url: `http://localhost:${WEB}/`,
     },
   ],
 });

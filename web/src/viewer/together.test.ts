@@ -2,7 +2,7 @@
 // and the player chip, against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi, setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { findTogether, otherName, Sync, type Port, type Together } from "./together";
 import { type Handler, at, calls, json, mockFetch, none, root } from "../shared/testSupport";
 import { uid } from "../api/uid";

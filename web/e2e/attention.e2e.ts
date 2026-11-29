@@ -54,7 +54,7 @@ test("an unreadable file and a missing one need attention until they are dealt w
     await scan(request, headers, attic.id);
 
     await signIn(page);
-    await page.goto("/admin/");
+    await page.goto("/#/admin");
     await page.getByRole("link", { name: /Needs attention/ }).click();
     await expect(page.getByRole("heading", { name: "Needs attention" })).toBeVisible();
 

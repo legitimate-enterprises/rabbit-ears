@@ -1,7 +1,7 @@
 import type { Api, Schemas } from "../../api/client";
 import { artOf, watchArt } from "../../viewer/artwork";
 import { washBackground } from "../../viewer/wash";
-import type { Ctx } from "../../shared/api";
+import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
 import { confirming, table } from "../common";
 import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
@@ -431,7 +431,7 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
           : api.PUT("/occasions/{occasionId}", { params: { path: { occasionId: id } }, body }),
       );
       if (id === undefined) {
-        location.hash = `#/occasions/${out.id}`;
+        location.hash = `#/admin/occasions/${out.id}`;
         return;
       }
       current = out;
@@ -502,11 +502,11 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
             await ok(
               api.DELETE("/occasions/{occasionId}", { params: { path: { occasionId: saved.id } } }),
             );
-            location.hash = "#/occasions";
+            location.hash = "#/admin/occasions";
           },
         ),
       note,
-      h("a.ib", { href: "#/occasions" }, "Cancel"),
+      h("a.ib", { href: "#/admin/occasions" }, "Cancel"),
       save,
     ),
     err,
@@ -517,7 +517,7 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
 
   const root = h(
     "div.stack",
-    h("a.back", { href: "#/occasions" }, "‹ Occasions"),
+    h("a.back", { href: "#/admin/occasions" }, "‹ Occasions"),
     h("div.head", title, status),
     form,
   );

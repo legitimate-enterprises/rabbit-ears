@@ -1,11 +1,11 @@
-// Single sign-on on the viewer's and the admin's sign-in pages: the provider
-// buttons, and the result the server's callback leaves in the fragment.
+// Single sign-on on the sign-in page: the provider buttons, and the result the
+// server's callback leaves in the fragment.
 import { API_BASE, type Api, type Schemas } from "../api/client";
 import { ok, setToken } from "../shared/api";
 import { h } from "../shared/dom";
 
-// The page a sign-on began on, such as /link?code=, kept for the trip to the
-// provider: the server's callback returns only to / or /admin/.
+// The page a sign-on began on, such as /link?code= or #/admin/users, kept for
+// the trip to the provider: the server's callback returns only to /.
 const FROM = "rabbit-ears.sso.from";
 
 const REASONS: Record<string, string> = {
@@ -52,16 +52,16 @@ export async function ssoReturn(
 }
 
 /** One "Sign in with" link per enabled provider; none when the list is empty or fails. */
-export async function ssoButtons(api: Api, returnTo: "viewer" | "admin", spec: string) {
+export async function ssoButtons(api: Api, spec: string) {
   const list = await ok(api.GET("/auth/sso-providers")).catch(() => []);
   return list.map((p) =>
     h(
       spec,
       {
-        href: `${API_BASE}/auth/sso/${p.id}/start?returnTo=${returnTo}`,
+        href: `${API_BASE}/auth/sso/${p.id}/start?returnTo=viewer`,
         onclick: () => {
           try {
-            sessionStorage.setItem(FROM, location.pathname + location.search);
+            sessionStorage.setItem(FROM, location.pathname + location.search + location.hash);
           } catch {
             /* storage blocked */
           }

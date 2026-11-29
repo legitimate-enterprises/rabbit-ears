@@ -1,4 +1,4 @@
-import type { Ctx } from "../../shared/api";
+import type { Ctx } from "../app";
 import { ApiError, ok, paged } from "../../shared/api";
 import { bar, card, gauge, header, table } from "../common";
 import { h, sub, tag } from "../../shared/dom";

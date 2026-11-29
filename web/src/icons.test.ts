@@ -6,9 +6,9 @@ const web = resolve(import.meta.dirname, "..");
 
 // A path with no file behind it answers with the page, so a page naming an
 // icon that is not shipped, or a tool asking for /favicon.ico, would get HTML.
-test.each(["index.html", "admin/index.html"])("%s names icons the site ships", (page) => {
+test("the page names icons the site ships", () => {
   const html = new DOMParser().parseFromString(
-    readFileSync(resolve(web, page), "utf8"),
+    readFileSync(resolve(web, "index.html"), "utf8"),
     "text/html",
   );
   const hrefs = [...html.querySelectorAll("link[rel~=icon], link[rel=apple-touch-icon]")].map(

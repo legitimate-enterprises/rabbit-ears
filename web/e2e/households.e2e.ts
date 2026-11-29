@@ -38,7 +38,7 @@ test("an admin connects two adults, one shares a kid and the other accepts it", 
   expect(kid.ok()).toBeTruthy();
 
   const admin = await (await browser.newContext()).newPage();
-  await admin.goto("/admin/");
+  await admin.goto("/#/admin");
   await admin.getByLabel("Email").fill(email);
   await admin.getByLabel("Password").fill(password);
   await admin.getByRole("button", { name: "Sign in" }).click();

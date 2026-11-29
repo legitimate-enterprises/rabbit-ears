@@ -1,6 +1,6 @@
 // Component tests: the Occasions pages against a mocked API, on a fixed local day.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boot } from "./app";
+import { boot } from "../app";
 import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
 import { washBackground } from "../viewer/wash";
@@ -147,7 +147,7 @@ beforeEach(() => {
   calls.length = 0;
   document.body.replaceChildren((root = document.createElement("div")));
   localStorage.clear();
-  location.hash = "";
+  location.hash = "#/admin";
   occasions = six;
   members = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   extra = {};
@@ -162,7 +162,7 @@ const open = async (hash: string) => {
 
 describe("occasions list", () => {
   it("sits after Stations in the nav", async () => {
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const nav = [...root.querySelectorAll("nav a")].map((a) => a.textContent);
     expect(nav.indexOf("Occasions")).toBe(nav.indexOf("Stations") + 1);
     expect(document.title).toBe("Occasions - Den Admin");
@@ -171,7 +171,7 @@ describe("occasions list", () => {
   it("lists those in season first, then by next start, each with its window and count", async () => {
     members[1] = Array.from({ length: 3 }, (_, i) => member(10 + i, `Film ${i}`));
     members[6] = [member(20, "Carved")];
-    await open("#/occasions");
+    await open("#/admin/occasions");
     expect(root.textContent).toContain("6 occasions · 3 in season today, Sun, Nov 22");
     const rows = [...root.querySelectorAll("tbody tr")].map((tr) =>
       [...tr.querySelectorAll("td")].map((td) => td.textContent),
@@ -210,8 +210,8 @@ describe("occasions list", () => {
     expect(swatches(0)).toEqual(["rgb(31, 107, 69)", "rgb(179, 38, 62)", "rgb(224, 178, 82)"]);
     expect(swatches(1)).toEqual([]);
     const edit = root.querySelector<HTMLAnchorElement>("a[aria-label='Edit Christmas']")!;
-    expect(edit.getAttribute("href")).toBe(`#/occasions/${uid(1)}`);
-    expect(byText("a", "Add occasion")!.getAttribute("href")).toBe("#/occasions/new");
+    expect(edit.getAttribute("href")).toBe(`#/admin/occasions/${uid(1)}`);
+    expect(byText("a", "Add occasion")!.getAttribute("href")).toBe("#/admin/occasions/new");
   });
 
   it("counts every page of members", async () => {
@@ -219,13 +219,13 @@ describe("occasions list", () => {
       url.searchParams.get("offset") === "0"
         ? { items: [member(1, "A"), member(2, "B")], nextOffset: 2 }
         : { items: [member(3, "C")] };
-    await open("#/occasions");
+    await open("#/admin/occasions");
     expect(root.querySelector("tbody tr")!.querySelectorAll("td")[2].textContent).toBe("3");
   });
 
   it("names the next date of an occasion with none this year", async () => {
     occasions = [occ(7, "Spring", { dates: ["2027-03-28"], daysBefore: 7 })];
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
     expect(cells[1]).toBe("Sun, Mar 28 (7 days before + 0 days after)Mar 21 – Mar 28");
     expect(cells[3]).toBe("Starts Mar 21");
@@ -233,7 +233,7 @@ describe("occasions list", () => {
 
   it("says so when an occasion has no date to come", async () => {
     occasions = [occ(7, "Lost", { dates: ["2025-04-20"] })];
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
     expect(cells[1]).toBe("No date for 2026");
     expect(cells[3]).toBe("No date for 2026");
@@ -241,7 +241,7 @@ describe("occasions list", () => {
 
   it("lists every occasion, an inactive one dimmed and labeled Off", async () => {
     occasions = [...six.slice(0, 5), { ...christmas, active: false }];
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const tr = aria<HTMLInputElement>("Christmas active").closest("tr")!;
     expect(tr.classList.contains("off")).toBe(true);
     expect(tr.querySelectorAll("td")[3].textContent).toBe("Off");
@@ -255,7 +255,7 @@ describe("occasions list", () => {
 
   it("turns an occasion off and on with its switch, keeping all else", async () => {
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => ({ ...christmas, ...b });
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const sw = aria<HTMLInputElement>("Christmas active");
     expect(sw.type).toBe("checkbox");
     expect(sw.getAttribute("role")).toBe("switch");
@@ -285,7 +285,7 @@ describe("occasions list", () => {
 
   it("flips a refused switch back and says why", async () => {
     extra[`PUT /occasions/${uid(1)}`] = () => err(400, "bad_request", "nope");
-    await open("#/occasions");
+    await open("#/admin/occasions");
     const sw = aria<HTMLInputElement>("Christmas active");
     click(sw);
     await settle();
@@ -296,7 +296,7 @@ describe("occasions list", () => {
 
   it("shows an empty state", async () => {
     occasions = [];
-    await open("#/occasions");
+    await open("#/admin/occasions");
     expect(root.textContent).toContain("No occasions yet.");
     expect(root.querySelector("table")).toBeNull();
   });
@@ -312,7 +312,7 @@ describe("new occasion", () => {
   });
 
   it("saves dates of its own and moves to the occasion's page", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     expect(root.querySelector("h1")!.textContent).toBe("New occasion");
     expect(document.querySelector("section[aria-label=Titles]")).toBeNull();
     expect(root.textContent).not.toMatch(/holiday/i);
@@ -350,11 +350,11 @@ describe("new occasion", () => {
       phrases: [],
       colors: [],
     });
-    expect(location.hash).toBe(`#/occasions/${uid(7)}`);
+    expect(location.hash).toBe(`#/admin/occasions/${uid(7)}`);
   });
 
   it("asks for a date before saving one that moves", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(control("Name"), "Yule");
     click(control("Moves each year"));
     submit();
@@ -364,7 +364,7 @@ describe("new occasion", () => {
   });
 
   it("saves one turned off", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(control("Name"), "Later");
     set(aria<HTMLSelectElement>("Month"), "3");
     set(aria<HTMLInputElement>("Day"), "1");
@@ -375,7 +375,7 @@ describe("new occasion", () => {
   });
 
   it("saves a fixed month and day, with keyword ids", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     expect(aria<HTMLInputElement>("Date to add").disabled).toBe(true);
     expect(aria<HTMLSelectElement>("Month").disabled).toBe(false);
     set(control("Name"), "Spooky");
@@ -399,7 +399,7 @@ describe("new occasion", () => {
   });
 
   it("shows the window under the days", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(aria<HTMLSelectElement>("Month"), "12");
     set(aria<HTMLInputElement>("Day"), "25");
     set(control("Days before"), "40");
@@ -414,7 +414,7 @@ describe("new occasion", () => {
   });
 
   it("names a year without a date", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     click(control("Moves each year"));
     set(aria<HTMLInputElement>("Date to add"), "2025-04-20");
     click(byText("button", "Add date"));
@@ -453,7 +453,7 @@ describe("new occasion", () => {
       "Day must be a day of that month.",
     ],
   ])("refuses %s without asking the server", async (_, change, message) => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(control("Name"), "Valid");
     change();
     submit();
@@ -463,7 +463,7 @@ describe("new occasion", () => {
   });
 
   it("takes a keyword id once, as a whole number above zero", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     const add = (v: string) => {
       set(aria<HTMLInputElement>("Keyword id to add"), v);
       click(byText("button", "Add"));
@@ -490,7 +490,7 @@ describe("new occasion", () => {
   });
 
   it("sends the phrases and colors given, and no wash before the server's", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(control("Name"), "Yule");
     set(aria<HTMLInputElement>("Day"), "21");
     set(aria<HTMLInputElement>("Phrase to add"), "  Yuletide  ");
@@ -508,13 +508,13 @@ describe("new occasion", () => {
   });
 
   it("starts Add colors from neutral ones", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     click(byText("button", "Add colors"));
     expect(swatches()).toEqual(["#2e6b8a", "#6b3a2e", "#5b6b3f"]);
   });
 
   it("takes a phrase once ignoring case, of 1 to 60 characters", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     const add = (v: string) => {
       set(aria<HTMLInputElement>("Phrase to add"), v);
       click(byText("button", "Add phrase"));
@@ -532,7 +532,7 @@ describe("new occasion", () => {
   });
 
   it("holds an occasion to 200 phrases", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     for (let i = 1; i <= 201; i++) {
       set(aria<HTMLInputElement>("Phrase to add"), `P${i}`);
       click(byText("button", "Add phrase"));
@@ -542,7 +542,7 @@ describe("new occasion", () => {
   });
 
   it("holds an occasion to 100 keywords", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     for (let i = 1; i <= 101; i++) {
       set(aria<HTMLInputElement>("Keyword id to add"), String(i));
       click(byText("button", "Add"));
@@ -552,7 +552,7 @@ describe("new occasion", () => {
   });
 
   it("adds a keyword on Enter without saving the form", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     const input = aria<HTMLInputElement>("Keyword id to add");
     set(input, "65");
     const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
@@ -566,13 +566,13 @@ describe("new occasion", () => {
     [409, "conflict", "an occasion with that name already exists"],
   ])("shows the server's %s in the form", async (status, code, message) => {
     extra["POST /occasions"] = () => err(status, code, message);
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     set(control("Name"), "Christmas");
     set(aria<HTMLInputElement>("Day"), "25");
     submit();
     await settle();
     expect(alertText()).toBe(message);
-    expect(location.hash).toBe("#/occasions/new");
+    expect(location.hash).toBe("#/admin/occasions/new");
   });
 });
 
@@ -586,7 +586,7 @@ describe("edit occasion", () => {
   });
 
   it("fills the form from the occasion and says it is in season", async () => {
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     expect(root.querySelector("h1")!.textContent).toBe("Christmas");
     expect(root.textContent).toContain("In season today");
     expect(root.textContent).toContain("Shows Nov 15 – Dec 30");
@@ -601,13 +601,13 @@ describe("edit occasion", () => {
       "207317",
       "65",
     ]);
-    expect(byText("a", "Occasions")!.getAttribute("href")).toBe("#/occasions");
-    expect(byText("a", "Cancel")!.getAttribute("href")).toBe("#/occasions");
+    expect(byText("a", "Occasions")!.getAttribute("href")).toBe("#/admin/occasions");
+    expect(byText("a", "Cancel")!.getAttribute("href")).toBe("#/admin/occasions");
     expect(document.querySelector("nav a[aria-current=page]")!.textContent).toBe("Occasions");
   });
 
   it("fills dates that move", async () => {
-    await open(`#/occasions/${uid(3)}`);
+    await open(`#/admin/occasions/${uid(3)}`);
     expect(control("Moves each year").checked).toBe(true);
     expect(aria<HTMLSelectElement>("Month").disabled).toBe(true);
     expect(
@@ -621,7 +621,7 @@ describe("edit occasion", () => {
   it("says when one is off, and turns it back on keeping all else", async () => {
     occasions = [{ ...christmas, active: false }];
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => ({ ...christmas, ...b });
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     expect(byText(".tag", "Off")).toBeTruthy();
     expect(root.textContent).not.toContain("In season today");
     expect(aria<HTMLInputElement>("Active").checked).toBe(false);
@@ -645,7 +645,7 @@ describe("edit occasion", () => {
 
   it("replaces the occasion with the changed form, switching to dates that move", async () => {
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => occ(1, "x", b);
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     click(control("Moves each year"));
     set(aria<HTMLInputElement>("Date to add"), "2026-12-24");
     click(byText("button", "Add date"));
@@ -672,7 +672,7 @@ describe("edit occasion", () => {
 
   it("adjusts the wash with four sliders over a live preview drawn as the viewer draws it, and saves it", async () => {
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => occ(1, "x", b);
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     const sliders = ["Strength", "Brightness", "Sharpness", "Reach"].map(control);
     expect(sliders.map((s) => [s.type, s.min, s.max, s.value])).toEqual([
       ["range", "100", "400", "200"],
@@ -700,7 +700,7 @@ describe("edit occasion", () => {
 
   it("fills the phrases and colors, and replaces them as edited", async () => {
     extra[`PUT /occasions/${uid(1)}`] = (b: object) => occ(1, "x", b);
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     expect(phrases()).toEqual(["Ho, Ho, Ho!", "Merry Movies"]);
     expect(swatches()).toEqual(["#1f6b45", "#b3263e", "#e0b252"]);
     click(aria("Remove phrase Ho, Ho, Ho!"));
@@ -726,7 +726,7 @@ describe("edit occasion", () => {
 
   it("sends no colors and no phrases for an occasion with none", async () => {
     extra[`PUT /occasions/${uid(4)}`] = (b: object) => occ(4, "x", b);
-    await open(`#/occasions/${uid(4)}`);
+    await open(`#/admin/occasions/${uid(4)}`);
     expect(phrases()).toEqual([]);
     expect(swatches()).toEqual([undefined, undefined, undefined]);
     submit();
@@ -736,14 +736,14 @@ describe("edit occasion", () => {
 
   it("shows a duplicate name from the server", async () => {
     extra[`PUT /occasions/${uid(1)}`] = () => err(409, "conflict", "name taken");
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     submit();
     await settle();
     expect(alertText()).toBe("name taken");
   });
 
   it("lists the members by source, with a count summary", async () => {
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     const sec = document.querySelector("section[aria-label=Titles]")!;
     expect(sec.querySelector("h2")!.textContent).toBe("Titles32 by keyword · 1 added");
     const rows = [...sec.querySelectorAll("tbody tr")].map((tr) =>
@@ -762,7 +762,7 @@ describe("edit occasion", () => {
 
   it("shows the first ten members until told to show all", async () => {
     members[1] = Array.from({ length: 12 }, (_, i) => member(30 + i, `Film ${i}`));
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     expect(document.querySelectorAll("section[aria-label=Titles] tbody tr")).toHaveLength(10);
     click(byText("button", "Show all 12"));
     expect(document.querySelectorAll("section[aria-label=Titles] tbody tr")).toHaveLength(12);
@@ -774,7 +774,7 @@ describe("edit occasion", () => {
       members[1] = members[1].slice(0, 2);
       return null;
     };
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     click(aria("Remove A Lantern for December"));
     await settle();
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}/members/${uid(13)}`)).toBe(
@@ -788,7 +788,7 @@ describe("edit occasion", () => {
   it("shows a refused removal", async () => {
     extra[`DELETE /occasions/${uid(1)}/members/${uid(13)}`] = () =>
       err(404, "not_found", "no such title");
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     click(aria("Remove A Lantern for December"));
     await settle();
     expect(alertText()).toBe("no such title");
@@ -810,7 +810,7 @@ describe("edit occasion", () => {
       members[1] = [...members[1], member(40, "Frosty Nights", "added")];
       return null;
     };
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     const q = aria<HTMLInputElement>("Add a movie or show");
     set(q, "fro");
     await new Promise((r) => setTimeout(r, 300));
@@ -848,7 +848,7 @@ describe("edit occasion", () => {
       channels: [],
       videos: [],
     });
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     set(aria<HTMLInputElement>("Add a movie or show"), "zzz");
     await new Promise((r) => setTimeout(r, 300));
     expect(document.querySelector(".found")!.textContent).toBe("No movie or show matches.");
@@ -856,7 +856,7 @@ describe("edit occasion", () => {
 
   it("deletes after asking in the page, then returns to the list", async () => {
     extra[`DELETE /occasions/${uid(1)}`] = () => null;
-    await open(`#/occasions/${uid(1)}`);
+    await open(`#/admin/occasions/${uid(1)}`);
     click(byText("button", "Delete occasion"));
     expect(root.textContent).toContain("Delete Christmas?");
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}`)).toBe(false);
@@ -867,13 +867,13 @@ describe("edit occasion", () => {
     );
     await settle();
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}`)).toBe(true);
-    expect(location.hash).toBe("#/occasions");
+    expect(location.hash).toBe("#/admin/occasions");
   });
 
   it("offers no delete or titles for a new occasion, and fails on one that is missing", async () => {
-    await open("#/occasions/new");
+    await open("#/admin/occasions/new");
     expect(byText("button", "Delete occasion")).toBeUndefined();
-    await open(`#/occasions/${uid(99)}`);
+    await open(`#/admin/occasions/${uid(99)}`);
     expect(root.querySelector("[role=alert]")).not.toBeNull();
   });
 });

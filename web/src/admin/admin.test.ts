@@ -1,6 +1,6 @@
 // Component tests: the real pages and generated client against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { boot } from "./app";
+import { boot } from "../app";
 import { setToken } from "../shared/api";
 import { bytes } from "./format";
 import { uid } from "../api/uid";
@@ -64,49 +64,75 @@ beforeEach(() => {
   calls.length = 0;
   document.body.replaceChildren((root = document.createElement("div")));
   localStorage.clear();
-  location.hash = "";
+  location.hash = "#/admin";
 });
 
 describe("auth guard", () => {
-  it("bounces a signed-in non-admin out of the admin UI", async () => {
+  it("bounces a signed-in non-admin out of the admin pages to Home", async () => {
     setToken("t");
-    const leave = vi.fn();
-    await boot(root, {
-      leave,
-      fetch: mockFetch({ "GET /health": health(), "GET /me": me(false) }),
-    });
-    expect(leave).toHaveBeenCalled();
+    await boot(root, { fetch: mockFetch({ "GET /health": health(), "GET /me": me(false) }) });
+    expect(location.hash).not.toMatch(/^#\/admin/);
     expect(root.querySelector("aside")).toBeNull();
   });
 
   it("bounces an admin whose browser has a kid's profile active, which the server refuses", async () => {
     setToken("t");
-    const leave = vi.fn();
     await boot(root, {
-      leave,
       fetch: mockFetch({
         "GET /health": health(),
         "GET /me": { ...me(), activeProfileId: uid(2) },
       }),
     });
-    expect(leave).toHaveBeenCalled();
+    expect(location.hash).not.toMatch(/^#\/admin/);
     expect(root.querySelector("aside")).toBeNull();
   });
 
-  it("sends a device locked at Who's watching to the viewer's picker instead of an error", async () => {
+  it("sends a device locked at Who's watching to the picker instead of an error", async () => {
     setToken("t");
-    const leave = vi.fn();
     const base = mockFetch({ "GET /health": health(), "GET /me": me() });
     await boot(root, {
-      leave,
       fetch: (req) =>
         /\/(health|me)$/.test(req.url)
           ? base(req)
           : Promise.resolve(err(403, "device_locked", "device locked")),
     });
     await settle();
-    expect(leave).toHaveBeenCalledWith("/#/who");
-    expect(root.querySelector("[role=alert]")).toBeNull();
+    expect(location.hash).toBe("#/who");
+    expect(root.querySelector("aside")).toBeNull();
+  });
+
+  it("moves between the viewer and the admin pages in place, each in its own styles", async () => {
+    location.hash = "#/";
+    await boot(root, { fetch: signedIn({ "GET /settings": serverSettings }) });
+    await settle();
+    expect(root.querySelector("aside")).toBeNull();
+    expect(document.documentElement.dataset.surface).toBe("viewer");
+    location.hash = "#/admin/settings";
+    await settle();
+    expect(root.querySelector("aside nav [aria-current=page]")?.textContent).toBe("Settings");
+    expect(document.documentElement.dataset.surface).toBe("admin");
+    // The viewer's keyboard shortcuts stay with the viewer.
+    expect(window.onkeydown).toBeNull();
+    location.hash = "#/";
+    await settle();
+    expect(root.querySelector("aside")).toBeNull();
+    expect(document.documentElement.dataset.surface).toBe("viewer");
+  });
+
+  it("opens the admin pages straight after signing in on one", async () => {
+    await boot(root, {
+      fetch: mockFetch({
+        "GET /health": health(),
+        "POST /auth/sign-in": { token: "tok", me: me() },
+        "GET /me": me(),
+      }),
+    });
+    type("Email", "ada@example.com");
+    type("Password", "correct horse battery");
+    root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect(location.hash).toBe("#/admin");
+    expect(root.querySelector("aside .brand")).toBeTruthy();
   });
 
   it("shows sign in once a poll finds the device signed out elsewhere", async () => {
@@ -122,7 +148,7 @@ describe("auth guard", () => {
             ? Promise.resolve(err(401, "unauthorized", "signed out"))
             : inner(req),
       });
-      location.hash = "#/settings";
+      location.hash = "#/admin/settings";
       await settle();
       out = true;
       vi.advanceTimersByTime(5000);
@@ -138,23 +164,21 @@ describe("auth guard", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
       let locked = false;
-      const leave = vi.fn();
       const inner = signedIn({
         "GET /attention": { identity: 0, unstreamable: 0, missing: 0, failed: 0 },
       });
       await boot(root, {
-        leave,
         fetch: (req) =>
           locked && !/\/(health|me)$/.test(req.url)
             ? Promise.resolve(err(403, "device_locked", "device locked"))
             : inner(req),
       });
-      location.hash = "#/settings";
+      location.hash = "#/admin/settings";
       await settle();
       locked = true;
       vi.advanceTimersByTime(5000);
       await settle();
-      expect(leave).toHaveBeenCalledWith("/#/who");
+      expect(location.hash).toBe("#/who");
     } finally {
       vi.useRealTimers();
     }
@@ -164,23 +188,21 @@ describe("auth guard", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
       let switched = false;
-      const leave = vi.fn();
       const inner = signedIn({
         "GET /attention": { identity: 0, unstreamable: 0, missing: 0, failed: 0 },
       });
       await boot(root, {
-        leave,
         fetch: (req) =>
           switched && !/\/(health|me)$/.test(req.url)
             ? Promise.resolve(err(403, "forbidden", "not allowed"))
             : inner(req),
       });
-      location.hash = "#/settings";
+      location.hash = "#/admin/settings";
       await settle();
       switched = true;
       vi.advanceTimersByTime(5000);
       await settle();
-      expect(leave).toHaveBeenCalledWith("/");
+      expect(location.hash).toBe("#/");
     } finally {
       vi.useRealTimers();
     }
@@ -198,7 +220,6 @@ describe("auth guard", () => {
     root.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     await settle();
     expect(root.querySelector("[role=alert]")?.textContent).toBe("Email or password is wrong.");
-    expect(root.querySelector(".brand")?.textContent).toBe("Rabbit EarsAdmin");
   });
 
   it("heads the signed-in sidebar with the server's name, whole in its title", async () => {
@@ -207,7 +228,7 @@ describe("auth guard", () => {
     await settle();
     const mark = root.querySelector<HTMLElement>("aside .brand")!;
     expect(mark.textContent).toBe(`${name}Admin`);
-    expect(mark.querySelector(".name")?.getAttribute("title")).toBe(name);
+    expect(mark.getAttribute("title")).toBe(name);
     expect(root.querySelector("aside .foot")?.textContent).toContain("Rabbit Ears 1.2.3");
   });
 
@@ -474,7 +495,7 @@ describe("dashboard", () => {
           return inner(req);
         },
       });
-      location.hash = "#/libraries";
+      location.hash = "#/admin/libraries";
       await settle();
       expect(root.querySelector("h1")?.textContent).toBe("Libraries");
       open();
@@ -574,7 +595,7 @@ describe("dashboard", () => {
 
 describe("libraries", () => {
   it("Scan now requests a run of the library's scan task", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     const lib = {
       id: uid(5),
       name: "Movies",
@@ -630,7 +651,7 @@ describe("libraries", () => {
     [...card().querySelectorAll("button")].filter((b) => b.textContent === t);
 
   it("a failed Scan now shows the error and lets the admin try again", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     const task = {
       id: uid(7),
       name: "Scan Movies",
@@ -663,7 +684,7 @@ describe("libraries", () => {
   };
 
   it("the card only lists folders; Edit changes a folder's path and adds another", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([lib]),
@@ -697,7 +718,7 @@ describe("libraries", () => {
   });
 
   it("Edit sends nothing for a folder left as it was", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([lib]),
@@ -714,7 +735,7 @@ describe("libraries", () => {
   });
 
   it("Edit keeps the dialog open with the error when a folder is refused", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([lib]),
@@ -735,7 +756,7 @@ describe("libraries", () => {
   });
 
   it("Remove takes a folder out after confirming in the Edit dialog", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([lib]),
@@ -763,7 +784,7 @@ describe("libraries", () => {
   });
 
   it("Delete library says what goes and what stays, then deletes it", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([lib]),
@@ -801,7 +822,7 @@ describe("youtube libraries", () => {
   };
 
   it("Add library sends name, kind and schedule, then the folder", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, {
       fetch: signedIn({
         "GET /libraries": page([]),
@@ -836,7 +857,7 @@ describe("youtube libraries", () => {
   });
 
   it("Add library keeps the library when its folder is refused, lists it and sends only the folder again", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     let made = false;
     await boot(root, {
       fetch: signedIn({
@@ -870,7 +891,7 @@ describe("youtube libraries", () => {
   });
 
   it("the card shows the library's contents and offers no Channels", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, { fetch: signedIn({ "GET /libraries": page([yt]), "GET /tasks": page([]) }) });
     await settle();
     expect(root.textContent).toContain("14 channels · 2118 videos");
@@ -893,7 +914,7 @@ describe("library stats", () => {
   const movies = { ...tv, id: uid(5), name: "Movies", kind: "movies", stats };
 
   it("the Libraries card shows shows, seasons, episodes and size for TV", async () => {
-    location.hash = "#/libraries";
+    location.hash = "#/admin/libraries";
     await boot(root, { fetch: signedIn({ "GET /libraries": page([tv]), "GET /tasks": page([]) }) });
     await settle();
     expect(root.querySelector("[aria-label='Shows library']")?.textContent).toContain(
@@ -931,7 +952,7 @@ describe("users", () => {
     ["the address in the browser", undefined, location.origin],
     ["the server's public address", "https://media.example.com", "https://media.example.com"],
   ])("adding an adult ends on the code and a join link at %s", async (_, publicUrl, base) => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     const acct = {
       ...adult,
       id: uid(2),
@@ -990,7 +1011,7 @@ describe("users", () => {
     tvCeiling: "TV-Y7",
   };
   const edit = async (name: string, extra: Record<string, Handler | unknown> = {}) => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     await boot(root, {
       fetch: signedIn({ ...users, "GET /accounts": page([adult, kid]), ...extra }),
     });
@@ -1091,7 +1112,7 @@ describe("users", () => {
   });
 
   it("Revoke on a device asks in the page, then revokes it", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     const confirm = vi.spyOn(window, "confirm");
     await boot(root, { fetch: signedIn({ ...users, [`PUT /devices/${uid(10)}`]: device }) });
     await settle();
@@ -1112,7 +1133,7 @@ describe("users", () => {
   });
 
   it("lists each device's name, model and client in columns of their own", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     const roku = {
       ...device,
       id: uid(10),
@@ -1145,21 +1166,21 @@ describe("users", () => {
   });
 
   it("closes a dialog left open when the admin goes to another page", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     await boot(root, {
       fetch: signedIn({ ...users, "GET /tasks": page([]), "GET /settings": serverSettings }),
     });
     await settle();
     click(byText("button", "Add adult"));
     expect(document.querySelector(".scrim")).not.toBeNull();
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     await settle();
     expect(root.querySelector("h1")?.textContent).toBe("Tasks");
     expect(document.querySelector(".scrim")).toBeNull();
   });
 
   it("a failed Revoke shows the error in the page", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     await boot(root, {
       fetch: signedIn({
         ...users,
@@ -1177,7 +1198,7 @@ describe("users", () => {
   });
 
   it("reads every page of devices, so a long-idle one is listed and signed out with its household", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     const oldest = { ...device, id: uid(11), name: "Attic TV" };
     await boot(root, {
       fetch: signedIn({
@@ -1206,7 +1227,7 @@ describe("users", () => {
   });
 
   it("Sign out everywhere revokes this browser's own device after the others have answered, then signs out", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     const inner = signedIn({
@@ -1241,7 +1262,7 @@ describe("users", () => {
   });
 
   it("Revoke on this browser's own device signs out instead of reloading the page", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     await boot(root, { fetch: signedIn({ ...users, [`PUT /devices/${uid(9)}`]: device }) });
     await settle();
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Admin web"))!;
@@ -1273,7 +1294,7 @@ describe("users", () => {
     const ada = { ...adult, householdIds: [uid(1)] };
     const link = { accountId: uid(1), otherAccountId: uid(3), tv: false, createdAt: "" };
     const open = async (extra: Record<string, Handler | unknown> = {}) => {
-      location.hash = "#/users";
+      location.hash = "#/admin/users";
       await boot(root, {
         fetch: signedIn({
           ...users,
@@ -1417,7 +1438,7 @@ describe("users", () => {
 
 describe("tasks", () => {
   it("Pause all pauses scheduled runs, and Resume all undoes it", async () => {
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     let paused = false;
     await boot(root, {
       fetch: signedIn({
@@ -1447,7 +1468,7 @@ describe("tasks", () => {
   });
 
   it("polls only while visible, and a slow answer never replaces a newer one", async () => {
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
       let n = 0;
@@ -1495,7 +1516,7 @@ describe("tasks", () => {
   });
 
   it("a failed task offers Retry with its error", async () => {
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     const t = {
       id: uid(1),
       name: "Refresh metadata",
@@ -1540,7 +1561,7 @@ describe("tasks", () => {
       createdAt: "",
       lastRun,
     });
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     await boot(root, {
       fetch: signedIn({
         "GET /tasks": page([
@@ -1586,13 +1607,13 @@ describe("tasks", () => {
       "GET /accounts": page([]),
       "GET /devices": page([]),
     };
-    location.hash = "#/tasks";
+    location.hash = "#/admin/tasks";
     await boot(root, { fetch: signedIn(routes) });
     await settle();
     const hits = root.textContent!.split("2 shows, 6 episodes added").length - 1;
     expect(hits).toBe(2); // last run and history
 
-    location.hash = "#/dashboard";
+    location.hash = "#/admin/dashboard";
     await boot(root, { fetch: signedIn(routes) });
     await settle();
     expect(root.querySelector("[aria-label='Recent activity']")?.textContent).toContain(
@@ -1629,7 +1650,7 @@ describe("logs", () => {
     },
   ];
   const boot_ = async (routes: Record<string, Handler | unknown> = {}) => {
-    location.hash = "#/logs";
+    location.hash = "#/admin/logs";
     await boot(root, { fetch: signedIn({ "GET /logs": page(entries), ...routes }) });
     await settle();
   };
@@ -1755,7 +1776,7 @@ describe("logs", () => {
       "GET /logs": (_b: unknown, url: URL) =>
         page(entries.filter((e) => e.level === url.searchParams.get("level"))),
     });
-    location.hash = "#/logs";
+    location.hash = "#/admin/logs";
     await boot(root, {
       fetch: async (req) => {
         if (req.url.includes("level=warn")) await gate;
@@ -1826,7 +1847,7 @@ describe("settings", () => {
     "POST /metadata/refresh": () => new Response(null, { status: 202 }),
   };
   const open = async (extra: Record<string, Handler | unknown> = {}) => {
-    location.hash = "#/settings";
+    location.hash = "#/admin/settings";
     await boot(root, { fetch: signedIn({ ...routes, ...extra }) });
     await settle();
   };
@@ -2221,7 +2242,7 @@ describe("stations", () => {
   });
 
   it("lists every station after Libraries, each with a Server wide switch", async () => {
-    location.hash = "#/stations";
+    location.hash = "#/admin/stations";
     await boot(root, {
       fetch: signedIn({
         "GET /admin/stations": page([
@@ -2272,47 +2293,26 @@ describe("stations", () => {
 });
 
 describe("single sign-on", () => {
-  it("offers the providers on the sign-in page, returning to the admin UI", async () => {
-    await boot(root, {
-      fetch: mockFetch({
-        "GET /health": health(),
-        "GET /auth/sso-providers": [{ id: uid(3), name: "Keyhole" }],
-      }),
+  it("returns a sign-on begun on an admin page to that page", async () => {
+    const fetch = mockFetch({
+      "GET /health": health(),
+      "GET /auth/sso-providers": [{ id: uid(3), name: "Keyhole" }],
+      "POST /auth/sso/exchange": { token: "tok", me: me() },
+      "GET /me": me(),
+      "GET /settings": serverSettings,
     });
+    location.hash = "#/admin/settings";
+    await boot(root, { fetch });
     await settle();
     const a = byText("a", "Sign in with Keyhole") as HTMLAnchorElement;
-    expect(a.getAttribute("href")).toBe(`/api/v2/auth/sso/${uid(3)}/start?returnTo=admin`);
-    expect(root.querySelector("form")!.contains(a)).toBe(true);
-  });
-
-  it("exchanges an #sso= code as the admin web device and opens the shell", async () => {
-    history.replaceState(null, "", "/admin/#sso=one-time");
-    await boot(root, {
-      fetch: mockFetch({
-        "GET /health": health(),
-        "POST /auth/sso/exchange": { token: "tok", me: me() },
-        "GET /me": me(),
-        "GET /stats": {},
-      }),
-    });
+    a.addEventListener("click", (e) => e.preventDefault());
+    click(a);
+    history.replaceState(null, "", "/#sso=one-time");
+    await boot(root, { fetch });
     await settle();
-    expect(calls.find((c) => c.key === "POST /auth/sso/exchange")?.body).toEqual({
-      code: "one-time",
-      deviceName: "Admin web",
-      platform: "web",
-    });
     expect(localStorage.getItem("rabbit-ears.admin.token")).toBe("tok");
+    expect(location.hash).toBe("#/admin/settings");
     expect(root.querySelector("aside")).toBeTruthy();
-  });
-
-  it("explains an #sso_error= and clears the fragment", async () => {
-    history.replaceState(null, "", "/admin/#sso_error=not_allowed");
-    await boot(root, { fetch: mockFetch({ "GET /health": health() }) });
-    await settle();
-    expect(root.querySelector("[role=alert]")?.textContent).toBe(
-      "This account is not allowed to sign in here.",
-    );
-    expect(location.hash).toBe("");
   });
 
   const provider = (id: number, name: string, extra = {}) => ({
@@ -2328,7 +2328,7 @@ describe("single sign-on", () => {
     ...extra,
   });
   const open = async (extra: Record<string, Handler | unknown> = {}) => {
-    location.hash = "#/sso";
+    location.hash = "#/admin/sso";
     await boot(root, {
       fetch: signedIn({
         "GET /admin/sso-providers": page([
@@ -2452,7 +2452,7 @@ describe("single sign-on", () => {
   });
 
   it("unlinks an adult's single sign-on identity from their Edit sheet", async () => {
-    location.hash = "#/users";
+    location.hash = "#/admin/users";
     await boot(root, {
       fetch: signedIn({
         "GET /households": page([{ id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" }]),

@@ -93,22 +93,6 @@ export const setToken = (t?: string) => {
   }
 };
 
-export type Ctx = {
-  api: Api;
-  me: Schemas["Me"];
-  health: Schemas["Health"];
-  /** The route's segments after its slug: ["new"] for #/occasions/new. */
-  path: string[];
-  /** Runs fn now and every ms until the page is left. */
-  every(fn: () => void, ms: number): void;
-  /** Called by the shell when a request fails with 401. */
-  signedOut(): void;
-  /** Reads the Needs attention count in the nav again. */
-  recount(): void;
-  /** Shows the server's new name in the sidebar. */
-  renamed(name: string): void;
-};
-
 // Absolute so the same code runs under jsdom, where relative URLs do not parse.
 export const createApi = (o: ApiOptions = {}): Api =>
   create({ baseUrl: `${location.origin}${API_BASE}`, ...o });

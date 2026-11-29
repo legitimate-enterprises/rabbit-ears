@@ -2,7 +2,7 @@
 // and that nothing it shows tells the sender who holds an email.
 import { beforeEach, describe, expect, it } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { type Handler, at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 

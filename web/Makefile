@@ -19,7 +19,7 @@ generate: ## Regenerate src/api/schema.gen.ts from the server's OpenAPI spec
 node_modules: package-lock.json
 	npm ci
 
-build: node_modules ## Typecheck and bundle both entries into dist/
+build: node_modules ## Typecheck and bundle the app into dist/
 	npm run build
 
 run: ## Vite dev server (proxies /api to the server)

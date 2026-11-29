@@ -90,13 +90,14 @@ let place = "Rabbit Ears";
 export const serverName = () => place;
 export const nameServer = (name?: string) => void (document.title = place = name || "Rabbit Ears");
 
-/** The heading that names the place, optionally with the mark and a link home. */
-export const brand = (mark = true, home = true) =>
+/** The heading that names the place, optionally with the mark, a link (home by default) and what follows the name. */
+export const brand = (mark = true, to: string | false = "#/", ...after: Node[]) =>
   h(
-    home ? "a.brand" : "span.brand",
-    { href: home ? "#/" : undefined, title: place },
+    to ? "a.brand" : "span.brand",
+    { href: to || undefined, title: place },
     mark && logo(),
-    h("span", place),
+    h("span.name", place),
+    ...after,
   );
 
 export const art = (i: Item, cls: string) =>

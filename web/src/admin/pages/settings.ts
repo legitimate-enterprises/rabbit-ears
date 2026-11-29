@@ -1,4 +1,4 @@
-import type { Ctx } from "../../shared/api";
+import type { Ctx } from "../app";
 import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
 import { card, confirming, header, setting } from "../common";
 import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";

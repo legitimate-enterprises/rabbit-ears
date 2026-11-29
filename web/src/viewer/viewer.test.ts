@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { Reporter, reporter } from "./report";
 import {
   type Handler,
@@ -310,6 +310,15 @@ describe("sign in and join", () => {
       r.querySelector("form")!.requestSubmit();
       await until(() => location.hash === "#/who");
     });
+  });
+});
+
+describe("a server not set up", () => {
+  it("sends the viewer to the admin pages, which set it up", async () => {
+    await at("#/");
+    const r = root();
+    await boot(r, { fetch: mockFetch({ "GET /health": { ...health, setupRequired: true } }) });
+    expect(r.querySelector("a[href='#/admin']")!.textContent).toBe("Open the admin console");
   });
 });
 
@@ -4327,6 +4336,7 @@ describe("profile menu and preferences", () => {
       "Sign out",
     ]);
     expect(r.querySelector("header nav")!.textContent).not.toContain("Admin");
+    expect(r.querySelector("header [role=menuitem][href='#/admin']")!.textContent).toBe("Admin");
     expect(r.querySelector("header a[href='#/password']:not([role=menuitem])")).toBeNull();
     (
       r.querySelector("header [role=menu][aria-label=Profile] [role=menuitem]") as HTMLElement

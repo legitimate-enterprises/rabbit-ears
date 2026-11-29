@@ -1,6 +1,6 @@
 // Component tests: the Needs attention page and its nav item against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { boot } from "./app";
+import { boot } from "../app";
 import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
 import { calls, mockFetch, type Handler } from "../shared/testSupport";
@@ -227,7 +227,7 @@ beforeEach(() => {
   calls.length = 0;
   document.body.replaceChildren((root = document.createElement("div")));
   localStorage.clear();
-  location.hash = "";
+  location.hash = "#/admin";
   reviews = [conflicting, tied, moved];
   problems = { no_duration: [noDuration], unreadable: [unreadable], missing: [missing] };
   tasks = [scanMovies, refresh];
@@ -241,7 +241,7 @@ const button = (scope: Element | null, text: string) =>
   [...(scope?.querySelectorAll("button") ?? [])].find((b) => b.textContent === text) as
     HTMLButtonElement | undefined;
 const open = async () => {
-  location.hash = "#/attention";
+  location.hash = "#/admin/attention";
   await boot(root, { fetch: routes() });
   await settle();
 };

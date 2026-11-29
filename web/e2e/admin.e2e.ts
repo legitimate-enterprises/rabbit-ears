@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 const fixtures = resolve(import.meta.dirname, "../../fixtures");
 
 test("first run, add a library, scan it, add an adult and see the join code", async ({ page }) => {
-  await page.goto("/admin/");
+  await page.goto("/#/admin");
   await expect(page.getByRole("heading", { name: "Create the admin account" })).toBeVisible();
   await page.getByLabel("Name", { exact: true }).fill("Ada");
   await page.getByLabel("Email").fill("ada@example.com");
@@ -44,7 +44,7 @@ test("first run, add a library, scan it, add an adult and see the join code", as
   await expect(page.locator(".code")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   await expect(page.getByLabel("Join link")).toHaveValue(/\/join\/[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
-  await page.goto("/admin/#/libraries");
+  await page.goto("/#/admin/libraries");
   await page.reload();
   await card.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Folder path").fill(`${fixtures}/elsewhere`);

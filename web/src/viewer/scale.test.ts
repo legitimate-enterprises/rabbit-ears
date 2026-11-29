@@ -3,7 +3,7 @@
 // visit asks for.
 import { beforeEach, describe, expect, it } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { nextEpisode, type Item, type WatchState } from "./data";
 import { uid } from "../api/uid";
 

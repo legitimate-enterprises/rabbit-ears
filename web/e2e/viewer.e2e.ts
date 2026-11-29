@@ -341,7 +341,7 @@ test("an occasion's wash fills the viewport, and the admin editor previews and s
   const box = await wash.boundingBox();
   expect(box).toMatchObject({ x: 0, y: 0, ...page.viewportSize() });
 
-  await page.goto(`/admin/#/occasions/${o.id}`);
+  await page.goto(`/#/admin/occasions/${o.id}`);
   await page.getByLabel("Strength").fill("320");
   await expect
     .poll(() =>
@@ -365,7 +365,7 @@ test("the admin lists all 16 occasions and turns one off and on with its switch"
   const before = await (await request.get(path, { headers })).json();
   await signIn(page);
   await page.getByRole("region", { name: "Recently added" }).waitFor();
-  await page.goto("/admin/#/occasions");
+  await page.goto("/#/admin/occasions");
   const sw = page.getByRole("switch", { name: "Christmas active" });
   await expect(sw).toBeChecked();
   await expect(page.locator("tbody tr")).toHaveCount(16);
@@ -382,7 +382,7 @@ test("the admin lists all 16 occasions and turns one off and on with its switch"
   await expect(page.locator("main p.err")).toHaveText("Not found");
   await expect(page.locator("main .wash")).toHaveCount(0);
 
-  await page.goto("/admin/#/occasions");
+  await page.goto("/#/admin/occasions");
   await page.getByRole("switch", { name: "Christmas active" }).click();
   await expect(page.locator("tr.off")).toHaveCount(0);
   await expect

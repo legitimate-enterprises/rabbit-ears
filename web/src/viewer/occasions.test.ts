@@ -1,7 +1,7 @@
 // Home's occasion shelves against a mocked server.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../shared/api";
-import { boot } from "./app";
+import { boot } from "../app";
 import { uid } from "../api/uid";
 import { washBackground } from "./wash";
 
