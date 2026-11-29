@@ -152,6 +152,22 @@ beforeEach(() => {
   active = [];
 });
 
+describe("dashboard header", () => {
+  it("opens the web client in a new tab, as its only action", async () => {
+    await boot(root, { fetch: fetch() });
+    await settle();
+    const actions = [...root.querySelectorAll<HTMLAnchorElement>(".head .actions > *")];
+    expect(actions.map((a) => a.textContent)).toEqual(["Open web client"]);
+    expect([actions[0].getAttribute("href"), actions[0].target, actions[0].rel]).toEqual([
+      "/",
+      "_blank",
+      "noopener",
+    ]);
+    expect(actions[0].classList.contains("p")).toBe(true);
+    expect(actions[0].querySelector("svg")).not.toBeNull();
+  });
+});
+
 describe("dashboard running tasks", () => {
   it("lists conversions for downloads beside running tasks, outside the transcode limit", async () => {
     tasks = [scan];

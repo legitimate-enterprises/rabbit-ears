@@ -6,6 +6,7 @@ import { ago, bytes, libraryStats, share, timeLeft } from "../format";
 import { runNow, scanTasks } from "../scan";
 import type { Schemas } from "../../api/client";
 import { clock, VERDICT } from "../../viewer/format";
+import { icon } from "../../viewer/ui";
 
 const ENCODER: Record<Schemas["Session"]["encoder"], string> = {
   videotoolbox: "VideoToolbox",
@@ -253,14 +254,11 @@ export async function dashboard(ctx: Ctx): Promise<HTMLElement[]> {
       "Dashboard",
       new Date().toLocaleString([], { dateStyle: "full", timeStyle: "short" }),
       h(
-        "button.ib",
-        {
-          onclick: () =>
-            libs.items.forEach((l) => scans.get(l.id) && void runNow(api, scans.get(l.id)!)),
-        },
-        "Scan all libraries",
+        "a.ib.p",
+        { href: "/", target: "_blank", rel: "noopener" },
+        "Open web client",
+        icon("out", 12),
       ),
-      h("a.ib", { href: "/" }, "Open client"),
     ),
     playing,
     meters,
