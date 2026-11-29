@@ -193,6 +193,8 @@ func toAccount(a *account.Account) api.Account {
 		CreatedBy: a.CreatedBy, ModifiedBy: a.ModifiedBy}
 	color, autoplay := a.ShownColor(), !a.NoAutoplay
 	out.Color, out.Autoplay = &color, &autoplay
+	forward, back := api.SkipSeconds(a.SkipForwardSeconds), api.SkipSeconds(a.SkipBackSeconds)
+	out.SkipForwardSeconds, out.SkipBackSeconds = &forward, &back
 	if a.Kind == account.Adult {
 		out.HideKidsContent = &a.HideKidsContent
 	}

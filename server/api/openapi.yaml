@@ -1137,13 +1137,14 @@ paths:
     put:
       operationId: setProfilePreferences
       tags: [profiles]
-      summary: Sets a profile's color and autoplay, and the active adult's own hideKidsContent.
+      summary: Sets a profile's color, autoplay and skip amounts, and the active adult's own hideKidsContent.
       description: >-
-        The active adult sets their own color, autoplay and
-        hideKidsContent, and the color and autoplay of any kid of the
-        household. An active kid sets their own autoplay only. Another
-        adult's profile, a kid's hideKidsContent, and anything else while
-        a kid is active answer 403.
+        The active adult sets their own color, autoplay, skip amounts and
+        hideKidsContent, and the color, autoplay and skip amounts of any
+        kid of the household. An active kid sets their own autoplay and
+        skip amounts only. Another adult's profile, a kid's
+        hideKidsContent, and anything else while a kid is active answer
+        403.
       x-replayable: true
       requestBody:
         required: true
@@ -7211,6 +7212,16 @@ components:
             Always present. Whether Up next plays the next item when a
             movie, episode or video ends, after a 10-second countdown; on
             for a new profile. Set with setProfilePreferences.
+        skipForwardSeconds:
+          $ref: "#/components/schemas/SkipSeconds"
+          description: >-
+            Always present. How far a player's skip forward control jumps;
+            10 for a new profile. Set with setProfilePreferences.
+        skipBackSeconds:
+          $ref: "#/components/schemas/SkipSeconds"
+          description: >-
+            Always present. How far a player's skip back control jumps; 10
+            for a new profile. Set with setProfilePreferences.
         revokedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
@@ -7236,6 +7247,17 @@ components:
         autoplay:
           type: boolean
           description: The active profile's own, or an adult's for a kid of the household.
+        skipForwardSeconds:
+          $ref: "#/components/schemas/SkipSeconds"
+          description: The active profile's own, or an adult's for a kid of the household.
+        skipBackSeconds:
+          $ref: "#/components/schemas/SkipSeconds"
+          description: The active profile's own, or an adult's for a kid of the household.
+
+    SkipSeconds:
+      type: integer
+      description: The seconds one press of a skip control jumps. Any other value is a bad_request.
+      enum: [10, 20, 30, 60]
 
     AccountInput:
       type: object

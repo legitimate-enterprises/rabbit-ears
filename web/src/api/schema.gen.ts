@@ -875,8 +875,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Sets a profile's color and autoplay, and the active adult's own hideKidsContent.
-         * @description The active adult sets their own color, autoplay and hideKidsContent, and the color and autoplay of any kid of the household. An active kid sets their own autoplay only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
+         * Sets a profile's color, autoplay and skip amounts, and the active adult's own hideKidsContent.
+         * @description The active adult sets their own color, autoplay, skip amounts and hideKidsContent, and the color, autoplay and skip amounts of any kid of the household. An active kid sets their own autoplay and skip amounts only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
          */
         put: operations["setProfilePreferences"];
         post?: never;
@@ -4645,6 +4645,10 @@ export interface components {
             hideKidsContent?: boolean;
             /** @description Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences. */
             autoplay?: boolean;
+            /** @description Always present. How far a player's skip forward control jumps; 10 for a new profile. Set with setProfilePreferences. */
+            skipForwardSeconds?: components["schemas"]["SkipSeconds"];
+            /** @description Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences. */
+            skipBackSeconds?: components["schemas"]["SkipSeconds"];
             /** Format: date-time */
             revokedAt?: string;
             /** Format: date-time */
@@ -4665,7 +4669,16 @@ export interface components {
             hideKidsContent?: boolean;
             /** @description The active profile's own, or an adult's for a kid of the household. */
             autoplay?: boolean;
+            /** @description The active profile's own, or an adult's for a kid of the household. */
+            skipForwardSeconds?: components["schemas"]["SkipSeconds"];
+            /** @description The active profile's own, or an adult's for a kid of the household. */
+            skipBackSeconds?: components["schemas"]["SkipSeconds"];
         };
+        /**
+         * @description The seconds one press of a skip control jumps. Any other value is a bad_request.
+         * @enum {integer}
+         */
+        SkipSeconds: 10 | 20 | 30 | 60;
         /** @description Households are set by joining and by profiles, never here. */
         AccountInput: {
             /** @description On createAccount: the new account's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On replaceAccount, an id other than the path's answers 400. */

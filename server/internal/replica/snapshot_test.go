@@ -93,6 +93,7 @@ func twoHouseholds(t *testing.T) *sql.DB {
 	d := dbtest.OpenPreferLocal(t)
 	mustExec(t, d, fixture)
 	mustExec(t, d, washed)
+	mustExec(t, d, skips)
 	mustExec(t, d, elsewhere)
 	return d
 }
@@ -162,7 +163,9 @@ func TestSnapshotHoldsTheHouseholdAndNoOther(t *testing.T) {
 			AND wash_reach = 140`: 1,
 		`SELECT count(*) FROM occasion WHERE name = 'Sun' AND wash_strength = 200 AND wash_brightness = 15 AND wash_sharpness = 0
 			AND wash_reach = 100`: 1,
-		`SELECT count(*) FROM item_genre WHERE source = 'local'`: 1,
+		`SELECT count(*) FROM account WHERE name = 'Cy' AND skip_forward_seconds = 30 AND skip_back_seconds = 20`: 1,
+		`SELECT count(*) FROM account WHERE skip_forward_seconds = 10 AND skip_back_seconds = 10`:                 6,
+		`SELECT count(*) FROM item_genre WHERE source = 'local'`:                                                  1,
 		// Only active occasions, and only what is theirs.
 		`SELECT count(*) FROM occasion WHERE name = 'Hanukkah'`:                                         0,
 		`SELECT count(*) FROM occasion_keyword WHERE occasion_id = x'0000000000007000900000000000000f'`: 0,

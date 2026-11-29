@@ -33,6 +33,9 @@ var Palette = []string{"#3C4170", "#2E6B5B", "#6B3A2E", "#5B4A8A", "#8A5A2B", "#
 // ValidColor reports a color of the palette, as written there.
 func ValidColor(c string) bool { return slices.Contains(Palette, c) }
 
+// DefaultSkipSeconds is how far a profile that never chose skips each way.
+const DefaultSkipSeconds = 10
+
 // Account is an adult (email, password, maybe admin) or a kid (none of
 // those; reachable only through an adult's device). A pending adult has no
 // password hash and no household yet.
@@ -56,11 +59,16 @@ type Account struct {
 	HideKidsContent bool
 	// NoAutoplay keeps Up next from playing the next item by itself.
 	NoAutoplay bool
-	RevokedAt  *time.Time
-	CreatedAt  time.Time
-	ModifiedAt time.Time
-	CreatedBy  *uid.ID
-	ModifiedBy *uid.ID
+	// SkipForwardSeconds and SkipBackSeconds are how far the players' skip
+	// controls jump, each 10, 20, 30 or 60; Create stores DefaultSkipSeconds
+	// for zero.
+	SkipForwardSeconds int
+	SkipBackSeconds    int
+	RevokedAt          *time.Time
+	CreatedAt          time.Time
+	ModifiedAt         time.Time
+	CreatedBy          *uid.ID
+	ModifiedBy         *uid.ID
 }
 
 // Pending reports an adult who has not yet accepted their join link.
@@ -81,7 +89,8 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, kind, email, name, is_admin, household_id, password_hash, birthday, pin_hash, pin_failures, pin_locked_until,
-	filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, revoked_at, created_at, modified_at, created_by, modified_by`
+	filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, skip_forward_seconds,
+	skip_back_seconds, revoked_at, created_at, modified_at, created_by, modified_by`
 
 func scan(s db.Scanner) (*Account, error) {
 	var a Account
@@ -89,7 +98,7 @@ func scan(s db.Scanner) (*Account, error) {
 	var locked, revoked sql.NullInt64
 	var created, modified int64
 	if err := s.Scan(&a.ID, &a.Kind, &email, &a.Name, &a.IsAdmin, &a.HouseholdID, &pw, &bday, &pin, &a.PINFailures, &locked,
-		&a.FilterMode, &movie, &tv, &color, &a.HideKidsContent, &a.NoAutoplay, &revoked, &created, &modified, &a.CreatedBy, &a.ModifiedBy); err != nil {
+		&a.FilterMode, &movie, &tv, &color, &a.HideKidsContent, &a.NoAutoplay, &a.SkipForwardSeconds, &a.SkipBackSeconds, &revoked, &created, &modified, &a.CreatedBy, &a.ModifiedBy); err != nil {
 		return nil, db.Wrap(err)
 	}
 	a.Email, a.PasswordHash, a.PINHash, a.MovieCeiling, a.TVCeiling = email.String, pw.String, pin.String, movie.String, tv.String
@@ -115,7 +124,7 @@ func (a *Account) args() []any {
 	}
 	return []any{a.Kind, db.NullStr(strings.TrimSpace(a.Email)), a.Name, a.IsAdmin, a.HouseholdID, db.NullStr(a.PasswordHash), bday,
 		db.NullStr(a.PINHash), a.PINFailures, db.NullMs(a.PINLockedUntil), mode, db.NullStr(a.MovieCeiling), db.NullStr(a.TVCeiling),
-		db.NullStr(a.Color), a.HideKidsContent, a.NoAutoplay, db.NullMs(a.RevokedAt)}
+		db.NullStr(a.Color), a.HideKidsContent, a.NoAutoplay, a.SkipForwardSeconds, a.SkipBackSeconds, db.NullMs(a.RevokedAt)}
 }
 
 // Create inserts a, minting its ID unless set, and fills the audit fields.
@@ -137,10 +146,16 @@ func (r *Repo) Create(a *Account, by *uid.ID) error {
 		}
 		a.Color = c
 	}
+	if a.SkipForwardSeconds == 0 {
+		a.SkipForwardSeconds = DefaultSkipSeconds
+	}
+	if a.SkipBackSeconds == 0 {
+		a.SkipBackSeconds = DefaultSkipSeconds
+	}
 	_, err := r.d.Exec(`INSERT INTO account (kind, email, name, is_admin, household_id, password_hash, birthday, pin_hash, pin_failures,
-		pin_locked_until, filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, revoked_at,
-		created_at, modified_at, created_by, modified_by, id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		pin_locked_until, filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, skip_forward_seconds,
+		skip_back_seconds, revoked_at, created_at, modified_at, created_by, modified_by, id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		append(a.args(), db.Ms(now), db.Ms(now), by, by, a.ID)...)
 	return db.Wrap(err)
 }
@@ -159,8 +174,8 @@ func (r *Repo) ByEmail(email string) (*Account, error) {
 func (r *Repo) Update(a *Account, by *uid.ID) error {
 	a.ModifiedAt, a.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
 	return db.ExecOne(r.d, `UPDATE account SET kind=?, email=?, name=?, is_admin=?, household_id=?, password_hash=?, birthday=?, pin_hash=?,
-		pin_failures=?, pin_locked_until=?, filter_mode=?, movie_ceiling=?, tv_ceiling=?, color=?, hide_kids_content=?, no_autoplay=?, revoked_at=?,
-		modified_at=?, modified_by=? WHERE id=?`,
+		pin_failures=?, pin_locked_until=?, filter_mode=?, movie_ceiling=?, tv_ceiling=?, color=?, hide_kids_content=?, no_autoplay=?,
+		skip_forward_seconds=?, skip_back_seconds=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
 		append(a.args(), db.Ms(a.ModifiedAt), by, a.ID)...)
 }
 

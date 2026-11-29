@@ -197,9 +197,10 @@ func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarReq
 		Headers: api.GetProfileAvatar200ResponseHeaders{CacheControl: artworkCache}}, nil
 }
 
-// SetProfilePreferences sets a profile's color and autoplay, an adult's own
-// or a kid's of the household, and whether an adult hides kids' content,
-// their own. An active kid sets their own autoplay alone.
+// SetProfilePreferences sets a profile's color, autoplay and skip amounts,
+// an adult's own or a kid's of the household, and whether an adult hides
+// kids' content, their own. An active kid sets their own autoplay and skip
+// amounts alone.
 func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePreferencesRequestObject) (api.SetProfilePreferencesResponseObject, error) {
 	a, err := s.member(ctx, r.ProfileId)
 	if err != nil {
@@ -218,6 +219,8 @@ func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePref
 	}
 	a.HideKidsContent = or(r.Body.HideKidsContent, a.HideKidsContent)
 	a.NoAutoplay = !or(r.Body.Autoplay, !a.NoAutoplay)
+	a.SkipForwardSeconds = int(or(r.Body.SkipForwardSeconds, api.SkipSeconds(a.SkipForwardSeconds)))
+	a.SkipBackSeconds = int(or(r.Body.SkipBackSeconds, api.SkipSeconds(a.SkipBackSeconds)))
 	if err := s.svc.Accounts.Repo().Update(a, actor(ctx)); err != nil {
 		return nil, err
 	}

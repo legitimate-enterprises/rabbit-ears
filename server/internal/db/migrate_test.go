@@ -620,3 +620,33 @@ func TestMigrationAddsMayThe4thAndNationalDogDay(t *testing.T) {
 		t.Fatalf("%q, want %q", got, want)
 	}
 }
+
+func TestMigrationGivesEveryAccountTenSecondSkips(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 12); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', 'a@x', 'A', 1, 1)`,
+		uid.N(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MigrateTo(d, 13); err != nil {
+		t.Fatal(err)
+	}
+	var skips string
+	if err := d.QueryRow(`SELECT skip_forward_seconds || ',' || skip_back_seconds FROM account`).Scan(&skips); err != nil || skips != "10,10" {
+		t.Fatalf("%q %v, want 10,10", skips, err)
+	}
+	for _, col := range []string{"skip_forward_seconds", "skip_back_seconds"} {
+		for _, bad := range []string{"0", "15", "90", "NULL"} {
+			if _, err := d.Exec(`UPDATE account SET ` + col + ` = ` + bad); err == nil { //nolint:gosec // fixed strings
+				t.Errorf("%s = %s is allowed", col, bad)
+			}
+		}
+		for _, s := range []int{10, 20, 30, 60} {
+			if _, err := d.Exec(`UPDATE account SET `+col+` = ?`, s); err != nil { //nolint:gosec // fixed strings
+				t.Errorf("%s = %d: %v", col, s, err)
+			}
+		}
+	}
+}

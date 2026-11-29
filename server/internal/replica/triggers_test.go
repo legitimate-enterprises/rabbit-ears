@@ -494,7 +494,14 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	if err := db.MigrateTo(d, 1); err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range replica.V1.Triggers() {
+	// The first schema's account has no skip amounts, so no trigger of that
+	// release reads them.
+	first := replica.V1
+	first.Tables = slices.Clone(first.Tables)
+	for i, tb := range first.Tables {
+		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool { return strings.HasPrefix(c.Name, "skip_") })
+	}
+	for _, q := range first.Triggers() {
 		// A table a later migration makes has no trigger before it.
 		if _, err := d.Exec(q); err != nil && !strings.Contains(err.Error(), "no such table") {
 			t.Fatal(err)
