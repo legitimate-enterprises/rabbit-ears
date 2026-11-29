@@ -46,13 +46,12 @@ type Route struct {
 type Network struct {
 	Local, Metered, LowData bool
 	MaxBitrate              int64 // the viewer's cap; 0 means Original, or Auto
-	// Auto is nil from a v1 client, which keeps v1's rules: a cap tops a
-	// ladder, and no menu entry is blocked. From a v2 client true asks for
-	// Auto, and false for Original or exactly the rung MaxBitrate names.
-	Auto *bool
+	// Auto asks for the Auto ladder; false asks for Original or exactly the
+	// rung MaxBitrate names.
+	Auto bool
 }
 
-func (n Network) auto() bool { return deref(n.Auto, false) && !n.Local }
+func (n Network) auto() bool { return n.Auto && !n.Local }
 
 // Snapshot is groups A to D.
 type Snapshot struct {
@@ -431,7 +430,7 @@ func (d *decision) convertOptions() []videoOption {
 		}
 	}
 	base := videoOption{action: session.ActionConvert, codec: codec, toneMap: t.HDRFormat != "" && codec != "hevc",
-		height: top, bitrate: bitrate, single: d.s.Network.Local || d.s.Network.Auto != nil && d.s.Network.MaxBitrate > 0, floor: auto && d.s.Floor}
+		height: top, bitrate: bitrate, single: d.s.Network.Local || d.s.Network.MaxBitrate > 0, floor: auto && d.s.Floor}
 	hw, sw := base, base
 	hw.encoder, sw.encoder = session.EncoderHardware, session.EncoderSoftware
 	return []videoOption{hw, sw}
@@ -532,16 +531,13 @@ func Rungs(e *session.PlanEntry, src *mediafile.Track) []Rung {
 }
 
 // Menu is the quality menu: Original first, at the verdict it would get with
-// no cap, then the standard rungs below the source, each a transcode. For a
-// v2 client Original ignores the network class too, and every entry above
-// that class's cap is blocked; Auto is not an entry.
+// no cap, then the standard rungs below the source, each a transcode.
+// Original ignores the network class too, and every entry above that class's
+// cap is blocked; Auto is not an entry.
 func Menu(m Media, s Snapshot, sel Selection) []Rung {
 	s.Network.MaxBitrate = 0
-	var limit int64
-	if s.Network.Auto != nil {
-		limit = bitrateCap(s.Network)
-		s.Network.Auto, s.Network.Metered, s.Network.LowData = new(bool), false, false
-	}
+	limit := bitrateCap(s.Network)
+	s.Network.Auto, s.Network.Metered, s.Network.LowData = false, false, false
 	plan := Decide(m, s, sel)
 	src := VideoTrack(m)
 	if src == nil || len(plan) == 0 {

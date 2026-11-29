@@ -51,7 +51,7 @@ func toNetwork(ctx context.Context, n api.NetworkPathCapabilities, home bool) pl
 
 // checkNetwork is the rule the schema cannot state: Auto has no cap.
 func checkNetwork(n api.NetworkPathCapabilities) error {
-	if or(n.Auto, false) && n.MaxBitrate != nil {
+	if n.Auto && n.MaxBitrate != nil {
 		return invalid("maxBitrate", "must be absent when auto is true")
 	}
 	return nil
@@ -321,8 +321,7 @@ func (s *Server) stream(v *session.Session) (api.PlaybackStream, error) {
 	}
 	if snap, sel, ok := s.svc.Playback.Live(v.ID); ok {
 		rungs = s.svc.Playback.Menu(media, snap, sel)
-		// Only a v2 client, which sends auto, hears about away and Auto.
-		if snap.Network.Auto != nil && !snap.Network.Local {
+		if !snap.Network.Local {
 			st.Away = &yes
 		}
 		if playback.Auto(snap, e) {

@@ -289,7 +289,7 @@ func TestRouteChangeResumesAtSamePosition(t *testing.T) {
 	if up.Action != api.Restart || up.Stream.Entry.Verdict != api.VideoTranscode || up.Stream.PositionMs != 5000 || up.Stream.StreamUrl == st.StreamUrl {
 		t.Fatalf("an SDR display restarts tone-mapped at the same position: %+v", up)
 	}
-	e.expect(200, "PUT", sid+"/network", e.plain.token, map[string]any{"discoveredLocally": true, "metered": false, "lowData": false, "vpn": false, "maxBitrate": 500000}, &up)
+	e.expect(200, "PUT", sid+"/network", e.plain.token, map[string]any{"discoveredLocally": true, "metered": false, "lowData": false, "vpn": false, "auto": false, "maxBitrate": 500000}, &up)
 	if up.Action != api.Restart || up.Stream.Negotiated.Bitrate > 500000 {
 		t.Fatalf("a lower quality cap restarts lower: %+v", up.Stream.Negotiated)
 	}

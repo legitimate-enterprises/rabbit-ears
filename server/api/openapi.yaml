@@ -9075,7 +9075,7 @@ components:
     NetworkPathCapabilities:
       type: object
       description: Group D. Re-sent on a path change or when the viewer picks a quality.
-      required: [discoveredLocally, metered, lowData, vpn]
+      required: [discoveredLocally, metered, lowData, vpn, auto]
       properties:
         discoveredLocally:
           type: boolean
@@ -9090,9 +9090,7 @@ components:
             ladder and the player moves between its rungs; at home, where
             there is no Auto, it plays as Original. maxBitrate must then be
             absent (400). Clients send true until the viewer picks Original
-            or a rung, then false. Absent marks a v1 client, which gets v1
-            rules: a cap tops a ladder, nothing is blocked, and the stream
-            has no away or auto.
+            or a rung, then false.
         maxBitrate:
           type: integer
           format: int64

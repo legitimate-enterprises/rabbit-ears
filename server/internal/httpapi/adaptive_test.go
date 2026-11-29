@@ -12,14 +12,10 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 )
 
-// awayWeb is sdrWeb() away from home. A nil auto leaves the field out, as a
-// v1 client does; a zero maxBitrate leaves the cap out.
-func awayWeb(auto any, maxBitrate int64) map[string]any {
+// awayWeb is sdrWeb() away from home; a zero maxBitrate leaves the cap out.
+func awayWeb(auto bool, maxBitrate int64) map[string]any {
 	s := sdrWeb()
-	n := map[string]any{"discoveredLocally": false, "metered": false, "lowData": false, "vpn": false}
-	if auto != nil {
-		n["auto"] = auto
-	}
+	n := map[string]any{"discoveredLocally": false, "metered": false, "lowData": false, "vpn": false, "auto": auto}
 	if maxBitrate > 0 {
 		n["maxBitrate"] = maxBitrate
 	}
@@ -146,44 +142,6 @@ func TestFloorRungRestart(t *testing.T) {
 		e.expect(200, "PUT", sid+"/throughput", e.plain.token, throughput(360, stalls), &up)
 		if up.Action != api.Continue {
 			t.Fatal("an explicit pick is never overridden")
-		}
-	}
-}
-
-// A v1 client sends none of the v2 fields and gets v1: no away, Auto or
-// blocked marks, fMP4, and telemetry that never restarts.
-func TestV1ClientKeepsV1Behavior(t *testing.T) {
-	e := newEnv(t)
-	m := e.probed("h264-high41.mp4", "")
-	files, err := e.svc.MediaFiles.Repo().FilesForItem(m)
-	must(t, err)
-	big := int64(38e6)
-	files[0].Bitrate = &big
-	must(t, e.svc.MediaFiles.Repo().UpdateFile(files[0]))
-	v1 := awayWeb(nil, 0)
-	v1["network"].(map[string]any)["metered"] = true
-	var st api.PlaybackStream
-	raw := e.expect(201, "POST", "/playback/sessions", e.plain.token, map[string]any{"profileId": e.plain.account.ID, "itemId": m, "snapshot": v1}, &st)
-	for _, key := range []string{`"away"`, `"auto"`, `"blocked"`} {
-		if strings.Contains(string(raw), key) {
-			t.Errorf("v1 reply carries %s: %s", key, raw)
-		}
-	}
-	if st.Entry.Verdict != api.VideoTranscode || st.Rungs[0].Verdict != api.VideoTranscode || st.Rungs[0].Bitrate != 800_000 {
-		t.Fatalf("metered caps Original to the transcode a v1 menu shows: %+v", st)
-	}
-	_, master := e.get(st.StreamUrl)
-	base := st.StreamUrl[:strings.LastIndex(st.StreamUrl, "/")+1]
-	_, media := e.get(base + "0/index.m3u8")
-	if !strings.Contains(string(master), "0/index.m3u8") || !strings.Contains(string(media), "#EXT-X-MAP") || !strings.Contains(string(media), "0.m4s") {
-		t.Fatalf("v1 is fMP4:\n%s\n%s", master, media)
-	}
-	var up api.PlaybackUpdate
-	for stalls := range 5 {
-		e.expect(200, "PUT", "/playback/sessions/"+itoa(st.SessionId)+"/throughput", e.plain.token,
-			map[string]any{"measuredBitrate": 600_000, "bufferMs": 0, "stallCount": stalls, "currentRung": 0}, &up)
-		if up.Action != api.Continue {
-			t.Fatal("telemetry never restarts a v1 client")
 		}
 	}
 }

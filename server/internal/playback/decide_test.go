@@ -219,7 +219,7 @@ func TestDecide(t *testing.T) {
 			s.Network = playback.Network{MaxBitrate: 4e6}
 			return s
 		}, playback.Selection{}, want{[]string{vt, vt}, func(t *testing.T, p []*session.PlanEntry) {
-			if p[0].TopHeight != 720 || p[0].TopBitrate != 4e6 || p[0].SingleRung {
+			if p[0].TopHeight != 720 || p[0].TopBitrate != 4e6 || !p[0].SingleRung {
 				t.Errorf("%+v", p[0])
 			}
 		}}},
@@ -395,7 +395,7 @@ func TestReasonExplainsNonDirectVerdicts(t *testing.T) {
 	if plan := playback.Decide(direct, web(), playback.Selection{}); playback.Reason(direct, web(), playback.Selection{}, plan[0]) != "" {
 		t.Error("direct play needs no reason")
 	}
-	auto := path(false, yes(), 0, false, false)
+	auto := path(false, true, 0, false, false)
 	if plan := playback.Decide(direct, auto, playback.Selection{}); playback.Reason(direct, auto, playback.Selection{}, plan[0]) != "Auto away from home" {
 		t.Errorf("an Auto transcode is no decoder's fault: %q", playback.Reason(direct, auto, playback.Selection{}, plan[0]))
 	}
@@ -411,8 +411,8 @@ func uhd() *mediafile.Track {
 		Width: ip(3840), Height: ip(2160), FrameRate: fps(24), BitDepth: ip(8)}
 }
 
-// path is web() on a network path; auto nil is a v1 client.
-func path(local bool, auto *bool, maxBitrate int64, metered, lowData bool) playback.Snapshot {
+// path is web() on a network path.
+func path(local bool, auto bool, maxBitrate int64, metered, lowData bool) playback.Snapshot {
 	s := web()
 	s.Network = playback.Network{Local: local, Auto: auto, MaxBitrate: maxBitrate, Metered: metered, LowData: lowData}
 	return s
@@ -440,16 +440,15 @@ func TestAdaptive(t *testing.T) {
 		rungs    []int // of the first entry
 		auto     bool
 	}{
-		{"home Original", path(true, no(), 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
-		{"home Auto plays as Original", path(true, yes(), 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
-		{"home fixed pick", path(true, no(), 4e6, false, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
-		{"away Original stays a remux", path(false, no(), 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
-		{"away Auto", path(false, yes(), 0, false, false), []string{vt, vt, rx, at}, 1080, 8e6, []int{1080, 720, 480, 360}, true},
-		{"away Auto metered", path(false, yes(), 0, true, false), []string{vt, vt}, 720, 4e6, []int{720, 480, 360}, true},
-		{"away Auto low data", path(false, yes(), 0, true, true), []string{vt, vt}, 480, 1.5e6, []int{480, 360}, true},
-		{"away fixed pick is one rung", path(false, no(), 4e6, false, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
-		{"away fixed pick above the metered cap", path(false, no(), 8e6, true, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
-		{"v1 cap away keeps the rungs below it", path(false, nil, 4e6, false, false), []string{vt, vt}, 720, 4e6, []int{720, 480, 360}, false},
+		{"home Original", path(true, false, 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
+		{"home Auto plays as Original", path(true, true, 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
+		{"home fixed pick", path(true, false, 4e6, false, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
+		{"away Original stays a remux", path(false, false, 0, false, false), []string{rx, at, vt, vt}, 2160, 38e6, []int{2160}, false},
+		{"away Auto", path(false, true, 0, false, false), []string{vt, vt, rx, at}, 1080, 8e6, []int{1080, 720, 480, 360}, true},
+		{"away Auto metered", path(false, true, 0, true, false), []string{vt, vt}, 720, 4e6, []int{720, 480, 360}, true},
+		{"away Auto low data", path(false, true, 0, true, true), []string{vt, vt}, 480, 1.5e6, []int{480, 360}, true},
+		{"away fixed pick is one rung", path(false, false, 4e6, false, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
+		{"away fixed pick above the metered cap", path(false, false, 8e6, true, false), []string{vt, vt}, 720, 4e6, []int{720}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -474,11 +473,11 @@ func TestAdaptive(t *testing.T) {
 		v.Width, v.Height = ip(1280), ip(720)
 		return v
 	}(), audio(2, "aac", 2, true)}}
-	if p := playback.Decide(small, path(false, yes(), 0, false, false), playback.Selection{}); p[0].TopHeight != 720 || p[0].TopBitrate != 4e6 {
+	if p := playback.Decide(small, path(false, true, 0, false, false), playback.Selection{}); p[0].TopHeight != 720 || p[0].TopBitrate != 4e6 {
 		t.Errorf("Auto never climbs above the source: %+v", p[0])
 	}
 
-	floor := path(false, yes(), 0, false, false)
+	floor := path(false, true, 0, false, false)
 	floor.Floor = true
 	p := playback.Decide(m, floor, playback.Selection{})
 	if r := playback.Rungs(p[0], uhd()); !reflect.DeepEqual(heights(r), []int{1080, 720, 480, 360, 240}) || r[4].Bitrate != 400e3 || r[4].Width != 426 {
@@ -492,7 +491,7 @@ func TestAdaptive(t *testing.T) {
 	if r := playback.Rungs(p[0], tiny); !reflect.DeepEqual(heights(r), []int{180}) {
 		t.Errorf("the floor never upscales: %+v", r)
 	}
-	fixed := path(false, no(), 4e6, false, false)
+	fixed := path(false, false, 4e6, false, false)
 	fixed.Floor = true
 	if r := playback.Rungs(playback.Decide(m, fixed, playback.Selection{})[0], uhd()); len(r) != 1 {
 		t.Errorf("a fixed pick never gets the floor: %+v", r)
@@ -518,13 +517,12 @@ func TestMenuAdaptive(t *testing.T) {
 		s    playback.Snapshot
 		want []row
 	}{
-		{"home", path(true, yes(), 0, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
-		{"away", path(false, yes(), 0, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
-		{"away on a fixed pick", path(false, no(), 1.5e6, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
-		{"metered blocks above 4 Mb/s", path(false, yes(), 0, true, false), []row{{2160, rx, true}, {1080, vt, true}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
-		{"low data blocks above 1.5 Mb/s", path(false, no(), 0, true, true), []row{{2160, rx, true}, {1080, vt, true}, {720, vt, true}, {480, vt, false}, {360, vt, false}}},
-		{"metered at home blocks too", path(true, no(), 0, true, false), []row{{2160, dp, true}, {1080, vt, true}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
-		{"v1 metered shows Original as the capped transcode", path(false, nil, 0, true, false), []row{{720, vt, false}, {480, vt, false}, {360, vt, false}}},
+		{"home", path(true, true, 0, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
+		{"away", path(false, true, 0, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
+		{"away on a fixed pick", path(false, false, 1.5e6, false, false), []row{{2160, rx, false}, {1080, vt, false}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
+		{"metered blocks above 4 Mb/s", path(false, true, 0, true, false), []row{{2160, rx, true}, {1080, vt, true}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
+		{"low data blocks above 1.5 Mb/s", path(false, false, 0, true, true), []row{{2160, rx, true}, {1080, vt, true}, {720, vt, true}, {480, vt, false}, {360, vt, false}}},
+		{"metered at home blocks too", path(true, false, 0, true, false), []row{{2160, dp, true}, {1080, vt, true}, {720, vt, false}, {480, vt, false}, {360, vt, false}}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

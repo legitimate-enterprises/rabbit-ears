@@ -91,6 +91,10 @@ func TestV2SnapshotFields(t *testing.T) {
 	v2["throughput"] = map[string]any{"measuredBitrate": 9_000_000, "bufferMs": 12_000, "stallCount": 0, "rungHeight": 1080, "rungBitrate": 8_000_000}
 	e.expect(200, "POST", path, e.plain.token, v2, nil)
 
+	noAuto := snapshot()
+	delete(noAuto["network"].(map[string]any), "auto")
+	e.expect(400, "POST", path, e.plain.token, noAuto, nil)
+
 	bad := snapshot()
 	bad["decoder"].(map[string]any)["segmentFormats"] = []string{"mkv"}
 	e.expect(400, "POST", path, e.plain.token, bad, nil)

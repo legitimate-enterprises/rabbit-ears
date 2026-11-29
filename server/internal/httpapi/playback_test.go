@@ -20,7 +20,7 @@ func snapshot() map[string]any {
 		},
 		"display":    map[string]any{"width": 2560, "height": 1440, "refreshRate": 60, "hdrFormats": []string{}},
 		"audioRoute": map[string]any{"channels": 2, "passthroughCodecs": []string{}},
-		"network":    map[string]any{"discoveredLocally": true, "metered": false, "lowData": false, "vpn": false},
+		"network":    map[string]any{"discoveredLocally": true, "metered": false, "lowData": false, "vpn": false, "auto": false},
 	}
 }
 
@@ -52,7 +52,7 @@ func TestPlaybackSession(t *testing.T) {
 	}{
 		{"/display", map[string]any{"width": 1920, "height": 1080, "refreshRate": 60, "hdrFormats": []string{}}},
 		{"/audio-route", map[string]any{"channels": 6, "passthroughCodecs": []string{"ac3"}}},
-		{"/network", map[string]any{"discoveredLocally": false, "metered": true, "lowData": false, "vpn": false, "maxBitrate": 4000000}},
+		{"/network", map[string]any{"discoveredLocally": false, "metered": true, "lowData": false, "vpn": false, "auto": false, "maxBitrate": 4000000}},
 		{"/throughput", map[string]any{"measuredBitrate": 50000000, "bufferMs": 12000, "stallCount": 0}},
 		{"/tracks", map[string]any{}},
 	} {

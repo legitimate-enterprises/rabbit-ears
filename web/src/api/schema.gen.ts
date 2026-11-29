@@ -6082,11 +6082,9 @@ export interface components {
              *     ladder and the player moves between its rungs; at home, where
              *     there is no Auto, it plays as Original. maxBitrate must then be
              *     absent (400). Clients send true until the viewer picks Original
-             *     or a rung, then false. Absent marks a v1 client, which gets v1
-             *     rules: a cap tops a ladder, nothing is blocked, and the stream
-             *     has no away or auto.
+             *     or a rung, then false.
              */
-            auto?: boolean;
+            auto: boolean;
             /**
              * Format: int64
              * @description The viewer's quality cap in bits per second; absent means Original, or Auto when auto is true.
