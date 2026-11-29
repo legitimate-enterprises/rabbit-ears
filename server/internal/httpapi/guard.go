@@ -184,7 +184,13 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 			if r.TLS != nil || fromProxy(r) && r.Header.Get("X-Forwarded-Proto") == "https" {
 				scheme = "https"
 			}
-			ctx = context.WithValue(context.WithValue(ctx, remoteKey{}, sourceAddr(r)), originKey{}, scheme+"://"+r.Host)
+			at := scheme + "://" + r.Host
+			// A request naming the public address's host came by it, behind
+			// whatever proxy serves it, so it has that address's scheme.
+			if _, host, _ := strings.Cut(g.svc.PublicURL, "://"); host != "" && strings.EqualFold(host, r.Host) {
+				at = g.svc.PublicURL
+			}
+			ctx = context.WithValue(context.WithValue(ctx, remoteKey{}, sourceAddr(r)), originKey{}, at)
 		}
 		if len(security) > 0 {
 			p, err := replay, error(nil)

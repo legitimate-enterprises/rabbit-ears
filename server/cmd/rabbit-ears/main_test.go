@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net"
 	"net/http"
@@ -60,6 +61,76 @@ func TestDataDir(t *testing.T) {
 	t.Setenv("RABBIT_EARS_DATA", "/data")
 	if got := dataDir("/a/b/x.db"); got != "/data" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestPublicURL(t *testing.T) {
+	for env, want := range map[string]string{
+		"":                               "",
+		"https://media.example.com":      "https://media.example.com",
+		"https://media.example.com/":     "https://media.example.com",
+		"HTTPS://Media.Example.com:443":  "https://media.example.com",
+		"http://media.example.com:80":    "http://media.example.com",
+		"http://media.example.com:443":   "http://media.example.com:443",
+		"https://media.example.com:8443": "https://media.example.com:8443",
+		"https://[2001:db8::1]:443":      "https://[2001:db8::1]",
+	} {
+		t.Setenv("RABBIT_EARS_URL", env)
+		if got, err := publicURL(); err != nil || got != want {
+			t.Errorf("env %q: got %q %v, want %q", env, got, err, want)
+		}
+	}
+	for _, env := range []string{
+		"media.example.com",
+		"media.example.com:8477",
+		"ftp://media.example.com",
+		"https://",
+		"https://:8443",
+		"https://media.example.com:",
+		"https://media.example.com:port",
+		"https://media.example.com/tv",
+		"https://media.example.com//",
+		"https://media.example.com?a=1",
+		"https://media.example.com?",
+		"https://media.example.com#a",
+		"https://owner@media.example.com",
+		" https://media.example.com",
+	} {
+		t.Setenv("RABBIT_EARS_URL", env)
+		if got, err := publicURL(); err == nil || !strings.Contains(err.Error(), "RABBIT_EARS_URL") || !strings.Contains(err.Error(), env) {
+			t.Errorf("env %q: got %q %v, want an error naming the variable and its value", env, got, err)
+		}
+	}
+}
+
+// The port is held, so a start that got past the public address fails on it
+// instead of serving.
+func TestStartRefusesAMalformedPublicURL(t *testing.T) {
+	//nolint:gosec // the port is held as the server binds it, on every interface
+	taken, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = taken.Close() }()
+	t.Setenv("RABBIT_EARS_DB", filepath.Join(t.TempDir(), "t.db"))
+	t.Setenv("RABBIT_EARS_PORT", itoa(taken.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RABBIT_EARS_URL", "media.example.com")
+	if err := run(); err == nil || !strings.Contains(err.Error(), "RABBIT_EARS_URL") {
+		t.Fatalf("got %v, want a refusal naming RABBIT_EARS_URL", err)
+	}
+}
+
+func TestServerReportsThePublicURLItStartedWith(t *testing.T) {
+	t.Setenv("RABBIT_EARS_URL", "https://media.example.com/")
+	_, _, addr := serve(t, t.TempDir())
+	res, err := http.Get("http://" + addr + "/api/v2/health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var h struct{ PublicURL string }
+	if err := json.NewDecoder(res.Body).Decode(&h); err != nil || h.PublicURL != "https://media.example.com" {
+		t.Fatalf("%+v %v", h, err)
 	}
 }
 

@@ -60,7 +60,7 @@ func (s *Server) GetHealth(context.Context, api.GetHealthRequestObject) (api.Get
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetHealth200JSONResponse{Status: api.Ok, Version: s.version, SetupRequired: admins == 0}
+	out := api.GetHealth200JSONResponse{Status: api.Ok, Version: s.version, SetupRequired: admins == 0, PublicUrl: optStr(s.svc.PublicURL)}
 	if info, err := s.svc.Server.Get(); err == nil {
 		out.ServerName = &info.Name
 	} else if !errors.Is(err, db.ErrNotFound) {

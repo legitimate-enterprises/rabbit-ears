@@ -24,7 +24,7 @@ func (s *Server) settings() (api.Settings, error) {
 	if err != nil {
 		return api.Settings{}, err
 	}
-	return api.Settings{ServerName: info.Name, TasksPaused: info.TasksPaused, Gravatar: &info.Gravatar, DataDir: s.svc.DataDir, Port: s.svc.Port, DatabasePath: s.svc.DatabasePath,
+	return api.Settings{ServerName: info.Name, TasksPaused: info.TasksPaused, Gravatar: &info.Gravatar, DataDir: s.svc.DataDir, Port: s.svc.Port, DatabasePath: s.svc.DatabasePath, PublicUrl: optStr(s.svc.PublicURL),
 		MaxTranscodes: info.MaxTranscodes, TranscodeCacheCapBytes: info.TranscodeCacheCapBytes, ReadAheadSeconds: info.ReadAheadSeconds,
 		Storage: api.StorageFacts{TranscodeCacheBytes: s.svc.Playback.Engine.Usage(), TranscodeCacheCapBytes: info.TranscodeCacheCapBytes,
 			DiskFreeBytes: int64(f.DiskFree), DiskTotalBytes: int64(f.DiskTotal)}, //nolint:gosec // disk sizes fit int64

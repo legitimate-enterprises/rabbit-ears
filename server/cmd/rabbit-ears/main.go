@@ -11,10 +11,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -90,6 +92,24 @@ func dataDir(dbFile string) string {
 		return p
 	}
 	return filepath.Dir(dbFile)
+}
+
+// publicURL reads RABBIT_EARS_URL, the address the server is reached at from
+// outside its network, and returns it as scheme://host in lower case with no
+// default port; empty when unset. Links handed to other devices are built on
+// it, so one that is not exactly a scheme and a host is refused.
+func publicURL() (string, error) {
+	raw := os.Getenv("RABBIT_EARS_URL")
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || strings.HasSuffix(u.Host, ":") ||
+		!strings.EqualFold(strings.TrimSuffix(raw, "/"), u.Scheme+"://"+u.Host) {
+		return "", fmt.Errorf("RABBIT_EARS_URL must be http:// or https:// and a host, with no path, such as https://media.example.com: got %q", raw)
+	}
+	port := map[string]string{"http": ":80", "https": ":443"}[u.Scheme]
+	return u.Scheme + "://" + strings.TrimSuffix(strings.ToLower(u.Host), port), nil
 }
 
 // startScanning runs the scheduler and file watcher until ctx ends, and
@@ -303,6 +323,10 @@ func main() {
 // stops the scheduler, watcher and discovery responder, kills running
 // encoders and closes the database, in that order.
 func run() error {
+	public, err := publicURL()
+	if err != nil {
+		return err
+	}
 	// The port is the one-instance lock: taken first, so a second start
 	// fails before it kills the running server's encoders or clears its
 	// caches.
@@ -366,7 +390,7 @@ func run() error {
 	svc.Playback.Engine = transcode.New(transcode.Config{Root: cache, MaxVideo: maxVideo, CacheCap: cacheCap, Files: mediafile.New(d)})
 	client := tmdb.New(tmdb.Config{CacheDir: filepath.Join(data, "cache", "tmdb")})
 	svc.DataDir, svc.TMDB.Client, svc.TMDB.FallbackKey = data, client, os.Getenv("RABBIT_EARS_TMDB_KEY")
-	svc.Port, svc.DatabasePath = ln.Addr().(*net.TCPAddr).Port, path
+	svc.Port, svc.DatabasePath, svc.PublicURL = ln.Addr().(*net.TCPAddr).Port, path, public
 	if err := svc.TMDB.Load(); err != nil {
 		return err
 	}

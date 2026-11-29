@@ -116,7 +116,7 @@ export interface paths {
         };
         /**
          * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-         * @description The redirect URI sent to the provider is this server's `/api/v2/auth/sso/callback` at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent `X-Forwarded-Proto: https`. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with `#sso_error=provider_error`. When too many sign-ins are in flight, the one closest to expiring is dropped.
+         * @description The redirect URI sent to the provider is this server's `/api/v2/auth/sso/callback` at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent `X-Forwarded-Proto: https`. A request naming the host of the server's `publicUrl` has that address's scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with `#sso_error=provider_error`. When too many sign-ins are in flight, the one closest to expiring is dropped.
          */
         get: operations["startSso"];
         put?: never;
@@ -416,7 +416,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** A QR code of the web `/link` URL carrying the code, for the device to show. */
+        /**
+         * A QR code of the web `/link` URL carrying the code, for the device to show.
+         * @description The URL is at the server's `publicUrl` when it has one, else at the address this request reached the server at.
+         */
         get: operations["getDeviceLinkQr"];
         put?: never;
         post?: never;
@@ -4466,6 +4469,12 @@ export interface components {
             setupRequired: boolean;
             /** @description Set at first run. */
             serverName?: string;
+            /**
+             * Format: uri
+             * @description The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
+             * @example https://media.example.com
+             */
+            publicUrl?: string;
         };
         Attribution: {
             /** @example TMDB */
@@ -5865,6 +5874,11 @@ export interface components {
             dataDir: string;
             /** @description The TCP port the server listens on; RABBIT_EARS_PORT sets it at start-up. */
             port: number;
+            /**
+             * Format: uri
+             * @description The server's public address, as on Health; RABBIT_EARS_URL sets it at start-up.
+             */
+            publicUrl?: string;
             /** @description The database file; RABBIT_EARS_DB sets it at start-up. */
             databasePath: string;
             storage: components["schemas"]["StorageFacts"];

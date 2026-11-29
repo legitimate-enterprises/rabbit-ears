@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 
 	"rsc.io/qr"
@@ -60,13 +61,15 @@ func (s *Server) PollDeviceLink(_ context.Context, r api.PollDeviceLinkRequestOb
 	return out, nil
 }
 
-// GetDeviceLinkQr draws the full URL of the link's web page for a phone.
+// GetDeviceLinkQr draws the full URL of the link's web page for a phone,
+// which may be on another network than the device asking: at the public
+// address when there is one.
 func (s *Server) GetDeviceLinkQr(ctx context.Context, r api.GetDeviceLinkQrRequestObject) (api.GetDeviceLinkQrResponseObject, error) {
 	l, err := s.svc.DeviceLinks.ByToken(r.LinkId, r.Params.Token)
 	if err != nil {
 		return nil, err
 	}
-	c, err := qr.Encode(origin(ctx)+linkPath(l.Code), qr.M)
+	c, err := qr.Encode(cmp.Or(s.svc.PublicURL, origin(ctx))+linkPath(l.Code), qr.M)
 	if err != nil {
 		return nil, err
 	}

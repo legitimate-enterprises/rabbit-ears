@@ -106,7 +106,11 @@ type Services struct {
 	// file, as resolved at start-up.
 	Port         int
 	DatabasePath string
-	TMDB         *TMDBService
+	// PublicURL is the address the server is reached at from outside its
+	// network, as scheme://host with no trailing slash; empty when none is
+	// set.
+	PublicURL string
+	TMDB      *TMDBService
 	// Avatars keeps adults' Gravatar pictures; nil shows none.
 	Avatars *gravatar.Cache
 }
