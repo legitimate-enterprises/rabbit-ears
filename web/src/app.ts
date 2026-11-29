@@ -149,10 +149,10 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
     return (
       surface("viewer"),
       accept(root, {
-      api,
-      code: join,
-      done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
-      brand,
+        api,
+        code: join,
+        done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
+        brand,
       })
     );
   if (health.setupRequired && atAdmin()) {
