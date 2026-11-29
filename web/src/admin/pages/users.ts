@@ -3,6 +3,7 @@ import { ok, paged } from "../api";
 import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
 import { dialog, errorLine, field, h, input, showError, sub, tag } from "../dom";
 import { age, local } from "../format";
+import { platformName } from "./logs";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
 
@@ -405,10 +406,11 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       ),
       h("h3.sub", "Devices in this household"),
       table(
-        ["Device", "Platform", "Last seen", ""],
+        ["Name", "Model", "Client", "Last seen", ""],
         hdevs.map((d) => [
           h("span", h("b", d.name), d.id === ctx.me.device.id ? tag("This browser", "ok") : null),
-          d.platform,
+          d.model ?? "-",
+          [platformName(d.platform), d.appVersion].filter(Boolean).join(" "),
           sub(local(d.lastSeenAt)),
           confirming("Revoke", `Revoke ${d.name}? It must sign in again.`, () => signOut([d])),
         ]),

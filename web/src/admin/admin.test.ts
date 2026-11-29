@@ -1141,6 +1141,39 @@ describe("users", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
+  it("lists each device's name, model and client in columns of their own", async () => {
+    location.hash = "#/users";
+    const roku = {
+      ...device,
+      id: uid(10),
+      name: "Family Room",
+      platform: "roku",
+      model: '50" HiSense',
+      appVersion: "0.9.2",
+    };
+    const sent: Request[] = [];
+    const fetch = signedIn({ ...users, "GET /devices": page([device, roku]) });
+    await boot(root, { fetch: (req) => (sent.push(req.clone()), fetch(req)) });
+    await settle();
+    const table = [...root.querySelectorAll("table")].find((t) =>
+      t.textContent?.includes("Family Room"),
+    )!;
+    const cells = (r: Element) =>
+      [...r.querySelectorAll("td")].slice(0, 3).map((c) => c.textContent);
+    expect([...table.querySelectorAll("th")].map((c) => c.textContent)).toEqual([
+      "Name",
+      "Model",
+      "Client",
+      "Last seen",
+      "",
+    ]);
+    const [web, tv] = table.querySelectorAll("tbody tr");
+    expect(cells(web)).toEqual(["Admin webThis browser", "-", "Web"]);
+    expect(cells(tv)).toEqual(["Family Room", '50" HiSense', "Roku 0.9.2"]);
+    // The admin reports the version it learned from /health on what it asks next.
+    expect(sent.at(-1)?.headers.get("X-Client-Version")).toBe("1.2.3");
+  });
+
   it("closes a dialog left open when the admin goes to another page", async () => {
     location.hash = "#/users";
     await boot(root, {

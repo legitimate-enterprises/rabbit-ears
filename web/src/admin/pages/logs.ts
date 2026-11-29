@@ -34,7 +34,7 @@ const PLATFORMS: [string, string][] = [
   ["android", "Android"],
   ["roku", "Roku"],
 ];
-const platformName = (p: string) => PLATFORMS.find(([v]) => v === p)?.[1] ?? p;
+export const platformName = (p: string) => PLATFORMS.find(([v]) => v === p)?.[1] ?? p;
 const WINDOWS: [string, string, number][] = [
   ["today", "Today", 0],
   ["hour", "Last hour", 3600e3],
