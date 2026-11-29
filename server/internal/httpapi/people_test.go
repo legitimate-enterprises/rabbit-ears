@@ -131,7 +131,7 @@ func TestPeopleCreditsSearchAndArtwork(t *testing.T) {
 	}
 	req, err := http.NewRequest("GET", e.url+art, nil)
 	must(t, err)
-	req.Header.Set("Authorization", "Bearer "+e.plain.token)
+	e.authorize(req, e.plain.token)
 	req.Header.Set("If-None-Match", `"w185/ann.jpg"`)
 	res, err := http.DefaultClient.Do(req)
 	must(t, err)

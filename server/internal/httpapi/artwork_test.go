@@ -74,7 +74,7 @@ func TestItemArtworkFallsBackToAncestors(t *testing.T) {
 	// A tile the client has keeps it a day, then revalidates without a body.
 	req, err := http.NewRequest("GET", e.url+"/items/"+itoa(ep.ID)+"/artwork/poster", nil)
 	must(t, err)
-	req.Header.Set("Authorization", "Bearer "+e.plain.token)
+	e.authorize(req, e.plain.token)
 	res, err := http.DefaultClient.Do(req)
 	must(t, err)
 	_ = res.Body.Close()
@@ -134,7 +134,7 @@ func TestArtworkIsServedAtTheAddressTheDataCarries(t *testing.T) {
 
 	req, err := http.NewRequest("GET", e.url+"/artwork/local/0123abcd.jpg", nil)
 	must(t, err)
-	req.Header.Set("Authorization", "Bearer "+e.admin.token)
+	e.authorize(req, e.admin.token)
 	req.Header.Set("If-None-Match", `"local/0123abcd.jpg"`)
 	res, err := http.DefaultClient.Do(req)
 	must(t, err)

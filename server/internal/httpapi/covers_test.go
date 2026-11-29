@@ -35,7 +35,7 @@ func (e *env) send(method, path, token, contentType string, body []byte, header 
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
+	e.authorize(req, token)
 	for i := 0; i+1 < len(header); i += 2 {
 		req.Header.Set(header[i], header[i+1])
 	}

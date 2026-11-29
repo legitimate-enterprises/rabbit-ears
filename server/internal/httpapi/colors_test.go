@@ -136,7 +136,7 @@ func TestGravatar(t *testing.T) {
 	e.expect(204, "POST", "/me/lock", neighbor, nil, nil)
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, e.url+avatar, http.NoBody)
 	must(t, err)
-	req.Header.Set("Authorization", "Bearer "+neighbor)
+	e.authorize(req, neighbor)
 	res, err := http.DefaultClient.Do(req)
 	must(t, err)
 	body, _ := io.ReadAll(res.Body)

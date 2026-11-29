@@ -29,6 +29,8 @@ type env struct {
 	db    *sql.DB
 	admin user
 	plain user
+	// viaCookie sends tokens to operations that take the device cookie in it.
+	viaCookie bool
 }
 
 type user struct {
@@ -51,6 +53,7 @@ func newEnv(t *testing.T) *env {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	e := &env{t: t, url: srv.URL + httpapi.BasePath, svc: svc, db: d}
+	_, e.viaCookie = cookieRuns.Load(t)
 	e.admin = e.adult("admin@example.test", true)
 	e.plain = e.adult("plain@example.test", false)
 	return e
@@ -101,9 +104,7 @@ func (e *env) do(method, path, token string, body, out any) (int, []byte) {
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	e.authorize(req, token)
 	res, err := http.DefaultClient.Do(req)
 	must(e.t, err)
 	defer func() { _ = res.Body.Close() }()

@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,6 +42,46 @@ func TestEveryOperationHasAnID(t *testing.T) {
 				t.Errorf("%s %s has no operationId", method, path)
 			}
 		}
+	}
+}
+
+// The device cookie is an alternative to the device header exactly on the
+// GET operations that answer image bytes to a device: a browser's <img>
+// cannot send a header, and nothing else may be reached by the cookie.
+func TestTheDeviceCookieReachesImagesOnly(t *testing.T) {
+	doc, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := doc.Components.SecuritySchemes["deviceCookie"]; s == nil || s.Value.Type != "apiKey" || s.Value.In != "cookie" {
+		t.Fatalf("deviceCookie scheme: %+v", s)
+	}
+	n := 0
+	for path, item := range doc.Paths.Map() {
+		for method, op := range item.Operations() {
+			security := doc.Security
+			if op.Security != nil {
+				security = *op.Security
+			}
+			ok200 := op.Responses.Status(200)
+			image := method == http.MethodGet && ok200 != nil && slices.ContainsFunc(slices.Collect(maps.Keys(ok200.Value.Content)),
+				func(mt string) bool { return strings.HasPrefix(mt, "image/") }) && len(security) > 0
+			var cookie, header bool
+			for _, req := range security {
+				_, c := req["deviceCookie"]
+				_, h := req["device"]
+				cookie, header = cookie || c, header || h
+			}
+			if cookie != image || cookie && !header {
+				t.Errorf("%s %s: image %v, cookie %v, header %v", method, path, image, cookie, header)
+			}
+			if cookie {
+				n++
+			}
+		}
+	}
+	if n != 7 {
+		t.Errorf("%d image operations take the cookie, want 7", n)
 	}
 }
 

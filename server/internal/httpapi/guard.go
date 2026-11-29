@@ -32,6 +32,15 @@ const adminScope = "admin"
 // Who's watching may still call.
 const whileLocked = "x-while-locked"
 
+// cookieScheme is the security scheme of the operations that also take the
+// device token from a cookie whose name starts with cookiePrefix. Only the
+// first maxCookies such are tried, so one request asks for few lookups.
+const (
+	cookieScheme = "deviceCookie"
+	cookiePrefix = "rabbit-ears-device"
+	maxCookies   = 4
+)
+
 // replayable is the spec extension marking the operations replaySyncActions
 // may run.
 const replayable = "x-replayable"
@@ -196,7 +205,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 		if len(security) > 0 {
 			p, err := replay, error(nil)
 			if !replayed {
-				p, err = g.authenticate(r, route.Operation.Extensions[whileLocked] == true)
+				p, err = g.authenticate(r, route.Operation.Extensions[whileLocked] == true, takesCookie(security))
 			}
 			if err == nil {
 				p, err = permitted(p, security)
@@ -284,14 +293,31 @@ func (g *guard) replayable(r *http.Request, id string) bool {
 }
 
 // authenticate resolves the device token to its principal. A locked device
-// is refused unless the operation is open while locked.
-func (g *guard) authenticate(r *http.Request, openWhileLocked bool) (principal, error) {
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || token == "" {
-		return principal{}, service.ErrUnauthenticated
+// is refused unless the operation is open while locked. Without the header,
+// an operation that takes the cookie tries each device cookie: a browser
+// holds one per server of its host.
+func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (principal, error) {
+	var tokens []string
+	if h := r.Header.Get("Authorization"); h != "" || !cookie {
+		if token, ok := strings.CutPrefix(h, "Bearer "); ok && token != "" {
+			tokens = append(tokens, token)
+		}
+	} else {
+		for _, c := range r.Cookies() {
+			if strings.HasPrefix(c.Name, cookiePrefix) && c.Value != "" && len(tokens) < maxCookies {
+				tokens = append(tokens, c.Value)
+			}
+		}
 	}
 	model, version := reported(r)
-	d, a, err := g.svc.Devices.Authenticate(token, model, version)
+	var d *device.Device
+	var a *account.Account
+	err := service.ErrUnauthenticated
+	for _, token := range tokens {
+		if d, a, err = g.svc.Devices.Authenticate(token, model, version); err == nil {
+			break
+		}
+	}
 	if err != nil {
 		return principal{}, err
 	}
@@ -324,8 +350,15 @@ func bounded(s string, limit int) string {
 	return s
 }
 
+func takesCookie(security openapi3.SecurityRequirements) bool {
+	return slices.ContainsFunc(security, func(req openapi3.SecurityRequirement) bool {
+		_, ok := req[cookieScheme]
+		return ok
+	})
+}
+
 // permitted admits p when any one requirement is met, as OpenAPI defines
-// alternatives; the spec only ever lists one.
+// alternatives; an operation that takes the cookie also lists the header.
 func permitted(p principal, security openapi3.SecurityRequirements) (principal, error) {
 	for _, req := range security {
 		if scopes, ok := req["device"]; ok && (!slices.Contains(scopes, adminScope) || p.asAdmin()) {

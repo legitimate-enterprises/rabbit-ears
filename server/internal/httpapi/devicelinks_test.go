@@ -38,9 +38,7 @@ func (e *env) raw(method, path, token string) (*http.Response, []byte) {
 	e.t.Helper()
 	req, err := http.NewRequest(method, e.url+path, nil)
 	must(e.t, err)
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
+	e.authorize(req, token)
 	res, err := http.DefaultClient.Do(req)
 	must(e.t, err)
 	defer func() { _ = res.Body.Close() }()

@@ -1169,6 +1169,7 @@ paths:
     get:
       operationId: getProfileAvatar
       tags: [profiles]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: An adult's Gravatar picture, which Account.avatarUrl points at.
       description: >-
         The server keeps a copy and refreshes it daily. Not found for a
@@ -2004,6 +2005,7 @@ paths:
     get:
       operationId: getArtwork
       tags: [items]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The image a posterUrl, backdropUrl or headshotUrl names.
       description: >-
         An address names one image and never another, so the answer is
@@ -2051,6 +2053,7 @@ paths:
     get:
       operationId: getItemArtwork
       tags: [items]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The item's image, or its nearest ancestor's when it has none.
       deprecated: true
       description: >-
@@ -2632,6 +2635,7 @@ paths:
     get:
       operationId: getPersonArtwork
       tags: [people]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The person's headshot.
       deprecated: true
       description: >-
@@ -5083,6 +5087,7 @@ paths:
     get:
       operationId: getPlaylistImage
       tags: [playlists]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The playlist's custom image, which Playlist.imageUrl points at.
       description: >-
         Anyone the playlist is shown to. Not found while it has none, and,
@@ -5145,6 +5150,7 @@ paths:
     get:
       operationId: getStationImage
       tags: [stations]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The station's custom image, which Station.imageUrl points at.
       description: >-
         Anyone who sees the station. Not found while it has none, and, for
@@ -5503,6 +5509,7 @@ paths:
     get:
       operationId: getCollectionArtwork
       tags: [collections]
+      security: [{ device: [] }, { deviceCookie: [] }]
       summary: The collection's image.
       description: |
         A TMDB collection's own poster or backdrop. A custom collection, or
@@ -6670,6 +6677,17 @@ components:
         device's model, when it knows them; the server records them with last
         seen, cleaned and cut to 64 and 100 characters, and keeps the last one
         reported while a client sends none.
+    deviceCookie:
+      type: apiKey
+      in: cookie
+      name: rabbit-ears-device
+      description: >-
+        The device token in a cookie, for a browser page whose <img> cannot
+        send the header; only the operations that answer an image take it.
+        A page may suffix the name with `-` and its origin's port, so
+        servers on one host keep a cookie each; the server tries the first
+        four cookies so named. While the Authorization header is sent, the
+        cookie is ignored.
 
   parameters:
     LogLevel:
