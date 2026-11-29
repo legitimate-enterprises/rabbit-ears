@@ -342,18 +342,10 @@ function mount(root: HTMLElement, ctx: Ctx) {
   void render();
 }
 
-/** Puts kids in place of main's with the art already painted and every scroll position kept. */
+/** Puts kids in place of main's with every scroll position kept. */
 function swap(main: HTMLElement, kids: HTMLElement[]) {
-  const painted = new Map<string, string>();
-  for (const e of main.querySelectorAll<HTMLElement>("[data-art]"))
-    if (e.style.backgroundImage) painted.set(e.dataset.art!, e.style.cssText);
   const strips = [...main.querySelectorAll(".strip")].map((s) => s.scrollLeft);
   const y = window.scrollY;
-  for (const k of kids)
-    for (const e of [k, ...k.querySelectorAll<HTMLElement>("[data-art]")]) {
-      const was = e.dataset.art && painted.get(e.dataset.art);
-      if (was && !e.style.backgroundImage) e.style.cssText = was;
-    }
   main.replaceChildren(...kids);
   main.querySelectorAll(".strip").forEach((s, i) => (s.scrollLeft = strips[i] ?? 0));
   window.scrollTo(0, y);

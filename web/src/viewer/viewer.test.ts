@@ -3083,7 +3083,13 @@ describe("genres and people", () => {
         ]),
         [`GET /items/${uid(30)}/credits`]: {
           cast: [
-            { personId: uid(7), name: "Tom Hanks", character: "Woody", profilePath: "/a.jpg" },
+            {
+              personId: uid(7),
+              name: "Tom Hanks",
+              character: "Woody",
+              profilePath: "/a.jpg",
+              headshotUrl: "/api/v2/artwork/w185/a.jpg",
+            },
           ],
           crew: [
             { personId: uid(8), name: "John Lasseter", job: "Director" },
@@ -3101,7 +3107,9 @@ describe("genres and people", () => {
     const cast = r.querySelector("[aria-label=Cast] a")!;
     expect(cast.getAttribute("href")).toBe(`#/person/${uid(7)}`);
     expect(cast.textContent).toBe("Tom HanksWoody");
-    expect(cast.querySelector("[data-art]")!.getAttribute("data-art")).toBe(`person/${uid(7)}`);
+    expect(cast.querySelector("[data-art] img")!.getAttribute("src")).toBe(
+      "/api/v2/artwork/w185/a.jpg",
+    );
     expect(r.textContent).toContain("Directed by John Lasseter · Written by Joss Whedon");
     await until(() => r.querySelector(".warn")?.textContent === "Converted for this device");
     const sent = calls.find((c) => c.key === `POST /items/${uid(30)}/playability`)!.body as {
@@ -3110,7 +3118,6 @@ describe("genres and people", () => {
     };
     expect(sent.decoder).toBeTruthy();
     expect(sent.network).toBeTruthy();
-    await until(() => calls.some((c) => c.key === `GET /people/${uid(7)}/artwork`));
   });
 
   it("lists a person's titles", async () => {
@@ -4287,7 +4294,6 @@ describe("profile menu and preferences", () => {
       [`GET /profiles/${uid(1)}/watch-state`]: page([]),
       [`GET /profiles/${uid(2)}/watch-state`]: page([]),
       "GET /items": page([]),
-      [`GET /profiles/${uid(1)}/avatar`]: () => new Response(new Blob(["x"]), { status: 200 }),
       ...extra,
     });
   const menuOf = async (m: unknown) => {
@@ -4343,8 +4349,11 @@ describe("profile menu and preferences", () => {
       ...me(1),
       profiles: [acct(1, "Helga", "adult", { avatarUrl: `/api/v2/profiles/${uid(1)}/avatar` })],
     });
-    expect(r.querySelector(".profile .avatar")!.getAttribute("data-art")).toBe(`profile/${uid(1)}`);
-    await until(() => calls.some((c) => c.key === `GET /profiles/${uid(1)}/avatar`));
+    await until(() => r.querySelector(".profile .avatar img"));
+    const img = r.querySelector(".profile .avatar img")!;
+    expect(img.getAttribute("src")).toBe(`/api/v2/profiles/${uid(1)}/avatar`);
+    img.dispatchEvent(new Event("load"));
+    expect(r.querySelector(".profile .avatar")!.classList.contains("painted")).toBe(true);
   });
 
   it("saves the color, Hide kids' content and Autoplay on Preferences", async () => {

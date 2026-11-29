@@ -782,7 +782,7 @@ describe("edit occasion", () => {
       ["A Lantern for December", "Movie", "2022", "Added", "×"],
     ]);
     expect(sec.querySelector("tbody tr i")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w500/${uid(11)}.jpg`,
+      `/api/v2/artwork/w500/${uid(11)}.jpg`,
     );
     expect(byText("button", "Show all 3")).toBeUndefined();
   });

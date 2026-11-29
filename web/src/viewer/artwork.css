@@ -1,0 +1,14 @@
+/* A tile's image lies under the rest of the tile and over its color. */
+:where([data-art]) {
+  position: relative;
+  isolation: isolate;
+}
+.artimg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}

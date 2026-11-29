@@ -23,7 +23,7 @@ export const albumTile = (a: Album, caption: string) =>
   h(
     "a.poster",
     { href: `#/album/${a.id}`, "data-id": a.id },
-    albumArt(a.id, "sq"),
+    albumArt(a.id, a.posterUrl, "sq"),
     h("b", a.title),
     h("span.sub", caption),
   );
@@ -441,7 +441,7 @@ export async function album(ctx: Ctx, [id]: string[]) {
     back(al.artistName, `#/artist/${al.artistId}`),
     h(
       "div.detail",
-      albumArt(al.id, "sq240"),
+      albumArt(al.id, al.posterUrl, "sq240"),
       h(
         "div.info",
         h("h1.big", al.title),
@@ -512,11 +512,11 @@ const detailsPanel = (a: Schemas["AudioDetails"]) =>
 
 /** The art, or the file details in its place; a click anywhere on it, or its info button, flips it. */
 function artSquare(
-  albumId: string,
+  song: { albumId: string; posterUrl?: string },
   audio: Schemas["AudioDetails"] | undefined,
   flip: { open: boolean },
 ) {
-  const art = albumArt(albumId, "sq360");
+  const art = albumArt(song.albumId, song.posterUrl, "sq360");
   if (!audio) return h("div.np-art", art);
   const panel = detailsPanel(audio);
   const info = h(
@@ -560,7 +560,7 @@ export async function nowPlaying(ctx: Ctx) {
     if (s.id !== shownId || !m.pb) {
       shownId = m.pb ? s.id : undefined;
       left.replaceChildren(
-        artSquare(s.albumId, m.pb?.stream.audio, flip),
+        artSquare(s, m.pb?.stream.audio, flip),
         songText(s),
         h(
           "div.actions",
@@ -582,7 +582,7 @@ export async function nowPlaying(ctx: Ctx) {
     const up = m.q.upNext.map((song, k) => ({ song, i: m.q.index + 1 + k }));
     const rows = up.map(({ song, i }) =>
       row({
-        art: albumArt(song.albumId, "sq36"),
+        art: albumArt(song.albumId, song.posterUrl, "sq36"),
         title: song.title,
         sub: song.artistName,
         ms: song.durationMs,
@@ -631,7 +631,9 @@ function station(m: Music, backEl: HTMLElement, left: HTMLElement, right: HTMLEl
   const songs = onAir.upNext.filter((p) => p.song);
   backEl.replaceChildren(back("Stations", "#/music?view=stations"));
   left.replaceChildren(
-    s ? albumArt(s.albumId, "sq360") : h("div.art.sq360.ident", logo(64), h("b", st.name)),
+    s
+      ? albumArt(s.albumId, s.posterUrl, "sq360")
+      : h("div.art.sq360.ident", logo(64), h("b", st.name)),
     s ? songText(s) : h("div", h("h1", st.name), h("p.sub", caption({ kind: "music", onAir })[0])),
     m.error ? h("p.err", { role: "alert" }, m.error) : "",
     h(
@@ -649,7 +651,7 @@ function station(m: Music, backEl: HTMLElement, left: HTMLElement, right: HTMLEl
               "li.qrow",
               h(
                 "div.tr",
-                albumArt(p.song!.albumId, "sq36"),
+                albumArt(p.song!.albumId, p.song!.posterUrl, "sq36"),
                 h("b", programTitle(p), h("span.sub", p.song!.artistName)),
                 h("span.t", time(p.durationMs)),
               ),

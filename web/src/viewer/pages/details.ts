@@ -128,7 +128,7 @@ const cast = (c: Schemas["ItemCredits"]) =>
         h("h2.sec", "Cast"),
         h(
           "div.strip",
-          ...c.cast.map((p) => person(p.personId, p.name, !!p.profilePath, p.character)),
+          ...c.cast.map((p) => person(p.personId, p.name, p.headshotUrl, p.character)),
         ),
       )
     : null;

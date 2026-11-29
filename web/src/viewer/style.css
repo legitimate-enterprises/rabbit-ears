@@ -170,7 +170,7 @@ b {
   color: #fff;
 }
 /* A painted Gravatar covers the initial. */
-.avatar[style*="url("] {
+.avatar.painted {
   color: transparent;
 }
 .top .secw {
@@ -762,8 +762,8 @@ kbd {
   position: relative;
   overflow: hidden;
 }
-/* Only over a painted backdrop, whose inline style names its url. */
-.hero-tile[style*="url("]::before {
+/* Only over a painted backdrop. */
+.hero-tile.painted::before {
   content: "";
   position: absolute;
   inset: 0;

@@ -5,7 +5,7 @@ import { ApiError, ok, paged } from "../../admin/api";
 import { dialog, errorLine, h, input, showError } from "../../admin/dom";
 import type { Schemas } from "../../api/client";
 import { music as engine } from "../audio";
-import { imageButtons, imageKey } from "../coverImage";
+import { imageButtons } from "../coverImage";
 import { color, type Ctx } from "../data";
 import { deviceSnapshot } from "../device";
 import { KIND, minutes, plural, TIMING, VIS } from "../format";
@@ -296,9 +296,7 @@ const offAir = (s: Station, onAir: OnAir) =>
     ),
     h(
       "div.idbody",
-      s.imageUrl
-        ? h("div.art.sq240", { "aria-hidden": "true", "data-art": imageKey(s.imageUrl) })
-        : logo(96),
+      s.imageUrl ? h("div.art.sq240", { "aria-hidden": "true", "data-art": s.imageUrl }) : logo(96),
       h("h1", s.name),
       h("p", caption({ kind: s.kind, onAir })[0]),
     ),

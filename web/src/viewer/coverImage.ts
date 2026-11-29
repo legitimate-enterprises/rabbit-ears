@@ -2,7 +2,7 @@
 // its titles' artwork, or a link the server fetches once. The server checks and keeps it.
 import { ok, paged } from "../admin/api";
 import { dialog, errorLine, field, h, input, showError } from "../admin/dom";
-import { API_BASE, type Api, type Schemas } from "../api/client";
+import type { Api, Schemas } from "../api/client";
 import { color, title } from "./data";
 
 type Entry = Schemas["PlaylistEntry"];
@@ -12,39 +12,8 @@ type Input = Schemas["CustomImageInput"];
 export type Target =
   { playlist: { profileId: string; playlistId: string } } | { station: { stationId: string } };
 
-/** The data-art key of an imageUrl; the address changes with the image, so the key does. */
-export const imageKey = (url: string) => `image:${url}`;
-
-const ROUTE = new RegExp(
-  `^${API_BASE}/(?:profiles/([^/]+)/playlists/([^/]+)|stations/([^/]+))/image\\?v=([^&]+)$`,
-);
-
-export function imageRoute(url: string): (Target & { v: string }) | undefined {
-  const m = ROUTE.exec(url);
-  if (!m) return undefined;
-  const v = m[4];
-  return m[3]
-    ? { station: { stationId: m[3] }, v }
-    : { playlist: { profileId: m[1], playlistId: m[2] }, v };
-}
-
-/** Fetches the image an imageUrl names, as a blob; any other address is not found. */
-export function fetchImage(api: Api, url: string) {
-  const r = imageRoute(url);
-  if (!r) return Promise.resolve({ data: undefined, response: { status: 404 } });
-  return "station" in r
-    ? api.GET("/stations/{stationId}/image", {
-        params: { path: r.station, query: { v: r.v } },
-        parseAs: "blob",
-      })
-    : api.GET("/profiles/{profileId}/playlists/{playlistId}/image", {
-        params: { path: r.playlist, query: { v: r.v } },
-        parseAs: "blob",
-      });
-}
-
-/** One choice of "Pick a title's artwork". */
-export type ArtChoice = { itemId: string; kind: ArtKind; label: string };
+/** One choice of "Pick a title's artwork", url the image it shows. */
+export type ArtChoice = { itemId: string; kind: ArtKind; label: string; url?: string };
 
 /**
  * The artwork the entries offer, each title once: a poster, and a backdrop for what has one
@@ -63,6 +32,11 @@ export function artChoices(entries: Entry[]): ArtChoice[] {
       itemId: e.itemId!,
       kind,
       label: `${name}, ${kind}`,
+      url: e.item
+        ? kind === "poster"
+          ? e.item.posterUrl
+          : e.item.backdropUrl
+        : (e.song ?? e.album ?? e.artist)?.posterUrl,
     }));
   });
 }
@@ -160,7 +134,7 @@ export function imageDialog(
             },
             h(`div.art.${c.kind === "backdrop" ? "st" : "p"}`, {
               style: `background:${color(c.itemId)}`,
-              "data-art": `${c.itemId}/${c.kind}`,
+              "data-art": c.url,
             }),
           ),
         );

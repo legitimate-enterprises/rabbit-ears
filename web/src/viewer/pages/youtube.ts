@@ -35,11 +35,11 @@ const sortIn = (q: URLSearchParams) =>
   (Object.values(SORTS).includes(q.get("sort") as Sort) ? q.get("sort") : "newest") as Sort;
 const sortName = (s: Sort) => Object.keys(SORTS).find((k) => SORTS[k] === s) ?? "Newest";
 
-const art = (id: string, cls: string) =>
+const art = (c: Channel, cls: string) =>
   h(`div.art.${cls}`, {
     "aria-hidden": "true",
-    style: `background:${color(id)}`,
-    "data-art": `${id}/poster`,
+    style: `background:${color(c.id)}`,
+    "data-art": artOf(c.posterUrl),
     "data-ph": "channel",
   });
 
@@ -131,7 +131,7 @@ export const channelTile = (c: Channel) =>
   h(
     "a.poster",
     { href: `#/channel/${c.id}`, "data-id": c.id },
-    art(c.id, "sq.round"),
+    art(c, "sq.round"),
     h("b", c.title),
     h(
       "span.sub",
@@ -283,7 +283,7 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
     back("YouTube", "#/youtube"),
     h(
       "div.detail",
-      art(c.id, "avatar160"),
+      art(c, "avatar160"),
       h(
         "div.info",
         h("h1.big", c.title),

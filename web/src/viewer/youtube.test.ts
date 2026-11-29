@@ -107,7 +107,7 @@ describe("YouTube section", () => {
     expect(tile.textContent).toBe("The dishwasher videoWorkbench Weekly · 42m · today");
     expect(tile.querySelector(".dot")).toBeTruthy();
     expect(tile.querySelector("[data-art]")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w500/${uid(60)}.jpg`,
+      `/api/v2/artwork/w500/${uid(60)}.jpg`,
     );
     const q = calls.find((c) => c.key === "GET /youtube/videos")!.query;
     expect(q).toContain("sort=newest");

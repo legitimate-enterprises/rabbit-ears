@@ -63,14 +63,28 @@ export async function paged<T>(
 export const MIN_PASSWORD = 12;
 
 const KEY = "rabbit-ears.admin.token";
+
+// The token's copy for <img>, which cannot send it in a header; the server
+// takes it on image routes only. Named after the port, as cookies are shared
+// by every port of a host.
+const mirror = (t?: string) => {
+  const name = `rabbit-ears-device${location.port ? `-${location.port}` : ""}`;
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${name}=${t ?? ""}; Path=${API_BASE}; SameSite=Strict${secure}${t ? "" : "; Max-Age=0"}`;
+};
+
+/** The stored token; reading it restores its cookie, which a browser may drop on its own. */
 export const getToken = () => {
   try {
-    return localStorage.getItem(KEY) ?? undefined;
+    const t = localStorage.getItem(KEY) ?? undefined;
+    if (t) mirror(t);
+    return t;
   } catch {
     return undefined;
   }
 };
 export const setToken = (t?: string) => {
+  mirror(t);
   try {
     if (t) localStorage.setItem(KEY, t);
     else localStorage.removeItem(KEY);

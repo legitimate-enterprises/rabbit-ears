@@ -484,7 +484,6 @@ describe("pages", () => {
   });
 
   it("paints artwork in a dialog, which sits outside the app's root", async () => {
-    URL.createObjectURL = () => "blob:pick";
     const s = stream();
     await at("#/movies");
     const r = root();
@@ -494,15 +493,13 @@ describe("pages", () => {
         "GET /genres": page([]),
         [`GET /profiles/${uid(1)}/playlists`]: page([]),
         "GET /items": page([]),
-        [`GET /items/${uid(10)}/artwork/poster`]: () =>
-          new Response(new Blob(["jpg"]), { headers: { "content-type": "image/jpeg" } }),
       }),
     });
     const scrim = document.body.appendChild(document.createElement("div"));
     scrim.className = "scrim";
     const pick = scrim.appendChild(document.createElement("div"));
-    pick.dataset.art = `${uid(10)}/poster`;
-    await until(() => pick.style.backgroundImage === `url("blob:pick")`);
+    pick.dataset.art = "/api/v2/artwork/w500/pick.jpg";
+    await until(() => pick.querySelector("img")?.getAttribute("src") === pick.dataset.art);
   });
 
   it("keeps the Movies filter and sort across a redraw", async () => {

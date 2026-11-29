@@ -4,7 +4,6 @@ import { ApiError, ok } from "../admin/api";
 import type { Api, Schemas } from "../api/client";
 import { artKey, artOf } from "./artwork";
 import type { Snapshot } from "./capabilities";
-import { imageKey } from "./coverImage";
 import { epCode, title } from "./data";
 import { named } from "./editions";
 import { KIND } from "./format";
@@ -72,7 +71,7 @@ export function artFor(a: OnAir): string | undefined {
 
 /** The data-art key of the station's own image, else artFor's. */
 export const stationKey = (s: Pick<Station, "imageUrl" | "onAir">) =>
-  s.imageUrl ? imageKey(s.imageUrl) : artFor(s.onAir);
+  artOf(s.imageUrl) ?? artFor(s.onAir);
 
 // The server's clock less the browser's, as of the last tuning in.
 let skew = 0;

@@ -394,7 +394,7 @@ describe("resuming from the watch state", () => {
     });
     await until(() => r.querySelector(".hero"));
     expect(r.querySelector(".hero-tile")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w1280/${uid(30)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(30)}.jpg`,
     );
     expect(button(r, "Resume").getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}`);
     const also = [...r.querySelectorAll(".also a")].map((a) => a.getAttribute("href"));
@@ -423,7 +423,7 @@ describe("resuming from the watch state", () => {
     });
     await until(() => r.querySelector(".hero"));
     expect(r.querySelector(".hero-tile")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w1280/${uid(10)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(10)}.jpg`,
     );
   });
 });

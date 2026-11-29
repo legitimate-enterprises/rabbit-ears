@@ -1,8 +1,8 @@
-// The custom image's routes, choices and requests, against a mocked API.
+// The custom image's choices and requests, against a mocked API.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "../admin/api";
 import type { Schemas } from "../api/client";
-import { artChoices, imageButtons, imageDialog, imageKey, imageRoute } from "./coverImage";
+import { artChoices, imageButtons, imageDialog } from "./coverImage";
 import { uid } from "../api/uid";
 
 type Entry = Schemas["PlaylistEntry"];
@@ -18,35 +18,14 @@ const entry = (e: Partial<Entry>): Entry =>
     ...e,
   }) as Entry;
 
-describe("imageRoute", () => {
-  it("reads the playlist and station routes an imageUrl names", () => {
-    expect(imageRoute(`/api/v2/profiles/${uid(3)}/playlists/${uid(7)}/image?v=12`)).toEqual({
-      playlist: { profileId: uid(3), playlistId: uid(7) },
-      v: "12",
-    });
-    expect(imageRoute(`/api/v2/stations/${uid(5)}/image?v=2`)).toEqual({
-      station: { stationId: uid(5) },
-      v: "2",
-    });
-  });
-  it("fetches no other address", () => {
-    for (const u of [
-      "https://example.com/a.jpg",
-      `/api/v2/items/${uid(1)}/artwork/poster`,
-      `/api/v2/stations/${uid(5)}/image`,
-    ])
-      expect(imageRoute(u)).toBeUndefined();
-  });
-  it("keys art by the address, so a new image is a new key", () => {
-    expect(imageKey(`/api/v2/stations/${uid(5)}/image?v=2`)).not.toBe(
-      imageKey(`/api/v2/stations/${uid(5)}/image?v=3`),
-    );
-  });
-});
-
 describe("artChoices", () => {
   it("offers each title once, a backdrop only for movies and TV, nothing for a collection", () => {
-    const movie = { id: uid(4), kind: "movie", parsedTitle: "Heat" } as Schemas["Item"];
+    const movie = {
+      id: uid(4),
+      kind: "movie",
+      parsedTitle: "Heat",
+      posterUrl: "/api/v2/artwork/w500/heat.jpg",
+    } as Schemas["Item"];
     const got = artChoices([
       entry({ itemId: uid(4), kind: "movie", item: movie }),
       entry({ id: uid(2), itemId: uid(4), kind: "movie", item: movie }),
@@ -55,13 +34,13 @@ describe("artChoices", () => {
         id: uid(5),
         itemId: uid(6),
         kind: "album",
-        album: { title: "Blue" } as Schemas["MusicAlbum"],
+        album: { title: "Blue", posterUrl: "/api/v2/artwork/music/b.jpg" } as Schemas["MusicAlbum"],
       }),
     ]);
     expect(got).toEqual([
-      { itemId: uid(4), kind: "poster", label: "Heat, poster" },
-      { itemId: uid(4), kind: "backdrop", label: "Heat, backdrop" },
-      { itemId: uid(6), kind: "poster", label: "Blue, poster" },
+      { itemId: uid(4), kind: "poster", label: "Heat, poster", url: movie.posterUrl },
+      { itemId: uid(4), kind: "backdrop", label: "Heat, backdrop", url: undefined },
+      { itemId: uid(6), kind: "poster", label: "Blue, poster", url: "/api/v2/artwork/music/b.jpg" },
     ]);
   });
 });

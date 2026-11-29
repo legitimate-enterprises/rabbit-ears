@@ -64,7 +64,7 @@ export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
     group(
       "People",
       "div.strip",
-      r.people.map((p) => person(p.id, p.name, !!p.profilePath)),
+      r.people.map((p) => person(p.id, p.name, p.headshotUrl)),
     ),
   ].filter((e): e is HTMLElement => !!e);
   return [
@@ -83,7 +83,7 @@ export async function personPage(ctx: Ctx, [id]: string[]) {
   return [
     h(
       "div.titlerow.personhead",
-      person(p.id, p.name, !!p.profilePath).firstElementChild!,
+      person(p.id, p.name, p.headshotUrl).firstElementChild!,
       h("h1", p.name),
       h("span.sub", plural(list.length, "title")),
     ),

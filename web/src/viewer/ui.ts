@@ -124,14 +124,14 @@ export const tile = (i: Item, caption: string) =>
   );
 
 /** A colored circle, painted with the headshot when the provider has one, name and role below. */
-export const person = (id: string, name: string, photo: boolean, role?: string) =>
+export const person = (id: string, name: string, headshotUrl?: string, role?: string) =>
   h(
     "a.person",
     { href: `#/person/${id}` },
     h("span.face", {
       "aria-hidden": "true",
       style: `background:${color(id)}`,
-      "data-art": photo ? `person/${id}` : undefined,
+      "data-art": headshotUrl,
       "data-ph": "person",
     }),
     h("b", name),
@@ -181,7 +181,7 @@ export const avatar = (
     {
       style: `width:${size}px;height:${size}px;background:${p.color ?? "var(--card)"};font-size:${size * 0.42}px`,
       "aria-hidden": "true",
-      "data-art": p.avatarUrl ? `profile/${p.id}` : undefined,
+      "data-art": p.avatarUrl,
     },
     p.name.slice(0, 1).toUpperCase(),
   );

@@ -291,11 +291,11 @@ export function resetMusic(ctx?: Ctx) {
   engine = ctx && new Music(ctx.api, ctx.profile.id);
 }
 
-export const albumArt = (albumId: string, cls: string) =>
+export const albumArt = (albumId: string, posterUrl: string | undefined, cls: string) =>
   h(`div.art.${cls}`, {
     "aria-hidden": "true",
     style: `background:${color(albumId)}`,
-    "data-art": `${albumId}/poster`,
+    "data-art": posterUrl,
     "data-ph": "album",
   });
 
@@ -371,7 +371,9 @@ export function mini(m: Music): HTMLElement {
       ctl.replaceChildren(...(st ? [stop] : queueCtl));
       (st ? seek : progress).replaceWith(st ? progress : seek);
     }
-    art.replaceChildren(s ? albumArt(s.albumId, "sq40") : h("div.art.sq40.ident", logo(20)));
+    art.replaceChildren(
+      s ? albumArt(s.albumId, s.posterUrl, "sq40") : h("div.art.sq40.ident", logo(20)),
+    );
     name.textContent = s?.title ?? st!.s.name;
     sub.textContent =
       m.error ||

@@ -220,11 +220,11 @@ describe("Stations lists", () => {
     const tiles = [...r.querySelectorAll(".grid .wide")];
     expect(tiles[0].getAttribute("href")).toBe(`#/station/${uid(4)}`);
     expect(tiles[0].querySelector(".art")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w1280/${uid(30)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(30)}.jpg`,
     );
     expect(text(tiles[0].querySelectorAll(".sub"))[0]).toBe("On now: The Lantern Keeper");
     expect(tiles[1].querySelector(".art")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w1280/${uid(32)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(32)}.jpg`,
     );
     expect(text(tiles[1].querySelectorAll(".sub"))[0]).toMatch(/^Up next at .+: Moon Pie$/);
     // Nothing on or next: the station's own tile, carrying its name.
@@ -293,7 +293,7 @@ describe("Stations lists", () => {
       "Stations",
     ]);
     expect(r.querySelector(".grid .art.sq")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w500/${uid(5)}.jpg`,
+      `/api/v2/artwork/w500/${uid(5)}.jpg`,
     );
     expect(text(r.querySelectorAll(".grid .poster .sub"))).toEqual([
       "On now: Paper Lanterns",

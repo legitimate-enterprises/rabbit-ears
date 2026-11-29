@@ -115,7 +115,7 @@ describe("Collections view", () => {
       `#/collection/${uid(7)}`,
     );
     expect(r.querySelector(".grid .art")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w500/${uid(7)}.jpg`,
+      `/api/v2/artwork/w500/${uid(7)}.jpg`,
     );
 
     expect(button(r, "New smart collection")).toBeUndefined();
@@ -457,7 +457,7 @@ describe("playlist with a collection", () => {
     const first = r.querySelector(".tracks .qrow")!;
     expect(first.querySelector("b")!.textContent).toBe("Date night2 movies");
     expect(first.querySelector(".art")!.getAttribute("data-art")).toBe(
-      `art:/api/v2/artwork/w500/${uid(8)}.jpg`,
+      `/api/v2/artwork/w500/${uid(8)}.jpg`,
     );
     first
       .querySelector(".tr")!

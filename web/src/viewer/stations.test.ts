@@ -206,10 +206,10 @@ describe("artFor", () => {
   it("is the art of what is on, else what is next, else none", () => {
     const next = movie(2, "Next", ts);
     expect(artFor({ status: "on_air", now: movie(1, "On", ts), next, upNext: [next] })).toBe(
-      `art:/api/v2/artwork/w1280/${uid(1)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(1)}.jpg`,
     );
     expect(artFor({ status: "between_programs", next, upNext: [next] })).toBe(
-      `art:/api/v2/artwork/w1280/${uid(2)}.jpg`,
+      `/api/v2/artwork/w1280/${uid(2)}.jpg`,
     );
     expect(
       artFor({
@@ -217,18 +217,18 @@ describe("artFor", () => {
         next: episode(7, "S", 1, 1, ts),
         upNext: [episode(7, "S", 1, 1, ts)],
       }),
-    ).toBe(`art:/api/v2/artwork/w500/${uid(7)}.jpg`);
+    ).toBe(`/api/v2/artwork/w500/${uid(7)}.jpg`);
     expect(artFor({ status: "on_air", now: song(1, "Song", ts), upNext: [] })).toBe(
-      `art:/api/v2/artwork/w500/${uid(5)}.jpg`,
+      `/api/v2/artwork/w500/${uid(5)}.jpg`,
     );
     expect(artFor({ status: "off_schedule", upNext: [] })).toBeUndefined();
   });
   it("gives way to the station's own image", () => {
     const onAir = { status: "on_air" as const, now: movie(1, "On", ts), upNext: [] };
     expect(stationKey({ onAir, imageUrl: `/api/v2/stations/${uid(3)}/image?v=4` })).toBe(
-      `image:/api/v2/stations/${uid(3)}/image?v=4`,
+      `/api/v2/stations/${uid(3)}/image?v=4`,
     );
-    expect(stationKey({ onAir })).toBe(`art:/api/v2/artwork/w1280/${uid(1)}.jpg`);
+    expect(stationKey({ onAir })).toBe(`/api/v2/artwork/w1280/${uid(1)}.jpg`);
   });
 });
 

@@ -37,7 +37,16 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
     buffer: png,
   });
   await expect(dlg).toBeHidden();
-  expect((await shown).headers()["content-type"]).toBe("image/jpeg");
+  const image = await shown;
+  expect(image.headers()["content-type"]).toBe("image/jpeg");
+  // A native <img>, which sends no header: the device cookie carried the token.
+  expect(image.request().headers()["authorization"]).toBeUndefined();
+  const img = page.locator(".detail img.artimg");
+  await expect(img).toHaveAttribute(
+    "src",
+    new URL(image.url()).pathname + new URL(image.url()).search,
+  );
+  await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Remove image" }).click();
   await expect(page.getByRole("button", { name: "Remove image" })).toBeHidden();
@@ -45,4 +54,21 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
     await request.get(`${api}/profiles/${me.account.id}/playlists/${list.id}`, { headers })
   ).json();
   expect(after.imageUrl).toBeUndefined();
+});
+
+test("signing in sets the device cookie for the API's images, signing out clears it", async ({
+  page,
+  request,
+}) => {
+  await seed(request);
+  await signIn(page);
+  await expect(page.getByRole("main").getByRole("region").first()).toBeVisible();
+  const device = async () =>
+    (await page.context().cookies()).filter((c) => c.name.startsWith("rabbit-ears-device"));
+  const [c] = await device();
+  expect([c.path, c.sameSite, c.httpOnly]).toEqual(["/api/v2", "Strict", false]);
+  await page.locator("button.profile").click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  expect(await device()).toEqual([]);
 });

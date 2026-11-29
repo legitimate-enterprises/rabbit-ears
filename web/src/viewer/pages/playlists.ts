@@ -4,7 +4,7 @@ import { dialog, errorLine, field, h, input, showError } from "../../admin/dom";
 import { ApiError, ok, paged } from "../../admin/api";
 import type { Schemas } from "../../api/client";
 import { albumArt, music as engine } from "../audio";
-import { imageButtons, imageKey } from "../coverImage";
+import { imageButtons } from "../coverImage";
 import { color, epCode, title, type Ctx } from "../data";
 import { askEdition, named, needsEdition } from "../editions";
 import { minutes, plural } from "../format";
@@ -58,7 +58,7 @@ const cover = (p: Playlist, cls: string) => {
     {
       "aria-hidden": marks ? undefined : "true",
       style: `background:${color(p.id)}`,
-      "data-art": p.imageUrl ? imageKey(p.imageUrl) : artOf(p.posterUrl),
+      "data-art": artOf(p.imageUrl ?? p.posterUrl),
       "data-ph": "playlist",
     },
     marks,
@@ -220,13 +220,13 @@ function describe(e: Entry): { title: string; sub: string; art: HTMLElement; hre
     return {
       title: e.song.title,
       sub: `${e.song.artistName} · ${e.song.albumTitle}`,
-      art: albumArt(e.song.albumId, "sq36"),
+      art: albumArt(e.song.albumId, e.song.posterUrl, "sq36"),
       href: "",
     };
   const art = h("div.art.sq36", {
     "aria-hidden": "true",
     style: `background:${color(e.itemId!)}`,
-    "data-art": `${e.itemId}/poster`,
+    "data-art": artOf((e.item ?? e.album ?? e.artist)?.posterUrl),
     "data-ph": placeholderKind(e.kind),
   });
   const contains = (noun: string) => plural(e.itemCount, noun);
