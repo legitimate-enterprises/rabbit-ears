@@ -194,6 +194,8 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
     if (!needPin.checked) pin.value = "";
     pin.required = needPin.checked && !kid?.hasPin;
   };
+  const ahead = skipSelect("Skip forward", kid?.skipForwardSeconds);
+  const behind = skipSelect("Skip back", kid?.skipBackSeconds);
   // A kid added before a later step failed; the next try saves that kid again.
   let saved = kid;
   const err = errorLine();
@@ -256,6 +258,14 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
               : ctx.api.POST("/profiles", { body }),
           );
           const path = { profileId: saved.id };
+          const skips = { skipForwardSeconds: skipped(ahead), skipBackSeconds: skipped(behind) };
+          if (
+            skips.skipForwardSeconds !== (kid?.skipForwardSeconds ?? 10) ||
+            skips.skipBackSeconds !== (kid?.skipBackSeconds ?? 10)
+          )
+            await ok(
+              ctx.api.PUT("/profiles/{profileId}/preferences", { params: { path }, body: skips }),
+            );
           if (needPin.checked && (pin.value || !kid?.hasPin))
             await ok(
               ctx.api.PUT("/profiles/{profileId}/pin", {
@@ -305,6 +315,26 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
       needPin,
     ),
     pin,
+    h(
+      "div.row",
+      h(
+        "span",
+        h("b", "Skip forward"),
+        h("br"),
+        h("span.sub", "How far the player's forward button and → jump."),
+      ),
+      ahead,
+    ),
+    h(
+      "div.row",
+      h(
+        "span",
+        h("b", "Skip back"),
+        h("br"),
+        h("span.sub", "How far the player's back button and ← jump."),
+      ),
+      behind,
+    ),
     h(
       "p.sub",
       "Explicit songs are hidden from kids. Watch history is kept separately for each kid.",
@@ -447,7 +477,20 @@ export async function password(ctx: Ctx): Promise<HTMLElement[]> {
   return [h("header.top", brand(false)), h("div.whopage", form)];
 }
 
-/** The active adult's color, Hide kids' content and Autoplay; each change saves at once. */
+const SKIP_SECONDS: Schemas["SkipSeconds"][] = [10, 20, 30, 60];
+
+const skipSelect = (label: string, seconds = 10, onchange?: () => void) =>
+  h(
+    "select.in",
+    { "aria-label": label, onchange },
+    ...SKIP_SECONDS.map((n) =>
+      h("option", { value: String(n), selected: n === seconds }, `${n} seconds`),
+    ),
+  ) as HTMLSelectElement;
+
+const skipped = (s: HTMLSelectElement) => SKIP_SECONDS[s.selectedIndex];
+
+/** The active adult's color, Hide kids' content, Autoplay and skip amounts; each change saves at once. */
 export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
   const err = errorLine();
   const save = async (body: Schemas["ProfilePreferences"]) => {
@@ -478,6 +521,10 @@ export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
     checked: ctx.profile.autoplay !== false,
     onchange: () => void save({ autoplay: auto.checked }),
   }) as HTMLInputElement;
+  const skipBy = (label: string, key: "skipForwardSeconds" | "skipBackSeconds") => {
+    const s = skipSelect(label, ctx.profile[key], () => void save({ [key]: skipped(s) }));
+    return s;
+  };
   const account = ctx.me.account.id;
   const r = remembered(account);
   const toggle = (label: string, on: boolean) =>
@@ -518,6 +565,16 @@ export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
         hide,
       ),
       row("Autoplay", "Plays what's up next 10 seconds after a title ends.", auto),
+      row(
+        "Skip forward",
+        "How far the player's forward button and → jump.",
+        skipBy("Skip forward", "skipForwardSeconds"),
+      ),
+      row(
+        "Skip back",
+        "How far the player's back button and ← jump.",
+        skipBy("Skip back", "skipBackSeconds"),
+      ),
       h("p.sub", `On this browser, for ${ctx.me.account.name}'s sign-in.`),
       row(
         "Remember profile",

@@ -1836,6 +1836,88 @@ describe("player", () => {
     await at("#/");
   });
 
+  describe("skip", () => {
+    const playing = async (profile: object) => {
+      await at(`#/play/${uid(5)}`);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          "GET /health": health,
+          "GET /me": { ...me(1, false), profiles: [acct(1, "Helga", "adult", profile)] },
+          [`GET /items/${uid(5)}`]: item(5, "movie"),
+          "GET /media-files": page([]),
+          "POST /playback/sessions": () =>
+            json(
+              {
+                sessionId: uid(7),
+                entry: {
+                  position: 0,
+                  verdict: "direct_play",
+                  videoAction: "copy",
+                  audioAction: "copy",
+                  subtitleAction: "none",
+                  bad: false,
+                },
+                streamUrl: "/api/v2/streams/k/0/file",
+                streamKind: "file",
+                positionMs: 0,
+                negotiated: { verdict: "direct_play" },
+                rungs: [],
+                sidecars: [],
+              },
+              201,
+            ),
+          [`PUT /playback/sessions/${uid(7)}/position`]: () => new Response(null, { status: 204 }),
+          [`DELETE /playback/sessions/${uid(7)}`]: () => new Response(null, { status: 204 }),
+        }),
+      });
+      await until(() => r.querySelector(".player video"));
+      const video = r.querySelector("video")!;
+      let now = 100;
+      Object.defineProperty(video, "currentTime", { get: () => now, set: (v) => (now = v) });
+      Object.defineProperty(video, "duration", { get: () => 1000 });
+      const press = (label: string) =>
+        r.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!.click();
+      const key = (k: string, shiftKey = false, on: Element = document.body) =>
+        on.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
+      return { r, at: () => now, press, key };
+    };
+
+    it("jumps by the profile's amounts, forward and back each its own", async () => {
+      const p = await playing({ skipForwardSeconds: 30, skipBackSeconds: 20 });
+      p.press("Forward 30 seconds");
+      expect(p.at()).toBe(130);
+      p.press("Back 20 seconds");
+      expect(p.at()).toBe(110);
+      p.key("ArrowRight");
+      expect(p.at()).toBe(140);
+      p.key("ArrowLeft");
+      expect(p.at()).toBe(120);
+      const bar = p.r.querySelector(".seek")!;
+      p.key("ArrowRight", false, bar);
+      expect(p.at()).toBe(150);
+      p.key("ArrowLeft", false, bar);
+      expect(p.at()).toBe(130);
+      await at("#/");
+    });
+
+    it("jumps 10 seconds each way for a profile that never chose, and 30 with Shift", async () => {
+      const p = await playing({});
+      p.press("Forward 10 seconds");
+      expect(p.at()).toBe(110);
+      p.press("Back 10 seconds");
+      p.key("ArrowLeft");
+      expect(p.at()).toBe(90);
+      p.key("ArrowRight");
+      expect(p.at()).toBe(100);
+      p.key("ArrowRight", true);
+      expect(p.at()).toBe(130);
+      p.key("ArrowLeft", true);
+      expect(p.at()).toBe(100);
+      await at("#/");
+    });
+  });
+
   describe("at the end", () => {
     const started = {
       sessionId: uid(7),
@@ -3063,6 +3145,68 @@ describe("household", () => {
     await until(() => location.hash === "#/household");
   });
 
+  it("shows a kid's skip amounts on Edit and saves them with the form", async () => {
+    await at(`#/kid/${uid(2)}`);
+    const r = root();
+    const kid = acct(2, "Jason", "kid", { birthday: "2017-08-19", skipForwardSeconds: 30 });
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": me(1),
+        [`GET /profiles/${uid(2)}`]: kid,
+        [`PUT /profiles/${uid(2)}`]: kid,
+        [`PUT /profiles/${uid(2)}/preferences`]: (b: unknown) => ({ ...kid, ...(b as object) }),
+        "GET /profiles": page(members),
+      }),
+    });
+    await until(() => r.querySelector('select[aria-label="Skip back"]'));
+    const forward = r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!;
+    const back = r.querySelector<HTMLSelectElement>('select[aria-label="Skip back"]')!;
+    expect([...back.options].map((o) => o.textContent)).toEqual([
+      "10 seconds",
+      "20 seconds",
+      "30 seconds",
+      "60 seconds",
+    ]);
+    expect([forward.value, back.value]).toEqual(["30", "10"]);
+    back.value = "60";
+    expect(calls.some((c) => c.key.endsWith("/preferences"))).toBe(false);
+    r.querySelector("form")!.requestSubmit();
+    await until(() => location.hash === "#/household");
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(2)}/preferences`)!.body).toEqual({
+      skipForwardSeconds: 30,
+      skipBackSeconds: 60,
+    });
+  });
+
+  it("saves the skip amounts chosen on Add a kid to the new kid", async () => {
+    await at("#/add-kid");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": me(1),
+        "POST /profiles": acct(9, "Joan", "kid"),
+        [`PUT /profiles/${uid(9)}/preferences`]: acct(9, "Joan", "kid"),
+      }),
+    });
+    await until(() => r.querySelector('select[aria-label="Skip forward"]'));
+    expect(r.querySelector<HTMLSelectElement>('select[aria-label="Skip back"]')!.value).toBe("10");
+    r.querySelector<HTMLInputElement>("#kn")!.value = "Joan";
+    r.querySelector<HTMLInputElement>("#kb")!.value = "2017-08-19";
+    r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!.value = "20";
+    r.querySelector("form")!.requestSubmit();
+    await until(() => location.hash === "#/household");
+    expect(calls.filter((c) => /^(POST|PUT) \/profiles/.test(c.key)).map((c) => c.key)).toEqual([
+      "POST /profiles",
+      `PUT /profiles/${uid(9)}/preferences`,
+    ]);
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(9)}/preferences`)!.body).toEqual({
+      skipForwardSeconds: 20,
+      skipBackSeconds: 10,
+    });
+  });
+
   it("keeps the allow list on screen through an add and a remove, without asking for any title again", async () => {
     await at(`#/kid/${uid(2)}`);
     const r = root();
@@ -3996,6 +4140,45 @@ describe("profile menu and preferences", () => {
     await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
       autoplay: false,
+    });
+  });
+
+  it("saves Skip forward and Skip back on Preferences, each its own", async () => {
+    await at("#/preferences");
+    const r = root();
+    const helga = acct(1, "Helga", "adult", { skipForwardSeconds: 30 });
+    await boot(r, {
+      fetch: shell(
+        { ...me(1), profiles: [helga] },
+        {
+          [`PUT /profiles/${uid(1)}/preferences`]: (b: unknown) => ({ ...helga, ...(b as object) }),
+        },
+      ),
+    });
+    await until(() => r.querySelector('select[aria-label="Skip forward"]'));
+    const forward = r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!;
+    const back = r.querySelector<HTMLSelectElement>('select[aria-label="Skip back"]')!;
+    expect([...forward.options].map((o) => o.textContent)).toEqual([
+      "10 seconds",
+      "20 seconds",
+      "30 seconds",
+      "60 seconds",
+    ]);
+    expect([forward.value, back.value]).toEqual(["30", "10"]);
+    back.value = "60";
+    back.dispatchEvent(new Event("change"));
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
+      skipBackSeconds: 60,
+    });
+    await until(() => r.querySelector('select[aria-label="Skip forward"]') !== forward);
+    calls.length = 0;
+    const again = r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!;
+    again.value = "20";
+    again.dispatchEvent(new Event("change"));
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
+      skipForwardSeconds: 20,
     });
   });
 

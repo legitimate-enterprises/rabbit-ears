@@ -156,6 +156,15 @@ test("copied video resumes, skips and scrubs on one timeline without falling bac
     if (r.method() === "POST" && r.url().includes("/events")) failures.push(r.url());
   });
   await signIn(page);
+  // Skip back becomes the profile's own amount; skip forward stays as it was.
+  await expect(page.getByRole("navigation", { name: "Library" })).toBeVisible();
+  await page.evaluate(() => (location.hash = "#/preferences"));
+  await page.getByLabel("Skip back").selectOption("20");
+  await expect
+    .poll(async () => (await (await request.get(`${api}/me`, { headers })).json()).profiles)
+    .toContainEqual(
+      expect.objectContaining({ id: me.account.id, skipForwardSeconds: 10, skipBackSeconds: 20 }),
+    );
   await openMovie(page, /Toy Story/);
   await page
     .getByRole("link", { name: /^Resume/ })
@@ -177,7 +186,7 @@ test("copied video resumes, skips and scrubs on one timeline without falling bac
     );
   };
   await seek(() => page.getByRole("button", { name: "Forward 10 seconds" }).click(), 37);
-  await seek(() => page.getByRole("button", { name: "Back 10 seconds" }).click(), 28);
+  await seek(() => page.getByRole("button", { name: "Back 20 seconds" }).click(), 18);
   const bar = (await page.locator(".seek").boundingBox())!;
   await seek(() => page.mouse.click(bar.x + bar.width * 0.2, bar.y + bar.height / 2), 10);
 

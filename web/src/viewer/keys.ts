@@ -71,7 +71,7 @@ export function shortcuts(mac = isMac()): [string, [string, string][]][] {
       "Player",
       [
         ["Space", "Play or pause"],
-        ["← →", "Back or ahead 10 seconds"],
+        ["← →", "Skip back or ahead"],
         ["↑ ↓", "Volume"],
         ["F", "Full screen"],
         ["M", "Mute"],

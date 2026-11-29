@@ -523,6 +523,8 @@ export async function player(
   const toggleplay = () => (video.paused ? void video.play() : live || video.pause());
   const skip = (s: number) =>
     (video.currentTime = Math.min(dur(), Math.max(0, video.currentTime + s)));
+  const ahead = ctx.profile.skipForwardSeconds ?? 10;
+  const behind = ctx.profile.skipBackSeconds ?? 10;
   const goBack = () => (history.length > 1 ? history.back() : ctx.go("#/"));
   const fullscreen = () =>
     document.fullscreenElement ? void document.exitFullscreen() : void root.requestFullscreen?.();
@@ -610,9 +612,9 @@ export async function player(
         ? h("div.center")
         : h(
             "div.center",
-            ib("Back 10 seconds", "back10", () => skip(-10), 40),
+            ib(`Back ${behind} seconds`, "back10", () => skip(-behind), 40),
             play,
-            ib("Forward 10 seconds", "fwd10", () => skip(10), 40),
+            ib(`Forward ${ahead} seconds`, "fwd10", () => skip(ahead), 40),
           ),
       pnote,
       h(
@@ -776,7 +778,7 @@ export async function player(
       );
     });
     seek.addEventListener("keydown", (e) =>
-      e.key === "ArrowRight" ? skip(10) : e.key === "ArrowLeft" ? skip(-10) : undefined,
+      e.key === "ArrowRight" ? skip(ahead) : e.key === "ArrowLeft" ? skip(-behind) : undefined,
     );
   }
 
@@ -805,8 +807,8 @@ export async function player(
     if (live && (k === "ArrowLeft" || k === "ArrowRight")) return;
     if (open && (k === "ArrowDown" || k === "ArrowUp")) step(k === "ArrowDown" ? 1 : -1);
     else if (k === " " && !(e.target as HTMLElement).closest?.("button")) toggleplay();
-    else if (k === "ArrowLeft") skip(e.shiftKey ? -30 : -10);
-    else if (k === "ArrowRight") skip(e.shiftKey ? 30 : 10);
+    else if (k === "ArrowLeft") skip(e.shiftKey ? -30 : -behind);
+    else if (k === "ArrowRight") skip(e.shiftKey ? 30 : ahead);
     else if (k === "ArrowUp") video.volume = Math.min(1, video.volume + 0.1);
     else if (k === "ArrowDown") video.volume = Math.max(0, video.volume - 0.1);
     else if (k === "m") video.muted = !video.muted;
