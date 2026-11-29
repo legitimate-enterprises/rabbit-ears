@@ -1,7 +1,7 @@
-import { ApiError, createApi, getToken, setToken, type Ctx } from "./api";
+import { ApiError, createApi, getToken, setToken, type Ctx } from "../shared/api";
 import { knowVersion } from "../api/client";
-import { ok } from "./api";
-import { h, sub, tag } from "./dom";
+import { ok } from "../shared/api";
+import { h, sub, tag } from "../shared/dom";
 import { logo } from "../viewer/ui";
 import { firstRun } from "./pages/firstRun";
 import { signIn } from "./pages/signIn";

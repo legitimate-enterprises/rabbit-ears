@@ -1,6 +1,6 @@
 import type Hls from "hls.js";
-import { ApiError, ok } from "../../admin/api";
-import { h } from "../../admin/dom";
+import { ApiError, ok } from "../../shared/api";
+import { h } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import { browserEnv, browserTarget, HLS_MIME, watchGroups, type Env } from "../capabilities";
 import { epCode, setAutoplay, showOf, title, upNext, type Ctx, type Item } from "../data";

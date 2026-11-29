@@ -1,11 +1,11 @@
 // Component tests for stations: the real pages, player, music engine and
 // generated client against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
 import { music } from "./audio";
 import { localDate } from "./stations";
-import { at, calls, json, mockFetch, none, root, until } from "./testSupport";
+import { at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({

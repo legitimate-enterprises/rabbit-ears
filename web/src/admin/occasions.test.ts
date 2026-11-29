@@ -1,37 +1,10 @@
 // Component tests: the Occasions pages against a mocked API, on a fixed local day.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boot } from "./app";
-import { setToken } from "./api";
+import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
 import { washBackground } from "../viewer/wash";
-
-type Handler = (body: unknown, url: URL) => unknown;
-const calls: { key: string; body: unknown }[] = [];
-
-function mockFetch(routes: Record<string, Handler | unknown>) {
-  return async (req: Request) => {
-    const url = new URL(req.url, "http://x");
-    const key = `${req.method} ${url.pathname.replace("/api/v2", "")}`;
-    const body =
-      req.method === "GET" || req.method === "DELETE"
-        ? undefined
-        : await req.json().catch(() => undefined);
-    calls.push({ key: `${key}${url.search}`, body });
-    const r = routes[key];
-    if (r === undefined)
-      return new Response(JSON.stringify({ code: "not_found", message: `no mock ${key}` }), {
-        status: 404,
-        headers: { "content-type": "application/json" },
-      });
-    const out = typeof r === "function" ? (r as Handler)(body, url) : r;
-    if (out instanceof Response) return out;
-    if (out === null) return new Response(null, { status: 204 });
-    return new Response(JSON.stringify(out), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  };
-}
+import { calls, mockFetch, type Handler } from "../shared/testSupport";
 
 const adult = {
   id: uid(1),
@@ -841,7 +814,7 @@ describe("edit occasion", () => {
     const q = aria<HTMLInputElement>("Add a movie or show");
     set(q, "fro");
     await new Promise((r) => setTimeout(r, 300));
-    expect(calls.find((c) => c.key.startsWith("GET /admin/search"))!.key).toContain("q=fro");
+    expect(calls.find((c) => c.key === "GET /admin/search")!.query).toContain("q=fro");
     const found = [...document.querySelectorAll(".found li")].map((li) => li.textContent);
     expect(found).toEqual([
       "The Snow Globe Inn2019 · MovieIn this occasion",

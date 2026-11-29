@@ -1,5 +1,5 @@
-// Shared by the viewer's component tests: the real pages and generated client
-// against a mocked API. Each test file gets its own copy of this module's state.
+// Shared by the component tests: the real pages and generated client against
+// a mocked API. Each test file gets its own copy of this module's state.
 import { expect, vi } from "vitest";
 import { API_BASE } from "../api/client";
 

@@ -1,6 +1,6 @@
 // The custom image's choices and requests, against a mocked API.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createApi } from "../admin/api";
+import { createApi } from "../shared/api";
 import type { Schemas } from "../api/client";
 import { artChoices, imageButtons, imageDialog } from "./coverImage";
 import { uid } from "../api/uid";

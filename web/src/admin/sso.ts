@@ -1,8 +1,8 @@
 // Single sign-on on the viewer's and the admin's sign-in pages: the provider
 // buttons, and the result the server's callback leaves in the fragment.
 import { API_BASE, type Api, type Schemas } from "../api/client";
-import { ok, setToken } from "./api";
-import { h } from "./dom";
+import { ok, setToken } from "../shared/api";
+import { h } from "../shared/dom";
 
 // The page a sign-on began on, such as /link?code=, kept for the trip to the
 // provider: the server's callback returns only to / or /admin/.

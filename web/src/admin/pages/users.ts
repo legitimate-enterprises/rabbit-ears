@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ok, paged } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok, paged } from "../../shared/api";
 import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
-import { dialog, errorLine, field, h, input, showError, sub, tag } from "../dom";
+import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { age, local } from "../format";
 import { platformName } from "./logs";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";

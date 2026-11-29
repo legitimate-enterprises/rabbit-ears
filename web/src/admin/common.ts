@@ -1,4 +1,4 @@
-import { errorLine, h, showError, sub } from "./dom";
+import { errorLine, h, showError, sub } from "../shared/dom";
 
 export const header = (title: string, caption: string, ...actions: HTMLElement[]) =>
   h("div.head", h("h1", title), sub(caption), h("div.actions", ...actions));

@@ -1,7 +1,7 @@
 // Component tests for YouTube and the Movies views: the real pages and generated
 // client against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
 import { inProgress } from "./data";
 import {
@@ -16,7 +16,7 @@ import {
   tag,
   tags,
   until,
-} from "./testSupport";
+} from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({

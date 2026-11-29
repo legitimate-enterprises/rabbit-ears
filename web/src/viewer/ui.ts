@@ -1,6 +1,6 @@
-import { h } from "../admin/dom";
+import { h } from "../shared/dom";
 import { artKey, placeholderKind, type PlaceholderKind } from "./artwork";
-import { ok } from "../admin/api";
+import { ok } from "../shared/api";
 import { toast } from "./handoff";
 import type { Schemas } from "../api/client";
 import { color, PALETTE, title, type Ctx, type Item } from "./data";

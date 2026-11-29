@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ok } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok } from "../../shared/api";
 import { bar, card, header, table } from "../common";
-import { h, sub, tag } from "../dom";
+import { h, sub, tag } from "../../shared/dom";
 import { every, local, timeLeft } from "../format";
 import { runNow } from "../scan";
 

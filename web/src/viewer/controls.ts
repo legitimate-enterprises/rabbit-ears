@@ -3,7 +3,7 @@
 // holding all of them for narrow widths, and Sort. Filters ride in the hash;
 // the sort also persists per profile and list on this browser. The page
 // redraws its list from the state on every change.
-import { h } from "../admin/dom";
+import { h } from "../shared/dom";
 import type { Ctx } from "./data";
 import { plural } from "./format";
 import { toast } from "./handoff";

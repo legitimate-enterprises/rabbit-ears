@@ -1,5 +1,5 @@
-import { h } from "../../admin/dom";
-import { ok } from "../../admin/api";
+import { h } from "../../shared/dom";
+import { ok } from "../../shared/api";
 import { bytes } from "../../admin/format";
 import type { Schemas } from "../../api/client";
 import { tint } from "../../api/uid";

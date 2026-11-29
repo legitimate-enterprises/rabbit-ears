@@ -1,6 +1,6 @@
 import type { Api, Schemas } from "../../api/client";
-import { ApiError, ok } from "../../admin/api";
-import { errorLine, field, h, input, showError } from "../../admin/dom";
+import { ApiError, ok } from "../../shared/api";
+import { errorLine, field, h, input, showError } from "../../shared/dom";
 import { ago } from "../format";
 import { avatar, icon } from "../ui";
 import { dashed } from "./signIn";

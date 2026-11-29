@@ -1,8 +1,8 @@
 // Three steps: admin account, server name, first library. The API takes the
 // admin and server name in one call, so step 2 is where the request is sent.
 import type { Api } from "../../api/client";
-import { createApi, ok, setToken, ApiError, MIN_PASSWORD } from "../api";
-import { errorLine, field, h, input, showError } from "../dom";
+import { createApi, ok, setToken, ApiError, MIN_PASSWORD } from "../../shared/api";
+import { errorLine, field, h, input, showError } from "../../shared/dom";
 
 type Deps = {
   api: Api;

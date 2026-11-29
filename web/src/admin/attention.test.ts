@@ -1,36 +1,9 @@
 // Component tests: the Needs attention page and its nav item against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { boot } from "./app";
-import { setToken } from "./api";
+import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
-
-type Handler = (body: unknown, url: URL) => unknown;
-const calls: { key: string; body: unknown }[] = [];
-
-function mockFetch(routes: Record<string, Handler | unknown>) {
-  return async (req: Request) => {
-    const url = new URL(req.url, "http://x");
-    const key = `${req.method} ${url.pathname.replace("/api/v2", "")}`;
-    const body =
-      req.method === "GET" || req.method === "DELETE"
-        ? undefined
-        : await req.json().catch(() => undefined);
-    calls.push({ key: `${key}${url.search}`, body });
-    const r = routes[key];
-    if (r === undefined)
-      return new Response(JSON.stringify({ code: "not_found", message: `no mock ${key}` }), {
-        status: 404,
-        headers: { "content-type": "application/json" },
-      });
-    const out = typeof r === "function" ? (r as Handler)(body, url) : r;
-    if (out instanceof Response) return out;
-    if (out === null) return new Response(null, { status: 204 });
-    return new Response(JSON.stringify(out), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  };
-}
+import { calls, mockFetch, type Handler } from "../shared/testSupport";
 
 const adult = {
   id: uid(1),

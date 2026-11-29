@@ -2,7 +2,7 @@
 // snapshot, forwards group changes, reports position, and walks the plan on
 // failure. The DOM player drives it; nothing here touches the document.
 import type { Api, Schemas } from "../api/client";
-import { ok, ApiError } from "../admin/api";
+import { ok, ApiError } from "../shared/api";
 import { AUTO, type Groups, type Quality, type Snapshot } from "./capabilities";
 import { movedTo } from "./handoff";
 

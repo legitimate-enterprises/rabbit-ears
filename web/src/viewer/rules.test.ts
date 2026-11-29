@@ -1,7 +1,7 @@
 // The rule editor on its own: the fields each kind offers, the operators and values each
 // field takes, client checks, the body it saves and where a 400 lands.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../admin/api";
+import { ApiError } from "../shared/api";
 import type { Schemas } from "../api/client";
 import { createSmart, rulesDialog, type Draft, type RulesKind } from "./rules";
 

@@ -1,5 +1,5 @@
-import { h } from "../../admin/dom";
-import { ok, paged } from "../../admin/api";
+import { h } from "../../shared/dom";
+import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { albumArt, music as engine, type Music } from "../audio";
 import { color, type Ctx } from "../data";

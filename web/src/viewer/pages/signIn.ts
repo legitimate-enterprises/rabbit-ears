@@ -1,6 +1,6 @@
 import type { Api, Schemas } from "../../api/client";
-import { ApiError, MIN_PASSWORD, ok, setToken, tooMany } from "../../admin/api";
-import { errorLine, field, h, input, showError } from "../../admin/dom";
+import { ApiError, MIN_PASSWORD, ok, setToken, tooMany } from "../../shared/api";
+import { errorLine, field, h, input, showError } from "../../shared/dom";
 import { ssoButtons, ssoReturn } from "../../admin/sso";
 import { icon, serverName } from "../ui";
 

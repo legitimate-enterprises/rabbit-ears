@@ -1,8 +1,8 @@
 // Handoff: a title still playing on another device of the profile is asked
 // about before it plays here, and a player whose session another device
 // took says where it went.
-import { ok } from "../admin/api";
-import { dialog, h } from "../admin/dom";
+import { ok } from "../shared/api";
+import { dialog, h } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
 import { clock } from "./format";
 

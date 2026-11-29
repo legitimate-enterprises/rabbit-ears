@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ok, paged } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok, paged } from "../../shared/api";
 import { card, confirming, header, table } from "../common";
-import { errorLine, h, showError, sub, tag } from "../dom";
+import { errorLine, h, showError, sub, tag } from "../../shared/dom";
 import { local } from "../format";
 import { runNow, scanTasks } from "../scan";
 import { playingTitle, target } from "./dashboard";

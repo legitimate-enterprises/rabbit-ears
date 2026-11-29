@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
 import { Reporter, reporter } from "./report";
 import {
@@ -17,7 +17,7 @@ import {
   tag,
   tags,
   until,
-} from "./testSupport";
+} from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 // hls.js needs MediaSource, which jsdom lacks; the fake records what the player asks of it.

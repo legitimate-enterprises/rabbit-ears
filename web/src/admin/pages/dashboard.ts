@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ApiError, ok, paged } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ApiError, ok, paged } from "../../shared/api";
 import { bar, card, gauge, header, table } from "../common";
-import { h, sub, tag } from "../dom";
+import { h, sub, tag } from "../../shared/dom";
 import { ago, bytes, libraryStats, share, timeLeft } from "../format";
 import { runNow, scanTasks } from "../scan";
 import type { Schemas } from "../../api/client";

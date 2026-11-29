@@ -1,7 +1,7 @@
 // The custom image the owner of a playlist or a station sets: a file from the device, one of
 // its titles' artwork, or a link the server fetches once. The server checks and keeps it.
-import { ok, paged } from "../admin/api";
-import { dialog, errorLine, field, h, input, showError } from "../admin/dom";
+import { ok, paged } from "../shared/api";
+import { dialog, errorLine, field, h, input, showError } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
 import { color, title } from "./data";
 

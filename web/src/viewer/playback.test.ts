@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createApi } from "../admin/api";
+import { createApi } from "../shared/api";
 import { mbps, Playback, resolutionLabel, srtToVtt } from "./playback";
 import type { Snapshot } from "./capabilities";
 import { uid } from "../api/uid";

@@ -1,7 +1,7 @@
 // The rule editor of smart playlists, collections and station content: and/or groups of
 // conditions over the fields the server's catalog gives each kind.
-import { dialog, errorLine, field, h, input, showError } from "../admin/dom";
-import { ApiError } from "../admin/api";
+import { dialog, errorLine, field, h, input, showError } from "../shared/dom";
+import { ApiError } from "../shared/api";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../api/client";
 import { formEnd } from "./ui";
 

@@ -1,8 +1,8 @@
 // Selection mode over a library grid or list: Select toggles it, a click
 // toggles an item, Shift-click a range, Cmd/Ctrl-A every loaded item, and
 // Escape or Done leaves. The bar applies one bulk request per action.
-import { h } from "../admin/dom";
-import { ok } from "../admin/api";
+import { h } from "../shared/dom";
+import { ok } from "../shared/api";
 import type { Ctx } from "./data";
 import { guard, refresh } from "./ui";
 import { addAllToPlaylist, addAllToStation } from "./pages/playlists";

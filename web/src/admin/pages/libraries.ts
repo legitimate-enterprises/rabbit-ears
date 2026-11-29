@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ok } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok } from "../../shared/api";
 import { card, confirming, formEnd, header } from "../common";
-import { dialog, errorLine, field, h, input, showError, sub, tag } from "../dom";
+import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { ago, hour12, libraryStats } from "../format";
 import { runNow, scanTasks } from "../scan";
 import type { Schemas } from "../../api/client";

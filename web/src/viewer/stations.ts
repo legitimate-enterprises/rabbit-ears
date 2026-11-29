@@ -1,6 +1,6 @@
 // What the viewer derives from a station. The server decides the order, the
 // schedule and what is on; nothing here computes any of it.
-import { ApiError, ok } from "../admin/api";
+import { ApiError, ok } from "../shared/api";
 import type { Api, Schemas } from "../api/client";
 import { artKey, artOf } from "./artwork";
 import type { Snapshot } from "./capabilities";

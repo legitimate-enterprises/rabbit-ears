@@ -1,8 +1,8 @@
 import { API_BASE, type Schemas } from "../../api/client";
-import type { Ctx } from "../api";
-import { ApiError, ok } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ApiError, ok } from "../../shared/api";
 import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
-import { dialog, errorLine, field, h, input, showError, sub, tag } from "../dom";
+import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 
 type Provider = Schemas["SsoProvider"];
 

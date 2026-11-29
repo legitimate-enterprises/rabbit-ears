@@ -1,10 +1,10 @@
 // Live updates and handoff: the follower against a mocked event stream, and
 // the pages and the player that act on what it hears.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApi, setToken } from "../admin/api";
+import { createApi, setToken } from "../shared/api";
 import { boot } from "./app";
 import { follow, onLive, type LiveEvent } from "./live";
-import { type Handler, calls, choose, json, mockFetch, none, tag } from "./testSupport";
+import { type Handler, calls, choose, json, mockFetch, none, tag } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({

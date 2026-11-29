@@ -1,6 +1,6 @@
 // An occasion's own page, and the rows of its other members on a title's details.
-import { h } from "../../admin/dom";
-import { ApiError, ok } from "../../admin/api";
+import { h } from "../../shared/dom";
+import { ApiError, ok } from "../../shared/api";
 import { items, today, type Ctx, type Item } from "../data";
 import { plural, runtime } from "../format";
 import { back, section, tile } from "../ui";

@@ -1,8 +1,8 @@
 import type { Schemas } from "../../api/client";
-import type { Ctx } from "../api";
-import { ok, paged } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok, paged } from "../../shared/api";
 import { card, saveSwitch, table } from "../common";
-import { errorLine, h, sub, tag } from "../dom";
+import { errorLine, h, sub, tag } from "../../shared/dom";
 import { KIND, VIS } from "../../viewer/format";
 
 type Station = Schemas["Station"];

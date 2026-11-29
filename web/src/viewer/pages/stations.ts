@@ -1,8 +1,8 @@
 // Stations: continuous programming from one playlist. The server decides the
 // order and what is on; these pages show onAir as given and play what tuning
 // in hands back.
-import { ApiError, ok, paged } from "../../admin/api";
-import { dialog, errorLine, h, input, showError } from "../../admin/dom";
+import { ApiError, ok, paged } from "../../shared/api";
+import { dialog, errorLine, h, input, showError } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import { music as engine } from "../audio";
 import { imageButtons } from "../coverImage";

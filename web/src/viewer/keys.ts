@@ -1,6 +1,6 @@
 // Keyboard shortcuts: one table for the keys the app answers and the sheet
 // that lists them. A Mac browser takes Cmd where every other takes Ctrl.
-import { h } from "../admin/dom";
+import { h } from "../shared/dom";
 
 export type Command =
   | "search"

@@ -1,5 +1,5 @@
-import { ApiError, MIN_PASSWORD, ok } from "../../admin/api";
-import { errorLine, h, input, showError } from "../../admin/dom";
+import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
+import { errorLine, h, input, showError } from "../../shared/dom";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
 import { title, type Ctx } from "../data";
 import { avatar, brand, icon, swatches } from "../ui";

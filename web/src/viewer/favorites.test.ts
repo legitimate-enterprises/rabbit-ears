@@ -1,9 +1,9 @@
 // Favorites: the star on detail pages and the Favorites filter, against a
 // mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
-import { at, calls, mockFetch, none, root, tag, tags, until } from "./testSupport";
+import { at, calls, mockFetch, none, root, tag, tags, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({

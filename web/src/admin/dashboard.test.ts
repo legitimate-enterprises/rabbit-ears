@@ -1,30 +1,9 @@
 // Component tests: the dashboard's Running tasks card against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { boot } from "./app";
-import { setToken } from "./api";
+import { setToken } from "../shared/api";
 import { uid } from "../api/uid";
-
-type Handler = (url: URL) => unknown;
-const calls: string[] = [];
-
-function mockFetch(routes: Record<string, Handler | unknown>) {
-  return async (req: Request) => {
-    const url = new URL(req.url, "http://x");
-    const key = `${req.method} ${url.pathname.replace("/api/v2", "")}`;
-    calls.push(`${key}${url.search}`);
-    const r = routes[key];
-    if (r === undefined)
-      return new Response(JSON.stringify({ code: "not_found", message: `no mock ${key}` }), {
-        status: 404,
-        headers: { "content-type": "application/json" },
-      });
-    const out = typeof r === "function" ? (r as Handler)(url) : r;
-    return new Response(JSON.stringify(out), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  };
-}
+import { calls, mockFetch, type Handler } from "../shared/testSupport";
 
 const adult = {
   id: uid(1),
@@ -120,7 +99,7 @@ const fetch = (extra: Record<string, Handler | unknown> = {}) => {
     "GET /sessions": page([]),
     "GET /accounts": page([adult]),
     "GET /devices": page([device]),
-    "GET /conversions": (url: URL) =>
+    "GET /conversions": (_: unknown, url: URL) =>
       url.searchParams.get("active") === "true" ? page(active) : page([]),
     [`GET /media-files/${uid(11)}`]: file(11, 8),
     [`GET /media-files/${uid(12)}`]: file(12, 20),
@@ -255,7 +234,7 @@ describe("dashboard running tasks", () => {
     }
   });
 
-  const count = (key: string) => calls.filter((c) => c.startsWith(key)).length;
+  const count = (key: string) => calls.filter((c) => c.key.startsWith(key)).length;
 
   it("asks for a title, a file and the accounts and devices once, however many polls follow", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

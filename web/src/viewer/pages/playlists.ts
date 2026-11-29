@@ -1,7 +1,7 @@
 // A profile's playlists and those shared with it. Each holds one library kind: movies, tv or
 // music; the server expands containers into the play order. Kids own none and only read.
-import { dialog, errorLine, field, h, input, showError } from "../../admin/dom";
-import { ApiError, ok, paged } from "../../admin/api";
+import { dialog, errorLine, field, h, input, showError } from "../../shared/dom";
+import { ApiError, ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { albumArt, music as engine } from "../audio";
 import { imageButtons } from "../coverImage";

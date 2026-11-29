@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ApiError, MIN_PASSWORD, ok } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
 import { card, confirming, header, setting } from "../common";
-import { errorLine, field, h, input, showError, sub, tag } from "../dom";
+import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { bytes } from "../format";
 import type { Schemas } from "../../api/client";
 

@@ -2,7 +2,7 @@
 // listings as the server does, counting the requests and items each first
 // visit asks for.
 import { beforeEach, describe, expect, it } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
 import { nextEpisode, type Item, type WatchState } from "./data";
 import { uid } from "../api/uid";

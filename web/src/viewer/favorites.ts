@@ -1,6 +1,6 @@
 // The active profile's favorites, read and written through the API; kids have their own.
-import { h } from "../admin/dom";
-import { ok, paged } from "../admin/api";
+import { h } from "../shared/dom";
+import { ok, paged } from "../shared/api";
 import type { Schemas } from "../api/client";
 import type { Ctx } from "./data";
 import { guard, icon } from "./ui";

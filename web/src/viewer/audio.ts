@@ -4,8 +4,8 @@
 // uses; the order of songs is the client's queue.
 import "./music.css";
 import type Hls from "hls.js";
-import { ApiError } from "../admin/api";
-import { h } from "../admin/dom";
+import { ApiError } from "../shared/api";
+import { h } from "../shared/dom";
 import type { Api } from "../api/client";
 import { AUTO, browserEnv, browserTarget, HLS_MIME, watchGroups } from "./capabilities";
 import { color, type Ctx } from "./data";

@@ -1,4 +1,4 @@
-import { ok, paged } from "../admin/api";
+import { ok, paged } from "../shared/api";
 import type { Ctx } from "./data";
 
 /** The library kinds that have a section of their own in the top navigation. */

@@ -1,9 +1,9 @@
 // The Friends page against a mocked API: what it shows, what each action sends,
 // and that nothing it shows tells the sender who holds an email.
 import { beforeEach, describe, expect, it } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
-import { type Handler, at, calls, json, mockFetch, none, root, until } from "./testSupport";
+import { type Handler, at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 const ts = "2026-01-01T00:00:00Z";

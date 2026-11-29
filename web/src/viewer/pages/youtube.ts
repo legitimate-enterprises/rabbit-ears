@@ -2,9 +2,9 @@
 // Channel page. A kid sees the channels the server lets them.
 import "../youtube.css";
 import { artOf } from "../artwork";
-import { errorLine, h } from "../../admin/dom";
+import { errorLine, h } from "../../shared/dom";
 import { saveSwitch } from "../../admin/common";
-import { ok, paged } from "../../admin/api";
+import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
 import { minutes, plural, since } from "../format";

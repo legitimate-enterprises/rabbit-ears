@@ -1,5 +1,5 @@
-import { ok, paged } from "../../admin/api";
-import { dialog, errorLine, field, h, input, showError } from "../../admin/dom";
+import { ok, paged } from "../../shared/api";
+import { dialog, errorLine, field, h, input, showError } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
 import { avatar, brand, formEnd, icon } from "../ui";

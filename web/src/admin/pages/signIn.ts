@@ -1,6 +1,6 @@
 import type { Api } from "../../api/client";
-import { ApiError, ok, setToken, tooMany } from "../api";
-import { errorLine, field, h, input, showError } from "../dom";
+import { ApiError, ok, setToken, tooMany } from "../../shared/api";
+import { errorLine, field, h, input, showError } from "../../shared/dom";
 import { ssoButtons, ssoReturn } from "../sso";
 
 export function signIn(

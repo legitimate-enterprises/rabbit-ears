@@ -1,5 +1,5 @@
-import { h } from "../../admin/dom";
-import { ok } from "../../admin/api";
+import { h } from "../../shared/dom";
+import { ok } from "../../shared/api";
 import { epCode, items, type Ctx, type Item } from "../data";
 import { plural, runtime } from "../format";
 import { person, section, tile } from "../ui";

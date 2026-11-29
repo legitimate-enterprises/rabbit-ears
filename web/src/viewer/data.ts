@@ -2,7 +2,7 @@
 // profile. The server filters by the profile's ceilings; nothing here does.
 import type { Api, paths, Schemas } from "../api/client";
 import { tint } from "../api/uid";
-import { ApiError, ok, paged } from "../admin/api";
+import { ApiError, ok, paged } from "../shared/api";
 
 export type Item = Schemas["Item"];
 export type Me = Schemas["Me"];

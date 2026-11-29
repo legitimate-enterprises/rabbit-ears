@@ -1,7 +1,7 @@
-import type { Ctx } from "../api";
-import { ok } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok } from "../../shared/api";
 import { card, header } from "../common";
-import { h, tag } from "../dom";
+import { h, tag } from "../../shared/dom";
 import { local } from "../format";
 import type { Schemas } from "../../api/client";
 

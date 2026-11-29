@@ -1,7 +1,7 @@
 // Movie collections: TMDB franchises, read-only, and custom ones kept by a household.
 // Everyone sees them; only an adult edits, and only a custom collection.
-import { errorLine, h, showError } from "../../admin/dom";
-import { ok, paged } from "../../admin/api";
+import { errorLine, h, showError } from "../../shared/dom";
+import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, title, type Ctx } from "../data";
 import { plural } from "../format";

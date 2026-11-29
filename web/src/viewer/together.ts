@@ -3,8 +3,8 @@
 // poll; every play, pause and seek takes effect on both at one instant on
 // the server's clock.
 import "./together.css";
-import { ApiError, ok } from "../admin/api";
-import { h } from "../admin/dom";
+import { ApiError, ok } from "../shared/api";
+import { h } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
 import type { Ctx } from "./data";
 import { countdown } from "./format";

@@ -1,7 +1,7 @@
 // A title's editions as the viewer offers them. A title of one edition offers
 // no choice and sends no editionId, so it behaves as if editions did not exist.
-import { ApiError } from "../admin/api";
-import { dialog, h } from "../admin/dom";
+import { ApiError } from "../shared/api";
+import { dialog, h } from "../shared/dom";
 import type { Schemas } from "../api/client";
 import { inProgress, type WatchState } from "./data";
 import { minutes } from "./format";

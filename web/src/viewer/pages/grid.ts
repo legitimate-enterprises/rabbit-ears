@@ -1,5 +1,5 @@
-import { h } from "../../admin/dom";
-import { ok, paged } from "../../admin/api";
+import { h } from "../../shared/dom";
+import { ok, paged } from "../../shared/api";
 import { tint } from "../../api/uid";
 import {
   inProgress,

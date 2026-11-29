@@ -1,5 +1,5 @@
-import { ApiError, ok } from "../../admin/api";
-import { dialog, errorLine, field, h, input, showError } from "../../admin/dom";
+import { ApiError, ok } from "../../shared/api";
+import { dialog, errorLine, field, h, input, showError } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
 

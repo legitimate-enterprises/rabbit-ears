@@ -1,6 +1,6 @@
-import { ApiError, createApi, getToken, ok, setToken } from "../admin/api";
+import { ApiError, createApi, getToken, ok, setToken } from "../shared/api";
 import { knowVersion } from "../api/client";
-import { h } from "../admin/dom";
+import { h } from "../shared/dom";
 import { avatar, brand, icon, menu, nameServer, opt, placeholder } from "./ui";
 import { watchArt } from "./artwork";
 import type { Ctx, Me } from "./data";

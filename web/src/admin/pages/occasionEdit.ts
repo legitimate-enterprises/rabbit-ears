@@ -1,10 +1,10 @@
 import type { Api, Schemas } from "../../api/client";
 import { artOf, watchArt } from "../../viewer/artwork";
 import { washBackground } from "../../viewer/wash";
-import type { Ctx } from "../api";
-import { ok, paged } from "../api";
+import type { Ctx } from "../../shared/api";
+import { ok, paged } from "../../shared/api";
 import { confirming, table } from "../common";
-import { errorLine, field, h, input, showError, sub, tag } from "../dom";
+import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { far, longDate, range, season, startOfDay } from "../occasionDates";
 
 type Occasion = Schemas["Occasion"];

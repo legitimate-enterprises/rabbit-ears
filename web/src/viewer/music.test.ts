@@ -1,10 +1,10 @@
 // Component tests for Music and playlists: the real pages, engine and
 // generated client against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setToken } from "../admin/api";
+import { setToken } from "../shared/api";
 import { boot } from "./app";
 import { music, resetMusic } from "./audio";
-import { at, calls, choose, json, mockFetch, none, root, tags, until } from "./testSupport";
+import { at, calls, choose, json, mockFetch, none, root, tags, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
