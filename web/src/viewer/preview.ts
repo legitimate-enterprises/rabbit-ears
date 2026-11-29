@@ -25,7 +25,30 @@ export function scrub(
   };
 }
 
-export function chapterAt(chapters: Schemas["Chapter"][], ms: number): string | undefined {
-  const i = chapters.findIndex((c) => ms >= c.startMs && ms < c.endMs);
-  return i < 0 ? undefined : chapters[i].title || `Chapter ${i + 1}`;
+// Chapters come in start order. Every client moves by the same rule.
+type Chapter = Schemas["Chapter"];
+
+/** The chapter in play at ms: the last to start at or before it; -1 before the first. */
+export const chapterIndex = (chapters: Chapter[], ms: number) =>
+  chapters.findLastIndex((c) => c.startMs <= ms);
+
+export const chapterName = (chapters: Chapter[], i: number) =>
+  chapters[i].title || `Chapter ${i + 1}`;
+
+export function chapterAt(chapters: Chapter[], ms: number): string | undefined {
+  const i = chapterIndex(chapters, ms);
+  return i < 0 ? undefined : chapterName(chapters, i);
+}
+
+/** Where Next chapter goes from ms; undefined from the last chapter. */
+export const nextChapter = (chapters: Chapter[], ms: number) =>
+  chapters.find((c) => c.startMs > ms)?.startMs;
+
+/** Where Previous chapter goes from ms: the chapter's own start once more than 3 s into it,
+ *  else the start of the one before; undefined before 3 s into the first. */
+export function previousChapter(chapters: Chapter[], ms: number): number | undefined {
+  const i = chapterIndex(chapters, ms);
+  if (i < 0) return undefined;
+  if (ms - chapters[i].startMs > 3000) return chapters[i].startMs;
+  return chapters[i - 1]?.startMs;
 }

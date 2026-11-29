@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapterAt, scrub } from "./preview";
+import { chapterAt, chapterIndex, nextChapter, previousChapter, scrub } from "./preview";
 import { uid } from "../api/uid";
 
 const frames = {
@@ -46,5 +46,41 @@ describe("chapterAt", () => {
     expect(chapterAt(chapters, 30_000)).toBe("Cold open");
     expect(chapterAt(chapters, 60_000)).toBe("Chapter 2");
     expect(chapterAt([], 1)).toBeUndefined();
+  });
+});
+
+describe("moving by chapter", () => {
+  // The first chapter starts 5 s in; chapter 2 is untitled.
+  const chapters = [
+    { id: uid(1), position: 0, startMs: 5_000, endMs: 60_000, title: "Cold open" },
+    { id: uid(2), position: 1, startMs: 60_000, endMs: 120_000 },
+    { id: uid(3), position: 2, startMs: 120_000, endMs: 200_000, title: "Credits" },
+  ];
+  it("is in the last chapter to start at or before the position, and none before the first", () => {
+    expect(
+      [0, 4_999, 5_000, 59_999, 60_000, 199_000, 250_000].map((ms) => chapterIndex(chapters, ms)),
+    ).toEqual([-1, -1, 0, 0, 1, 2, 2]);
+    expect(chapterAt(chapters, 1_000)).toBeUndefined();
+    // A position past one chapter's end and short of the next's start is still in the first.
+    expect(chapterAt([{ ...chapters[0], endMs: 50_000 }, chapters[1]], 55_000)).toBe("Cold open");
+  });
+  it("goes next to the first chapter that starts after the position, and nowhere from the last", () => {
+    expect(nextChapter(chapters, 0)).toBe(5_000);
+    expect(nextChapter(chapters, 5_000)).toBe(60_000);
+    expect(nextChapter(chapters, 60_000)).toBe(120_000);
+    expect(nextChapter(chapters, 120_000)).toBeUndefined();
+    expect(nextChapter(chapters, 199_000)).toBeUndefined();
+  });
+  it("goes back to the chapter's start after 3 s in it, else to the start of the one before", () => {
+    expect(previousChapter(chapters, 63_001)).toBe(60_000);
+    expect(previousChapter(chapters, 63_000)).toBe(5_000);
+    expect(previousChapter(chapters, 60_000)).toBe(5_000);
+    expect(previousChapter(chapters, 120_500)).toBe(60_000);
+  });
+  it("has no previous chapter within 3 s of the first one's start, or before it", () => {
+    expect(previousChapter(chapters, 8_001)).toBe(5_000);
+    expect(previousChapter(chapters, 8_000)).toBeUndefined();
+    expect(previousChapter(chapters, 5_000)).toBeUndefined();
+    expect(previousChapter(chapters, 1_000)).toBeUndefined();
   });
 });
