@@ -36,6 +36,7 @@ import { runNext } from "../shuffle";
 import { report } from "../report";
 
 interface Opt {
+  lead?: string;
   name: string;
   detail?: string;
   verdict?: string;
@@ -387,10 +388,11 @@ export async function player(
     const was = open;
     open = open === name ? undefined : name;
     for (const [k, m] of Object.entries(menus)) m.hidden = k !== open;
-    pill.setAttribute("aria-expanded", String(open === "quality"));
-    subBtn.setAttribute("aria-expanded", String(open === "subs"));
+    const triggers: Record<string, HTMLElement> = { quality: pill, subs: subBtn, chapters: chName };
+    for (const [k, t] of Object.entries(triggers))
+      t.setAttribute("aria-expanded", String(open === k));
     if (open) (menus[open].querySelector("[aria-checked=true]") as HTMLElement | null)?.focus();
-    else if (was) (was === "quality" ? pill : subBtn).focus();
+    else if (was) triggers[was].focus();
   };
   const step = (by: number) => {
     const opts = [...menus[open!].querySelectorAll<HTMLElement>(".opt")];
@@ -413,6 +415,7 @@ export async function player(
             onclick: () => !o.blocked && (toggle(), o.on()),
           },
           h("span.chk", o.checked ? icon("check", 14) : null),
+          o.lead ? h("span.n", o.lead) : null,
           h("span.grow", h("b", o.name), o.detail ? h("span.sub", o.detail) : null),
           o.verdict ? h(`span.verdict${o.green ? ".ok" : ""}`, o.verdict) : null,
         ),
@@ -460,7 +463,7 @@ export async function player(
     menus.quality = q;
     menus.subs = sm;
     autoSub = m.entries[0]?.pick === "auto" ? q.querySelector<HTMLElement>(".sub")! : undefined;
-    q.hidden = sm.hidden = true;
+    for (const m of Object.values(menus)) m.hidden = true;
     open = undefined;
   };
   const nextSub = () => subOpts[(subOpts.findIndex((o) => o.checked) + 1) % subOpts.length]?.on();
@@ -486,16 +489,44 @@ export async function player(
   const gaps = chaptered
     ? chs.filter((c) => c.startMs > 0).map((c) => [h("div.gap"), c.startMs] as const)
     : [];
-  const chName = h("span.chn");
+  const chName = h("button.chn", {
+    type: "button",
+    "aria-haspopup": "menu",
+    "aria-expanded": "false",
+    onclick: () => toggle("chapters"),
+  });
+  const chList = build(
+    "Chapters",
+    "chapters",
+    undefined,
+    chs.map((c, i) => ({
+      lead: String(i + 1),
+      name: chapterName(chs, i),
+      verdict: clock(c.startMs / 1000),
+      checked: false,
+      on: () => toChapter(c.startMs),
+    })),
+  );
+  if (chaptered) menus.chapters = chList;
   const prevCh = ib("Previous chapter", "back", chapterBack, 16);
   const nextCh = ib("Next chapter", "ahead", chapterAhead, 16);
   let shownCh: number | undefined;
   const paintChapter = (ms: number) => {
     const i = chapterIndex(chs, ms);
-    if (i !== shownCh)
+    if (i !== shownCh) {
       chName.replaceChildren(
         ...(i < 0 ? ["Chapters"] : [h("span.n", String(i + 1)), chapterName(chs, i)]),
+        icon("chev", 14),
       );
+      chName.setAttribute(
+        "aria-label",
+        i < 0 ? "Chapters" : `Chapters: ${i + 1} ${chapterName(chs, i)}`,
+      );
+      chList.querySelectorAll(".opt").forEach((o, j) => {
+        o.setAttribute("aria-checked", String(j === i));
+        o.querySelector(".chk")!.replaceChildren(...(j === i ? [icon("check", 14)] : []));
+      });
+    }
     shownCh = i;
     prevCh.setAttribute("aria-disabled", String(previousChapter(chs, ms) === undefined));
     nextCh.setAttribute("aria-disabled", String(nextChapter(chs, ms) === undefined));
@@ -653,7 +684,7 @@ export async function player(
       pnote,
       h(
         "div.pf",
-        chaptered ? h("div.chs", prevCh, chName, nextCh) : null,
+        chaptered ? h("div.chs", prevCh, chName, nextCh, chList) : null,
         h("div.r1", elapsed, seek, remaining),
         h(
           "div.r2",

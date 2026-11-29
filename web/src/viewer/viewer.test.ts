@@ -2059,6 +2059,53 @@ describe("player", () => {
       await at("#/");
     });
 
+    it("lists every chapter from the chapter line and plays from the one chosen", async () => {
+      const p = await playing(three);
+      const line = p.r.querySelector<HTMLElement>(".chs .chn")!;
+      const list = p.r.querySelector<HTMLElement>(".menu.chapters")!;
+      expect(line.getAttribute("aria-label")).toBe("Chapters: 2 Chapter 2");
+      expect(list.getAttribute("aria-label")).toBe("Chapters");
+      expect(list.hidden).toBe(true);
+      line.click();
+      expect([list.hidden, line.getAttribute("aria-expanded")]).toEqual([false, "true"]);
+      expect([...list.querySelectorAll(".opt")].map((o) => o.textContent)).toEqual([
+        "1Opening0:00",
+        "2Chapter 21:40",
+        "3Ending6:40",
+      ]);
+      const checked = () => list.querySelector(".opt[aria-checked=true] b")?.textContent;
+      expect(checked()).toBe("Chapter 2");
+      expect(document.activeElement).toBe(list.querySelector(".opt[aria-checked=true]"));
+      // The mark follows the chapter in play while the list is open.
+      p.seekTo(450);
+      expect(checked()).toBe("Ending");
+      [...list.querySelectorAll<HTMLElement>(".opt")]
+        .find((o) => o.textContent?.includes("Opening"))!
+        .click();
+      expect(p.at()).toBe(0);
+      expect([list.hidden, line.getAttribute("aria-expanded")]).toEqual([true, "false"]);
+      expect(document.activeElement).toBe(line);
+      await at("#/");
+    });
+
+    it("moves through the chapter list with the arrows and closes it with Esc", async () => {
+      const p = await playing(three);
+      const line = p.r.querySelector<HTMLElement>(".chs .chn")!;
+      const list = p.r.querySelector<HTMLElement>(".menu.chapters")!;
+      line.click();
+      const key = (k: string) =>
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent("keydown", { key: k, bubbles: true }),
+        );
+      key("ArrowDown");
+      expect(document.activeElement!.textContent).toBe("3Ending6:40");
+      key("Escape");
+      expect(list.hidden).toBe(true);
+      expect(document.activeElement).toBe(line);
+      expect(location.hash).toBe(`#/play/${uid(5)}`);
+      await at("#/");
+    });
+
     it("lightens the chapter under the pointer and names it on a card without frames", async () => {
       const p = await playing(three);
       const bar = p.r.querySelector<HTMLElement>(".seek")!;

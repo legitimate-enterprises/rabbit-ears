@@ -197,6 +197,39 @@ test("copied video resumes, skips and scrubs on one timeline without falling bac
   expect(failures).toEqual([]);
 });
 
+test("a title with chapters moves by them from its chapter line, Shift and its list", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  const items = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
+  const movie = items.find((i: { parsedTitle: string }) => /chapters/.test(i.parsedTitle));
+  await signIn(page);
+  await expect(page.getByRole("navigation", { name: "Library" })).toBeVisible();
+  await page.evaluate((id) => (location.hash = `#/play/${id}?pos=0`), movie.id);
+  await played(page, 0.5);
+  // Paused, the 10 s fixture does not run out under the steps.
+  await page.getByRole("button", { name: "Pause" }).click();
+  const near = (s: number) =>
+    expect
+      .poll(() => page.evaluate(() => document.querySelector("video")!.currentTime))
+      .toBeCloseTo(s, 0);
+  await page.getByRole("button", { name: "Next chapter" }).click();
+  await near(3);
+  // A fixture's chapters may be untitled, so the line is matched by number.
+  await expect(page.getByRole("button", { name: /^Chapters: 2 / })).toBeVisible();
+  await page.keyboard.press("Shift+ArrowRight");
+  await near(7);
+  await expect(page.getByRole("button", { name: "Next chapter" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.getByRole("button", { name: /^Chapters: 3 / }).click();
+  await page.getByRole("menuitemradio").first().click();
+  await near(0);
+  await expect(page.getByRole("button", { name: /^Chapters: 1 / })).toBeVisible();
+});
+
 test("an AVI with MPEG-4 Part 2 video and MP3 audio plays through HLS", async ({
   page,
   request,
