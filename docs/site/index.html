@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rabbit Ears</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root { color-scheme: light dark; }
   body {
@@ -13,10 +15,17 @@
   h1 { font-size: 1.6rem; }
   footer { margin-top: 3rem; font-size: 0.85rem; opacity: 0.7; }
   a { color: inherit; }
+  h1 { display: flex; align-items: center; gap: 0.6rem; }
+  h1 svg { width: 2.4rem; height: 2.4rem; flex: none; }
 </style>
 </head>
 <body>
-<h1>Rabbit Ears</h1>
+<h1>
+<svg viewBox="0 0 24 24" aria-hidden="true">
+  <rect width="24" height="24" rx="5" fill="#1C1C1E"/>
+  <path d="M12,13 L6,3 M12,13 L18,3 M6,13 H18 A2,2 0 0 1 20,15 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V15 A2,2 0 0 1 6,13 Z" transform="translate(12 12) scale(.8) translate(-12 -12)" fill="none" stroke="#F2B33D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+Rabbit Ears</h1>
 <p>
   Rabbit Ears is a self-hosted media server for one household's movies,
   TV shows, music and YouTube downloads. The household runs the server on
@@ -48,7 +57,8 @@
   <a href="terms.html">terms of use</a>.
 </p>
 <footer>
-  Support: <a href="mailto:dev@legitimate.enterprises">dev@legitimate.enterprises</a>
+  <a href="https://github.com/legitimate-enterprises/rabbit-ears" rel="noopener">Source on GitHub</a>
+  · Support: <a href="mailto:dev@legitimate.enterprises">dev@legitimate.enterprises</a>
   · Legitimate Enterprises
 </footer>
 </body>
