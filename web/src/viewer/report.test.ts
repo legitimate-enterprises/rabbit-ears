@@ -54,8 +54,7 @@ describe("error reporter", () => {
       context: "details",
     });
     expect(x.detail).toBe(e.stack);
-    expect(x.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(parseInt(x.id.replace(/-/g, "").slice(0, 12), 16)).toBe(now);
+    expect(x).not.toHaveProperty("id");
     await get();
     expect(sent).toHaveLength(1);
   });
@@ -78,37 +77,22 @@ describe("error reporter", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("takes at most five errors a minute, so one broken page cannot flood", async () => {
-    for (let i = 0; i < 8; i++) r.report("home", new Error(`e${i}`));
-    await get();
-    expect(sent[0].body.entries).toHaveLength(5);
-    now += 60_000;
-    r.report("home", new Error("later"));
-    await get();
-    expect(sent[1].body.entries.map((x) => x.message)).toEqual(["later"]);
-  });
-
-  it("keeps a batch the server failed on for the next try, and drops one it refused", async () => {
+  it("sends a batch once, whatever the server answers", async () => {
     r.report("home", new Error("a"));
     answer = 503;
     await get();
     answer = 204;
     await get();
-    expect(sent.map((s) => s.body.entries.length)).toEqual([1, 1]);
-    r.report("home", new Error("b"));
-    answer = 429;
-    await get();
-    answer = 204;
-    await get();
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(1);
   });
 
-  it("bounds what it sends to the server's limits", async () => {
-    const long = new Error("m".repeat(2000));
-    long.stack = "s".repeat(5000);
+  it("sends its text as it is, for the server to scrub and cut, at most a batch's 25", async () => {
+    const long = new Error("token=abc " + "m".repeat(2000));
     r.report("c".repeat(200), long);
+    for (let i = 0; i < 30; i++) r.report("home", new Error(`e${i}`));
     await get();
     const [x] = sent[0].body.entries;
-    expect([x.message.length, x.context.length, x.detail.length]).toEqual([1000, 100, 4000]);
+    expect([x.message, x.context]).toEqual([long.message, "c".repeat(200)]);
+    expect(sent[0].body.entries).toHaveLength(25);
   });
 });
