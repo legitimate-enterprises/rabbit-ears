@@ -122,7 +122,7 @@ describe("formatting", () => {
   });
 
   it("says the window in days", () => {
-    expect(describeWindow(40, 5)).toBe("40 days before, 5 after");
-    expect(describeWindow(1, 0)).toBe("1 day before, 0 after");
+    expect(describeWindow(40, 5)).toBe("40 days before + 5 days after");
+    expect(describeWindow(1, 0)).toBe("1 day before + 0 days after");
   });
 });

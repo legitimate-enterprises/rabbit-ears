@@ -4,8 +4,8 @@ import { ok, paged } from "../api";
 import { card, header, saveSwitch, table } from "../common";
 import { errorLine, h, sub, tag } from "../dom";
 import {
-  anchorDate,
   describeWindow,
+  far,
   longDate,
   range,
   season,
@@ -20,12 +20,6 @@ export async function occasions(ctx: Ctx): Promise<HTMLElement[]> {
   if (which === "new") return occasionEdit(ctx);
   return occasionEdit(ctx, which);
 }
-
-const fixedDay = (month: number, day: number) =>
-  // A leap year, so February 29 reads as itself.
-  new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(
-    new Date(2028, month - 1, day),
-  );
 
 /** What a replace takes from an occasion as it is, with active as given. */
 export const inputOf = (o: Schemas["Occasion"], active: boolean) => ({
@@ -73,7 +67,6 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
         : sub(s.window ? `Starts ${shortDate(s.window.first, today)}` : noDate);
   const cells = (r: (typeof rows)[number]) => {
     const { o, count, s } = r;
-    const date = anchorDate(o, year);
     const now = h("span", todayOf(r));
     const sw = saveSwitch(`${o.name} active`, o.active, err, async (on) => {
       const out = await ok(
@@ -88,19 +81,18 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
       head.querySelector(".sub")!.textContent = caption();
     });
     return [
-      h("b", o.name),
-      o.dates !== undefined
+      h(
+        "span.named",
+        h("span.swatches", ...(o.colors ?? []).map((c) => h("i", { style: `background:${c}` }))),
+        h("b", o.name),
+      ),
+      s.window
         ? h(
             "span",
-            date ? longDate(date) : noDate,
-            sub(`Moves · ${o.dates.length} year${o.dates.length === 1 ? "" : "s"} of dates`),
+            `${longDate(s.window.anchor, far(s.window.anchor, today))} (${describeWindow(o.daysBefore, o.daysAfter)})`,
+            sub(range(s.window, today)),
           )
-        : h("span", fixedDay(o.month!, o.day!), sub("Every year")),
-      h(
-        "span",
-        describeWindow(o.daysBefore, o.daysAfter),
-        sub(s.window ? range(s.window, today) : noDate),
-      ),
+        : h("span", noDate),
       h("span.num", String(count)),
       now,
       sw,
@@ -108,7 +100,7 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
     ];
   };
   const body = rows.length
-    ? table(["Name", "Dates", "Window", "Titles", "Today", "Active", ""], rows.map(cells), "")
+    ? table(["Name", "When", "Titles", "Today", "Active", ""], rows.map(cells), "")
     : undefined;
   body
     ?.querySelectorAll("tbody tr")

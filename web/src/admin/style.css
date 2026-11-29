@@ -790,6 +790,23 @@ input[type="radio"] {
     flex-wrap: wrap;
   }
 }
+.named {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* As wide as three swatches whether or not the occasion has colors, so names line up. */
+.swatches {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  width: 46px;
+}
+.swatches i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
 /* An occasion turned off, which no viewer sees. */
 tr.off > td:not(:nth-last-child(-n + 2)) {
   opacity: 0.5;

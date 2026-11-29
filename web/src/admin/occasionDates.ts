@@ -79,4 +79,4 @@ export const longDate = (d: Date, year = false) => (year ? weekdayYear : weekday
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export const describeWindow = (before: number, after: number) =>
-  `${days(before)} before, ${after} after`;
+  `${days(before)} before + ${days(after)} after`;

@@ -213,25 +213,29 @@ describe("occasions list", () => {
     ]);
     expect(rows[0]).toEqual([
       "Christmas",
-      "December 25Every year",
-      "40 days before, 5 afterNov 15 – Dec 30",
+      "Fri, Dec 25 (40 days before + 5 days after)Nov 15 – Dec 30",
       "3",
       "In season",
       "",
       "Edit",
     ]);
-    expect(rows[1].slice(1, 2)).toEqual(["Thu, Nov 26Moves · 2 years of dates"]);
+    expect(rows[1][1]).toBe("Thu, Nov 26 (7 days before + 1 day after)Nov 19 – Nov 27");
     expect(rows[3].slice(1)).toEqual([
-      "January 15Every year",
-      "14 days before, 30 afterJan 1 – Feb 14",
+      "Fri, Jan 15 (14 days before + 30 days after)Jan 1 – Feb 14",
       "0",
       "Starts Jan 1",
       "",
       "Edit",
     ]);
-    expect(rows[4][4]).toBe("Starts Feb 4");
-    expect(rows[5][4]).toBe("Starts Oct 1");
-    expect(rows[5][3]).toBe("1");
+    expect(rows[4][3]).toBe("Starts Feb 4");
+    expect(rows[5][3]).toBe("Starts Oct 1");
+    expect(rows[5][2]).toBe("1");
+    const swatches = (row: number) =>
+      [...root.querySelectorAll("tbody tr")[row].querySelectorAll<HTMLElement>(".swatches i")].map(
+        (i) => i.style.background,
+      );
+    expect(swatches(0)).toEqual(["rgb(31, 107, 69)", "rgb(179, 38, 62)", "rgb(224, 178, 82)"]);
+    expect(swatches(1)).toEqual([]);
     const edit = root.querySelector<HTMLAnchorElement>("a[aria-label='Edit Christmas']")!;
     expect(edit.getAttribute("href")).toBe(`#/occasions/${uid(1)}`);
     expect(byText("a", "Add occasion")!.getAttribute("href")).toBe("#/occasions/new");
@@ -243,22 +247,23 @@ describe("occasions list", () => {
         ? { items: [member(1, "A"), member(2, "B")], nextOffset: 2 }
         : { items: [member(3, "C")] };
     await open("#/occasions");
-    expect(root.querySelector("tbody tr")!.querySelectorAll("td")[3].textContent).toBe("3");
+    expect(root.querySelector("tbody tr")!.querySelectorAll("td")[2].textContent).toBe("3");
   });
 
-  it("says when an occasion has no date this year, and still names its next start", async () => {
+  it("names the next date of an occasion with none this year", async () => {
     occasions = [occ(7, "Spring", { dates: ["2027-03-28"], daysBefore: 7 })];
     await open("#/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
-    expect(cells[1]).toBe("No date for 2026Moves · 1 year of dates");
-    expect(cells[4]).toBe("Starts Mar 21");
+    expect(cells[1]).toBe("Sun, Mar 28 (7 days before + 0 days after)Mar 21 – Mar 28");
+    expect(cells[3]).toBe("Starts Mar 21");
   });
 
   it("says so when an occasion has no date to come", async () => {
     occasions = [occ(7, "Lost", { dates: ["2025-04-20"] })];
     await open("#/occasions");
     const cells = [...root.querySelectorAll("tbody td")].map((td) => td.textContent);
-    expect(cells[4]).toBe("No date for 2026");
+    expect(cells[1]).toBe("No date for 2026");
+    expect(cells[3]).toBe("No date for 2026");
   });
 
   it("lists every occasion, an inactive one dimmed and labeled Off", async () => {
@@ -266,7 +271,7 @@ describe("occasions list", () => {
     await open("#/occasions");
     const tr = aria<HTMLInputElement>("Christmas active").closest("tr")!;
     expect(tr.classList.contains("off")).toBe(true);
-    expect(tr.querySelectorAll("td")[4].textContent).toBe("Off");
+    expect(tr.querySelectorAll("td")[3].textContent).toBe("Off");
     expect(aria<HTMLInputElement>("Christmas active").checked).toBe(false);
     expect(
       aria<HTMLInputElement>("Halloween active").closest("tr")!.classList.contains("off"),
@@ -295,14 +300,14 @@ describe("occasions list", () => {
     });
     const tr = sw.closest("tr")!;
     expect(tr.classList.contains("off")).toBe(true);
-    expect(tr.querySelectorAll("td")[4].textContent).toBe("Off");
+    expect(tr.querySelectorAll("td")[3].textContent).toBe("Off");
     expect(root.textContent).toContain("6 occasions · 2 in season today");
     calls.length = 0;
     click(sw);
     await settle();
     expect(body(`PUT /occasions/${uid(1)}`)).toMatchObject({ active: true });
     expect(tr.classList.contains("off")).toBe(false);
-    expect(tr.querySelectorAll("td")[4].textContent).toBe("In season");
+    expect(tr.querySelectorAll("td")[3].textContent).toBe("In season");
   });
 
   it("flips a refused switch back and says why", async () => {
