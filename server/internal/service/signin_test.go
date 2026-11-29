@@ -109,7 +109,7 @@ func TestSignInFailuresLimitTheEmail(t *testing.T) {
 			t.Fatalf("%s from a fresh source: %v", email, err)
 		}
 	}
-	if _, _, err := s.Devices.Authenticate(sg.Token); err != nil {
+	if _, _, err := s.Devices.Authenticate(sg.Token, "", ""); err != nil {
 		t.Fatalf("a device signed in already: %v", err)
 	}
 	if _, err := s.Auth.SignIn("10.0.9.9", "else@example.test", "wrong", "Laptop", "web"); !errors.Is(err, service.ErrUnauthenticated) {

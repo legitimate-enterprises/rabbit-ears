@@ -160,7 +160,7 @@ func TestRewritingTheSameValuesMovesNothing(t *testing.T) {
 func TestUnsyncedColumnsDoNotMoveTheClock(t *testing.T) {
 	d := seeded(t)
 	before, _ := clock(t, d)
-	if err := device.New(d).Touch(uid.N(1), time.Now()); err != nil {
+	if err := device.New(d).Touch(uid.N(1), time.Now(), "Model", "1.0"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := account.New(d).RecordPINFailure(uid.N(1), 5, time.Now()); err != nil {

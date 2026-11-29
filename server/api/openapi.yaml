@@ -6602,7 +6602,12 @@ components:
     device:
       type: http
       scheme: bearer
-      description: Device token. The `admin` scope requires an admin adult.
+      description: >-
+        Device token. The `admin` scope requires an admin adult. A client also
+        sends X-Client-Version, its own version, and X-Device-Model, the
+        device's model, when it knows them; the server records them with last
+        seen, cleaned and cut to 64 and 100 characters, and keeps the last one
+        reported while a client sends none.
 
   parameters:
     LogLevel:
@@ -7529,6 +7534,8 @@ components:
         accountId: { $ref: "#/components/schemas/Id" }
         householdId: { $ref: "#/components/schemas/Id" }
         lastSeenAt: { type: string, format: date-time }
+        model: { type: string, description: "As the device last reported it in X-Device-Model; absent when never reported." }
+        appVersion: { type: string, description: "As the device last reported it in X-Client-Version; absent when never reported." }
         revokedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }

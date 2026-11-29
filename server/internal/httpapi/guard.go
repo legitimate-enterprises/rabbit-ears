@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -289,7 +290,8 @@ func (g *guard) authenticate(r *http.Request, openWhileLocked bool) (principal, 
 	if !ok || token == "" {
 		return principal{}, service.ErrUnauthenticated
 	}
-	d, a, err := g.svc.Devices.Authenticate(token)
+	model, version := reported(r)
+	d, a, err := g.svc.Devices.Authenticate(token, model, version)
 	if err != nil {
 		return principal{}, err
 	}
@@ -301,6 +303,25 @@ func (g *guard) authenticate(r *http.Request, openWhileLocked bool) (principal, 
 		return principal{}, errLocked
 	}
 	return p, nil
+}
+
+// reported is the device model and app version a client sends, which it
+// chose freely: trimmed, without control characters, and bounded.
+func reported(r *http.Request) (model, appVersion string) {
+	return bounded(r.Header.Get("X-Device-Model"), 100), bounded(r.Header.Get("X-Client-Version"), 64)
+}
+
+func bounded(s string, limit int) string {
+	s = strings.TrimSpace(strings.Map(func(c rune) rune {
+		if unicode.IsControl(c) {
+			return -1
+		}
+		return c
+	}, s))
+	if rs := []rune(s); len(rs) > limit {
+		s = strings.TrimSpace(string(rs[:limit]))
+	}
+	return s
 }
 
 // permitted admits p when any one requirement is met, as OpenAPI defines

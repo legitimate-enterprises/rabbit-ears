@@ -25,6 +25,8 @@ type Device struct {
 	ModifiedAt  time.Time
 	Linked      bool       // signed in through a device link, so never admin
 	LockedAt    *time.Time // at Who's watching; nil once a profile is unlocked
+	Model       string     // as its client last reported it; empty when never reported
+	AppVersion  string     // as its client last reported it; empty when never reported
 }
 
 // TV reports whether a platform is a shared screen, not a personal device.
@@ -37,16 +39,18 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, token_hash, name, platform, account_id, household_id, profile_id, last_seen_at, revoked_at, created_at, linked, locked_at,
-	modified_at`
+	modified_at, model, app_version`
 
 func scan(s db.Scanner) (*Device, error) {
 	var v Device
 	var seen, revoked, locked sql.NullInt64
 	var created, modified int64
+	var model, version sql.NullString
 	if err := s.Scan(&v.ID, &v.TokenHash, &v.Name, &v.Platform, &v.AccountID, &v.HouseholdID, &v.ProfileID, &seen, &revoked, &created, &v.Linked, &locked,
-		&modified); err != nil {
+		&modified, &model, &version); err != nil {
 		return nil, db.Wrap(err)
 	}
+	v.Model, v.AppVersion = model.String, version.String
 	v.LastSeenAt, v.RevokedAt, v.CreatedAt, v.LockedAt = db.FromNullMs(seen), db.FromNullMs(revoked), db.FromMs(created), db.FromNullMs(locked)
 	v.ModifiedAt = db.FromMs(modified)
 	return &v, nil
@@ -138,9 +142,11 @@ func (r *Repo) Reset(id uid.ID, at time.Time) error {
 	return db.ExecOne(r.d, `UPDATE device SET profile_id = NULL, locked_at = ?1, modified_at = ?1 WHERE id = ?2`, db.Ms(at), id)
 }
 
-// Touch records activity; it leaves modified_at alone.
-func (r *Repo) Touch(id uid.ID, at time.Time) error {
-	return db.ExecOne(r.d, `UPDATE device SET last_seen_at = ? WHERE id = ?`, db.Ms(at), id)
+// Touch records activity and the model and app version the client reports;
+// an empty one keeps what is stored. It leaves modified_at alone.
+func (r *Repo) Touch(id uid.ID, at time.Time, model, appVersion string) error {
+	return db.ExecOne(r.d, `UPDATE device SET last_seen_at = ?, model = COALESCE(?, model), app_version = COALESCE(?, app_version) WHERE id = ?`,
+		db.Ms(at), db.NullStr(model), db.NullStr(appVersion), id)
 }
 
 // Revoke marks a device revoked at the given instant.

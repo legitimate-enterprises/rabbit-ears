@@ -437,7 +437,8 @@ func (h *downloadFiles) find(r *http.Request) (*download.Download, error) {
 	if !ok || token == "" {
 		return nil, service.ErrUnauthenticated
 	}
-	dev, a, err := h.svc.Devices.Authenticate(token)
+	model, version := reported(r)
+	dev, a, err := h.svc.Devices.Authenticate(token, model, version)
 	if err != nil {
 		return nil, err
 	}

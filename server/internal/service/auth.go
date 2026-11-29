@@ -58,8 +58,9 @@ func randomToken() (string, error) {
 const touchEvery = time.Minute
 
 // Authenticate resolves a bearer token to its device and adult, recording
-// the device as seen at most once per touchEvery.
-func (s *DeviceService) Authenticate(token string) (*device.Device, *account.Account, error) {
+// the device as seen, with the model and app version its client reports,
+// at most once per touchEvery.
+func (s *DeviceService) Authenticate(token, model, appVersion string) (*device.Device, *account.Account, error) {
 	d, err := s.repo.ByTokenHash(HashToken(token))
 	if errors.Is(err, db.ErrNotFound) || (err == nil && d.RevokedAt != nil) {
 		return nil, nil, ErrUnauthenticated
@@ -78,10 +79,10 @@ func (s *DeviceService) Authenticate(token string) (*device.Device, *account.Acc
 	if d.LastSeenAt != nil && now.Sub(*d.LastSeenAt) < touchEvery {
 		return d, a, nil
 	}
-	if err := s.repo.Touch(d.ID, now); err != nil {
+	if err := s.repo.Touch(d.ID, now, model, appVersion); err != nil {
 		return nil, nil, err
 	}
-	d.LastSeenAt = &now
+	d.LastSeenAt, d.Model, d.AppVersion = &now, cmp.Or(model, d.Model), cmp.Or(appVersion, d.AppVersion)
 	return d, a, nil
 }
 

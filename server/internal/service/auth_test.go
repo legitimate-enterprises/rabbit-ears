@@ -38,15 +38,15 @@ func TestRegisterThenAuthenticate(t *testing.T) {
 	if err != nil || token == "" || dev.TokenHash == token {
 		t.Fatalf("%q %+v %v", token, dev, err)
 	}
-	gotDev, gotAcct, err := s.Devices.Authenticate(token)
+	gotDev, gotAcct, err := s.Devices.Authenticate(token, "", "")
 	if err != nil || gotDev.ID != dev.ID || gotAcct.ID != a.ID || gotDev.LastSeenAt == nil {
 		t.Fatalf("%+v %+v %v", gotDev, gotAcct, err)
 	}
-	if _, _, err := s.Devices.Authenticate("nope"); !errors.Is(err, service.ErrUnauthenticated) {
+	if _, _, err := s.Devices.Authenticate("nope", "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("unknown token: %v", err)
 	}
 	_ = s.Devices.Repo().Revoke(dev.ID, time.Now())
-	if _, _, err := s.Devices.Authenticate(token); !errors.Is(err, service.ErrUnauthenticated) {
+	if _, _, err := s.Devices.Authenticate(token, "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("revoked device: %v", err)
 	}
 }
@@ -58,7 +58,7 @@ func TestAuthenticateRefusesRevokedAccount(t *testing.T) {
 	now := time.Now()
 	a.RevokedAt = &now
 	_ = s.Accounts.Repo().Update(a, nil)
-	if _, _, err := s.Devices.Authenticate(token); !errors.Is(err, service.ErrUnauthenticated) {
+	if _, _, err := s.Devices.Authenticate(token, "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("revoked account: %v", err)
 	}
 }
@@ -274,10 +274,10 @@ func TestChangePasswordSignsOutOtherDevicesAtomically(t *testing.T) {
 	if err != nil || !slices.Equal(out.Devices, []uid.ID{phoneDev.ID}) {
 		t.Fatalf("%+v %v", out, err)
 	}
-	if _, _, err := s.Devices.Authenticate(phone); !errors.Is(err, service.ErrUnauthenticated) {
+	if _, _, err := s.Devices.Authenticate(phone, "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("the other device: %v", err)
 	}
-	if _, _, err := s.Devices.Authenticate(sg.Token); err != nil {
+	if _, _, err := s.Devices.Authenticate(sg.Token, "", ""); err != nil {
 		t.Fatalf("the calling device: %v", err)
 	}
 }
@@ -287,12 +287,12 @@ func TestLastSeenIsThrottled(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
 	token, dev, _ := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
-	first, _, err := s.Devices.Authenticate(token)
+	first, _, err := s.Devices.Authenticate(token, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(5 * time.Millisecond)
-	if _, _, err := s.Devices.Authenticate(token); err != nil {
+	if _, _, err := s.Devices.Authenticate(token, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := s.Devices.Repo().Get(dev.ID)
@@ -300,12 +300,30 @@ func TestLastSeenIsThrottled(t *testing.T) {
 		t.Fatalf("rewritten within the minute: %v then %v", first.LastSeenAt, stored.LastSeenAt)
 	}
 	old := time.Now().UTC().Add(-2 * time.Minute)
-	must(t, s.Devices.Repo().Touch(dev.ID, old))
-	if _, _, err := s.Devices.Authenticate(token); err != nil {
+	must(t, s.Devices.Repo().Touch(dev.ID, old, "", ""))
+	if _, _, err := s.Devices.Authenticate(token, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if stored, _ = s.Devices.Repo().Get(dev.ID); !stored.LastSeenAt.After(old.Add(time.Minute)) {
 		t.Fatal("not refreshed after a minute")
+	}
+}
+
+// The model and app version a client reports are stored with last seen.
+func TestAuthenticateRecordsReportedClient(t *testing.T) {
+	s := service.New(dbtest.Open(t))
+	a, h := adultWithHousehold(t, s, "a@example.test")
+	token, dev, _ := s.Devices.Register(a.ID, h.ID, "Family Room", "roku")
+	got, _, err := s.Devices.Authenticate(token, `50" HiSense`, "0.9.2")
+	if err != nil || got.Model != `50" HiSense` || got.AppVersion != "0.9.2" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	must(t, s.Devices.Repo().Touch(dev.ID, time.Now().UTC().Add(-2*time.Minute), "", ""))
+	if got, _, _ = s.Devices.Authenticate(token, "", ""); got.Model != `50" HiSense` || got.AppVersion != "0.9.2" {
+		t.Fatalf("a client reporting nothing erased: %+v", got)
+	}
+	if stored, _ := s.Devices.Repo().Get(dev.ID); stored.Model != `50" HiSense` || stored.AppVersion != "0.9.2" {
+		t.Fatalf("%+v", stored)
 	}
 }
 

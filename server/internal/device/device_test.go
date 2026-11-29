@@ -53,11 +53,18 @@ func TestDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := time.Now().Add(time.Hour).Truncate(time.Millisecond).In(time.FixedZone("x", -5*3600))
-	if err := r.Touch(v.ID, seen); err != nil {
+	if err := r.Touch(v.ID, seen, `50" HiSense`, "1.0.105"); err != nil {
 		t.Fatal(err)
 	}
-	if g, _ := r.Get(v.ID); !g.LastSeenAt.Equal(seen) || g.LastSeenAt.Location() != time.UTC {
-		t.Fatalf("%v", g.LastSeenAt)
+	if g, _ := r.Get(v.ID); !g.LastSeenAt.Equal(seen) || g.LastSeenAt.Location() != time.UTC || g.Model != `50" HiSense` || g.AppVersion != "1.0.105" {
+		t.Fatalf("%+v", g)
+	}
+	// A client that reports nothing keeps what an earlier one reported.
+	if err := r.Touch(v.ID, seen, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := r.Get(v.ID); g.Model != `50" HiSense` || g.AppVersion != "1.0.105" {
+		t.Fatalf("an empty report erased: %+v", g)
 	}
 	if l, _ := r.List(); len(l) != 2 || l[0].ID != v.ID {
 		t.Fatalf("most recently seen first: %+v", l)

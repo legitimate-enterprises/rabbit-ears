@@ -2,10 +2,12 @@ package httpapi_test
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -132,6 +134,40 @@ func TestHouseholdsCRUD(t *testing.T) {
 	e.expect(200, "GET", id, e.admin.token, nil, &h)
 	e.expect(204, "DELETE", id, e.admin.token, nil, nil)
 	e.expect(404, "GET", id, e.admin.token, nil, nil)
+}
+
+// A client reports its model and version on its requests; the server keeps
+// them bounded and free of control characters.
+func TestDevicesShowTheReportedModelAndVersion(t *testing.T) {
+	e := newEnv(t)
+	reported := func(model, version string) api.Device {
+		t.Helper()
+		res, body := e.fetch(httpapi.BasePath+"/me", e.plain.token, map[string]string{"X-Device-Model": model, "X-Client-Version": version})
+		if res.StatusCode != 200 {
+			t.Fatalf("%d %s", res.StatusCode, body)
+		}
+		var page api.DevicePage
+		e.expect(200, "GET", "/devices?accountId="+itoa(e.plain.account.ID), e.admin.token, nil, &page)
+		if len(page.Items) != 1 {
+			t.Fatalf("%+v", page)
+		}
+		// Last seen is written at most once a minute, the report with it.
+		must(t, e.svc.Devices.Repo().Touch(e.plain.deviceID, time.Now().UTC().Add(-2*time.Minute), "", ""))
+		return page.Items[0]
+	}
+	if d := reported(` 50" HiSense `, "1.0.105"); d.Model == nil || *d.Model != `50" HiSense` || d.AppVersion == nil || *d.AppVersion != "1.0.105" {
+		t.Fatalf("%+v", d)
+	}
+	if d := reported("", ""); *d.Model != `50" HiSense` || *d.AppVersion != "1.0.105" {
+		t.Fatalf("a request reporting nothing erased: %+v", d)
+	}
+	d := reported("Living\tRoom\u0085 TV", strings.Repeat("9", 80))
+	if *d.Model != "LivingRoom TV" || *d.AppVersion != strings.Repeat("9", 64) {
+		t.Fatalf("%q %q", *d.Model, *d.AppVersion)
+	}
+	if d := reported(strings.Repeat("é", 150), "1"); *d.Model != strings.Repeat("é", 100) {
+		t.Fatalf("%q", *d.Model)
+	}
 }
 
 func TestDevicesCRUD(t *testing.T) {
