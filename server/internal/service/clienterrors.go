@@ -17,8 +17,18 @@ const (
 	ClientErrorWindow   = time.Hour
 )
 
+// The most characters of each reported text stored; the rest is cut.
+const (
+	clientMessageLimit    = 1000
+	clientContextLimit    = 100
+	clientDetailLimit     = 4000
+	clientAppVersionLimit = 64
+	clientOSVersionLimit  = 256
+)
+
 // ClientError is one error a client app reported, as it sent it.
 type ClientError struct {
+	// ID is zero when the client chose none.
 	ID                       uid.ID
 	At                       time.Time
 	Message, Context, Detail string
@@ -62,21 +72,26 @@ func (s *ClientErrorService) limit(id uid.ID, n int, now time.Time) error {
 }
 
 // Report stores es as reported from d acting as profile, by an app of
-// version app on os; an entry whose id is stored already is skipped.
+// version app on os; an entry whose id is stored already is skipped, and
+// one without an id is given a new one.
 func (s *ClientErrorService) Report(d *device.Device, profile uid.ID, app, os string, es []ClientError) error {
 	now := s.Now().UTC().Truncate(time.Millisecond)
 	if err := s.limit(d.ID, len(es), now); err != nil {
 		return err
 	}
+	app, os = logstore.Untrusted(app, false, clientAppVersionLimit), logstore.Untrusted(os, false, clientOSVersionLimit)
 	for _, x := range es {
 		at := x.At.UTC()
 		if at.After(now) {
 			at = now
 		}
+		if x.ID.IsZero() {
+			x.ID = uid.New()
+		}
 		err := s.repo.InsertClient(&logstore.Entry{ID: x.ID, At: at, Level: "error", Source: logstore.ClientSource,
-			Message: logstore.Untrusted(x.Message, false), Client: &logstore.Client{Platform: d.Platform,
-				AppVersion: logstore.Untrusted(app, false), OSVersion: logstore.Untrusted(os, false),
-				Context: logstore.Untrusted(x.Context, false), Detail: logstore.Untrusted(x.Detail, true), DeviceID: &d.ID, ProfileID: &profile}})
+			Message: logstore.Untrusted(x.Message, false, clientMessageLimit), Client: &logstore.Client{Platform: d.Platform,
+				AppVersion: app, OSVersion: os, Context: logstore.Untrusted(x.Context, false, clientContextLimit),
+				Detail: logstore.Untrusted(x.Detail, true, clientDetailLimit), DeviceID: &d.ID, ProfileID: &profile}})
 		if err != nil {
 			return err
 		}

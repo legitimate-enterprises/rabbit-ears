@@ -65,14 +65,54 @@ func scrub(s string) string {
 	return streamPath.ReplaceAllString(secretText.ReplaceAllString(s, "${1}${2}[redacted]"), "${1}[redacted]")
 }
 
-// Untrusted is text a client sent, with credentials removed and control
-// characters escaped as oneLine does; lines keeps line feeds and tabs.
-func Untrusted(s string, lines bool) string {
-	s = scrub(s)
-	if !lines {
-		return oneLine(s)
+var (
+	clientURL   = regexp.MustCompile(`\b([a-zA-Z][a-zA-Z0-9+.-]*://)(?:[^\s/?#@"'<>]*@)?([^\s?#"'<>]*)[^\s"'<>]*`)
+	channelPath = regexp.MustCompile(`(/channels/)[^/\s"'?#]+`) // a station's key, as a stream's
+	email       = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`)
+	opaque      = regexp.MustCompile(`[A-Za-z0-9_-]{32,}`)
+	uuidText    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+)
+
+// sentenceEnd is punctuation that may follow a URL in prose, kept after it.
+const sentenceEnd = ".,;:)!"
+
+// scrubClient removes, beyond what scrub does, what a client may not know
+// to be secret: a URL's user info, query and fragment, a station key, an
+// email address, and a run that reads as a token, being 40 characters or
+// more, or 32 or more with a digit, and no UUID. A URL comes first, so its
+// user info is not taken for an email address.
+func scrubClient(s string) string {
+	s = clientURL.ReplaceAllStringFunc(s, func(u string) string {
+		m := clientURL.FindStringSubmatch(u)
+		tail := u[len(strings.TrimRight(u, sentenceEnd)):]
+		return strings.TrimRight(m[1]+m[2], sentenceEnd) + tail
+	})
+	s = email.ReplaceAllString(channelPath.ReplaceAllString(s, "${1}[redacted]"), "[email]")
+	return opaque.ReplaceAllStringFunc(s, func(run string) string {
+		if uuidText.MatchString(run) || len(run) < 40 && !strings.ContainsAny(run, "0123456789") {
+			return run
+		}
+		return "[redacted]"
+	})
+}
+
+// Untrusted is text a client sent, with credentials removed, control
+// characters escaped as oneLine does, then cut to limit characters; lines
+// keeps line feeds and tabs.
+func Untrusted(s string, lines bool, limit int) string {
+	s = scrubClient(scrub(s))
+	if lines {
+		s = escape(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' })
+	} else {
+		s = oneLine(s)
 	}
-	return escape(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' })
+	for i := range s {
+		if limit == 0 {
+			return s[:i]
+		}
+		limit--
+	}
+	return s
 }
 
 // oneLine escapes control characters, so text a client chose cannot pass

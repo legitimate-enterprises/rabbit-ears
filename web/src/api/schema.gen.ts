@@ -2429,7 +2429,7 @@ export interface paths {
         put?: never;
         /**
          * Stores errors a client app met, for the admin Logs page.
-         * @description For an error worth an admin's attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller's, never the body's. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204. An `at` ahead of the server's clock is taken as now. listLogs shows each entry at level error with source `client`. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out. The text is shown to admins as sent, with control characters escaped and credentials the server recognizes redacted: a client sends no tokens, passwords, PINs, email addresses, stream URLs or other URLs with credentials in them.
+         * @description For an error worth an admin's attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller's, never the body's. A client sends its text as it is: before anything is stored or logged the server redacts bearer tokens, token-like runs of 32 or more letters, digits, `-` and `_` (one of 40 or more, or one holding a digit, other than a UUID), `name=value` secrets, stream and station keys in media paths and email addresses, drops each URL's user info, query and fragment, escapes control characters, and then cuts each text past its stated length to that many characters. An entry sent without an id is given one, and is stored each time it is sent. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204, so a client that queues a request to resend it gives each entry an id. An `at` ahead of the server's clock is taken as now. listLogs shows each entry at level error with source `client`. A body over 1 MiB answers 413 and one of more than 25 entries 400, storing nothing. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out.
          */
         post: operations["reportClientErrors"];
         delete?: never;
@@ -5805,25 +5805,25 @@ export interface components {
             profileName?: string;
         };
         ClientErrorBatch: {
-            /** @description The reporting app's version, as M.m.N; the web viewer sends the server's. */
+            /** @description The reporting app's version, as M.m.N; the web viewer sends the server's. Stored cut to 64 characters. */
             appVersion: string;
-            /** @description The operating system and its version, as "iOS 27.1"; the web viewer sends the browser's user agent. */
+            /** @description The operating system and its version, as "iOS 27.1"; the web viewer sends the browser's user agent. Stored cut to 256 characters. */
             osVersion: string;
             entries: components["schemas"]["ClientError"][];
         };
         ClientError: {
-            /** @description Chosen by the client, once per error, and kept when it is sent again. */
-            id: components["schemas"]["Id"];
+            /** @description Chosen by the client, once per error, and kept when it is sent again; absent, the server chooses one. */
+            id?: components["schemas"]["Id"];
             /**
              * Format: date-time
              * @description When it happened on the device.
              */
             at: string;
-            /** @description What went wrong, in the words of the error or the screen. */
+            /** @description What went wrong, in the words of the error or the screen. Stored cut to 1000 characters. */
             message: string;
-            /** @description Where: the screen or operation, as home, details or playback.start. */
+            /** @description Where: the screen or operation, as home, details or playback.start. Stored cut to 100 characters. */
             context: string;
-            /** @description More to go on, such as a stack trace or the failing request's operationId and status. */
+            /** @description More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters. */
             detail?: string;
         };
         LogEntryPage: {

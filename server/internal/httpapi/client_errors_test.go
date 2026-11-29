@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -102,7 +103,7 @@ func TestClientErrorsScrubTheirText(t *testing.T) {
 
 // Every bound the spec states is enforced at the boundary with the shared
 // error shape, and nothing of a refused batch is stored.
-func TestClientErrorsRefuseOversizeInput(t *testing.T) {
+func TestClientErrorsRefuseMalformedInput(t *testing.T) {
 	e := newEnv(t)
 	with := func(k string, v any) map[string]any {
 		x := clientError(uid.New(), "m")
@@ -123,16 +124,12 @@ func TestClientErrorsRefuseOversizeInput(t *testing.T) {
 	for name, body := range map[string]any{
 		"no entries":       map[string]any{"appVersion": "1", "osVersion": "x", "entries": []any{}},
 		"26 entries":       clientErrors(many...),
-		"message 1001":     with("message", strings.Repeat("é", 1001)),
 		"empty message":    with("message", ""),
-		"context 101":      with("context", strings.Repeat("c", 101)),
+		"empty context":    with("context", ""),
 		"no context":       clientErrors(noContext),
-		"detail 4001":      with("detail", strings.Repeat("d", 4001)),
 		"id not a UUIDv7":  with("id", "00000000-0000-4000-8000-000000000001"),
 		"at not a time":    with("at", "yesterday"),
-		"appVersion 65":    batch("appVersion", strings.Repeat("1", 65)),
 		"no appVersion":    map[string]any{"osVersion": "x", "entries": []any{clientError(uid.New(), "m")}},
-		"osVersion 257":    batch("osVersion", strings.Repeat("o", 257)),
 		"empty osVersion":  batch("osVersion", ""),
 		"entries not list": batch("entries", "x"),
 	} {
@@ -140,16 +137,131 @@ func TestClientErrorsRefuseOversizeInput(t *testing.T) {
 			t.Errorf("%s: %d %s", name, got, raw)
 		}
 	}
+	if got, _, raw := e.send("POST", "/client-errors", e.plain.token, "application/json", []byte(`{"appVersion":`)); got != 400 {
+		t.Errorf("not JSON: %d %s", got, raw)
+	}
 	e.expect(413, "POST", "/client-errors", e.plain.token, with("detail", strings.Repeat("d", 1<<20)), nil)
 	e.expect(401, "POST", "/client-errors", "", clientErrors(clientError(uid.New(), "m")), nil)
 	if n := e.count(`SELECT COUNT(*) FROM log_entry WHERE source = 'client'`); n != 0 {
 		t.Fatalf("stored %d", n)
 	}
-	most := clientError(uid.New(), strings.Repeat("é", 1000))
-	most["context"], most["detail"] = strings.Repeat("c", 100), strings.Repeat("d", 4000)
-	full := clientErrors(most)
-	full["appVersion"], full["osVersion"] = strings.Repeat("1", 64), strings.Repeat("o", 256)
-	e.expect(204, "POST", "/client-errors", e.plain.token, full, nil)
+}
+
+// Text past a stored length is cut to it in whole characters, after it is
+// scrubbed and escaped, rather than refused.
+func TestClientErrorsCutLongText(t *testing.T) {
+	e := newEnv(t)
+	face := "😀"
+	x := clientError(uid.New(), strings.Repeat(face, 1001))
+	token := "q0Lh8bW-3Zr_1nV5cXk9dYp2sTf6gJm4aHe7uNo0iRw" //nolint:gosec // a made-up token
+	x["context"], x["detail"] = strings.Repeat("\x01", 30), strings.Repeat("é", 3990)+" "+token
+	body := clientErrors(x)
+	body["appVersion"], body["osVersion"] = strings.Repeat("1.", 33), strings.Repeat("o ", 129)
+	e.expect(204, "POST", "/client-errors", e.plain.token, body, nil)
+	got := e.clientLogs("")[0]
+	c := got.Client
+	for name, v := range map[string]struct {
+		s string
+		n int
+	}{"message": {got.Message, 1000}, "context": {c.Context, 100}, "detail": {deref(c.Detail), 4000},
+		"appVersion": {c.AppVersion, 64}, "osVersion": {c.OsVersion, 256}} {
+		if n := utf8.RuneCountInString(v.s); n != v.n || !utf8.ValidString(v.s) {
+			t.Errorf("%s: %d characters, valid %v", name, n, utf8.ValidString(v.s))
+		}
+	}
+	if got.Message != strings.Repeat(face, 1000) || c.Context != strings.Repeat(`\x01`, 25) || strings.Contains(deref(c.Detail), token[:9]) {
+		t.Errorf("not scrubbed and escaped before it was cut: context %q detail ending %q", c.Context, deref(c.Detail)[7980:])
+	}
+}
+
+// What any client scrubbed before sending, the server scrubs from text sent
+// as it is: each client's own cases, as message, context and detail alike.
+func TestClientErrorsScrubWhatClientsDid(t *testing.T) {
+	e := newEnv(t)
+	roku := "q0Lh8bW-3Zr_1nV5cXk9dYp2sTf6gJm4aHe7uNo0iRw"
+	android := "Zq3kP9xW2mN7vB4cR8tY1uI6oL5aS0dF2gH4jK7lQ9e"
+	id := "0195f2a4-7b1c-7d2e-8f3a-123456789abc"
+	trace := "item " + id + "; at enterprises.legitimate.rabbitears.api.apis.PlaylistsApi.listPlaylistEntriesWithHttpInfo"
+	cases := map[string]string{ //nolint:gosec // made-up credentials
+		// Roku
+		"GET https://alice:hunter2@media.example.com:8477/api/v2/items?x=1&token=abc#top failed": "GET https://media.example.com:8477/api/v2/items failed",
+		"at http://10.0.0.5:8477/a/b.":                       "at http://10.0.0.5:8477/a/b.",
+		"two http://a.lan/x?k=1 and HTTP://u@b.lan?k=2":      "two http://a.lan/x and HTTP://b.lan",
+		"from /api/v2/streams/Zk9x_secret/0/2/7.ts":          "from /api/v2/streams/[redacted]/0/2/7.ts",
+		"Authorization: Bearer " + roku:                      "Authorization: Bearer [redacted]",
+		"token " + roku + " expired":                         "token [redacted] expired",
+		"No account for jo.smith+tv@example.co.uk.":          "No account for [email].",
+		"getItem " + id + " 404":                             "getItem " + id + " 404",
+		"No account for a@b.io":                              "No account for [email]",
+		"Bearer abc":                                         "Bearer [redacted]",
+		"key " + strings.Repeat("abcdefghij", 4) + " issued": "key [redacted] issued",
+		// Android
+		"GET https://ada:secret@media.example.com/api/v2/items?token=abc&x=1#top failed": "GET https://media.example.com/api/v2/items failed",
+		"at http://192.168.1.4:8477/health?k=v.":                                         "at http://192.168.1.4:8477/health.",
+		"token " + android + " refused":                                                  "token [redacted] refused",
+		"/api/v2/streams/0123456789abcdef0123456789abcdef/index":                         "/api/v2/streams/[redacted]/index",
+		"no account for ada.l+tv@example.co.uk here":                                     "no account for [email] here",
+		"sent to a@b.example":                                                            "sent to [email]",
+		"Bearer abc.def":                                                                 "Bearer [redacted]",
+		"run " + strings.Repeat("ab1", 11) + " failed":                                   "run [redacted] failed",
+		trace: trace,
+		// Apple
+		"http://rabbit.local/api/v2/me?cursor=5":             "http://rabbit.local/api/v2/me",
+		"fetching /api/v2/streams/k3y-S3cret/e1/master.m3u8": "fetching /api/v2/streams/[redacted]/e1/master.m3u8",
+		"live /api/v2/channels/ch4nKey/live.m3u8":            "live /api/v2/channels/[redacted]/live.m3u8",
+		"Authorization: Bearer abc.def-123":                  "Authorization: Bearer [redacted]",
+		"sent pin=1234 and password=pw secret":               "sent pin=[redacted] and password=[redacted] secret",
+		"bad answer from https://x.example/a?token=t":        "bad answer from https://x.example/a",
+		"item 0190a8f2-3c4d-7e5f-8a9b-0c1d2e3f4a5b at 12:00": "item 0190a8f2-3c4d-7e5f-8a9b-0c1d2e3f4a5b at 12:00",
+		"(see https://x.example/a?b=c)":                      "(see https://x.example/a)",
+	}
+	var es []map[string]any
+	for in := range cases {
+		x := clientError(uid.New(), in)
+		x["context"], x["detail"] = in, in
+		es = append(es, x)
+	}
+	for len(es) > 0 {
+		n := min(len(es), 25)
+		e.expect(204, "POST", "/client-errors", e.plain.token, clientErrors(es[:n]...), nil)
+		es = es[n:]
+	}
+	got := map[string]api.LogEntry{}
+	for _, x := range e.clientLogs("&limit=100") {
+		got[x.Message] = x
+	}
+	for in, want := range cases {
+		x, ok := got[want]
+		if !ok {
+			t.Errorf("%q: not stored as %q", in, want)
+			continue
+		}
+		if x.Client.Context != want[:min(len(want), 100)] || deref(x.Client.Detail) != want {
+			t.Errorf("%q: context %q detail %q", in, x.Client.Context, deref(x.Client.Detail))
+		}
+	}
+}
+
+// An entry sent without an id is given one; each such entry is stored,
+// however alike, as nothing marks it as sent before.
+func TestClientErrorsWithoutIdGetOne(t *testing.T) {
+	e := newEnv(t)
+	x := clientError(uid.New(), "No id")
+	delete(x, "id")
+	body := clientErrors(x, x)
+	e.expect(204, "POST", "/client-errors", e.plain.token, body, nil)
+	e.expect(204, "POST", "/client-errors", e.plain.token, body, nil)
+	got := e.clientLogs("")
+	ids := map[uid.ID]bool{}
+	for _, x := range got {
+		if _, err := uid.Parse(x.Id.String()); err != nil || x.Message != "No id" {
+			t.Errorf("%+v: %v", x, err)
+		}
+		ids[x.Id] = true
+	}
+	if len(got) != 4 || len(ids) != 4 {
+		t.Fatalf("stored %d with %d ids", len(got), len(ids))
+	}
 }
 
 // A device sends at most 100 entries an hour; past that a batch answers 429
