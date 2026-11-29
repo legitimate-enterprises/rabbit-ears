@@ -1,5 +1,4 @@
-// Favorites: the star on detail pages, the grid chip and the Favorites page,
-// against a mocked API.
+// Favorites: the star on detail pages and the grid chip, against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../admin/api";
 import { boot } from "./app";
@@ -138,71 +137,14 @@ describe("the Favorites chip", () => {
   });
 });
 
-describe("the Favorites page", () => {
-  const artist = {
-    id: uid(50),
-    libraryId: uid(3),
-    name: "Radiohead",
-    sortName: "Radiohead",
-    albumCount: 9,
-    songCount: 112,
-    genres: [],
-    addedAt: ts,
-  };
-  const song = {
-    id: uid(70),
-    libraryId: uid(3),
-    albumId: uid(100),
-    albumTitle: "In Rainbows",
-    albumArtistId: uid(50),
-    artistId: uid(50),
-    artistName: "Radiohead",
-    title: "Nude",
-    durationMs: 240_000,
-    codec: "flac",
-    lossless: true,
-  };
-
-  it("is in the main navigation and lists a section per kind, newest star first", async () => {
+describe("the old Favorites page", () => {
+  it("is gone from the navigation, and a link to it lands on Home", async () => {
     await at("#/favorites");
     const r = root();
-    await boot(r, {
-      fetch: mockFetch(
-        routes(
-          [
-            fav(70, "song"),
-            fav(10, "movie"),
-            fav(50, "artist"),
-            fav(11, "movie"),
-            fav(99, "movie"),
-          ],
-          {
-            [`GET /music/artists/${uid(50)}`]: artist,
-            [`GET /music/songs/${uid(70)}`]: song,
-          },
-        ),
-      ),
-    });
-    await until(() => r.querySelector("section[aria-label=Movies] a"));
-    expect(r.querySelector("nav [aria-current=page]")!.textContent).toBe("Favorites");
-    expect(text(r.querySelectorAll("main h2"))).toEqual(["Movies", "Artists", "Songs"]);
-    // The favorite of a title no longer seen (99) is left out.
-    expect(text(r.querySelectorAll("section[aria-label=Movies] b"))).toEqual(["Dune", "Heat"]);
-    expect(r.querySelector("section[aria-label=Artists] a")!.getAttribute("href")).toBe(
-      `#/artist/${uid(50)}`,
-    );
-    expect(r.querySelector("section[aria-label=Songs] .tracks b")!.firstChild!.textContent).toBe(
-      "Nude",
-    );
-  });
-
-  it("says how to star something when there is nothing", async () => {
-    await at("#/favorites");
-    const r = root();
-    await boot(r, { fetch: mockFetch(routes([])) });
-    await until(() => r.querySelector("main p.sub")?.textContent?.startsWith("Nothing"));
-    expect(r.querySelector("main p.sub")!.textContent).toBe(
-      "Nothing starred yet. Favorite is beside a title's Play or in its menu.",
-    );
+    await boot(r, { fetch: mockFetch(routes([fav(10, "movie")])) });
+    await until(() => location.hash === "#/");
+    await until(() => r.querySelector("nav [aria-current=page]"));
+    expect(r.querySelector("nav [aria-current=page]")!.textContent).toBe("Home");
+    expect(text(r.querySelectorAll("header nav a"))).not.toContain("Favorites");
   });
 });

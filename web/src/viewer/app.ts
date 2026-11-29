@@ -1,7 +1,7 @@
 import { ApiError, createApi, getToken, ok, setToken } from "../admin/api";
 import { knowVersion } from "../api/client";
 import { h } from "../admin/dom";
-import { avatar, brand, menu, nameServer, opt, placeholder } from "./ui";
+import { avatar, brand, icon, menu, nameServer, opt, placeholder } from "./ui";
 import { watchArt } from "./artwork";
 import type { Ctx, Me } from "./data";
 import { profileTabs, remembered } from "./device";
@@ -21,7 +21,6 @@ import { collection } from "./pages/collections";
 import { occasion } from "./pages/occasion";
 import { editStation, newStation, stationPage, stations, tune } from "./pages/stations";
 import { channel, youtube } from "./pages/youtube";
-import { favoritesPage } from "./pages/favorites";
 import { mini, music as musicEngine, resetMusic } from "./audio";
 import { command, helpSheet, SECTIONS } from "./keys";
 import { follow, onLive, type LiveEvent } from "./live";
@@ -61,7 +60,6 @@ const routes: Record<string, Page> = {
   youtube,
   channel,
   video,
-  favorites: favoritesPage,
 };
 
 /** The routes that show what each kind of event changes; the player follows its own. */
@@ -284,6 +282,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     // A section the server has no library for is Home.
     if (SECTION_KINDS.includes(key) && !shown.has(key)) return location.replace("#/");
     if (ADULT_FORMS.includes(key) && ctx.profile.kind === "kid") return location.replace("#/");
+    if (key === "favorites") return location.replace("#/");
     if (inPlace) {
       try {
         const kids = await (routes[key] ?? home)(ctx, args, query);
@@ -397,34 +396,47 @@ function topbar(ctx: Ctx, current: string, q: string) {
   };
   let typing: ReturnType<typeof setTimeout> | undefined;
   field.oninput = () => (clearTimeout(typing), (typing = setTimeout(find, 300)));
-  const link = (to: string, label: string) => {
-    const on =
-      current === to ||
-      (to === "tv" && ["show", "season", "episode"].includes(current)) ||
-      (to === "movies" && ["movie", "collection"].includes(current)) ||
-      (to === "music" && ["artist", "album", "now-playing"].includes(current)) ||
-      (to === "youtube" && ["channel", "video"].includes(current)) ||
-      (to === "stations" && current === "station");
-    return h(
-      "a.nav",
-      { href: `#/${to === "home" ? "" : to}`, "aria-current": on ? "page" : undefined },
-      label,
-    );
-  };
+  const here = (to: string) =>
+    current === to ||
+    (to === "tv" && ["show", "season", "episode"].includes(current)) ||
+    (to === "movies" && ["movie", "collection"].includes(current)) ||
+    (to === "music" && ["artist", "album", "now-playing"].includes(current)) ||
+    (to === "youtube" && ["channel", "video"].includes(current)) ||
+    (to === "stations" && current === "station");
+  const sections = (
+    [
+      ["home", "Home"],
+      ["tv", "TV"],
+      ["movies", "Movies"],
+      ["music", "Music"],
+      ["youtube", "YouTube"],
+      ["stations", "Stations"],
+    ] as const
+  ).filter(([to]) => !SECTION_KINDS.includes(to) || shown.has(to));
+  const href = (to: string) => `#/${to === "home" ? "" : to}`;
+  // Stands in for the navigation when the bar is too narrow for it.
+  const sectionMenu = menu(
+    h(
+      "button.nav",
+      { type: "button" },
+      sections.find(([to]) => here(to))?.[1] ?? "Sections",
+      icon("down", 16),
+    ),
+    "Sections",
+    sections.map(([to, label]) => opt(label, href(to))),
+  );
+  sectionMenu.classList.add("secw");
   return h(
     "header.top",
     brand(),
     h(
       "nav",
       { "aria-label": "Library" },
-      link("home", "Home"),
-      shown.has("tv") && link("tv", "TV"),
-      shown.has("movies") && link("movies", "Movies"),
-      shown.has("music") && link("music", "Music"),
-      shown.has("youtube") && link("youtube", "YouTube"),
-      link("stations", "Stations"),
-      link("favorites", "Favorites"),
+      ...sections.map(([to, label]) =>
+        h("a.nav", { href: href(to), "aria-current": here(to) ? "page" : undefined }, label),
+      ),
     ),
+    sectionMenu,
     h("span.grow"),
     h(
       "form.search",

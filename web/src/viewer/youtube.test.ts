@@ -644,7 +644,6 @@ describe("Home and kids", () => {
       "Music",
       "YouTube",
       "Stations",
-      "Favorites",
     ]);
   });
 });

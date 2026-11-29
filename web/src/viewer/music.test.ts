@@ -234,7 +234,6 @@ describe("music section", () => {
       "Music",
       "YouTube",
       "Stations",
-      "Favorites",
     ]);
     expect(text(r.querySelectorAll("nav.vt a"))).toEqual([
       "Albums",

@@ -797,7 +797,7 @@ describe("device lock", () => {
       tell("switched");
       await until(() => r.querySelector("header .profile")?.textContent === "JJason");
       r.querySelector<HTMLElement>("header .profile")!.click();
-      expect(texts(r, "header [role=menu] [role=menuitem]")).toEqual([
+      expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
         "Switch profile",
         "Sign out",
       ]);
@@ -4151,26 +4151,42 @@ describe("primary navigation", () => {
 
   it("shows only the sections the server has libraries for, and remembers them", async () => {
     const r = await start(page([lib("movies"), lib("music")]));
-    await until(() => labels(r).join() === "Home,Movies,Music,Stations,Favorites");
+    await until(() => labels(r).join() === "Home,Movies,Music,Stations");
     expect(localStorage.getItem("rabbit-ears.sections")).toBe('["movies","music"]');
     // The next load shows the remembered answer before the server answers.
     const again = await start(() => new Promise(() => {}));
     await until(() => labels(again).length);
-    expect(labels(again).join()).toBe("Home,Movies,Music,Stations,Favorites");
+    expect(labels(again).join()).toBe("Home,Movies,Music,Stations");
   });
 
   it("shows every section until the server answers, and keeps the last set when it fails", async () => {
     const r = await start(json({ code: "internal", message: "x" }, 500));
     await until(() => labels(r).length);
-    expect(labels(r)).toEqual([
-      "Home",
-      "TV",
-      "Movies",
-      "Music",
-      "YouTube",
-      "Stations",
-      "Favorites",
+    expect(labels(r)).toEqual(["Home", "TV", "Movies", "Music", "YouTube", "Stations"]);
+  });
+
+  it("offers the same sections in a menu that stands in for the bar when narrow", async () => {
+    const r = await start(page([lib("movies"), lib("music")]), "#/music");
+    await until(() => labels(r).join() === "Home,Movies,Music,Stations");
+    const b = r.querySelector<HTMLElement>("header .secw button")!;
+    expect(b.textContent).toBe("Music");
+    b.click();
+    expect(
+      [...r.querySelectorAll("header [role=menu][aria-label=Sections] a")].map((a) => [
+        a.textContent,
+        a.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Home", "#/"],
+      ["Movies", "#/movies"],
+      ["Music", "#/music"],
+      ["Stations", "#/stations"],
     ]);
+  });
+
+  it("sends an old link to Favorites to Home", async () => {
+    await start(page([lib("movies")]), "#/favorites");
+    await until(() => location.hash === "#/");
   });
 
   it("sends a direct link to a hidden section to Home", async () => {
@@ -4206,7 +4222,7 @@ describe("primary navigation", () => {
       vi.useRealTimers();
     }
     answer(page([lib("movies")]));
-    await until(() => labels(r).join() === "Home,Movies,Stations,Favorites");
+    await until(() => labels(r).join() === "Home,Movies,Stations");
   });
 });
 
@@ -4293,7 +4309,7 @@ describe("profile menu and preferences", () => {
     expect(b.textContent).toBe("HHelga");
     expect(b.querySelector<HTMLElement>(".avatar")!.style.background).toBe("rgb(46, 107, 91)");
     expect(b.getAttribute("aria-expanded")).toBe("true");
-    expect(texts(r, "header [role=menu] [role=menuitem]")).toEqual([
+    expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
       "Switch profile",
       "Preferences",
       "Friends",
@@ -4304,14 +4320,19 @@ describe("profile menu and preferences", () => {
     ]);
     expect(r.querySelector("header nav")!.textContent).not.toContain("Admin");
     expect(r.querySelector("header a[href='#/password']:not([role=menuitem])")).toBeNull();
-    (r.querySelector("header [role=menu] [role=menuitem]") as HTMLElement).click();
+    (
+      r.querySelector("header [role=menu][aria-label=Profile] [role=menuitem]") as HTMLElement
+    ).click();
     await until(() => location.hash.startsWith("#/who"));
   });
 
   it("offers a kid only Switch profile and Sign out", async () => {
     await at("#/");
     const r = await menuOf(me(2));
-    expect(texts(r, "header [role=menu] [role=menuitem]")).toEqual(["Switch profile", "Sign out"]);
+    expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
+      "Switch profile",
+      "Sign out",
+    ]);
   });
 
   it("paints an adult's Gravatar from the server over the initial", async () => {

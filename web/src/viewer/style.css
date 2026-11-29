@@ -166,6 +166,24 @@ b {
 .avatar[style*="url("] {
   color: transparent;
 }
+.top .secw {
+  display: none;
+}
+.secw .menu.drop {
+  left: 0;
+  right: auto;
+}
+@media (max-width: 719px) {
+  .top {
+    gap: 14px;
+  }
+  .top nav {
+    display: none;
+  }
+  .top .secw {
+    display: block;
+  }
+}
 .nav.profile {
   gap: 8px;
   padding: 4px 12px 4px 4px;
