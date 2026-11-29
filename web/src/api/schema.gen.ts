@@ -1681,6 +1681,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{profileId}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The profile's Home rows, in the order Home shows them.
+         * @description Every row is one HomeRowKind, in this order, and a row with no
+         *     entries is left out:
+         *
+         *     - continue_watching: movies, episodes and YouTube videos with a
+         *       resume position, watched or not, most recently played first;
+         *       titles before videos on a tie. At most 20. Clients feature the
+         *       first.
+         *     - next_up: of the shows the profile has played (ShowProgress
+         *       lastPlayedAt), the episode ShowProgress.nextEpisodeId names,
+         *       most recently played show first, then by Item.sortTitle. One
+         *       every file of which is missing gives way to the first unwatched
+         *       episode after it in play order that has a file on disk, as
+         *       getUpNext skips; a show with none is left out. A show whose next
+         *       episode is in progress is left out, since continue_watching
+         *       holds it. Specials (season 0) are in play order, last. At most
+         *       12.
+         *     - on_now: the stations listStations lists with something on air,
+         *       by name. At most 20.
+         *     - occasion: one row per occasion listActiveOccasions lists for
+         *       date, in its order, of the members listItems lists with that
+         *       occasionId and sort daily. At most 20 each.
+         *     - recently_added: movies and shows, newest added first. At most
+         *       20.
+         *     - new_videos: unwatched YouTube videos, newest published first.
+         *       At most 20.
+         *
+         *     Every row holds only what the profile may see, as the operation
+         *     each row names would list it for the profile. An adult with
+         *     hideKidsContent is not listed kids' content (Item.kidsContent,
+         *     YouTubeChannel.forKids).
+         */
+        get: operations["getHome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people": {
         parameters: {
             query?: never;
@@ -5392,6 +5443,32 @@ export interface components {
         };
         ActiveOccasionList: {
             items: components["schemas"]["ActiveOccasion"][];
+        };
+        Home: {
+            rows: components["schemas"]["HomeRow"][];
+        };
+        /** @enum {string} */
+        HomeRowKind: "continue_watching" | "next_up" | "on_now" | "occasion" | "recently_added" | "new_videos";
+        HomeRow: {
+            kind: components["schemas"]["HomeRowKind"];
+            /** @description An occasion row's occasion, which titles it and links to its members. */
+            occasion?: components["schemas"]["ActiveOccasion"];
+            entries: components["schemas"]["HomeEntry"][];
+        };
+        /** @description One tile: exactly one of item, video and station. Its ids are the ones every other operation and the sync replica use. */
+        HomeEntry: {
+            /** @description A movie, show or episode. */
+            item?: components["schemas"]["Item"];
+            /** @description An episode's show. */
+            show?: components["schemas"]["Item"];
+            /** @description The profile's state of item; absent when it has none. */
+            watchState?: components["schemas"]["WatchState"];
+            /** @description A show's, as listShowProgress has it. */
+            showProgress?: components["schemas"]["ShowProgress"];
+            /** @description A video, with the profile's watch state. */
+            video?: components["schemas"]["YouTubeVideo"];
+            /** @description A station, with what is on air. */
+            station?: components["schemas"]["Station"];
         };
         Person: {
             id: components["schemas"]["Id"];
@@ -10712,6 +10789,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActiveOccasionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getHome: {
+        parameters: {
+            query: {
+                /** @description The calendar day where the client is, which decides the occasions. */
+                date: string;
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Home. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
                 };
             };
             400: components["responses"]["BadRequest"];

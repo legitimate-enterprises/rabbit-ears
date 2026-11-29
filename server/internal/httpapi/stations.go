@@ -243,6 +243,15 @@ func (s *Server) onAir(ctx context.Context, a service.Airing, admin bool) (api.S
 }
 
 func (s *Server) toStation(ctx context.Context, st *station.Station) (api.Station, error) {
+	a, err := s.svc.Stations.OnAir(st, browse(ctx))
+	if err != nil {
+		return api.Station{}, err
+	}
+	return s.stationAiring(ctx, st, browse(ctx), a)
+}
+
+// stationAiring is st as audience a sees it, airing a.
+func (s *Server) stationAiring(ctx context.Context, st *station.Station, a item.Audience, airing service.Airing) (api.Station, error) {
 	out := api.Station{Id: st.ID, Name: st.Name, Kind: api.PlaylistKind(st.Kind), Smart: &st.Smart, OwnerId: st.AccountID,
 		PlaylistId: st.PlaylistID, Order: api.StationOrderPlaylist, Visibility: api.StationVisibility(st.Visibility), Timing: api.StationTiming(st.Timing),
 		Rating: optStr(st.Rating),
@@ -261,16 +270,12 @@ func (s *Server) toStation(ctx context.Context, st *station.Station) (api.Statio
 	for _, t := range st.Schedule.Times {
 		out.Times = append(out.Times, api.StationTimeRange{Id: &t.ID, From: hhmm(t.From), To: hhmm(t.To)})
 	}
-	c, err := s.svc.Covers.Shown(cover.Owner{StationID: &st.ID}, st.PlaylistID, browse(ctx))
+	c, err := s.svc.Covers.Shown(cover.Owner{StationID: &st.ID}, st.PlaylistID, a)
 	if err != nil {
 		return out, err
 	}
 	out.ImageUrl = coverURL("/stations/"+st.ID.String(), c)
-	a, err := s.svc.Stations.OnAir(st, browse(ctx))
-	if err != nil {
-		return out, err
-	}
-	out.OnAir, err = s.onAir(ctx, a, caller(ctx).asAdmin())
+	out.OnAir, err = s.onAir(ctx, airing, caller(ctx).asAdmin())
 	return out, err
 }
 

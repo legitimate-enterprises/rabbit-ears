@@ -228,12 +228,14 @@ func (s *Server) ListActiveOccasions(ctx context.Context, r api.ListActiveOccasi
 	if err != nil {
 		return nil, err
 	}
-	return api.ListActiveOccasions200JSONResponse{Items: mapAll(rows, func(v service.ActiveOccasion) api.ActiveOccasion {
-		out := api.ActiveOccasion{Id: v.ID, Name: v.Name, AnchorDate: openapi_types.Date{Time: v.Anchor},
-			FirstDate: openapi_types.Date{Time: v.First}, LastDate: openapi_types.Date{Time: v.Last}, Colors: colorsOf(v.Occasion), Wash: washOf(v.Occasion)}
-		if v.Headline != "" {
-			out.Headline = &v.Headline
-		}
-		return out
-	})}, nil
+	return api.ListActiveOccasions200JSONResponse{Items: mapAll(rows, toActiveOccasion)}, nil
+}
+
+func toActiveOccasion(v service.ActiveOccasion) api.ActiveOccasion {
+	out := api.ActiveOccasion{Id: v.ID, Name: v.Name, AnchorDate: openapi_types.Date{Time: v.Anchor},
+		FirstDate: openapi_types.Date{Time: v.First}, LastDate: openapi_types.Date{Time: v.Last}, Colors: colorsOf(v.Occasion), Wash: washOf(v.Occasion)}
+	if v.Headline != "" {
+		out.Headline = &v.Headline
+	}
+	return out
 }

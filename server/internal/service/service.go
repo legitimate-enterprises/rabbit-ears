@@ -86,6 +86,7 @@ type Services struct {
 	Together     *WatchTogetherService
 	Local        *LocalCheckService
 	UpNext       *UpNextService
+	Home         *HomeService
 	Related      *RelatedService
 	Downloads    *DownloadService
 	Smart        *smart.Service
@@ -171,6 +172,7 @@ func New(d *sql.DB) *Services {
 		DataDir:      os.TempDir(),
 		TMDB:         NewTMDBService(serverinfo.New(d)),
 	}
+	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), s.Occasions, s.Stations)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s
 }

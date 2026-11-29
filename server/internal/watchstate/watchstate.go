@@ -193,6 +193,16 @@ func (r *Repo) List(accountID uid.ID, parentID *uid.ID, a item.Audience, limit, 
 		append([]any{accountID, parentID, nil, limit, offset}, a.Args()...)...)
 }
 
+// InProgress lists up to limit of an account's movies and episodes with a
+// resume position, watched or not, that the audience sees, in List's order.
+func (r *Repo) InProgress(accountID uid.ID, a item.Audience, limit int) ([]*State, error) {
+	return r.list(`SELECT w.account_id, w.item_id, w.position_ms, w.watched, w.play_count, w.last_played_at, w.changed_at, w.edition_id
+		FROM watch_state w JOIN item ON item.id = w.item_id WHERE w.account_id = ?1 AND w.position_ms > 0
+		AND item.kind IN ('movie', 'episode') AND `+item.VisibleWhere+`
+		ORDER BY w.last_played_at IS NULL, w.last_played_at DESC, w.changed_at DESC, w.item_id LIMIT ?4`,
+		append([]any{accountID, nil, nil, limit, nil}, a.Args()...)...)
+}
+
 // ShowProgress is an account's progress through one show, over the seasons
 // and episodes its audience sees.
 type ShowProgress struct {
