@@ -505,9 +505,7 @@ describe("Home and kids", () => {
     await until(() => r.querySelector("[aria-label='New from your channels'] a.vid"));
     const q = new URLSearchParams(calls.find((c) => c.key === "GET /youtube/videos")!.query);
     expect([q.get("sort"), q.get("unwatched")]).toEqual(["newest", "true"]);
-    expect(
-      r.querySelector("[aria-label='New from your channels'] .rowhead a")!.getAttribute("href"),
-    ).toBe("#/youtube");
+    expect(r.querySelector("[aria-label='New from your channels'] .rowhead a")).toBeNull();
   });
 
   it("counts a watched item played partway as in progress", () => {

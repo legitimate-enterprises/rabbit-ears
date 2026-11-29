@@ -116,17 +116,18 @@ describe("Home occasions", () => {
     ]);
   });
 
-  it("titles a row with its headline, else its name, and links it to the occasion's page", async () => {
+  it("titles a row with its headline, else its name, and links only it to its page", async () => {
     const heads = await home(() =>
       page([{ ...active(8, "Halloween"), headline: "Boo!" }, active(7, "Christmas")]),
     );
     expect(heads).toEqual(["Boo!", "Christmas", "Recently added"]);
-    const links = [...document.querySelectorAll(".rowhead")]
-      .slice(0, 2)
-      .map((r) => [...r.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]));
+    const links = [...document.querySelectorAll(".rowhead")].map((r) =>
+      [...r.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]),
+    );
     expect(links).toEqual([
       [["See all", `#/occasion/${uid(8)}`]],
       [["See all", `#/occasion/${uid(7)}`]],
+      [],
     ]);
   });
 });

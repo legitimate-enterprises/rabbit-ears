@@ -280,15 +280,10 @@ export async function home(ctx: Ctx): Promise<HTMLElement[]> {
           : plural(byShow.get(i.id)?.seasons ?? 0, "season"),
       ),
     );
-  const links = [
-    ["TV", "#/tv"],
-    ["Movies", "#/movies"],
-  ];
   if (next.length)
     sections.push(
       row(
         "Next up",
-        [["All shows", "#/tv"]],
         next.map((e) =>
           h(
             "a.wide",
@@ -304,33 +299,20 @@ export async function home(ctx: Ctx): Promise<HTMLElement[]> {
       ),
     );
 
-  if (onNow.length)
-    sections.push(
-      row(
-        "On now",
-        [
-          ["Movies", "#/movies?view=stations"],
-          ["TV", "#/tv?view=stations"],
-          ["Music", "#/music?view=stations"],
-        ],
-        onNow,
-      ),
-    );
+  if (onNow.length) sections.push(row("On now", onNow));
 
   for (const o of seasonal)
-    if (o.items.length)
-      sections.push(row(o.name, [["See all", `#/occasion/${o.id}`]], o.items.map(poster)));
+    if (o.items.length) sections.push(row(o.name, o.items.map(poster), `#/occasion/${o.id}`));
 
   const recent = [...movies, ...shows]
     .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
     .slice(0, RECENT);
-  if (recent.length) sections.push(row("Recently added", links, recent.map(poster)));
+  if (recent.length) sections.push(row("Recently added", recent.map(poster)));
 
   if (fresh.length)
     sections.push(
       row(
         "New from your channels",
-        [["YouTube", "#/youtube"]],
         fresh.map((v) => videoTile(v, true)),
       ),
     );
@@ -339,10 +321,10 @@ export async function home(ctx: Ctx): Promise<HTMLElement[]> {
 
 const withPlaymark = (a: HTMLElement) => (a.append(playmark()), a);
 
-function row(name: string, links: string[][], tiles: HTMLElement[]) {
+function row(name: string, tiles: HTMLElement[], seeAll?: string) {
   return section(
     name,
-    h("div.rowhead", h("h2", name), ...links.map(([l, to]) => h("a.sub", { href: to }, l))),
+    h("div.rowhead", h("h2", name), seeAll ? h("a.sub", { href: seeAll }, "See all") : null),
     h("div.strip", ...tiles),
   );
 }
