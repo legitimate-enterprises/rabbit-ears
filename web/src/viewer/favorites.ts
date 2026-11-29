@@ -17,6 +17,10 @@ export const favorites = (ctx: Ctx, kind?: FavoriteKind) =>
     ),
   );
 
+/** Ids of what was favorited of kind itself, so a list's Favorites filter never rolls up. */
+export const favoriteIds = async (ctx: Ctx, kind: FavoriteKind) =>
+  new Set((await favorites(ctx, kind)).map((f) => f.itemId));
+
 /**
  * The Favorite toggle for item id, outlined off and filled on. It stays disabled until the
  * profile's favorites say which it is, and for good when they cannot be read.

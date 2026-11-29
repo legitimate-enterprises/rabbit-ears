@@ -5,7 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../admin/api";
 import { boot } from "./app";
 import { Reporter, reporter } from "./report";
-import { type Handler, at, calls, json, mockFetch, root, until } from "./testSupport";
+import {
+  type Handler,
+  at,
+  calls,
+  choose,
+  json,
+  menuRows,
+  mockFetch,
+  root,
+  tag,
+  tags,
+  until,
+} from "./testSupport";
 import { uid } from "../api/uid";
 
 // hls.js needs MediaSource, which jsdom lacks; the fake records what the player asks of it.
@@ -1157,13 +1169,12 @@ describe("grids", () => {
     ).toHaveLength(0);
   });
 
-  it("hides the Kids chip on a kid profile and keeps it for an adult", async () => {
+  it("hides the Kids filter on a kid profile and keeps it for an adult", async () => {
     await at("#/tv");
     const adult = root();
     await boot(adult, { fetch: mockFetch(tv(1)) });
-    await until(() => adult.querySelector(".chips"));
-    expect([...adult.querySelectorAll(".chip")].map((c) => c.textContent)).toEqual([
-      "All",
+    await until(() => adult.querySelector(".ctl"));
+    expect(tags(adult).map((c) => c.textContent)).toEqual([
       "Unwatched",
       "In progress",
       "Favorites",
@@ -1172,13 +1183,8 @@ describe("grids", () => {
     document.body.replaceChildren();
     const kid = root();
     await boot(kid, { fetch: mockFetch(tv(2)) });
-    await until(() => kid.querySelector(".chips"));
-    expect([...kid.querySelectorAll(".chip")].map((c) => c.textContent)).toEqual([
-      "All",
-      "Unwatched",
-      "In progress",
-      "Favorites",
-    ]);
+    await until(() => kid.querySelector(".ctl"));
+    expect(tags(kid).map((c) => c.textContent)).toEqual(["Unwatched", "In progress", "Favorites"]);
   });
 
   it("lists movies once across Home and Movies and never loads the TV tree for Movies", async () => {
@@ -1225,10 +1231,9 @@ describe("grids", () => {
     await until(() => r.querySelector(".grid a"));
     expect(r.querySelector(".grid .sub")!.textContent).toBe("2h 46m");
     expect(r.querySelector("[aria-label=Unwatched]")).toBeNull();
-    [...r.querySelectorAll<HTMLElement>(".chip")]
-      .find((c) => c.textContent === "Unwatched")!
-      .click();
+    tag(r, "Unwatched").click();
     expect(r.querySelector(".grid")!.textContent).toBe("No movies match.");
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 1 movie");
   });
 
   // A server's answers for an adult who does or does not hide kids' content.
@@ -1261,38 +1266,36 @@ describe("grids", () => {
       },
     });
   };
-  const chipNamed = (r: HTMLElement, name: string) =>
-    [...r.querySelectorAll<HTMLElement>(".chip")].find((c) => c.textContent === name)!;
   const shown = (r: HTMLElement) =>
     [...r.querySelectorAll(".grid b")].map((b) => b.textContent).sort();
 
-  it("filters the Kids chip by the server's kidsContent, not by rating, when Hide is off", async () => {
+  it("filters Kids by the server's kidsContent, not by rating, when Hide is off", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(false) });
     await until(() => r.querySelector(".grid a"));
-    chipNamed(r, "Kids").click();
+    tag(r, "Kids").click();
     expect(shown(r)).toEqual(["Cars", "Marked"]);
     expect(calls.some((c) => c.query.includes("kidsContent"))).toBe(false);
   });
 
-  it("shows kids' titles under the Kids chip when Hide is on, counted and kept out of the other views", async () => {
+  it("shows kids' titles under the Kids filter when Hide is on, counted and kept out of the other views", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
     await until(() => r.querySelector(".grid a"));
     expect(shown(r)).toEqual(["Family PG", "Not for kids"]);
-    chipNamed(r, "Kids").click();
+    tag(r, "Kids").click();
     await until(() => shown(r).includes("Cars"));
     expect(shown(r)).toEqual(["Cars", "Marked"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 movies");
-    chipNamed(r, "All").click();
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 of 2 movies");
+    tag(r, "Kids").click();
     await until(() => shown(r).includes("Family PG"));
     expect(shown(r)).toEqual(["Family PG", "Not for kids"]);
     expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 movies");
   });
 
-  it("does not ask for kids' titles when Hide is on and the Kids chip is not picked", async () => {
+  it("does not ask for kids' titles when Hide is on and the Kids filter is off", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
@@ -1300,8 +1303,8 @@ describe("grids", () => {
     expect(calls.some((c) => c.query.includes("kidsContent"))).toBe(false);
   });
 
-  it("opens on the Kids chip from the hash when Hide is on", async () => {
-    await at("#/movies?filter=Kids");
+  it("opens on the Kids filter from the hash when Hide is on, combined with the others", async () => {
+    await at("#/movies?kids=1&unwatched=1");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
     await until(() => r.querySelector(".grid a"));
@@ -3022,27 +3025,25 @@ describe("genres and people", () => {
       }),
     });
     await until(() => r.querySelector(".grid a"));
-    const select = [...r.querySelectorAll<HTMLSelectElement>("select")].find((s) =>
-      s.parentElement!.textContent!.startsWith("Genre"),
-    )!;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
-      "All genres",
-      "Comedy",
-      "Drama",
-    ]);
-    select.value = uid(3);
-    select.dispatchEvent(new Event("change"));
+    const genre = r.querySelector<HTMLElement>(".ctl button.pk")!;
+    genre.click();
+    expect(menuRows(genre).map((o) => o.textContent)).toEqual(["Any genre", "Comedy", "Drama"]);
+    genre.click();
+    choose(r, "pk", "Comedy");
     await until(() => r.querySelectorAll(".grid a").length === 1);
     expect(r.querySelector(".grid b")!.textContent).toBe("T30");
+    expect(genre.textContent).toBe("Genre: Comedy");
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 movies");
+    expect(location.hash).toBe(`#/movies?genre=${uid(3)}`);
   });
 
-  it("filters by a genre named like the All option", async () => {
+  it("filters by a genre named like the Any option", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
         ...base,
-        "GET /genres": page([{ id: uid(3), name: "All genres" }]),
+        "GET /genres": page([{ id: uid(3), name: "Any genre" }]),
         "GET /items": (_: unknown, u: URL) =>
           u.searchParams.get("kind") !== "movie"
             ? page([])
@@ -3052,11 +3053,9 @@ describe("genres and people", () => {
       }),
     });
     await until(() => r.querySelector(".grid a"));
-    const select = [...r.querySelectorAll<HTMLSelectElement>("select")].find((s) =>
-      s.parentElement!.textContent!.startsWith("Genre"),
-    )!;
-    select.value = uid(3);
-    select.dispatchEvent(new Event("change"));
+    const genre = r.querySelector<HTMLElement>(".ctl button.pk")!;
+    genre.click();
+    menuRows(genre)[1].click();
     await until(() => r.querySelectorAll(".grid a").length === 1);
   });
 
@@ -4522,6 +4521,7 @@ describe("styles", () => {
       "div.chosen",
       "div.mini",
       "input.in",
+      "button.clr",
     ].filter((sel) => {
       const [tag, ...cls] = sel.split(".");
       const el = document.createElement(tag);

@@ -142,7 +142,7 @@ describe("Collections view", () => {
     await at("#/tv");
     const r = root();
     await boot(r, { fetch: mockFetch(base(2)) });
-    await until(() => r.querySelector(".chips"));
+    await until(() => r.querySelector(".ctl"));
     expect(text(r.querySelectorAll("nav[aria-label=View] a"))).toEqual(["Shows", "Stations"]);
   });
 });

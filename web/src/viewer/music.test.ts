@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../admin/api";
 import { boot } from "./app";
 import { music, resetMusic } from "./audio";
-import { at, calls, json, mockFetch, none, root, until } from "./testSupport";
+import { at, calls, choose, json, mockFetch, none, root, tags, until } from "./testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
@@ -186,23 +186,123 @@ describe("music section", () => {
       "Stations",
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.getAttribute("href")).toBe("#/music");
-    expect(r.querySelector(".chip")).toBeNull();
+    expect(text(tags(r))).toEqual(["Favorites"]);
     expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 albums");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["Blue Train", "In Rainbows"]);
     expect(r.querySelector(".grid .sub")!.textContent).toBe("John Coltrane");
-    const [sort, g] = r.querySelectorAll<HTMLSelectElement>("select");
-    expect(text(g.options)).toEqual(["Any", "Jazz", "Rock"]);
-    g.value = "Rock";
-    g.dispatchEvent(new Event("change"));
+    const sort = r.querySelector<HTMLElement>(".ctl .sortb")!;
+    sort.click();
+    expect(text(r.querySelectorAll(".sortw [role=menuitemradio]"))).toEqual([
+      "Recently added",
+      "Title",
+      "Artist",
+      "Year",
+    ]);
+    sort.click();
+    r.querySelector<HTMLElement>(".ctl .pk")!.click();
+    expect(text(r.querySelectorAll(".fcs [role=menuitemradio]"))).toEqual([
+      "Any genre",
+      "Jazz",
+      "Rock",
+    ]);
+    choose(r, "pk", "Rock");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["In Rainbows"]);
-    g.value = "Any";
-    g.dispatchEvent(new Event("change"));
-    sort.value = "Title";
-    sort.dispatchEvent(new Event("change"));
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 albums");
+    choose(r, "pk", "Any genre");
+    choose(r, "sortb", "Title");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["Blue Train", "In Rainbows"]);
-    sort.value = "Year";
-    sort.dispatchEvent(new Event("change"));
+    choose(r, "sortb", "Year");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["In Rainbows", "Blue Train"]);
+  });
+
+  const favs = (...f: [number, string][]) => ({
+    [`GET /profiles/${uid(1)}/favorites`]: (_: unknown, u: URL) =>
+      page(
+        f
+          .filter(([, k]) => k === u.searchParams.get("kind"))
+          .map(([id, kind]) => ({ itemId: uid(id), kind, createdAt: ts })),
+      ),
+  });
+  const favAsked = () => calls.filter((c) => c.key === `GET /profiles/${uid(1)}/favorites`);
+
+  it("filters albums to the profile's favorite albums, never by a favorite song", async () => {
+    await at("#/music");
+    const r = root();
+    await boot(r, { fetch: mockFetch({ ...base(), ...favs([102, "album"], [100, "song"]) }) });
+    await until(() => r.querySelector(".grid .poster"));
+    expect(favAsked()).toHaveLength(0);
+    tags(r)[0].click();
+    await until(() => text(r.querySelectorAll(".grid b")).join() === "Blue Train");
+    expect(favAsked().map((c) => c.query)).toEqual(["?kind=album&limit=200&offset=0"]);
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 albums");
+    expect(location.hash).toBe("#/music?favorites=1");
+  });
+
+  it("sorts and filters songs on the server by genre, Favorites on the client", async () => {
+    await at("#/music?view=songs&favorites=1");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        ...favs([2, "song"], [4, "song"], [100, "album"]),
+        "GET /music/songs": (_: unknown, u: URL) =>
+          u.searchParams.get("limit") === "1"
+            ? { items: [SONGS[0]], total: 4 }
+            : page(u.searchParams.get("genreId") === uid(1) ? SONGS.slice(2) : SONGS),
+      }),
+    });
+    await until(() => r.querySelector(".tracks"));
+    expect(text(tags(r))).toEqual(["Favorites"]);
+    expect(text(r.querySelectorAll(".tracks .tr b")).map((t) => t!.split(/Radiohead/)[0])).toEqual([
+      "Bodysnatchers",
+      "Reckoner",
+    ]);
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 of 4 songs");
+    const songs = () => calls.filter((c) => c.key === "GET /music/songs");
+    expect(new URLSearchParams(songs()[0].query).get("sort")).toBe("title");
+    choose(r, "sortb", "Popular");
+    await until(() => songs().some((c) => c.query.includes("sort=popular")));
+    expect(localStorage.getItem(`rabbit-ears.sort.${uid(1)}.songs`)).toBe("popular");
+    choose(r, "pk", "Rock");
+    await until(() => r.querySelector("h1 + .sub")!.textContent === "1 of 4 songs");
+    expect(new URLSearchParams(songs().at(-1)!.query).get("genreId")).toBe(uid(1));
+    expect(location.hash).toBe(`#/music?view=songs&favorites=1&sort=popular&genre=${uid(1)}`);
+  });
+
+  it("filters artists by genre on the server and by Favorites", async () => {
+    const artist = (id: number, name: string) => ({
+      id: uid(id),
+      libraryId: uid(3),
+      name,
+      sortName: name,
+      albumCount: 1,
+      songCount: 1,
+      genres: [{ id: uid(1), name: "Rock" }],
+      addedAt: ts,
+    });
+    await at("#/music?view=artists");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        ...favs([51, "artist"]),
+        "GET /music/artists": (_: unknown, u: URL) =>
+          page(
+            u.searchParams.get("genreId") === uid(1)
+              ? [artist(50, "Radiohead")]
+              : [artist(51, "Coltrane"), artist(50, "Radiohead")],
+          ),
+      }),
+    });
+    await until(() => r.querySelector(".grid .poster"));
+    expect(r.querySelector(".sortb")).toBeNull();
+    choose(r, "pk", "Rock");
+    await until(() => text(r.querySelectorAll(".grid b")).join() === "Radiohead");
+    tags(r)[0].click();
+    await until(
+      () => r.querySelector("section[aria-label=Artists]")!.textContent === "No artists match.",
+    );
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 2 artists");
   });
 
   it("switches to Artists and Songs with the view tabs", async () => {

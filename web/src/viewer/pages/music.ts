@@ -6,12 +6,13 @@ import { color, type Ctx } from "../data";
 import { audioDetails, clock, minutes, plural } from "../format";
 import type { Song } from "../queue";
 import { caption, programTitle } from "../stations";
-import { back, btn, empty, icon, logo, meta, sel, viewTabs } from "../ui";
+import { back, btn, empty, icon, logo, meta, viewTabs } from "../ui";
 import { addToPlaylist, addToStation, hasPlaylists, playlistTiles } from "./playlists";
 import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { artOf } from "../artwork";
-import { star } from "../favorites";
+import { favoriteIds, star } from "../favorites";
+import { controls, counted, type State } from "../controls";
 
 type Album = Schemas["MusicAlbum"];
 type Artist = Schemas["MusicArtist"];
@@ -139,7 +140,12 @@ const albumsOf = (ctx: Ctx, query: { artistId?: string; sort?: Schemas["MusicAlb
   );
 const songsOf = (
   ctx: Ctx,
-  query: { albumId?: string; artistId?: string; sort?: Schemas["MusicSongSort"] },
+  query: {
+    albumId?: string;
+    artistId?: string;
+    genreId?: string;
+    sort?: Schemas["MusicSongSort"];
+  },
 ) =>
   paged((offset) =>
     ok(ctx.api.GET("/music/songs", { params: { query: { ...query, limit: 200, offset } } })),
@@ -154,6 +160,21 @@ const VIEWS = {
   stations: "Stations",
 };
 type View = keyof typeof VIEWS;
+const SONG_SORTS: [Schemas["MusicSongSort"], string][] = [
+  ["title", "Title"],
+  ["artist", "Artist"],
+  ["album", "Album"],
+  ["added", "Recently added"],
+  ["popular", "Popular"],
+];
+const genre = (options: [string, string][]) =>
+  options.length ? { key: "genre", label: "Genre", any: "Any genre", options } : undefined;
+/** The genres among those of a list's rows, by name, each once. */
+const genresOf = (rows: { genres: Schemas["Genre"][] }[]) =>
+  [...new Map(rows.flatMap((r) => r.genres.map((g) => [g.id, g.name] as const))).entries()].sort(
+    (a, b) => a[1].localeCompare(b[1]),
+  );
+const FAVORITES: [string, string][] = [["favorites", "Favorites"]];
 const SORTS: Record<string, (a: Album, b: Album) => number> = {
   "Recently added": (a, b) => b.addedAt.localeCompare(a.addedAt),
   Title: (a, b) => theless(a.title).localeCompare(theless(b.title)),
@@ -174,9 +195,22 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     ),
   );
   const count = h("span.sub");
-  const head = h("div.titlerow", h("h1", "Music"), count);
+  const head = h("div.titlerow", h("h1", "Music"), count, ...views);
   const filters = h("div.filters", h("span.grow"));
   const body = h("div");
+  const kind = ({ artists: "artist", songs: "song", albums: "album" } as const)[
+    view as "artists" | "songs" | "albums"
+  ];
+  const pick = kind && ctx.profile.kind !== "kid" ? selection(ctx, kind, body) : undefined;
+  let line: HTMLElement = filters;
+  // A list's Favorites filter reads the favorites of its kind once, when first turned on.
+  let starred: Set<string> | undefined;
+  const stars = (s: State) =>
+    s.on.has("favorites") && !starred
+      ? favoriteIds(ctx, kind!).then((ids) => void (starred = ids))
+      : undefined;
+
+  const isStarred = (s: State, id: string) => !s.on.has("favorites") || !!starred?.has(id);
 
   if (view === "playlists") {
     const { tiles, create } = await playlistTiles(ctx, "music");
@@ -191,78 +225,123 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     count.textContent = n;
     body.replaceChildren(grid);
   } else if (view === "artists") {
-    const list = (
-      await paged((offset) =>
-        ok(ctx.api.GET("/music/artists", { params: { query: { limit: 200, offset } } })),
-      )
-    ).sort((a, b) => a.sortName.localeCompare(b.sortName));
-    count.textContent = plural(list.length, "artist");
-    body.replaceChildren(list.length ? h("div.grid.sq", ...list.map(artistTile)) : empty(ctx));
-  } else if (view === "songs") {
-    // shortcut: every song loads at once, as albums do; page it when libraries outgrow that.
-    const list = await songsOf(ctx, { sort: "title" });
-    count.textContent = plural(list.length, "song");
-    const ol = h(
-      "ol.tracks",
-      ...list.map((s, i) =>
-        row({
-          id: s.id,
-          title: s.title,
-          sub: `${s.artistName} · ${s.albumTitle}`,
-          ms: s.durationMs,
-          on: () => play(list, i, "Songs", "#/music?view=songs"),
-        }),
-      ),
-    );
-    markPlaying(ol);
-    body.replaceChildren(list.length ? ol : empty(ctx));
-  } else {
-    const list = await albumsOf(ctx, { sort: "added" });
-    const ANY = "Any";
-    const genres = [...new Set(list.flatMap((a) => a.genres.map((g) => g.name)))].sort();
-    let sort = Object.keys(SORTS).includes(query.get("sort")!)
-      ? query.get("sort")!
-      : "Recently added";
-    let genre = genres.includes(query.get("genre")!) ? query.get("genre")! : ANY;
-    // The picks ride in the hash without a history entry, so a redraw or a return to the page keeps them.
-    const remember = () => {
-      if (!body.isConnected) return;
-      const [path, q] = location.hash.split("?");
-      const p = new URLSearchParams(q);
-      if (sort === "Recently added") p.delete("sort");
-      else p.set("sort", sort);
-      if (genre === ANY) p.delete("genre");
-      else p.set("genre", genre);
-      history.replaceState(null, "", p.size ? `${path}?${p}` : path);
-    };
-    const draw = () => {
-      const shown = list
-        .filter((a) => genre === ANY || a.genres.some((g) => g.name === genre))
-        .sort(SORTS[sort]);
-      count.textContent = plural(shown.length, "album");
+    const artistsOf = (genreId?: string) =>
+      paged((offset) =>
+        ok(ctx.api.GET("/music/artists", { params: { query: { genreId, limit: 200, offset } } })),
+      );
+    const list = (await artistsOf()).sort((a, b) => a.sortName.localeCompare(b.sortName));
+    // The server says which artists a genre holds; each genre is asked once.
+    const inGenre = new Map<string, Set<string>>();
+    const draw = (s: State) => {
+      const shown = list.filter(
+        (a) => isStarred(s, a.id) && (!s.pick || !!inGenre.get(s.pick)?.has(a.id)),
+      );
+      count.textContent = counted(s, shown.length, list.length, "artist");
       body.replaceChildren(
-        list.length
-          ? h("div.grid.sq", ...shown.map((a) => albumTile(a, a.artistName)))
-          : empty(ctx),
+        !list.length
+          ? empty(ctx)
+          : shown.length
+            ? h("div.grid.sq", ...shown.map(artistTile))
+            : h("p.sub", "No artists match."),
       );
     };
-    filters.append(
-      sel("Sort", Object.keys(SORTS), sort, (v) => ((sort = v), remember(), draw())),
-      genres.length
-        ? sel("Genre", [ANY, ...genres], genre, (v) => ((genre = v), remember(), draw()))
-        : "",
+    const show = async (s: State) => {
+      await stars(s);
+      const g = s.pick;
+      if (g && !inGenre.has(g)) inGenre.set(g, new Set((await artistsOf(g)).map((a) => a.id)));
+      if (g === s.pick) draw(s);
+    };
+    const c = controls(
+      ctx,
+      { list: "artists", toggles: FAVORITES, pick: genre(genresOf(list)) },
+      query,
+      show,
+      [pick?.toggle],
     );
-    draw();
+    line = c.line;
+    await show(c.state);
+  } else if (view === "songs") {
+    // shortcut: every song loads at once, as albums do; page it when libraries outgrow that.
+    // Albums carry the genres songs are filed under, which the Genre menu offers.
+    const albums = await albumsOf(ctx, {});
+    const got = new Map<string, Song[]>();
+    const keyOf = (s: State) => `${s.sort} ${s.pick ?? ""}`;
+    let total: number | undefined;
+    const draw = (s: State) => {
+      const list = got.get(keyOf(s))!.filter((x) => isStarred(s, x.id));
+      count.textContent = counted(s, list.length, total!, "song");
+      const ol = h(
+        "ol.tracks",
+        ...list.map((x, i) =>
+          row({
+            id: x.id,
+            title: x.title,
+            sub: `${x.artistName} · ${x.albumTitle}`,
+            ms: x.durationMs,
+            on: () => play(list, i, "Songs", "#/music?view=songs"),
+          }),
+        ),
+      );
+      markPlaying(ol);
+      body.replaceChildren(!total ? empty(ctx) : list.length ? ol : h("p.sub", "No songs match."));
+    };
+    const show = async (s: State) => {
+      const k = keyOf(s);
+      if (!got.has(k))
+        got.set(
+          k,
+          await songsOf(ctx, { sort: s.sort as Schemas["MusicSongSort"], genreId: s.pick }),
+        );
+      if (!s.pick) total = got.get(k)!.length;
+      total ??= (await ok(ctx.api.GET("/music/songs", { params: { query: { limit: 1 } } }))).total;
+      await stars(s);
+      if (k === keyOf(s)) draw(s);
+    };
+    const c = controls(
+      ctx,
+      { list: "songs", toggles: FAVORITES, pick: genre(genresOf(albums)), sorts: SONG_SORTS },
+      query,
+      show,
+      [pick?.toggle],
+    );
+    line = c.line;
+    await show(c.state);
+  } else {
+    const list = await albumsOf(ctx, { sort: "added" });
+    const draw = (s: State) => {
+      const shown = list
+        .filter((a) => isStarred(s, a.id) && (!s.pick || a.genres.some((g) => g.name === s.pick)))
+        .sort(SORTS[s.sort]);
+      count.textContent = counted(s, shown.length, list.length, "album");
+      body.replaceChildren(
+        !list.length
+          ? empty(ctx)
+          : shown.length
+            ? h("div.grid.sq", ...shown.map((a) => albumTile(a, a.artistName)))
+            : h("p.sub", "No albums match."),
+      );
+    };
+    // A pick that needs nothing loaded redraws at once.
+    const show = (s: State) => stars(s)?.then(() => draw(s)) ?? draw(s);
+    const names = [...new Set(list.flatMap((a) => a.genres.map((g) => g.name)))].sort();
+    const c = controls(
+      ctx,
+      {
+        list: "albums",
+        toggles: FAVORITES,
+        pick: genre(names.map((n) => [n, n] as [string, string])),
+        sorts: Object.keys(SORTS).map((k) => [k, k]),
+      },
+      query,
+      show,
+      [pick?.toggle],
+    );
+    line = c.line;
+    await show(c.state);
   }
-  const kind = ({ artists: "artist", songs: "song", albums: "album" } as const)[
-    view as "artists" | "songs" | "albums"
-  ];
-  const pick = kind && ctx.profile.kind !== "kid" ? selection(ctx, kind, body) : undefined;
-  if (pick) filters.append(pick.toggle);
   return [
     head,
-    ...views,
-    filters,
+    line,
     h("section", { "aria-label": VIEWS[view] ?? "Albums" }, body),
     ...(pick ? [pick.bar] : []),
   ];

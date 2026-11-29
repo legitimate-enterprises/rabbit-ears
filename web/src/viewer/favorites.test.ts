@@ -1,8 +1,9 @@
-// Favorites: the star on detail pages and the grid chip, against a mocked API.
+// Favorites: the star on detail pages and the Favorites filter, against a
+// mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../admin/api";
 import { boot } from "./app";
-import { at, calls, mockFetch, none, root, until } from "./testSupport";
+import { at, calls, mockFetch, none, root, tag, tags, until } from "./testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
@@ -44,8 +45,6 @@ const item = (id: number, kind: string, extra = {}) => ({
 const fav = (id: number, kind: string, createdAt = ts) => ({ itemId: uid(id), kind, createdAt });
 const FAVS = `/profiles/${uid(1)}/favorites`;
 const text = (els: Iterable<Element>) => [...els].map((e) => e.textContent);
-const button = (r: ParentNode, label: string) =>
-  [...r.querySelectorAll<HTMLElement>("button, a")].find((b) => b.textContent === label);
 
 const dune = item(10, "movie", { metadata: { status: "matched", title: "Dune" } });
 const heat = item(11, "movie", { metadata: { status: "matched", title: "Heat" } });
@@ -117,23 +116,48 @@ describe("the star on a detail page", () => {
   });
 });
 
-describe("the Favorites chip", () => {
-  it("sits between In progress and Kids on Movies and keeps only favorites", async () => {
+describe("the Favorites filter", () => {
+  it("sits between In progress and Kids on Movies and combines with Unwatched", async () => {
     await at("#/movies");
     const r = root();
-    await boot(r, { fetch: mockFetch(routes([fav(11, "movie")])) });
+    await boot(r, {
+      fetch: mockFetch(
+        routes([fav(11, "movie"), fav(10, "movie")], {
+          [`GET /profiles/${uid(1)}/watch-state`]: page([
+            { itemId: dune.id, positionMs: 0, watched: true, playCount: 1, changedAt: ts },
+          ]),
+        }),
+      ),
+    });
     await until(() => r.querySelector(".grid a"));
-    expect(text(r.querySelectorAll(".chip"))).toEqual([
-      "All",
-      "Unwatched",
-      "In progress",
-      "Favorites",
-      "Kids",
-    ]);
+    expect(text(tags(r))).toEqual(["Unwatched", "In progress", "Favorites", "Kids"]);
     expect(calls.some((c) => c.key === `GET ${FAVS}`)).toBe(false);
-    button(r.querySelector(".chips")!, "Favorites")!.click();
-    await until(() => text(r.querySelectorAll(".grid b")).join() === "Heat");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 movie");
+    tag(r, "Favorites").click();
+    await until(() => r.querySelector("h1 + .sub")!.textContent === "2 of 2 movies");
+    expect(text(r.querySelectorAll(".grid b"))).toEqual(["Heat", "Dune"]);
+    expect(calls.find((c) => c.key === `GET ${FAVS}`)!.query).toContain("kind=movie");
+    tag(r, "Unwatched").click();
+    expect(text(r.querySelectorAll(".grid b"))).toEqual(["Heat"]);
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 movies");
+    expect(location.hash).toBe("#/movies?favorites=1&unwatched=1");
+  });
+
+  it("keeps a show out for a favorite episode of it", async () => {
+    const show = item(40, "show", { metadata: { status: "matched", title: "Archer" } });
+    await at("#/tv?favorites=1");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch(
+        routes([fav(41, "episode")], {
+          [`GET /profiles/${uid(1)}/show-progress`]: page([]),
+          "GET /items": (_: unknown, u: URL) =>
+            page(u.searchParams.get("kind") === "show" ? [show] : []),
+        }),
+      ),
+    });
+    await until(() => r.querySelector("section[aria-label=Shows] p.sub"));
+    expect(r.querySelector("section[aria-label=Shows]")!.textContent).toBe("No shows match.");
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 1 show");
   });
 });
 

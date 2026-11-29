@@ -4,7 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../admin/api";
 import { boot } from "./app";
 import { inProgress } from "./data";
-import { at, calls, json, mockFetch, none, root, until } from "./testSupport";
+import {
+  at,
+  calls,
+  choose,
+  json,
+  menuRows,
+  mockFetch,
+  none,
+  root,
+  tag,
+  tags,
+  until,
+} from "./testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
@@ -84,12 +96,12 @@ beforeEach(async () => {
 });
 
 describe("YouTube section", () => {
-  it("counts channels in the header and lists newest videos with the unwatched dot", async () => {
+  it("counts the channels' videos in the header and lists newest videos with the unwatched dot", async () => {
     await at("#/youtube");
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
     await until(() => r.querySelector(".grid.vids a"));
-    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTube2 channels");
+    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTube428 videosVideosChannels");
     const tile = r.querySelector(".grid.vids a")!;
     expect(tile.getAttribute("href")).toBe(`#/video/${uid(60)}`);
     expect(tile.textContent).toBe("The dishwasher videoWorkbench Weekly · 42m · today");
@@ -112,14 +124,20 @@ describe("YouTube section", () => {
     expect(q.get("channelId")).toBe(uid(41));
     expect(q.get("sort")).toBe("length");
     expect([...r.querySelectorAll(".vt a")].map((a) => a.getAttribute("href"))).toEqual([
-      `#/youtube?unwatched=1&channel=${uid(41)}&sort=length`,
-      `#/youtube?view=channels&unwatched=1&channel=${uid(41)}&sort=length`,
+      "#/youtube",
+      "#/youtube?view=channels",
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Videos");
-    const chips = [...r.querySelectorAll(".chip")];
-    expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["true"]);
-    chips[0].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(r.querySelector(".ctl .pk")!.textContent).toBe("Channel: Clockwork Corner");
+    expect(r.querySelector(".sortb")!.getAttribute("aria-label")).toBe("Sort: Length");
+    expect(tags(r).map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("12 of 428 videos");
+    calls.length = 0;
+    tag(r, "Unwatched").click();
     expect(location.hash).toBe(`#/youtube?channel=${uid(41)}&sort=length`);
+    await until(() => calls.some((c) => c.key === "GET /youtube/videos"));
+    expect(calls.find((c) => c.key === "GET /youtube/videos")!.query).not.toContain("unwatched");
+    await until(() => r.querySelector("h1 + .sub")!.textContent === "214 of 428 videos");
   });
 
   it("picks a channel by id, so channels of one title, or titled Any, are all reachable", async () => {
@@ -136,18 +154,24 @@ describe("YouTube section", () => {
       }),
     });
     await until(() => r.querySelector(".grid.vids a"));
-    const pick = [...r.querySelectorAll("label.sel")]
-      .find((l) => l.textContent!.startsWith("Channel"))!
-      .querySelector("select")!;
-    const choose = (v: string) => {
-      pick.value = v;
-      pick.dispatchEvent(new Event("change"));
+    const pick = r.querySelector<HTMLElement>(".ctl .pk")!;
+    const nth = (i: number) => {
+      pick.click();
+      menuRows(pick)[i].click();
     };
-    choose(uid(42));
+    pick.click();
+    expect(menuRows(pick).map((e) => e.textContent)).toEqual([
+      "Any channel",
+      "Any",
+      "Workbench",
+      "Workbench",
+    ]);
+    pick.click();
+    nth(3);
     expect(location.hash).toBe(`#/youtube?channel=${uid(42)}`);
-    choose(uid(40));
+    nth(1);
     expect(location.hash).toBe(`#/youtube?channel=${uid(40)}`);
-    choose("");
+    nth(0);
     expect(location.hash).toBe("#/youtube");
   });
 
@@ -208,6 +232,64 @@ describe("YouTube section", () => {
     await until(() => r.querySelector(".grid.sq a"));
     expect(r.querySelectorAll(".grid.sq a").length).toBe(1);
     expect(r.querySelector(".grid.sq a")!.textContent).toBe("Workbench Weekly214 videos · 12 new");
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 channels");
+    expect(tags(r).map((t) => t.textContent)).toEqual(["Unwatched"]);
+    expect(r.querySelector(".ctl .pk")).toBeNull();
+  });
+
+  it("sorts channels by their latest video on the server, remembered for the profile", async () => {
+    await at("#/youtube?view=channels");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        "GET /youtube/channels": (_: unknown, u: URL) =>
+          page(
+            u.searchParams.get("sort") === "latest"
+              ? [channel(41, "Clockwork Corner"), channel(40, "Workbench Weekly")]
+              : [channel(40, "Workbench Weekly"), channel(41, "Clockwork Corner")],
+          ),
+      }),
+    });
+    await until(() => r.querySelector(".grid.sq a"));
+    const names = () => [...r.querySelectorAll(".grid.sq b")].map((b) => b.textContent);
+    expect(names()).toEqual(["Workbench Weekly", "Clockwork Corner"]);
+    choose(r, "sortb", "Latest video");
+    await until(() => names()[0] === "Clockwork Corner");
+    expect(location.hash).toBe("#/youtube?view=channels&sort=latest");
+    expect(localStorage.getItem(`rabbit-ears.sort.${uid(1)}.channels`)).toBe("latest");
+  });
+
+  it("reads every in-progress video and keeps the favorite ones, never a favorite of another kind", async () => {
+    await at("#/youtube?inProgress=1&favorites=1");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET /profiles/${uid(1)}/favorites`]: (_: unknown, u: URL) =>
+          page(
+            u.searchParams.get("kind") === "video"
+              ? [{ itemId: uid(61), kind: "video", createdAt: ts }]
+              : [{ itemId: uid(60), kind: "song", createdAt: ts }],
+          ),
+        "GET /youtube/videos": (_: unknown, u: URL) =>
+          u.searchParams.get("offset") === "0"
+            ? { items: [video(60, "First")], nextOffset: 200 }
+            : page([video(61, "Second"), video(62, "Third")]),
+      }),
+    });
+    await until(() => r.querySelector(".grid.vids a"));
+    expect([...r.querySelectorAll(".grid.vids b")].map((b) => b.textContent)).toEqual(["Second"]);
+    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 428 videos");
+    const asked = calls.filter((c) => c.key === "GET /youtube/videos");
+    expect(asked.map((c) => new URLSearchParams(c.query).get("inProgress"))).toEqual([
+      "true",
+      "true",
+    ]);
+    expect(calls.find((c) => c.key.endsWith("/favorites"))!.query).toContain("kind=video");
+    expect(r.querySelector("button.more")).toBeNull();
+    choose(r, "sortb", "Recently played");
+    await until(() => calls.some((c) => c.query.includes("sort=played")));
   });
 
   it("has no Playlists view", async () => {
@@ -649,12 +731,13 @@ describe("Home and kids", () => {
 });
 
 describe("Movies views and filters", () => {
-  it("lists the views as tabs under the title, then the filters as chips", async () => {
+  it("lists the views as tabs beside the title, then the filters on the line below", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
-    await until(() => r.querySelector(".chip"));
-    expect(r.querySelector(".titlerow + nav.vt + .filters")).not.toBeNull();
+    await until(() => r.querySelector(".ctl"));
+    expect(r.querySelector(".titlerow > h1 + .sub + nav.vt")).not.toBeNull();
+    expect(r.querySelector(".titlerow + .ctl")).not.toBeNull();
     expect([...r.querySelectorAll(".vt a")].map((c) => c.textContent)).toEqual([
       "Movies",
       "Collections",
@@ -662,8 +745,7 @@ describe("Movies views and filters", () => {
       "Stations",
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Movies");
-    expect([...r.querySelectorAll(".chip")].map((c) => c.textContent)).toEqual([
-      "All",
+    expect(tags(r).map((c) => c.textContent)).toEqual([
       "Unwatched",
       "In progress",
       "Favorites",

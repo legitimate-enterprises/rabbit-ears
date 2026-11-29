@@ -84,6 +84,15 @@ describe("filters", () => {
     expect(button(r, "clr").hidden).toBe(true);
   });
 
+  it("say so when the redraw a change asks for fails", async () => {
+    const { r, change } = mount();
+    change.mockRejectedValueOnce(new Error("Server unavailable"));
+    tag(r, "Unwatched").click();
+    await vi.waitFor(() =>
+      expect(document.querySelector(".toast")?.textContent).toBe("Server unavailable"),
+    );
+  });
+
   it("start a list over by dropping how many rows it showed", () => {
     const { r } = mount("#/youtube?shown=120");
     tag(r, "Unwatched").click();

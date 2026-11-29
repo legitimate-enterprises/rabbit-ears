@@ -135,14 +135,21 @@ b {
 .nav:hover {
   background: rgba(255, 255, 255, 0.08);
 }
-/* Under the page's 36px gap: 12px below the title row and 20px above the filters,
-   labels in line with the h1; the padding keeps focus rings inside the scroller. */
+/* Beside the title and count; the padding keeps focus rings inside the scroller. */
 .vt {
   display: flex;
   gap: 2px;
-  margin: -28px 0 -20px -16px;
+  margin: -4px 0 -4px 4px;
   padding: 4px;
   overflow-x: auto;
+}
+/* Below 600px of content the tabs take their own line, labels in line with the h1. */
+@media (max-width: 631px) {
+  .vt {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: -16px;
+  }
 }
 .vt a {
   flex: none;
@@ -233,8 +240,9 @@ b {
 }
 .titlerow {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
 }
 .filters,
 .chips {

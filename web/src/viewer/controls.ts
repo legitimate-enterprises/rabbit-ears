@@ -6,6 +6,7 @@
 import { h } from "../admin/dom";
 import type { Ctx } from "./data";
 import { plural } from "./format";
+import { toast } from "./handoff";
 import { icon, menu, opt, rule } from "./ui";
 
 export interface Spec {
@@ -70,7 +71,12 @@ export function controls(
     p.delete("shown");
     history.replaceState(null, "", p.size ? `${path}?${p}` : path);
   };
-  const changed = () => (keep(), paint(), change(s));
+  // A redraw that fails to load says so, as a failed menu pick does.
+  const changed = () => {
+    keep();
+    paint();
+    void Promise.resolve(change(s)).catch((e: Error) => toast(e.message));
+  };
   const flip = (k: string) => {
     if (!s.on.delete(k)) s.on.add(k);
     changed();

@@ -8,19 +8,10 @@ import { ok, paged } from "../../admin/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
 import { minutes, plural, since } from "../format";
-import {
-  allowedRows,
-  back,
-  chip,
-  empty,
-  icon,
-  menu,
-  refresh,
-  sel,
-  viewTabs,
-  withWatched,
-} from "../ui";
+import { allowedRows, back, empty, icon, menu, refresh, sel, viewTabs, withWatched } from "../ui";
 import { selection } from "../select";
+import { controls, counted, type State } from "../controls";
+import { favoriteIds } from "../favorites";
 
 type Video = Schemas["YouTubeVideo"];
 type Channel = Schemas["YouTubeChannel"];
@@ -28,6 +19,7 @@ type Sort = Schemas["YouTubeVideoSort"];
 type VideoQuery = {
   channelId?: string;
   unwatched?: boolean;
+  inProgress?: boolean;
   sort?: Sort;
 };
 
@@ -126,11 +118,11 @@ async function videoGrid(ctx: Ctx, query: VideoQuery, withChannel: boolean, show
   return h("div", grid, more);
 }
 
-const allChannels = (ctx: Ctx) =>
+const allChannels = (ctx: Ctx, sort: Schemas["YouTubeChannelSort"] = "title") =>
   paged((offset) =>
     ok(
       ctx.api.GET("/youtube/channels", {
-        params: { query: { sort: "title", limit: 200, offset } },
+        params: { query: { sort, limit: 200, offset } },
       }),
     ),
   );
@@ -150,83 +142,119 @@ export const channelTile = (c: Channel) =>
 const VIEWS = { videos: "Videos", channels: "Channels" };
 type View = keyof typeof VIEWS;
 
-/** The YouTube section. Videos filter and sort on the server; Unwatched and Channel ride in the hash. */
+/** The YouTube section. Its lists filter and sort on the server, but for Favorites; the picks ride in the hash. */
 export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
   const view = (VIEWS[query.get("view") as View] ? query.get("view") : "videos") as View;
-  const unwatched = query.get("unwatched") === "1";
-  const channelId = query.get("channel") || undefined;
-  const sort = sortIn(query);
-  const href = (p: { view?: View; unwatched?: boolean; channel?: string; sort?: Sort }) => {
-    const q = new URLSearchParams();
-    const v = p.view ?? view;
-    const u = p.unwatched ?? unwatched;
-    const c = "channel" in p ? p.channel : channelId;
-    const s = p.sort ?? sort;
-    if (v !== "videos") q.set("view", v);
-    if (u) q.set("unwatched", "1");
-    if (c) q.set("channel", c);
-    if (s !== "newest") q.set("sort", s);
-    return `#/youtube${q.size ? `?${q}` : ""}`;
-  };
-  const to = (p: Parameters<typeof href>[0]) => ctx.go(href(p));
-
+  const videos = view === "videos";
   const channels = await allChannels(ctx);
-  const head = h(
-    "div.titlerow",
-    h("h1", "YouTube"),
-    h("span.sub", plural(channels.length, "channel")),
-  );
+  const count = h("span.sub");
   const views = viewTabs(
-    Object.entries(VIEWS).map(([v, label]) => [label, href({ view: v as View }), v === view]),
+    Object.entries(VIEWS).map(([v, label]) => [
+      label,
+      `#/youtube${v === "videos" ? "" : `?view=${v}`}`,
+      v === view,
+    ]),
   );
-  const filters = h(
-    "div.filters",
-    h(
-      "div.chips",
-      { role: "group", "aria-label": "Filter" },
-      chip("Unwatched", unwatched, () => to({ unwatched: !unwatched })),
-    ),
-    h("span.grow"),
-  );
-  let body: HTMLElement;
-
+  const head = h("div.titlerow", h("h1", "YouTube"), count, ...views);
   if (!channels.length) {
-    body = empty(ctx);
-  } else if (view === "channels") {
-    const list = channels.filter((c) => !unwatched || c.unwatchedCount > 0);
-    body = list.length
-      ? h("div.grid.sq", ...list.map(channelTile))
-      : h("p.sub", "No channels match.");
-  } else {
-    filters.append(
-      sel("Sort", Object.keys(SORTS), sortName(sort), (v) => to({ sort: SORTS[v] })),
-      h(
-        "label.sel",
-        "Channel",
-        h(
-          "select.in",
-          {
-            onchange: (e: Event) =>
-              to({ channel: (e.target as HTMLSelectElement).value || undefined }),
-          },
-          h("option", { value: "" }, "Any"),
-          ...channels.map((c) =>
-            h("option", { value: c.id, selected: c.id === channelId }, c.title),
-          ),
-        ),
-      ),
-    );
-    body = await videoGrid(
-      ctx,
-      { channelId, unwatched: unwatched || undefined, sort },
-      true,
-      Number(query.get("shown")),
-    );
+    count.textContent = plural(0, "channel");
+    return [head, empty(ctx)];
   }
-  if (!channels.length) return [head, ...views, filters, body];
-  const pick = selection(ctx, view === "channels" ? "channel" : "video", body);
-  filters.append(pick.toggle);
-  return [head, ...views, filters, body, pick.bar];
+  const body = h("div");
+  const pick = selection(ctx, videos ? "video" : "channel", body);
+  const sum = (list: Channel[], unwatched: boolean) =>
+    list.reduce((n, c) => n + (unwatched ? c.unwatchedCount : c.videoCount), 0);
+  let fills = 0;
+  // Only the first fill restores the rows a redraw was showing.
+  let shown = Number(query.get("shown"));
+  const fill = async (s: State) => {
+    const mine = ++fills;
+    const unwatched = s.on.has("unwatched");
+    let next: HTMLElement;
+    let text: string;
+    if (!videos) {
+      const list = (s.sort === "title" ? channels : await allChannels(ctx, "latest")).filter(
+        (c) => !unwatched || c.unwatchedCount > 0,
+      );
+      text = counted(s, list.length, channels.length, "channel");
+      next = list.length
+        ? h("div.grid.sq", ...list.map(channelTile))
+        : h("p.sub", "No channels match.");
+    } else {
+      const q: VideoQuery = {
+        channelId: s.pick,
+        unwatched: unwatched || undefined,
+        inProgress: s.on.has("inProgress") || undefined,
+        sort: s.sort as Sort,
+      };
+      const total = sum(channels, false);
+      if (s.on.has("favorites") || q.inProgress) {
+        // Few videos are in progress or favorites, so all of them load and are counted.
+        const [all, starred] = await Promise.all([
+          paged((offset) =>
+            ok(ctx.api.GET("/youtube/videos", { params: { query: { ...q, limit: 200, offset } } })),
+          ),
+          s.on.has("favorites") ? favoriteIds(ctx, "video") : undefined,
+        ]);
+        const list = all.filter((v) => !starred || starred.has(v.id));
+        text = counted(s, list.length, total, "video");
+        next = h(
+          "div",
+          list.length
+            ? h("div.grid.vids", ...list.map((v) => videoTile(v, true)))
+            : h("p.sub", "No videos match."),
+        );
+      } else {
+        // The channels' counts say how many match without reading every page.
+        text = counted(
+          s,
+          sum(s.pick ? channels.filter((c) => c.id === s.pick) : channels, unwatched),
+          total,
+          "video",
+        );
+        next = await videoGrid(ctx, q, true, shown);
+      }
+    }
+    shown = 0;
+    if (mine !== fills) return;
+    count.textContent = text;
+    body.replaceChildren(next);
+  };
+  const { state, line } = controls(
+    ctx,
+    videos
+      ? {
+          list: "videos",
+          toggles: [
+            ["unwatched", "Unwatched"],
+            ["inProgress", "In progress"],
+            ["favorites", "Favorites"],
+          ],
+          pick: {
+            key: "channel",
+            label: "Channel",
+            any: "Any channel",
+            options: channels.map((c) => [c.id, c.title]),
+          },
+          sorts: [
+            ...Object.entries(SORTS).map(([l, v]) => [v, l] as [string, string]),
+            ["played", "Recently played"],
+          ],
+        }
+      : {
+          list: "channels",
+          toggles: [["unwatched", "Unwatched"]],
+          sorts: [
+            ["title", "Title"],
+            ["latest", "Latest video"],
+          ],
+        },
+    query,
+    fill,
+    [pick.toggle],
+  );
+  await fill(state);
+  return [head, line, body, pick.bar];
 }
 
 export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) {

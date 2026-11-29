@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi, setToken } from "../admin/api";
 import { boot } from "./app";
 import { follow, onLive, type LiveEvent } from "./live";
-import { type Handler, calls, json, mockFetch, none } from "./testSupport";
+import { type Handler, calls, choose, json, mockFetch, none, tag } from "./testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
@@ -514,15 +514,9 @@ describe("pages", () => {
     await until(() => titles().length === 3);
     const entries = history.length;
     const asked = count("GET /items");
-    [...r.querySelectorAll<HTMLElement>(".chip")]
-      .find((c) => c.textContent === "Unwatched")!
-      .click();
+    tag(r, "Unwatched").click();
     expect(titles()).toEqual(["Sicario", "Arrival"]);
-    const sort = [...r.querySelectorAll<HTMLSelectElement>("select")].find((e) =>
-      e.parentElement!.textContent!.startsWith("Sort"),
-    )!;
-    sort.value = "Title";
-    sort.dispatchEvent(new Event("change"));
+    choose(r, "sortb", "Title");
     expect(titles()).toEqual(["Arrival", "Sicario"]);
     // A pick redraws from memory and leaves no history entry.
     expect(history.length).toBe(entries);
@@ -531,11 +525,9 @@ describe("pages", () => {
     watched = [seen(10), seen(12)];
     await s.say([{ kind: "watch_state", itemId: uid(12) }]);
     await until(() => titles().join() === "Arrival");
-    expect(r.querySelector(".chip[aria-pressed=true]")!.textContent).toBe("Unwatched");
-    expect(
-      [...r.querySelectorAll<HTMLSelectElement>("select")].some((e) => e.value === "Title"),
-    ).toBe(true);
-    expect(location.hash).toBe("#/movies?filter=Unwatched&sort=Title");
+    expect(r.querySelector(".tag[aria-pressed=true]")!.textContent).toBe("Unwatched");
+    expect(r.querySelector(".sortb .sv")!.textContent).toBe("Title");
+    expect(location.hash).toBe("#/movies?unwatched=1&sort=Title");
   });
 
   it("sorts Movies by Title as the server's sortTitle says, showing the title", async () => {
@@ -599,18 +591,11 @@ describe("pages", () => {
     });
     const titles = () => [...r.querySelectorAll(".grid b")].map((b) => b.textContent);
     await until(() => titles().length === 3);
-    const pick = (label: string, value: string) => {
-      const e = [...r.querySelectorAll<HTMLSelectElement>("select")].find((x) =>
-        x.parentElement!.textContent!.startsWith(label),
-      )!;
-      e.value = value;
-      e.dispatchEvent(new Event("change"));
-    };
     const entries = history.length;
     const asked = count("GET /music/albums");
-    pick("Genre", "Rock");
+    choose(r, "pk", "Rock");
     expect(titles()).toEqual(["Kid A", "In Rainbows"]);
-    pick("Sort", "Title");
+    choose(r, "sortb", "Title");
     expect(titles()).toEqual(["In Rainbows", "Kid A"]);
     // A pick redraws from memory and leaves no history entry.
     expect(history.length).toBe(entries);
