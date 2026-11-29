@@ -23,6 +23,8 @@ const PATHS: Record<string, string> = {
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   plus: "M12 5v14M5 12h14",
   chev: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
+  filter: "M4 6h16M7 12h10M10 18h4",
   tv: "M3 5h18v13H3zM8 21h8",
   prev: "M19 5l-9 7 9 7zM7 5v14",
   shuffle: "M3 7h4l10 10h4M3 17h4l10-10h4M18 4l3 3-3 3M18 14l3 3-3 3",
@@ -273,7 +275,8 @@ export async function allowedRows(ctx: Ctx, itemId: string): Promise<HTMLElement
 /**
  * trigger opens rows as a menu beneath it. A row that is a plain button, such as Add to
  * playlist, becomes a menu row. A pick, Escape or a click elsewhere closes it; Escape
- * returns focus to trigger, a pick leaves it to whatever the pick opens.
+ * returns focus to trigger, a pick leaves it to whatever the pick opens. A pick of a row
+ * marked data-keep leaves the menu open, even when the pick rebuilds the rows.
  */
 export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | null | false)[]) {
   const m = h("div.menu.drop", { role: "menu", "aria-label": label, hidden: true });
@@ -287,7 +290,7 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
   }
   const wrap = h("div.dropwrap", trigger, m);
   const items = () => [...m.querySelectorAll<HTMLElement>("[role^=menuitem]")];
-  const outside = (e: Event) => !wrap.contains(e.target as Node) && close(false);
+  const outside = (e: Event) => !e.composedPath().includes(wrap) && close(false);
   const close = (refocus: boolean) => {
     m.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
@@ -304,7 +307,8 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
     document.addEventListener("click", outside);
   });
   m.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("[role^=menuitem]")) close(false);
+    const r = (e.target as Element).closest("[role^=menuitem]");
+    if (r && !r.hasAttribute("data-keep")) close(false);
   });
   m.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return close(true);

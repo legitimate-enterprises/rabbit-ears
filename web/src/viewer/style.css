@@ -246,6 +246,162 @@ b {
   font-weight: 600;
   border-color: var(--amber);
 }
+/* A list's control line (W-A): check tags left, Sort right, folding by its own width.
+   It sits 10px under the title row and 18px over the list. */
+.ctl {
+  container-type: inline-size;
+  margin: -26px 0 -18px;
+}
+.tb,
+.fcs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb {
+  min-height: 34px;
+}
+.tag,
+.qb {
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  flex: none;
+}
+.tag {
+  padding: 0 0.85em 0 0.65em;
+  border-radius: 0.3em;
+  border: 1px solid var(--ctl);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--nav);
+  font-weight: 500;
+}
+.tag .box {
+  width: 1.05em;
+  height: 1.05em;
+  border: 0.11em solid var(--muted);
+  border-radius: 0.25em;
+  position: relative;
+  flex: none;
+}
+.tag[aria-pressed="true"],
+.tag.on {
+  color: var(--text);
+  border-color: rgba(242, 179, 61, 0.55);
+  background: rgba(242, 179, 61, 0.1);
+}
+.tag[aria-pressed="true"] .box,
+.tag.on .box {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.tag[aria-pressed="true"] .box::after,
+.tag.on .box::after {
+  content: "";
+  position: absolute;
+  left: 0.27em;
+  top: 0.04em;
+  width: 0.28em;
+  height: 0.56em;
+  border: solid var(--bg);
+  border-width: 0 0.14em 0.14em 0;
+  transform: rotate(45deg);
+}
+.qb {
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ctl);
+  background: var(--card);
+  color: var(--text);
+  gap: 8px;
+}
+.qb .sl {
+  color: var(--muted);
+}
+.qb .n {
+  min-width: 1.4em;
+  height: 1.4em;
+  border-radius: 0.7em;
+  background: var(--amber);
+  color: var(--bg);
+  font-size: 0.8em;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  padding: 0 0.35em;
+}
+.qb .n:empty {
+  display: none;
+}
+.clr {
+  font: inherit;
+  font-size: 13px;
+  color: var(--amber);
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb .menu.drop {
+  left: 0;
+  right: auto;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+}
+.tb .sortw .menu.drop {
+  left: auto;
+  right: 0;
+}
+.tb .menu .chk {
+  color: var(--amber);
+  display: inline-grid;
+  place-items: center;
+}
+.tb .menu [role="menuitemcheckbox"] .chk {
+  height: 16px;
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+  color: var(--bg);
+}
+.tb .menu [role="menuitemcheckbox"][aria-checked="true"] .chk {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.tb .fbw {
+  display: none;
+}
+@container (max-width: 999px) {
+  .tb .sl {
+    display: none;
+  }
+}
+@container (max-width: 899px) {
+  .tb .lesser,
+  .tb .sv,
+  .tb .cv {
+    display: none;
+  }
+  .tb .fbw {
+    display: block;
+  }
+}
+@container (max-width: 599px) {
+  .tb .fcs,
+  .tb .clr,
+  .tb .grow {
+    display: none;
+  }
+  .tb .sortw .menu.drop {
+    left: 0;
+    right: auto;
+  }
+}
 .sel {
   display: flex;
   gap: 8px;

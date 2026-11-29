@@ -40,3 +40,19 @@ export const at = async (hash: string) => {
   await new Promise((r) => setTimeout(r, 0));
 };
 export const root = () => document.body.appendChild(document.createElement("div"));
+
+/** The check tags of a list's control line, by label. */
+export const tags = (r: ParentNode) => [...r.querySelectorAll<HTMLElement>(".ctl .fcs > button")];
+export const tag = (r: ParentNode, label: string) => tags(r).find((b) => b.textContent === label)!;
+/** Opens the control line's menu behind the button of class cls and picks the row labeled label. */
+export const choose = (r: ParentNode, cls: string, label: string) => {
+  const b = r.querySelector<HTMLElement>(`.ctl button.${cls}`)!;
+  b.click();
+  menuRows(b)
+    .find((e) => e.querySelector(".grow")!.textContent === label)!
+    .click();
+};
+/** The rows of the menu a control line button opens. */
+export const menuRows = (b: HTMLElement) => [
+  ...b.parentElement!.querySelectorAll<HTMLElement>("[role=menu] [role^=menuitem]"),
+];
