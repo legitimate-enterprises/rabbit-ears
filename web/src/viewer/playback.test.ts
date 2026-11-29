@@ -88,7 +88,13 @@ describe("Playback", () => {
     });
     await pb.start();
     expect(pb.choice).toEqual({ auto: true });
-    const net = { discoveredLocally: true, metered: false, lowData: false, vpn: false };
+    const net = {
+      discoveredLocally: true,
+      metered: false,
+      lowData: false,
+      vpn: false,
+      auto: false,
+    };
     await pb.quality({ ...net, maxBitrate: 4e6 }, 0);
     expect(pb.choice).toEqual({ maxBitrate: 4e6 });
     await pb.quality({ ...net, auto: true }, 0);
