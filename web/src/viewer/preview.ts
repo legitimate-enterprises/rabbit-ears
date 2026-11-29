@@ -6,7 +6,7 @@ type Previews = Schemas["PreviewFrames"];
 
 /** x is a viewport coordinate; bar is the slider's rectangle. */
 export function scrub(
-  p: Previews,
+  p: Previews | undefined,
   x: number,
   bar: { left: number; width: number },
   durationMs: number,
@@ -15,12 +15,12 @@ export function scrub(
   const px = bar.width > 0 ? Math.min(bar.width, Math.max(0, x - bar.left)) : 0;
   const ms = bar.width > 0 ? (px / bar.width) * durationMs : 0;
   // Frame n is the keyframe nearest n × intervalMs.
-  const index = Math.min(p.count - 1, Math.max(0, Math.round(ms / p.intervalMs)));
+  const index = p && Math.min(p.count - 1, Math.max(0, Math.round(ms / p.intervalMs)));
   const half = cardWidth / 2;
   return {
     ms,
     index,
-    url: p.frameUrl.replace("{n}", String(index)),
+    url: p?.frameUrl.replace("{n}", String(index)),
     left: Math.max(half, Math.min(bar.width - half, px)),
   };
 }

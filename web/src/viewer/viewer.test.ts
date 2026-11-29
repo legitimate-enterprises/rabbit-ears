@@ -1918,6 +1918,164 @@ describe("player", () => {
     });
   });
 
+  describe("chapters", () => {
+    const chapter = (n: number, startMs: number, endMs: number, title?: string) => ({
+      id: uid(40 + n),
+      position: n,
+      startMs,
+      endMs,
+      ...(title ? { title } : {}),
+    });
+    // The file in play runs 1000 s: Opening, an untitled second chapter, Ending.
+    const three = [
+      chapter(0, 0, 100_000, "Opening"),
+      chapter(1, 100_000, 400_000),
+      chapter(2, 400_000, 1_000_000, "Ending"),
+    ];
+    const playing = async (chapters: unknown[], previews?: object) => {
+      await at(`#/play/${uid(5)}`);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          "GET /health": health,
+          "GET /me": me(1, false),
+          [`GET /items/${uid(5)}`]: item(5, "movie"),
+          "GET /media-files": page([{ id: uid(9), durationMs: 1_000_000, chapters, tracks: [] }]),
+          "POST /playback/sessions": () =>
+            json(
+              {
+                sessionId: uid(7),
+                mediaFileId: uid(9),
+                entry: {
+                  position: 0,
+                  verdict: "direct_play",
+                  videoAction: "copy",
+                  audioAction: "copy",
+                  subtitleAction: "none",
+                  bad: false,
+                },
+                streamUrl: "/api/v2/streams/k/0/file",
+                streamKind: "file",
+                positionMs: 0,
+                negotiated: { verdict: "direct_play" },
+                rungs: [],
+                sidecars: [],
+                previews,
+              },
+              201,
+            ),
+          [`PUT /playback/sessions/${uid(7)}/position`]: () => new Response(null, { status: 204 }),
+          [`DELETE /playback/sessions/${uid(7)}`]: () => new Response(null, { status: 204 }),
+        }),
+      });
+      await until(() => r.querySelector(".player video"));
+      const video = r.querySelector("video")!;
+      let now = 150;
+      // As a browser does, a seek repaints the controls.
+      Object.defineProperty(video, "currentTime", {
+        get: () => now,
+        set: (v) => ((now = v), video.dispatchEvent(new Event("timeupdate"))),
+      });
+      Object.defineProperty(video, "duration", { get: () => 1000 });
+      video.dispatchEvent(new Event("timeupdate"));
+      const step = (label: string) =>
+        r.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
+      const key = (k: string, on: Element = document.body) =>
+        on.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey: true, bubbles: true }));
+      const seekTo = (s: number) => (video.currentTime = s);
+      return { r, at: () => now, seekTo, step, key };
+    };
+
+    it("leaves a gap in the bar at each chapter start and names the chapter in play", async () => {
+      const p = await playing(three);
+      expect([...p.r.querySelectorAll<HTMLElement>(".seek .gap")].map((g) => g.style.left)).toEqual(
+        ["10%", "40%"],
+      );
+      expect(p.r.querySelector(".chs .chn")!.textContent).toBe("2Chapter 2");
+      p.seekTo(450);
+      expect(p.r.querySelector(".chs .chn")!.textContent).toBe("3Ending");
+      await at("#/");
+    });
+
+    it("steps to the next chapter's start, and not on from the last", async () => {
+      const p = await playing(three);
+      p.step("Next chapter").click();
+      expect(p.at()).toBe(400);
+      expect(p.step("Next chapter").getAttribute("aria-disabled")).toBe("true");
+      p.step("Next chapter").click();
+      expect(p.at()).toBe(400);
+      await at("#/");
+    });
+
+    it("steps back to the chapter's start after 3 s in it, else to the one before", async () => {
+      const p = await playing(three);
+      p.step("Previous chapter").click();
+      expect(p.at()).toBe(100);
+      p.step("Previous chapter").click();
+      expect(p.at()).toBe(0);
+      expect(p.step("Previous chapter").getAttribute("aria-disabled")).toBe("true");
+      p.step("Previous chapter").click();
+      expect(p.at()).toBe(0);
+      p.seekTo(3.5);
+      expect(p.step("Previous chapter").getAttribute("aria-disabled")).toBe("false");
+      p.step("Previous chapter").click();
+      expect(p.at()).toBe(0);
+      await at("#/");
+    });
+
+    it("moves by chapter with Shift and an arrow, on the bar too", async () => {
+      const p = await playing(three);
+      p.key("ArrowRight");
+      expect(p.at()).toBe(400);
+      p.key("ArrowLeft");
+      expect(p.at()).toBe(100);
+      const bar = p.r.querySelector(".seek")!;
+      p.key("ArrowRight", bar);
+      expect(p.at()).toBe(400);
+      p.key("ArrowLeft", bar);
+      expect(p.at()).toBe(100);
+      await at("#/");
+    });
+
+    it("reads Chapters before the first one starts, with only Next to take", async () => {
+      const p = await playing([chapter(0, 20_000, 100_000, "Opening"), ...three.slice(1)]);
+      p.seekTo(5);
+      expect(p.r.querySelector(".chs .chn")!.textContent).toBe("Chapters");
+      expect(p.step("Previous chapter").getAttribute("aria-disabled")).toBe("true");
+      p.step("Next chapter").click();
+      expect(p.at()).toBe(20);
+      expect(p.r.querySelector(".chs .chn")!.textContent).toBe("1Opening");
+      await at("#/");
+    });
+
+    it("shows nothing of chapters, and jumps 30 s with Shift, for a title with one", async () => {
+      const p = await playing([chapter(0, 0, 1_000_000, "All of it")]);
+      expect(p.r.querySelector(".seek .gap, .chs")).toBeNull();
+      p.key("ArrowRight");
+      expect(p.at()).toBe(180);
+      // On the bar itself Shift has never changed the skip.
+      p.key("ArrowLeft", p.r.querySelector(".seek")!);
+      expect(p.at()).toBe(170);
+      await at("#/");
+    });
+
+    it("lightens the chapter under the pointer and names it on a card without frames", async () => {
+      const p = await playing(three);
+      const bar = p.r.querySelector<HTMLElement>(".seek")!;
+      bar.getBoundingClientRect = () => ({ left: 0, width: 1000 }) as DOMRect;
+      bar.dispatchEvent(new MouseEvent("pointermove", { clientX: 250 }));
+      const pv = p.r.querySelector<HTMLElement>(".pv")!;
+      expect(pv.hidden).toBe(false);
+      expect(pv.querySelector<HTMLElement>("img")!.hidden).toBe(true);
+      expect(pv.textContent).toBe("4:10Chapter 2");
+      const seg = p.r.querySelector<HTMLElement>(".seek .seg")!;
+      expect([seg.hidden, seg.style.left, seg.style.width]).toEqual([false, "10%", "30%"]);
+      bar.dispatchEvent(new MouseEvent("pointerleave"));
+      expect([pv.hidden, seg.hidden]).toEqual([true, true]);
+      await at("#/");
+    });
+  });
+
   describe("at the end", () => {
     const started = {
       sessionId: uid(7),

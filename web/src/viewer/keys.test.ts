@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { command } from "./keys";
+import { command, shortcuts } from "./keys";
 
 const press = (key: string, init: KeyboardEventInit = {}, target?: HTMLElement) => {
   const e = new KeyboardEvent("keydown", { key, bubbles: true, ...init });
@@ -36,5 +36,12 @@ describe("shortcuts", () => {
     expect(command(press("f", { metaKey: true }, document.createElement("input")), true)).toBe(
       "search",
     );
+  });
+});
+
+describe("the shortcut sheet", () => {
+  it("names Shift with the arrows as the chapter keys", () => {
+    const player = new Map(shortcuts(false).find(([g]) => g === "Player")![1]);
+    expect(player.get("Shift ← →")).toBe("Previous or next chapter, or 30 seconds");
   });
 });

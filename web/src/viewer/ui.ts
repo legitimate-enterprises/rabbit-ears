@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   play: "M7 4v16l13-8z",
   pause: "M6 4h3v16H6zM15 4h3v16h-3z",
   back: "M15 5l-7 7 7 7",
+  ahead: "M9 5l7 7-7 7",
   check: "M5 12l5 5 9-10",
   back10: "M12 5a7 7 0 1 1-7 7M12 1v8L8 5z",
   fwd10: "M12 5a7 7 0 1 0 7 7M12 1v8l4-4z",

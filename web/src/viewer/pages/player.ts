@@ -8,7 +8,14 @@ import { named } from "../editions";
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../device";
 import { clock } from "../format";
 import { Playback, srtToVtt, type Stream } from "../playback";
-import { chapterAt, scrub } from "../preview";
+import {
+  chapterAt,
+  chapterIndex,
+  chapterName,
+  nextChapter,
+  previousChapter,
+  scrub,
+} from "../preview";
 import {
   initialPick,
   levelIndex,
@@ -469,6 +476,31 @@ export async function player(
   };
 
   // Controls
+  // A title with fewer than two chapters shows nothing of them.
+  const chs = file()?.chapters ?? [];
+  const chaptered = chs.length >= 2;
+  const toChapter = (ms: number | undefined) => ms !== undefined && (video.currentTime = ms / 1000);
+  const chapterBack = () => toChapter(previousChapter(chs, video.currentTime * 1000));
+  const chapterAhead = () => toChapter(nextChapter(chs, video.currentTime * 1000));
+  const seg = h("div.seg", { hidden: true });
+  const gaps = chaptered
+    ? chs.filter((c) => c.startMs > 0).map((c) => [h("div.gap"), c.startMs] as const)
+    : [];
+  const chName = h("span.chn");
+  const prevCh = ib("Previous chapter", "back", chapterBack, 16);
+  const nextCh = ib("Next chapter", "ahead", chapterAhead, 16);
+  let shownCh: number | undefined;
+  const paintChapter = (ms: number) => {
+    const i = chapterIndex(chs, ms);
+    if (i !== shownCh)
+      chName.replaceChildren(
+        ...(i < 0 ? ["Chapters"] : [h("span.n", String(i + 1)), chapterName(chs, i)]),
+      );
+    shownCh = i;
+    prevCh.setAttribute("aria-disabled", String(previousChapter(chs, ms) === undefined));
+    nextCh.setAttribute("aria-disabled", String(nextChapter(chs, ms) === undefined));
+  };
+  if (chaptered) paintChapter(pb.stream.positionMs);
   // A station's bar shows the program's progress, with no knob to move it.
   const seek = live
     ? h(
@@ -486,7 +518,9 @@ export async function player(
           "aria-valuemax": "0",
           "aria-valuenow": "0",
         },
+        seg,
         h("div.fill"),
+        ...gaps.map(([g]) => g),
         h("div.thumb"),
       );
   const pvImg = h("img", { alt: "" }) as HTMLImageElement;
@@ -619,6 +653,7 @@ export async function player(
       pnote,
       h(
         "div.pf",
+        chaptered ? h("div.chs", prevCh, chName, nextCh) : null,
         h("div.r1", elapsed, seek, remaining),
         h(
           "div.r2",
@@ -651,6 +686,8 @@ export async function player(
     (seek.querySelector(".fill") as HTMLElement).style.width = d ? `${(c / d) * 100}%` : "0";
     const thumb = seek.querySelector<HTMLElement>(".thumb");
     if (thumb) thumb.style.left = d ? `${(c / d) * 100}%` : "0";
+    for (const [g, ms] of gaps) g.style.left = d ? `${ms / 10 / d}%` : "0";
+    if (chaptered) paintChapter(c * 1000);
     elapsed.textContent = clock(c);
     remaining.textContent = `-${clock(d - c)}`;
   };
@@ -747,13 +784,26 @@ export async function player(
   const frameDone = () => ((frameLoading = false), loadFrame());
   pvImg.addEventListener("load", frameDone);
   pvImg.addEventListener("error", frameDone);
+  // A title with chapters and no frames gets a card with no picture.
   const preview = (x: number) => {
     const p = pb.stream.previews;
-    if (!p) return;
-    const v = scrub(p, x, seek.getBoundingClientRect(), dur() * 1000, PREVIEW_WIDTH);
-    frameWanted = v.url;
-    loadFrame();
-    pvImg.style.aspectRatio = `${p.width} / ${p.height}`;
+    if (!p && !chaptered) return;
+    const d = dur() * 1000;
+    const v = scrub(p, x, seek.getBoundingClientRect(), d, PREVIEW_WIDTH);
+    pvImg.hidden = !p;
+    if (p) {
+      frameWanted = v.url!;
+      loadFrame();
+      pvImg.style.aspectRatio = `${p.width} / ${p.height}`;
+    }
+    if (chaptered && d) {
+      const i = chapterIndex(chs, v.ms);
+      const from = i < 0 ? 0 : chs[i].startMs;
+      const to = chs[i + 1]?.startMs ?? d;
+      seg.style.left = `${(from / d) * 100}%`;
+      seg.style.width = `${((to - from) / d) * 100}%`;
+      seg.hidden = false;
+    }
     pv.style.left = `${v.left}px`;
     pvTime.textContent = clock(v.ms / 1000);
     pvChapter.textContent = chapterAt(file()?.chapters ?? [], v.ms) ?? "";
@@ -761,7 +811,7 @@ export async function player(
   };
   if (!live) {
     seek.addEventListener("pointermove", (ev) => preview(ev.clientX));
-    seek.addEventListener("pointerleave", () => dragging || (pv.hidden = true));
+    seek.addEventListener("pointerleave", () => dragging || (seg.hidden = pv.hidden = true));
     seek.addEventListener("pointerdown", (ev) => {
       seekTo(ev);
       dragging = true;
@@ -772,14 +822,16 @@ export async function player(
         () => {
           dragging = false;
           window.removeEventListener("pointermove", move);
-          pv.hidden = !seek.matches(":hover");
+          seg.hidden = pv.hidden = !seek.matches(":hover");
         },
         { once: true, ...listen },
       );
     });
-    seek.addEventListener("keydown", (e) =>
-      e.key === "ArrowRight" ? skip(ahead) : e.key === "ArrowLeft" ? skip(-behind) : undefined,
-    );
+    seek.addEventListener("keydown", (e) => {
+      const byChapter = e.shiftKey && chaptered;
+      if (e.key === "ArrowRight") void (byChapter ? chapterAhead() : skip(ahead));
+      else if (e.key === "ArrowLeft") void (byChapter ? chapterBack() : skip(-behind));
+    });
   }
 
   // Auto-hide, keyboard. FADE_MS matches .player.idle's transitions in
@@ -807,6 +859,8 @@ export async function player(
     if (live && (k === "ArrowLeft" || k === "ArrowRight")) return;
     if (open && (k === "ArrowDown" || k === "ArrowUp")) step(k === "ArrowDown" ? 1 : -1);
     else if (k === " " && !(e.target as HTMLElement).closest?.("button")) toggleplay();
+    else if (k === "ArrowLeft" && e.shiftKey && chaptered) chapterBack();
+    else if (k === "ArrowRight" && e.shiftKey && chaptered) chapterAhead();
     else if (k === "ArrowLeft") skip(e.shiftKey ? -30 : -behind);
     else if (k === "ArrowRight") skip(e.shiftKey ? 30 : ahead);
     else if (k === "ArrowUp") video.volume = Math.min(1, video.volume + 0.1);
