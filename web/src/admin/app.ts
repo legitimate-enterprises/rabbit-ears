@@ -1,4 +1,5 @@
 import { ApiError, createApi, getToken, setToken, type Ctx } from "./api";
+import { knowVersion } from "../api/client";
 import { ok } from "./api";
 import { h, sub, tag } from "./dom";
 import { logo } from "../viewer/ui";
@@ -56,6 +57,7 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}): Promise<v
   const again = () => boot(root, opts);
   const leave = opts.leave ?? ((to: string) => location.assign(to));
   const health = await ok(api.GET("/health"));
+  knowVersion(health.version);
   if (health.setupRequired) return firstRun(root, { api, fetch: opts.fetch, done: again, brand });
   if (!token) return signIn(root, { api, done: again, brand });
   let me;

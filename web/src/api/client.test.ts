@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { createApi, type Schemas } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { browserFamily, createApi, knowVersion, type Schemas } from "./client";
 import { uid } from "./uid";
 
 function recorder(status: number, body: unknown) {
@@ -52,5 +52,56 @@ describe("generated API client", () => {
     expect(seen[0].method).toBe("PUT");
     expect(seen[0].url).toBe(`http://server/api/v2/playback/sessions/${uid(7)}/display`);
     expect(await seen[0].json()).toEqual(display);
+  });
+
+  describe("what each request reports", () => {
+    afterEach(() => {
+      knowVersion("");
+      vi.restoreAllMocks();
+    });
+
+    it("sends the version once known and the browser as the model", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+      );
+      const { seen, fetch } = recorder(200, {});
+      const api = createApi({ token: "t", baseUrl: "http://server/api/v2", fetch });
+      await api.GET("/me");
+      expect(seen[0].headers.get("X-Client-Version")).toBeNull();
+      expect(seen[0].headers.get("X-Device-Model")).toBe("Safari");
+      knowVersion("0.29.0");
+      await api.GET("/me");
+      expect(seen[1].headers.get("X-Client-Version")).toBe("0.29.0");
+    });
+
+    it("sends no model for a browser it does not know", async () => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Lynx/2.9.0");
+      const { seen, fetch } = recorder(200, {});
+      await createApi({ baseUrl: "http://server/api/v2", fetch }).GET("/health");
+      expect(seen[0].headers.has("X-Device-Model")).toBe(false);
+    });
+
+    it.each([
+      [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Chrome",
+      ],
+      [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+        "Edge",
+      ],
+      ["Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0", "Firefox"],
+      [
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+        "Chrome",
+      ],
+      [
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+        "Safari",
+      ],
+      ["Mozilla/5.0 (darwin) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/26.0.0", undefined],
+    ])("names the browser of %s", (ua, family) => {
+      expect(browserFamily(ua)).toBe(family);
+    });
   });
 });

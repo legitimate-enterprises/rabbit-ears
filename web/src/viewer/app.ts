@@ -1,4 +1,5 @@
 import { ApiError, createApi, getToken, ok, setToken } from "../admin/api";
+import { knowVersion } from "../api/client";
 import { h } from "../admin/dom";
 import { avatar, brand, menu, nameServer, opt, placeholder } from "./ui";
 import { watchArt } from "./artwork";
@@ -128,6 +129,7 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
   const health = await ok(api.GET("/health"));
   if (mine !== boots) return;
   reporter.version = health.version;
+  knowVersion(health.version);
   nameServer(health.serverName);
   if (join)
     return accept(root, {

@@ -379,6 +379,19 @@ describe("single sign-on", () => {
     expect(r.querySelector("form")).toBeTruthy();
   });
 
+  it("reports the version /health said on what it asks next", async () => {
+    history.replaceState(null, "", "/#sso=one-time");
+    const sent: Request[] = [];
+    const fetch = mockFetch({
+      "GET /health": health,
+      "GET /me": me(1),
+      "POST /auth/sso/exchange": { token: "tok", me: me(1) },
+    });
+    await boot(root(), { fetch: (req) => (sent.push(req.clone()), fetch(req)) });
+    await until(() => sent.length > 1);
+    expect(sent[1].headers.get("X-Client-Version")).toBe("1.0.0");
+  });
+
   it("exchanges an #sso= code and carries on as a password sign-in does", async () => {
     history.replaceState(null, "", "/#sso=one-time");
     const r = root();

@@ -4873,6 +4873,10 @@ export interface components {
             householdId: components["schemas"]["Id"];
             /** Format: date-time */
             lastSeenAt?: string;
+            /** @description As the device last reported it in X-Device-Model; absent when never reported. */
+            model?: string;
+            /** @description As the device last reported it in X-Client-Version; absent when never reported. */
+            appVersion?: string;
             /** Format: date-time */
             revokedAt?: string;
             /** Format: date-time */

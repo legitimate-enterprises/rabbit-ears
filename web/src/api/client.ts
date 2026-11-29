@@ -27,12 +27,36 @@ export interface ApiOptions {
 /** The path every REST route, stream and artwork URL lives under. */
 export const API_BASE = "/api/v2";
 
+// Edge and Chrome on iOS name Safari too, and Edge names Chrome, so order matters.
+const BROWSERS: [RegExp, string][] = [
+  [/\bEdg(e|A|iOS)?\//, "Edge"],
+  [/\b(Firefox|FxiOS)\//, "Firefox"],
+  [/\b(Chrome|CriOS)\//, "Chrome"],
+  [/\bSafari\//, "Safari"],
+];
+
+export const browserFamily = (ua: string) => BROWSERS.find(([re]) => re.test(ua))?.[1];
+
+/** The server's version, which is this client's, once /health has said it. */
+let version = "";
+export const knowVersion = (v: string) => void (version = v);
+
 export function createApi({ token, baseUrl = API_BASE, fetch }: ApiOptions = {}) {
-  return createClient<paths>({
+  const api = createClient<paths>({
     baseUrl,
     fetch,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
+  // Every request reports these, so a device's row follows its app through updates.
+  api.use({
+    onRequest({ request }) {
+      const model = browserFamily(navigator.userAgent);
+      if (version) request.headers.set("X-Client-Version", version);
+      if (model) request.headers.set("X-Device-Model", model);
+      return request;
+    },
+  });
+  return api;
 }
 
 export type Api = ReturnType<typeof createApi>;
