@@ -551,7 +551,7 @@ export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
               body: { name: name.value, email: email.value, expiresInDays: 7 },
             }),
           );
-          page.replaceChildren(invite(name.value, joinCode));
+          page.replaceChildren(invite(ctx, name.value, joinCode));
         } catch (x) {
           showError(
             err,
@@ -581,11 +581,12 @@ export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
 }
 
 export function invite(
+  ctx: Ctx,
   name: string,
   jc: Schemas["JoinCode"],
   done: HTMLElement = h("a.btn.p", { href: "#/household" }, "Done"),
 ) {
-  const url = new URL(jc.link, location.origin).href;
+  const url = new URL(jc.link, ctx.health.publicUrl ?? location.origin).href;
   return h(
     "div.card.kid",
     h("h1", `Invite ${name}`),

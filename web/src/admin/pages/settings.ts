@@ -338,6 +338,7 @@ function aboutCard(ctx: Ctx, s: Schemas["Settings"]) {
     "About this server",
     setting("Version", null, sub(`Rabbit Ears ${ctx.health.version}`)),
     setting("Port", null, ...fromEnv("RABBIT_EARS_PORT", String(s.port))),
+    setting("Public address", null, ...fromEnv("RABBIT_EARS_URL", s.publicUrl ?? "Not set")),
     setting("Database", null, ...fromEnv("RABBIT_EARS_DB", s.databasePath)),
     setting(
       "Data folder",

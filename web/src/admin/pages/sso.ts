@@ -96,7 +96,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
   const list = (await ok(api.GET("/admin/sso-providers", { params: { query: { limit: 200 } } })))
     .items;
   const err = errorLine();
-  const callback = `${location.origin}${API_BASE}/auth/sso/callback`;
+  const callback = `${ctx.health.publicUrl ?? location.origin}${API_BASE}/auth/sso/callback`;
   const copyBtn = h("button.ib", { type: "button" }, "Copy");
   copyBtn.onclick = () => {
     void copy(callback);

@@ -18,8 +18,8 @@ const avatar = (a: Account) =>
     a.name.slice(0, 1).toUpperCase(),
   );
 
-function joinDialog(name: string, jc: Schemas["JoinCode"]) {
-  const url = new URL(jc.link, location.origin).href;
+function joinDialog(ctx: Ctx, name: string, jc: Schemas["JoinCode"]) {
+  const url = new URL(jc.link, ctx.health.publicUrl ?? location.origin).href;
   const link = input("text", { readOnly: true, value: url, "aria-label": "Join link" });
   const btn = h("button.ib.p", { type: "button" }, "Copy link");
   btn.onclick = () => {
@@ -252,7 +252,7 @@ function addAdult(ctx: Ctx, reload: () => void) {
               ctx.api.POST("/join-codes", { body: { accountId: acct.id, expiresInDays: 7 } }),
             );
             close();
-            joinDialog(acct.name, jc);
+            joinDialog(ctx, acct.name, jc);
             reload();
           } catch (x) {
             showError(err, (x as Error).message);
@@ -441,7 +441,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
                   (await ok(
                     api.POST("/join-codes", { body: { accountId: a.id, expiresInDays: 7 } }),
                   ));
-                joinDialog(a.name, jc);
+                joinDialog(ctx, a.name, jc);
               },
             },
             "Copy link",

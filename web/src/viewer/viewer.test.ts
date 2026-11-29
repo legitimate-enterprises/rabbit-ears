@@ -533,12 +533,15 @@ describe("who's watching", () => {
     expect(r.textContent).toContain("Helga's household");
   });
 
-  it("adds an adult to the household and shows the code to hand them", async () => {
+  it.each([
+    ["the address in the browser", undefined, location.origin],
+    ["the server's public address", "https://media.example.com", "https://media.example.com"],
+  ])("adds an adult to the household, with a join link at %s", async (_, publicUrl, base) => {
     await at("#/add-adult");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
-        "GET /health": health,
+        "GET /health": { ...health, publicUrl },
         "GET /me": me(1),
         "POST /household/adults": () =>
           json(
@@ -567,8 +570,8 @@ describe("who's watching", () => {
       email: "bea@example.test",
       expiresInDays: 7,
     });
-    expect(r.querySelector<HTMLInputElement>("[aria-label='Join link']")!.value).toMatch(
-      /\/join\/7KQ4-MNP2$/,
+    expect(r.querySelector<HTMLInputElement>("[aria-label='Join link']")!.value).toBe(
+      `${base}/join/7KQ4-MNP2`,
     );
     expect(r.querySelector("a.btn.p")!.getAttribute("href")).toBe("#/household");
   });

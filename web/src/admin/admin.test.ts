@@ -957,7 +957,10 @@ describe("users", () => {
     "GET /adult-links": page([]),
   };
 
-  it("adding an adult ends on the join link and code", async () => {
+  it.each([
+    ["the address in the browser", undefined, location.origin],
+    ["the server's public address", "https://media.example.com", "https://media.example.com"],
+  ])("adding an adult ends on the code and a join link at %s", async (_, publicUrl, base) => {
     location.hash = "#/users";
     const acct = {
       ...adult,
@@ -977,7 +980,12 @@ describe("users", () => {
       createdAt: "",
     };
     await boot(root, {
-      fetch: signedIn({ ...users, "POST /accounts": acct, "POST /join-codes": jc }),
+      fetch: signedIn({
+        ...users,
+        "GET /health": { ...health(), publicUrl },
+        "POST /accounts": acct,
+        "POST /join-codes": jc,
+      }),
     });
     await settle();
     click(byText("button", "Add adult"));
@@ -990,9 +998,9 @@ describe("users", () => {
     expect(document.querySelector("[role=dialog] h1")?.textContent).toBe(
       "Helga's account is ready",
     );
-    expect(
-      document.querySelector<HTMLInputElement>("input[aria-label='Join link']")!.value,
-    ).toMatch(/\/join\/7KQ4-MNP2$/);
+    expect(document.querySelector<HTMLInputElement>("input[aria-label='Join link']")!.value).toBe(
+      `${base}/join/7KQ4-MNP2`,
+    );
     expect(document.querySelector(".code")?.textContent).toBe("7KQ4-MNP2");
     expect(calls.find((c) => c.key === "POST /join-codes")?.body).toEqual({
       accountId: uid(2),
@@ -1868,6 +1876,7 @@ describe("settings", () => {
     expect(rows).toEqual([
       ["Version", ["Rabbit Ears 1.2.3"]],
       ["Port", ["RABBIT_EARS_PORT", "8477"]],
+      ["Public address", ["RABBIT_EARS_URL", "Not set"]],
       ["Database", ["RABBIT_EARS_DB", "/Volumes/Media/.rabbit-ears/rabbit-ears.db"]],
       ["Data folder", ["RABBIT_EARS_DATA", "/Volumes/Media/.rabbit-ears"]],
       ["Disk", ["5.8 TB free of 20 TB"]],
@@ -1877,11 +1886,15 @@ describe("settings", () => {
     ]);
     expect([...about.querySelectorAll("span.path")].map((e) => e.textContent)).toEqual([
       "RABBIT_EARS_PORT",
+      "RABBIT_EARS_URL",
       "RABBIT_EARS_DB",
       "RABBIT_EARS_DATA",
     ]);
     expect(about.textContent).toContain("Detected when the server starts");
     expect(cardText("YouTube")).toBeUndefined();
+    root.replaceChildren();
+    await open({ "GET /settings": { ...serverSettings, publicUrl: "https://media.example.com" } });
+    expect(cardText("About this server")).toContain("RABBIT_EARS_URLhttps://media.example.com");
   });
 
   it("sets the transcode limit from 1 to 8", async () => {
@@ -2337,6 +2350,11 @@ describe("single sign-on", () => {
     expect(nav.indexOf("Single sign-on")).toBe(nav.indexOf("Users & profiles") + 1);
     expect(root.querySelector<HTMLInputElement>("input[aria-label='Callback URL']")!.value).toBe(
       `${location.origin}/api/v2/auth/sso/callback`,
+    );
+    root.replaceChildren();
+    await open({ "GET /health": { ...health(), publicUrl: "https://media.example.com" } });
+    expect(root.querySelector<HTMLInputElement>("input[aria-label='Callback URL']")!.value).toBe(
+      "https://media.example.com/api/v2/auth/sso/callback",
     );
     const rows = [...root.querySelectorAll("tbody tr")].map((tr) => tr.textContent);
     expect(rows[0]).toContain("Keyhole");

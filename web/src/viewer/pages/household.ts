@@ -33,7 +33,7 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
   // Membership changed, so Who's watching needs /me again.
   const doneBtn = () => h("button.btn.p", { type: "button", onclick: ctx.reload }, "Done");
   const showCode = (name: string, jc: Schemas["JoinCode"]) =>
-    page.replaceChildren(invite(name, jc, doneBtn()));
+    page.replaceChildren(invite(ctx, name, jc, doneBtn()));
   const run = (p: Promise<unknown>) => p.catch((e: Error) => showError(err, e.message));
   const path = (p: Account) => ({ params: { path: { profileId: p.id } } });
 
