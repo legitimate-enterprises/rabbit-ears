@@ -93,9 +93,12 @@ function mountShell(root: HTMLElement, base: Ctx, locked: () => void, switched: 
   const main = h("main");
   const nav = h("nav", { "aria-label": "Admin" });
   const mark = brand(base.health.serverName);
-  const renamed = (name: string) => {
-    const el = mark.querySelector<HTMLElement>(".name")!;
-    el.textContent = el.title = name;
+  const name = mark.querySelector<HTMLElement>(".name")!;
+  let heading = "";
+  const retitle = () => (document.title = `${heading} - ${name.textContent} Admin`);
+  const renamed = (to: string) => {
+    name.textContent = name.title = to;
+    retitle();
   };
   root.replaceChildren(
     h(
@@ -162,7 +165,8 @@ function mountShell(root: HTMLElement, base: Ctx, locked: () => void, switched: 
     drawNav();
     recount();
     timers.push(window.setInterval(() => document.hidden || recount(), 5000));
-    document.title = `${title} - Rabbit Ears Admin`;
+    heading = title;
+    retitle();
     main.replaceChildren(h("div.skel"), h("div.skel"));
     const ctx: Ctx = {
       ...base,

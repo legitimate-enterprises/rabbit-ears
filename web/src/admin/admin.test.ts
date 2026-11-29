@@ -2181,6 +2181,7 @@ describe("settings", () => {
     });
     expect(cardText("Server")).toContain("Saved");
     expect(root.querySelector("aside .brand")?.textContent).toBe("BasementAdmin");
+    expect(document.title).toBe("Settings - Basement Admin");
   });
 
   it("changes the admin's own password and refuses a mismatch", async () => {

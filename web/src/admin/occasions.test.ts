@@ -192,7 +192,7 @@ describe("occasions list", () => {
     await open("#/occasions");
     const nav = [...root.querySelectorAll("nav a")].map((a) => a.textContent);
     expect(nav.indexOf("Occasions")).toBe(nav.indexOf("Stations") + 1);
-    expect(document.title).toBe("Occasions - Rabbit Ears Admin");
+    expect(document.title).toBe("Occasions - Den Admin");
   });
 
   it("lists those in season first, then by next start, each with its window and count", async () => {
