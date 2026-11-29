@@ -1,5 +1,5 @@
 // Package webui serves the web client from inside the server binary, so the
-// address a TV or a join link names opens the viewer and the admin UI.
+// address a TV or a join link names opens it.
 package webui
 
 import (
@@ -26,9 +26,8 @@ func Site() fs.FS {
 }
 
 // Handler serves a built web client: its files as they are, and for every
-// other path the page that owns it, since the viewer routes /link and
-// /join/<code> itself and the admin UI lives under /admin/. A site with no
-// pages answers 404.
+// other path its one page, since the app routes /link and /join/<code>
+// itself. A site with no pages answers 404.
 func Handler(site fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -52,10 +51,13 @@ func Handler(site fs.FS) http.Handler {
 				http.NotFound(w, r)
 				return
 			}
-			name = "index.html"
+			// /admin/ opens the app's #/admin routes; a fragment it carried
+			// is dropped.
 			if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
-				name = "admin/index.html"
+				http.Redirect(w, r, "/#/admin", http.StatusFound)
+				return
 			}
+			name = "index.html"
 		}
 		h.Set("Cache-Control", "no-cache")
 		if hashed {

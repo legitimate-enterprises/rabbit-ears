@@ -10,9 +10,8 @@ import (
 )
 
 var built = fstest.MapFS{
-	"index.html":       {Data: []byte("viewer")},
-	"admin/index.html": {Data: []byte("admin")},
-	"assets/app.js":    {Data: []byte("js")},
+	"index.html":    {Data: []byte("app")},
+	"assets/app.js": {Data: []byte("js")},
 }
 
 func get(t *testing.T, h http.Handler, method, path string) (*http.Response, string) {
@@ -23,13 +22,13 @@ func get(t *testing.T, h http.Handler, method, path string) (*http.Response, str
 	return w.Result(), string(b)
 }
 
-// The viewer's path routes and the admin UI's have no file behind them, so
-// every path that is not a file loads its page.
+// The app's path routes have no file behind them, so every path that is not
+// a file loads its page.
 func TestServesPagesForPathsAndFilesAsTheyAre(t *testing.T) {
 	h := Handler(built)
 	for path, want := range map[string]string{
-		"/": "viewer", "/link?code=7KQ4-MNP2": "viewer", "/join/abc": "viewer",
-		"/admin": "admin", "/admin/": "admin", "/admin/users": "admin", "/assets/app.js": "js",
+		"/": "app", "/link?code=7KQ4-MNP2": "app", "/join/abc": "app", "/administrator": "app",
+		"/assets/app.js": "js",
 	} {
 		res, body := get(t, h, "GET", path)
 		if res.StatusCode != 200 || body != want {
@@ -41,6 +40,16 @@ func TestServesPagesForPathsAndFilesAsTheyAre(t *testing.T) {
 	}
 	if res, _ := get(t, h, "POST", "/"); res.StatusCode != 405 {
 		t.Errorf("POST / = %d, want 405", res.StatusCode)
+	}
+}
+
+// The admin pages are the app's #/admin routes, which /admin/ opens.
+func TestRedirectsTheAdminAddressToTheAdminRoute(t *testing.T) {
+	for _, path := range []string{"/admin", "/admin/", "/admin/users"} {
+		res, _ := get(t, Handler(built), "GET", path)
+		if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/#/admin" {
+			t.Errorf("GET %s = %d to %q, want 302 to /#/admin", path, res.StatusCode, res.Header.Get("Location"))
+		}
 	}
 }
 
@@ -62,7 +71,7 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 // A page loads scripts from this server only; hls.js plays through blob
 // URLs and a worker made from one.
 func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
-	page, _ := get(t, Handler(built), "GET", "/admin/users")
+	page, _ := get(t, Handler(built), "GET", "/join/abc")
 	csp := page.Header.Get("Content-Security-Policy")
 	for _, want := range []string{"default-src 'self'", "media-src 'self' blob:", "worker-src 'self' blob:", "frame-ancestors 'none'"} {
 		if !strings.Contains(csp, want) {
@@ -74,7 +83,7 @@ func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
 // A binary built without the web client embeds an empty site.
 func TestAnEmptySiteAnswersNotFound(t *testing.T) {
 	h := Handler(fstest.MapFS{".gitignore": {Data: []byte("*")}})
-	for _, path := range []string{"/", "/admin/", "/link", "/.gitignore"} {
+	for _, path := range []string{"/", "/link", "/.gitignore"} {
 		if res, _ := get(t, h, "GET", path); res.StatusCode != 404 {
 			t.Errorf("GET %s = %d, want 404", path, res.StatusCode)
 		}
