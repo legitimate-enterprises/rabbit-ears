@@ -255,11 +255,13 @@ func expire(ctx context.Context, f *service.FriendService) {
 	}
 }
 
+const resetPasswordUsage = "rabbit-ears reset-password <email>"
+
 // resetPassword gives the adult with the email in args a temporary password
 // and prints it: the way back in for an admin locked out of every device.
 func resetPassword(args []string, out io.Writer) error {
 	if len(args) != 1 {
-		return errors.New("usage: rabbit-ears reset-password <email>")
+		return errors.New("usage: " + resetPasswordUsage)
 	}
 	path, err := dbPath()
 	if err != nil {
@@ -304,14 +306,65 @@ func newServer(ctx context.Context, h http.Handler) *http.Server {
 // shutdownTimeout bounds how long open requests get to finish after a signal.
 const shutdownTimeout = 5 * time.Second
 
+const usage = `Usage:
+  rabbit-ears                         Start the server
+  ` + resetPasswordUsage + `  Give the adult account with <email> a temporary password and print it
+  rabbit-ears --help, -h              Print this help
+  rabbit-ears --version, -V           Print the version
+
+Environment:
+  RABBIT_EARS_PORT      TCP port for HTTP and UDP port for discovery (default 8477)
+  RABBIT_EARS_DB        Database file (default Rabbit Ears/rabbit-ears.db in the user config folder)
+  RABBIT_EARS_DATA      Folder for caches, images, thumbnails and previews (default the database's folder)
+  RABBIT_EARS_URL       Address reached from outside the network, such as https://media.example.com (default none)
+  RABBIT_EARS_TMDB_KEY  TMDB API key used while none is saved in Settings (default none)
+`
+
+// command acts on args, the arguments after the program name, and returns
+// the exit code, or serve when the server should start instead. Only no
+// arguments at all serves, so a mistyped option never starts a second server.
+func command(args []string, stdout, stderr io.Writer) (code int, serve bool) {
+	if len(args) == 0 {
+		return 0, true
+	}
+	if args[0] == "reset-password" {
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			_, _ = fmt.Fprintln(stdout, "Usage: "+resetPasswordUsage)
+			return 0, false
+		}
+		if err := resetPassword(args[1:], stdout); err != nil {
+			_, _ = fmt.Fprintln(stderr, "rabbit-ears reset-password:", err)
+			return 1, false
+		}
+		return 0, false
+	}
+	unknown := func(arg string) (int, bool) {
+		_, _ = fmt.Fprintf(stderr, "rabbit-ears: unknown argument %q\nRun 'rabbit-ears --help' for usage.\n", arg)
+		return 2, false
+	}
+	if len(args) > 1 {
+		return unknown(args[1])
+	}
+	switch args[0] {
+	case "--help", "-h":
+		_, _ = fmt.Fprint(stdout, usage)
+		return 0, false
+	case "--version", "-V":
+		doc, err := api.GetSpec()
+		if err != nil {
+			_, _ = fmt.Fprintln(stderr, "rabbit-ears:", err)
+			return 1, false
+		}
+		_, _ = fmt.Fprintln(stdout, "rabbit-ears", doc.Info.Version)
+		return 0, false
+	}
+	return unknown(args[0])
+}
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
-	if len(os.Args) > 1 && os.Args[1] == "reset-password" {
-		if err := resetPassword(os.Args[2:], os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, "rabbit-ears reset-password:", err)
-			os.Exit(1)
-		}
-		return
+	if code, serve := command(os.Args[1:], os.Stdout, os.Stderr); !serve {
+		os.Exit(code)
 	}
 	if err := run(); err != nil {
 		slog.Error("rabbit-ears stopped", "err", err)

@@ -20,6 +20,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/discovery"
@@ -140,6 +141,7 @@ func TestHelperServer(t *testing.T) {
 	if os.Getenv("RABBIT_EARS_TEST_SERVER") != "1" {
 		t.Skip("child process only")
 	}
+	os.Args = os.Args[:1]
 	main()
 }
 
@@ -505,4 +507,67 @@ func TestBonjourAdvertisesThePortAndName(t *testing.T) {
 	}
 	cancel()
 	wg.Wait()
+}
+
+// Only a bare invocation serves; every other argument answers and exits
+// without touching the database, so a mistyped option on a production host
+// cannot start a second server.
+func TestCommandLine(t *testing.T) {
+	doc, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	usage := []string{"reset-password <email>", "--help", "-h", "--version", "-V",
+		"RABBIT_EARS_PORT", "8477", "RABBIT_EARS_DB", "rabbit-ears.db", "RABBIT_EARS_DATA", "RABBIT_EARS_URL", "RABBIT_EARS_TMDB_KEY"}
+	version := "rabbit-ears " + doc.Info.Version + "\n"
+	resetUsage := []string{"rabbit-ears reset-password <email>"}
+	// out is stdout exactly unless outHas lists what stdout must contain.
+	cases := []struct {
+		args   []string
+		code   int
+		serve  bool
+		out    string
+		outHas []string
+		errHas []string
+	}{
+		{args: nil, serve: true},
+		{args: []string{"--help"}, outHas: usage},
+		{args: []string{"-h"}, outHas: usage},
+		{args: []string{"--version"}, out: version},
+		{args: []string{"-V"}, out: version},
+		{args: []string{"--verison"}, code: 2, errHas: []string{`rabbit-ears: unknown argument "--verison"`, "--help"}}, //nolint:misspell // a mistyped --version
+		{args: []string{"status"}, code: 2, errHas: []string{`rabbit-ears: unknown argument "status"`, "--help"}},
+		{args: []string{"--version", "now"}, code: 2, errHas: []string{`rabbit-ears: unknown argument "now"`}},
+		{args: []string{"reset-password", "--help"}, outHas: resetUsage},
+		{args: []string{"reset-password", "-h"}, outHas: resetUsage},
+		{args: []string{"reset-password"}, code: 1, errHas: []string{"rabbit-ears reset-password: usage: rabbit-ears reset-password <email>"}},
+	}
+	for _, c := range cases {
+		dir := filepath.Join(t.TempDir(), "absent")
+		t.Setenv("RABBIT_EARS_DB", filepath.Join(dir, "t.db"))
+		var stdout, stderr bytes.Buffer
+		code, serve := command(c.args, &stdout, &stderr)
+		if code != c.code || serve != c.serve {
+			t.Errorf("%q: got code %d serve %v, want %d %v", c.args, code, serve, c.code, c.serve)
+		}
+		if c.outHas == nil && stdout.String() != c.out {
+			t.Errorf("%q: stdout %q, want %q", c.args, stdout.String(), c.out)
+		}
+		for _, s := range c.outHas {
+			if !strings.Contains(stdout.String(), s) {
+				t.Errorf("%q: stdout %q lacks %q", c.args, stdout.String(), s)
+			}
+		}
+		if c.errHas == nil && stderr.Len() > 0 {
+			t.Errorf("%q: stderr %q, want none", c.args, stderr.String())
+		}
+		for _, s := range c.errHas {
+			if !strings.Contains(stderr.String(), s) {
+				t.Errorf("%q: stderr %q lacks %q", c.args, stderr.String(), s)
+			}
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Errorf("%q: the database folder was created", c.args)
+		}
+	}
 }
