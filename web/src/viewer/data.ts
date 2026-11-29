@@ -87,10 +87,6 @@ export async function titles(ctx: Ctx, kind: "movie" | "show"): Promise<Item[]> 
   return all;
 }
 
-/** The n movies or shows added last, newest first. */
-export const newest = async (ctx: Ctx, kind: "movie" | "show", n: number) =>
-  (await ok(ctx.api.GET("/items", { params: { query: { kind, sort: "added", limit: n } } }))).items;
-
 /** The profile's progress through each show it sees, by show. */
 export async function showProgress(ctx: Ctx): Promise<Map<string, Schemas["ShowProgress"]>> {
   const all = await paged((offset) =>

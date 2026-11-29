@@ -59,6 +59,21 @@ const server =
         return page(url.searchParams.get("kind") === "movie" ? [title(10, "Dune")] : []);
       },
       [`GET /profiles/${uid(1)}/occasions`]: occasions,
+      [`GET /profiles/${uid(1)}/home`]: () => {
+        const o = occasions() as { items: { id: string }[] };
+        const member = (id: string) =>
+          id === uid(7) ? title(70, "Elf") : title(80, "Hocus Pocus");
+        return {
+          rows: [
+            ...o.items.map((x) => ({
+              kind: "occasion",
+              occasion: x,
+              entries: [{ item: member(x.id) }],
+            })),
+            { kind: "recently_added", entries: [{ item: title(10, "Dune") }] },
+          ],
+        };
+      },
       [`GET /profiles/${uid(1)}/watch-state`]: () => page([]),
       [`GET /profiles/${uid(1)}/show-progress`]: () => page([]),
       "GET /youtube/videos": () => page([]),
@@ -97,23 +112,17 @@ describe("Home occasions", () => {
   it("shelves each occasion in the server's order before Recently added", async () => {
     const heads = await home(() => page([active(8, "Halloween"), active(7, "Christmas")]));
     expect(heads).toEqual(["Halloween", "Christmas", "Recently added"]);
-    expect(asked).toContain(`GET /items?occasionId=${uid(8)}&sort=daily&limit=14`);
+    expect(asked.filter((a) => a.startsWith("GET /items"))).toEqual([]);
   });
 
   it("sends the device's calendar date", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 5, 23, 59) });
     await home(() => page([]));
-    expect(asked).toContain(`GET /profiles/${uid(1)}/occasions?date=2026-12-05`);
+    expect(asked).toContain(`GET /profiles/${uid(1)}/home?date=2026-12-05`);
   });
 
   it("adds nothing when none is in season", async () => {
     expect(await home(() => page([]))).toEqual(["Recently added"]);
-  });
-
-  it("keeps Home intact when the request fails", async () => {
-    expect(await home(() => json({ code: "internal", message: "x" }, 500))).toEqual([
-      "Recently added",
-    ]);
   });
 
   it("titles a row with its headline, else its name, and links only it to its page", async () => {

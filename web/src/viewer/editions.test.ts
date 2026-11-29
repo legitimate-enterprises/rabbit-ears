@@ -365,6 +365,21 @@ describe("resuming from the watch state", () => {
     at2(31, undefined, "2026-01-02T00:00:00Z"),
     at2(21, 501, "2026-01-01T00:00:00Z"),
   ];
+  /** Home continuing watch, each state with its title and an episode's show. */
+  const home = (states: ReturnType<typeof at2>[]) => ({
+    [`GET /profiles/${uid(1)}/home`]: {
+      rows: [
+        {
+          kind: "continue_watching",
+          entries: states.map((w) => ({
+            item: library[`GET /items/${w.itemId}` as keyof typeof library],
+            watchState: w,
+            ...(w.itemId === uid(21) ? { show } : {}),
+          })),
+        },
+      ],
+    },
+  });
 
   it("sends the edition the position belongs to from Home and the show and season pages", async () => {
     await at("#/");
@@ -373,7 +388,7 @@ describe("resuming from the watch state", () => {
       fetch: mockFetch({
         ...base(watch),
         ...library,
-        "GET /youtube/videos": page([]),
+        ...home(watch),
         [`GET /items/${uid(10)}/credits`]: { cast: [], crew: [] },
       }),
     });
@@ -403,7 +418,7 @@ describe("resuming from the watch state", () => {
       fetch: mockFetch({
         ...base([at2(21, 501, ts)]),
         ...library,
-        "GET /youtube/videos": page([]),
+        ...home([at2(21, 501, ts)]),
       }),
     });
     await until(() => r.querySelector(".hero"));

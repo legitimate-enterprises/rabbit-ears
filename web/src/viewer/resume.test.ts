@@ -124,6 +124,18 @@ const routes = {
     return page(all.filter((i) => !parent || ("parentId" in i && i.parentId === parent)));
   },
   "GET /youtube/videos": page([]),
+  // Episode 22 halfway, then movie 30 a quarter in.
+  [`GET /profiles/${uid(1)}/home`]: {
+    rows: [
+      {
+        kind: "continue_watching",
+        entries: [
+          { item: episodes[1], show, watchState: states[3] },
+          { item: movies[0], watchState: states[0] },
+        ],
+      },
+    ],
+  },
 };
 
 const LABEL = "[role=img][aria-label$='percent watched']";

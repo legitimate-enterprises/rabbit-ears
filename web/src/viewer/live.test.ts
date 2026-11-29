@@ -250,6 +250,22 @@ describe("pages", () => {
     [`GET /profiles/${uid(2)}/show-progress`]: page([]),
     "GET /youtube/videos": page([]),
     "GET /stations": page([]),
+    [`GET /profiles/${uid(1)}/home`]: () => homeOf(state()),
+    [`GET /profiles/${uid(2)}/home`]: () => homeOf([]),
+  });
+  /** Home with the movie in progress under each state, and the movie as added. */
+  const homeOf = (states: unknown[]) => ({
+    rows: [
+      ...(states.length
+        ? [
+            {
+              kind: "continue_watching",
+              entries: states.map((watchState) => ({ item: movie, watchState })),
+            },
+          ]
+        : []),
+      { kind: "recently_added", entries: [{ item: movie }] },
+    ],
   });
   const state = (positionMs: number) => ({
     accountId: uid(1),
@@ -365,7 +381,7 @@ describe("pages", () => {
         }),
       });
       await until(() => r.querySelector("main")!.textContent!.includes("Recently added"));
-      const lists = count("GET /items");
+      const lists = count(`GET /profiles/${uid(1)}/home`);
       flag = hide;
       await s.say([{ kind: "household" }]);
       await until(() => count("GET /me") >= 2);
@@ -376,7 +392,7 @@ describe("pages", () => {
       const { r, lists } = await run(true);
       await until(() => count("GET /health") === 2);
       await until(() => r.querySelector("main")!.textContent!.includes("Recently added"));
-      expect(count("GET /items")).toBeGreaterThan(lists);
+      expect(count(`GET /profiles/${uid(1)}/home`)).toBeGreaterThan(lists);
     });
 
     it("stays put when the flag is the same", async () => {
@@ -416,10 +432,10 @@ describe("pages", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(home(s, () => [])) });
     await until(() => r.querySelector("main")!.textContent!.includes("Recently added"));
-    const before = count(`GET /profiles/${uid(1)}/watch-state`);
+    const before = count(`GET /profiles/${uid(1)}/home`);
     await s.say([{ kind: "playlist", playlistId: uid(3) }]);
     await s.say([]);
-    expect(count(`GET /profiles/${uid(1)}/watch-state`)).toBe(before);
+    expect(count(`GET /profiles/${uid(1)}/home`)).toBe(before);
 
     const scrim = document.body.appendChild(document.createElement("div"));
     scrim.className = "scrim";
@@ -427,13 +443,13 @@ describe("pages", () => {
     try {
       await s.say([{ kind: "watch_state", itemId: uid(10) }]);
       await vi.advanceTimersByTimeAsync(1000);
-      expect(count(`GET /profiles/${uid(1)}/watch-state`)).toBe(before);
+      expect(count(`GET /profiles/${uid(1)}/home`)).toBe(before);
       scrim.remove();
       await vi.advanceTimersByTimeAsync(2500);
     } finally {
       vi.useRealTimers();
     }
-    await until(() => count(`GET /profiles/${uid(1)}/watch-state`) === before + 1);
+    await until(() => count(`GET /profiles/${uid(1)}/home`) === before + 1);
   });
 
   it("keeps a menu opened while a redraw was still reading the page", async () => {

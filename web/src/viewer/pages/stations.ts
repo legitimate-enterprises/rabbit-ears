@@ -141,12 +141,8 @@ export async function stations(ctx: Ctx) {
   ];
 }
 
-/** Home's On now: every station with something on, kinds mixed; none when the call fails. */
-export const onNowTiles = (ctx: Ctx) =>
-  list(ctx).then(
-    (all) => all.filter((s) => s.onAir.status === "on_air").map((s) => stationTile(s, true)),
-    () => [],
-  );
+/** A station on Home's On now. */
+export const onNowTile = (s: Station) => stationTile(s, true);
 
 export async function stationPage(ctx: Ctx, [id]: string[]) {
   const stationId = id;

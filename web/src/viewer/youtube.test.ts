@@ -560,34 +560,35 @@ describe("Video details", () => {
 });
 
 describe("Home and kids", () => {
-  it("shows New from your channels, unwatched and newest first", async () => {
+  const a = {
+    id: uid(1),
+    libraryId: uid(1),
+    kind: "movie",
+    parsedTitle: "A",
+    addedAt: ts,
+    createdAt: ts,
+    modifiedAt: ts,
+  };
+  /** Home answering rows, each a kind and its entries. */
+  const homeOf = (rows: [string, unknown[]][]) => ({
+    ...base(),
+    [`GET /profiles/${uid(1)}/home`]: { rows: rows.map(([kind, entries]) => ({ kind, entries })) },
+  });
+
+  it("shows New from your channels, without a See all", async () => {
     await at("#/");
     const r = root();
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": (_: unknown, u: URL) =>
-          page(
-            u.searchParams.get("kind") === "movie"
-              ? [
-                  {
-                    id: uid(1),
-                    libraryId: uid(1),
-                    kind: "movie",
-                    parsedTitle: "A",
-                    addedAt: ts,
-                    createdAt: ts,
-                    modifiedAt: ts,
-                  },
-                ]
-              : [],
-          ),
-      }),
+      fetch: mockFetch(
+        homeOf([
+          ["recently_added", [{ item: a }]],
+          ["new_videos", [{ video: video(60, "The dishwasher video") }]],
+        ]),
+      ),
     });
     await until(() => r.querySelector("[aria-label='New from your channels'] a.vid"));
-    const q = new URLSearchParams(calls.find((c) => c.key === "GET /youtube/videos")!.query);
-    expect([q.get("sort"), q.get("unwatched")]).toEqual(["newest", "true"]);
     expect(r.querySelector("[aria-label='New from your channels'] .rowhead a")).toBeNull();
+    expect(calls.some((c) => c.key === "GET /youtube/videos")).toBe(false);
   });
 
   it("counts a watched item played partway as in progress", () => {
@@ -599,50 +600,31 @@ describe("Home and kids", () => {
     ).toBe(false);
   });
 
-  const a = {
-    id: uid(1),
-    libraryId: uid(1),
-    kind: "movie",
-    parsedTitle: "A",
-    addedAt: ts,
-    createdAt: ts,
-    modifiedAt: ts,
-  };
-  const oneMovie = (_: unknown, u: URL) => page(u.searchParams.get("kind") === "movie" ? [a] : []);
-
-  it("continues videos and movies together, latest played first", async () => {
+  it("continues videos and movies together, in the server's order", async () => {
     await at("#/");
     const r = root();
+    const state = {
+      itemId: uid(1),
+      watched: true,
+      positionMs: 600000,
+      playCount: 1,
+      changedAt: ts,
+    };
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        [`GET /profiles/${uid(1)}/watch-state`]: page([
-          {
-            itemId: uid(1),
-            watched: true,
-            positionMs: 600000,
-            lastPlayedAt: "2026-02-01T00:00:00Z",
-          },
+      fetch: mockFetch(
+        homeOf([
+          [
+            "continue_watching",
+            [
+              { video: video(61, "The clock video", { positionMs: 60000 }) },
+              { item: a, watchState: state },
+            ],
+          ],
         ]),
-        "GET /youtube/videos": (_: unknown, u: URL) =>
-          u.searchParams.get("inProgress") === "true"
-            ? page([
-                video(61, "The clock video", {
-                  positionMs: 60000,
-                  lastPlayedAt: "2026-02-02T00:00:00Z",
-                }),
-              ])
-            : page([]),
-        "GET /items": oneMovie,
-        [`GET /items/${uid(1)}`]: a,
-      }),
+      ),
     });
     const hero = "[aria-label='Pick up where you left off']";
     await until(() => r.querySelector(`${hero} .also`));
-    const q = new URLSearchParams(
-      calls.find((c) => c.key === "GET /youtube/videos" && c.query.includes("inProgress"))!.query,
-    );
-    expect(q.get("sort")).toBe("played");
     expect(r.querySelector(`${hero} h1`)!.textContent).toBe("The clock video");
     expect(r.querySelector(`${hero} .btn.p`)!.getAttribute("href")).toBe(`#/play/${uid(61)}`);
     expect(r.querySelector(`${hero} .also b`)!.textContent).toBe("A");
@@ -652,12 +634,12 @@ describe("Home and kids", () => {
     await at("#/");
     const r = root();
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": oneMovie,
-        "GET /youtube/videos": (_: unknown, u: URL) =>
-          page(u.searchParams.has("inProgress") ? [] : [video(60, "The dishwasher video")]),
-      }),
+      fetch: mockFetch(
+        homeOf([
+          ["recently_added", [{ item: a }]],
+          ["new_videos", [{ video: video(60, "The dishwasher video") }]],
+        ]),
+      ),
     });
     await until(() => r.querySelector("[aria-label='Recently added']"));
     expect(r.querySelector(".hero")).toBeNull();
@@ -668,50 +650,20 @@ describe("Home and kids", () => {
   it("fills the hero with the one thing in progress, with no side list", async () => {
     await at("#/");
     const r = root();
+    const state = {
+      itemId: uid(1),
+      watched: false,
+      positionMs: 600000,
+      playCount: 0,
+      changedAt: ts,
+    };
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": oneMovie,
-        [`GET /items/${uid(1)}`]: a,
-        "GET /youtube/videos": page([]),
-        [`GET /profiles/${uid(1)}/watch-state`]: page([
-          { itemId: uid(1), watched: false, positionMs: 600000, lastPlayedAt: ts },
-        ]),
-      }),
+      fetch: mockFetch(homeOf([["continue_watching", [{ item: a, watchState: state }]]])),
     });
     await until(() => r.querySelector(".hero"));
     expect(r.querySelector(".hero h1")!.textContent).toBe("A");
     expect(r.querySelector(".hero .kicker")!.textContent).toBe("Continue watching");
     expect(r.querySelector(".hero .also")).toBeNull();
-  });
-
-  it("leaves the row out when the server has no YouTube", async () => {
-    await at("#/");
-    const r = root();
-    await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /youtube/videos": () => json({ code: "not_implemented", message: "no" }, 501),
-        "GET /items": (_: unknown, u: URL) =>
-          page(
-            u.searchParams.get("kind") === "movie"
-              ? [
-                  {
-                    id: uid(1),
-                    libraryId: uid(1),
-                    kind: "movie",
-                    parsedTitle: "A",
-                    addedAt: ts,
-                    createdAt: ts,
-                    modifiedAt: ts,
-                  },
-                ]
-              : [],
-          ),
-      }),
-    });
-    await until(() => r.querySelector("[aria-label='Recently added']"));
-    expect(r.querySelector("[aria-label='New from your channels']")).toBeNull();
   });
 
   it("gives a kid YouTube, as the server filters it", async () => {

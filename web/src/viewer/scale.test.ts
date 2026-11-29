@@ -159,6 +159,18 @@ function answer(path: string, u: URL): unknown {
       lib.states.find((w) => w.itemId === m![1]) ?? json({ code: "not_found", message: "x" }, 404)
     );
   if (path === `/profiles/${uid(1)}/show-progress`) return pageOf(lib.progress, u);
+  if (path === `/profiles/${uid(1)}/home`)
+    return {
+      rows: [
+        {
+          kind: "recently_added",
+          entries: lib.all
+            .filter((i) => i.kind === "movie")
+            .slice(0, 20)
+            .map((item) => ({ item })),
+        },
+      ],
+    };
   if (
     [
       "/genres",
@@ -198,6 +210,7 @@ async function cost(hash: string, drawn: string) {
   window.onhashchange = null;
   return {
     requests: asked.length,
+    paths: asked.map((a) => a.path),
     items: asked.reduce((n, a) => n + a.items, 0),
     episodes: asked.filter((a) => /kind=episode/.test(a.path) && !/parentId/.test(a.path)).length,
   };
@@ -208,22 +221,6 @@ const season = lib.all.find((i) => i.kind === "season")!;
 
 describe("a large library", () => {
   beforeEach(() => setToken("t"));
-
-  it("leads Home with the latest episode in progress and puts started shows at their next one in Next up", async () => {
-    await cost("#/", "[aria-label='Next up'] a");
-    const shown = (sel: string) => [...document.querySelectorAll(sel)].map((e) => e.textContent);
-    expect(shown(".hero h1")).toEqual(["Show 048"]);
-    expect(shown(".also b")).toEqual(["Show 046", "Show 044", "Show 042"]);
-    // Every other show is partway into its next episode, which Continue watching holds instead.
-    const next = Array.from({ length: 12 }, (_, k) => `Show ${String(2 * k + 1).padStart(3, "0")}`);
-    expect(shown("[aria-label='Next up'] a b")).toEqual(next);
-    expect(shown("[aria-label='Next up'] a .sub")[0]).toMatch(/^S2 E7 - /);
-    // A tile plays its episode; its arrow shows over the art.
-    const first = document.querySelector("[aria-label='Next up'] .strip a")!;
-    expect(first.getAttribute("href")).toMatch(/^#\/play\/[0-9a-f-]{36}$/);
-    expect(first.getAttribute("aria-label")).toMatch(/^Play Show 001, S2 E7 /);
-    expect(first.querySelector(".art .playmark")).not.toBeNull();
-  });
 
   it("draws Home and the TV grid without reading every episode", { timeout: 60_000 }, async () => {
     const out: Record<string, unknown> = {};
@@ -237,8 +234,11 @@ describe("a large library", () => {
       expect(page.episodes).toBe(0);
       expect(page.items).toBeLessThan(6_000);
     }
-    // Home reads the newest titles, never a whole movie or show list.
-    expect((out.home as { items: number }).items).toBeLessThan(1_000);
+    // Beside the shell's libraries, Home is one request, which the server assembles.
+    const home = (out.home as { paths: string[] }).paths;
+    expect(home.filter((p) => !p.startsWith("/libraries"))).toEqual([
+      expect.stringMatching(/\/home\?date=/),
+    ]);
     // A show or season reads its own episodes' states, not the profile's every one.
     for (const page of [out.show, out.season] as { items: number }[])
       expect(page.items).toBeLessThan(200);

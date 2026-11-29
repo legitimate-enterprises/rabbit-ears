@@ -1199,6 +1199,9 @@ describe("grids", () => {
           if (!u.searchParams.has("sort")) kinds.push(u.searchParams.get("kind")!);
           return page(u.searchParams.get("kind") === "movie" ? [item(30, "movie")] : []);
         },
+        [`GET /profiles/${uid(1)}/home`]: {
+          rows: [{ kind: "recently_added", entries: [{ item: item(30, "movie") }] }],
+        },
       }),
     });
     await until(() => r.querySelector(".grid a"));

@@ -303,32 +303,35 @@ describe("Stations lists", () => {
 });
 
 describe("Home's On now row", () => {
-  it("leads Home without a hero and lists only stations with something on, kinds mixed", async () => {
+  const homeOf = (rows: [string, unknown[]][]) => ({
+    ...base(),
+    [`GET /profiles/${uid(1)}/home`]: { rows: rows.map(([kind, entries]) => ({ kind, entries })) },
+  });
+
+  it("leads Home without a hero and lists the server's stations, kinds mixed", async () => {
     await at("#/");
     const r = root();
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": (_: unknown, u: URL) =>
-          page(u.searchParams.get("kind") === "movie" ? [item(30, "Dune")] : []),
-        "GET /stations": page([
-          station(4, "The Big Screen"),
-          station(6, "Small Wonders", {
-            onAir: {
-              status: "between_programs",
-              next: program(32, "Moon Pie", later(30)),
-              upNext: [program(32, "Moon Pie", later(30))],
-            },
-          }),
-          station(5, "Kitchen Radio", {
-            kind: "music",
-            onAir: onNow(
-              songProgram(40, "Paper Lanterns", later(-1)),
-              songProgram(41, "Slow Tide", later(2)),
-            ),
-          }),
+      fetch: mockFetch(
+        homeOf([
+          [
+            "on_now",
+            [
+              { station: station(4, "The Big Screen") },
+              {
+                station: station(5, "Kitchen Radio", {
+                  kind: "music",
+                  onAir: onNow(
+                    songProgram(40, "Paper Lanterns", later(-1)),
+                    songProgram(41, "Slow Tide", later(2)),
+                  ),
+                }),
+              },
+            ],
+          ],
+          ["recently_added", [{ item: item(30, "Dune") }]],
         ]),
-      }),
+      ),
     });
     await until(() => r.querySelector("section[aria-label='On now']"));
     const labels = [...r.querySelectorAll("main > section")].map((s) =>
@@ -356,61 +359,44 @@ describe("Home's On now row", () => {
       "Listen to Music: Kitchen Radio",
     ]);
     expect(row.querySelectorAll(".art .playmark")).toHaveLength(2);
-    expect(calls.find((c) => c.key === "GET /stations")!.query).not.toContain("kind=");
+    expect(calls.some((c) => c.key === "GET /stations")).toBe(false);
   });
 
-  it("sits before Recently added, and New from your channels comes last", async () => {
+  it("draws the rows in the server's order", async () => {
     await at("#/");
     const r = root();
     await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": (_: unknown, u: URL) =>
-          page(u.searchParams.get("kind") === "movie" ? [item(30, "Dune")] : []),
-        "GET /youtube/videos": (_: unknown, u: URL) =>
-          page(
-            u.searchParams.get("unwatched")
-              ? [
-                  {
-                    id: uid(50),
-                    libraryId: uid(5),
-                    channelId: uid(40),
-                    channelTitle: "Workbench Weekly",
-                    title: "Shelves",
-                    durationMs: 60000,
-                    publishedOn: ts.slice(0, 10),
-                    watched: false,
-                    positionMs: 0,
-                    addedAt: ts,
-                  },
-                ]
-              : [],
-          ),
-        "GET /stations": page([station(4, "The Big Screen")]),
-      }),
+      fetch: mockFetch(
+        homeOf([
+          ["on_now", [{ station: station(4, "The Big Screen") }]],
+          ["recently_added", [{ item: item(30, "Dune") }]],
+          [
+            "new_videos",
+            [
+              {
+                video: {
+                  id: uid(50),
+                  libraryId: uid(5),
+                  channelId: uid(40),
+                  channelTitle: "Workbench Weekly",
+                  title: "Shelves",
+                  durationMs: 60000,
+                  publishedOn: ts.slice(0, 10),
+                  watched: false,
+                  positionMs: 0,
+                  addedAt: ts,
+                },
+              },
+            ],
+          ],
+        ]),
+      ),
     });
     await until(() => r.querySelector("section[aria-label='New from your channels']"));
     const labels = [...r.querySelectorAll("main > section")].map((s) =>
       s.getAttribute("aria-label"),
     );
     expect(labels).toEqual(["On now", "Recently added", "New from your channels"]);
-  });
-
-  it("is absent when nothing is on", async () => {
-    await at("#/");
-    const r = root();
-    await boot(r, {
-      fetch: mockFetch({
-        ...base(),
-        "GET /items": (_: unknown, u: URL) =>
-          page(u.searchParams.get("kind") === "movie" ? [item(30, "Dune")] : []),
-        "GET /stations": page([
-          station(7, "Creature Double", { onAir: { status: "off_schedule", upNext: [] } }),
-        ]),
-      }),
-    });
-    await until(() => r.querySelector("section[aria-label='Recently added']"));
-    expect(r.querySelector("section[aria-label='On now']")).toBeNull();
   });
 });
 
