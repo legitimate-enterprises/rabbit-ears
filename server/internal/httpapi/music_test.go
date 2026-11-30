@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
@@ -32,8 +34,14 @@ func (e *env) scannedMusic() uid.ID {
 	must(e.t, e.svc.Libraries.Repo().AddFolder(&library.Folder{LibraryID: lib, Path: root}, nil))
 	l, err := e.svc.Libraries.Repo().Get(lib)
 	must(e.t, err)
+	// Art has an address only in a store under the data folder, as the
+	// server keeps it.
+	if db.DataDir == "" {
+		dbtest.DataDir(e.t, e.t.TempDir())
+	}
 	sc := scan.New(scan.Config{Libraries: e.svc.Libraries.Repo(), Items: e.svc.Items.Repo(), Files: e.svc.MediaFiles.Repo(),
-		Editions: e.svc.Editions.Repo(), Genres: e.svc.Genres.Repo(), People: e.svc.People.Repo(), ThumbDir: e.t.TempDir()})
+		Editions: e.svc.Editions.Repo(), Genres: e.svc.Genres.Repo(), People: e.svc.People.Repo(),
+		ThumbDir: filepath.Join(db.DataDir, "thumbnails")})
 	_, err = sc.Scan(context.Background(), l, nil)
 	must(e.t, err)
 	_, _, err = sc.MakeLocal(context.Background(), nil, nil)

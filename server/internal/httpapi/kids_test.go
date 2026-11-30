@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -289,7 +290,7 @@ func TestArtistArtForKidsSkipsExplicitAlbums(t *testing.T) {
 	newer := &item.Item{LibraryID: band.LibraryID, ParentID: &band.ID, Kind: item.Album, ParsedTitle: "Loud", ParsedYear: &year}
 	must(t, e.svc.Items.Repo().Create(newer))
 	must(t, e.svc.Items.Repo().Create(&item.Item{LibraryID: band.LibraryID, ParentID: &newer.ID, Kind: item.Song, ParsedTitle: "Shout", Explicit: &yes}))
-	cover := filepath.Join(t.TempDir(), "loud.jpg")
+	cover := filepath.Join(db.DataDir, "thumbnails", "music", "0123abcd.jpg")
 	must(t, os.WriteFile(cover, []byte("explicit cover"), 0o600))
 	must(t, e.svc.Items.Repo().SetLocal(&item.Metadata{ItemID: newer.ID, Title: "Loud", PosterPath: cover}))
 
