@@ -490,7 +490,79 @@ const skipSelect = (label: string, seconds = 10, onchange?: () => void) =>
 
 const skipped = (s: HTMLSelectElement) => SKIP_SECONDS[s.selectedIndex];
 
-/** The active adult's color, Hide kids' content, Autoplay and skip amounts; each change saves at once. */
+type HomeRow = Schemas["HomeRowSetting"];
+
+const HOME_ROWS: Record<HomeRow["kind"], string> = {
+  next_up: "Next up",
+  on_now: "On now",
+  occasion: "Occasions",
+  recently_added: "Recently added",
+  new_videos: "New from your channels",
+};
+
+/**
+ * Home's rows after Resume, which is always first: each shown or not, and moved up or down. Each
+ * change saves at once and redraws the list in place, focus staying on the control used, or on
+ * the row's other move when that one reaches an end.
+ */
+function homeRows(ctx: Ctx, err: HTMLElement) {
+  const list = h("ol.homerows", { "aria-label": "Home rows" });
+  const save = async (rows: HomeRow[], focus?: string) => {
+    draw(rows, focus);
+    try {
+      const a = await ok(
+        ctx.api.PUT("/profiles/{profileId}/preferences", {
+          params: { path: { profileId: ctx.profile.id } },
+          body: { homeRows: rows },
+        }),
+      );
+      ctx.profile.homeRows = a.homeRows;
+    } catch (x) {
+      showError(err, (x as Error).message);
+      draw(ctx.profile.homeRows ?? []);
+    }
+  };
+  const draw = (rows: HomeRow[], focus?: string) => {
+    list.replaceChildren(
+      ...rows.map((r, i) => {
+        const name = HOME_ROWS[r.kind];
+        const move = (by: -1 | 1, dir: "up" | "down") =>
+          h(
+            "button.btn.s.move",
+            {
+              type: "button",
+              "aria-label": `Move ${name} ${dir}`,
+              disabled: !rows[i + by],
+              onclick: () => {
+                const next = [...rows];
+                [next[i], next[i + by]] = [next[i + by], next[i]];
+                const atEnd = !next[i + 2 * by];
+                void save(next, `Move ${name} ${atEnd ? (dir === "up" ? "down" : "up") : dir}`);
+              },
+            },
+            icon(dir === "up" ? "chev" : "down"),
+          );
+        const shown = h("input", {
+          type: "checkbox",
+          role: "switch",
+          "aria-label": name,
+          checked: r.enabled,
+          onchange: () =>
+            void save(
+              rows.map((o) => (o === r ? { ...r, enabled: shown.checked } : o)),
+              name,
+            ),
+        }) as HTMLInputElement;
+        return h("li.row", h("b", name), h("span.end", shown, move(-1, "up"), move(1, "down")));
+      }),
+    );
+    if (focus) list.querySelector<HTMLElement>(`[aria-label="${focus}"]`)?.focus();
+  };
+  draw(ctx.profile.homeRows ?? []);
+  return list;
+}
+
+/** The active adult's color, Hide kids' content, Autoplay, skip amounts and Home rows; each change saves at once. */
 export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
   const err = errorLine();
   const save = async (body: Schemas["ProfilePreferences"]) => {
@@ -575,6 +647,9 @@ export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
         "How far the player's back button and ← jump.",
         skipBy("Skip back", "skipBackSeconds"),
       ),
+      h("h2.sec", "Home"),
+      h("p.sub", "Resume comes first. Choose which rows follow it, and in what order."),
+      homeRows(ctx, err),
       h("p.sub", `On this browser, for ${ctx.me.account.name}'s sign-in.`),
       row(
         "Remember profile",

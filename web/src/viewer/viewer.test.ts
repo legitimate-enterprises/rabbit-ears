@@ -19,6 +19,7 @@ import {
   until,
 } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import type { Schemas } from "../api/client";
 
 // hls.js needs MediaSource, which jsdom lacks; the fake records what the player asks of it.
 interface FakeHls {
@@ -4438,6 +4439,69 @@ describe("profile menu and preferences", () => {
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
       skipForwardSeconds: 20,
     });
+  });
+
+  it("shows, hides and moves Home's rows after Resume on Preferences, keeping focus", async () => {
+    await at("#/preferences");
+    const r = root();
+    const homeRows: Schemas["HomeRowSetting"][] = [
+      { kind: "recently_added", enabled: true },
+      { kind: "next_up", enabled: false },
+      { kind: "on_now", enabled: true },
+      { kind: "occasion", enabled: true },
+      { kind: "new_videos", enabled: true },
+    ];
+    const helga = acct(1, "Helga", "adult", { homeRows });
+    await boot(r, {
+      fetch: shell(
+        { ...me(1), profiles: [helga] },
+        {
+          [`PUT /profiles/${uid(1)}/preferences`]: (b: unknown) => ({ ...helga, ...(b as object) }),
+        },
+      ),
+    });
+    await until(() => r.querySelector("[aria-label='Home rows']"));
+    const list = () => r.querySelector<HTMLElement>("[aria-label='Home rows']")!;
+    expect(texts(list(), "li b")).toEqual([
+      "Recently added",
+      "Next up",
+      "On now",
+      "Occasions",
+      "New from your channels",
+    ]);
+    expect(list().textContent).not.toContain("Resume");
+    const control = (label: string) =>
+      list().querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+    expect(control("Next up").checked).toBe(false);
+    expect(control("Move Recently added up").disabled).toBe(true);
+    expect(control("Move New from your channels down").disabled).toBe(true);
+    const put = () => calls.filter((c) => c.key === `PUT /profiles/${uid(1)}/preferences`);
+
+    control("Next up").click();
+    await until(() => put().length === 1);
+    expect(put()[0].body).toEqual({
+      homeRows: [homeRows[0], { kind: "next_up", enabled: true }, ...homeRows.slice(2)],
+    });
+
+    control("Move On now up").focus();
+    control("Move On now up").click();
+    await until(() => put().length === 2);
+    expect(put()[1].body).toEqual({
+      homeRows: [
+        homeRows[0],
+        homeRows[2],
+        { kind: "next_up", enabled: true },
+        ...homeRows.slice(3),
+      ],
+    });
+    expect(texts(list(), "li b").slice(0, 3)).toEqual(["Recently added", "On now", "Next up"]);
+    expect(document.activeElement).toBe(control("Move On now up"));
+
+    // At the top its Move up is disabled, so focus stays in the row on Move down.
+    control("Move On now up").click();
+    await until(() => put().length === 3);
+    expect(texts(list(), "li b")[0]).toBe("On now");
+    expect(document.activeElement).toBe(control("Move On now down"));
   });
 
   it("deletes the adult's own account from Preferences once they give the password, then signs out", async () => {
