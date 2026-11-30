@@ -80,22 +80,19 @@ func TestRelatedMovies(t *testing.T) {
 	if want := [][]uid.ID{{saga, prequel, sequel, finale}}; !slices.EqualFunc(shelves(got), want, slices.Equal) {
 		t.Fatalf("its collection with its own other films: %v, want %v", shelves(got), want)
 	}
-	if got.Similar == nil || len(got.Similar) != 0 {
-		t.Fatalf("similar is always empty: %v", relatedIDs(got.Similar))
-	}
 	if neighbor(got.Previous) != prequel || neighbor(got.Next) != sequel || got.Next.Metadata == nil || *got.Next.Metadata.Title != "Sequel" {
 		t.Fatalf("franchise neighbors: %v %v", neighbor(got.Previous), neighbor(got.Next))
 	}
 	if got := e.related(e.plain.token, prequel); !neighbor(got.Previous).IsZero() || neighbor(got.Next) != origin {
 		t.Fatalf("nothing before the first film: %+v", got)
 	}
-	if got := e.related(e.plain.token, stranger); len(got.Collections) != 0 || len(got.Similar) != 0 {
+	if got := e.related(e.plain.token, stranger); len(got.Collections) != 0 {
 		t.Fatalf("a film in no collection has nothing related: %+v", got)
 	}
 	if got := e.related(e.admin.token, origin); !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel, sequel, finale}}, slices.Equal) {
 		t.Fatalf("every household sees the same collections: %v", shelves(got))
 	}
-	if got := e.related(e.plain.token, show); got.Collections == nil || got.Similar == nil || len(got.Collections)+len(got.Similar) != 0 || got.Previous != nil || got.Next != nil {
+	if got := e.related(e.plain.token, show); got.Collections == nil || len(got.Collections) != 0 || got.Previous != nil || got.Next != nil {
 		t.Fatalf("a show has nothing related: %+v", got)
 	}
 	var reels []uid.ID
@@ -127,9 +124,9 @@ func TestRelatedMovies(t *testing.T) {
 		e.expect(204, "PUT", "/profiles/"+itoa(k.Id)+"/allowed-items/"+itoa(m), e.plain.token, nil, nil)
 	}
 	got = e.related(kid, origin)
-	if !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel}}, slices.Equal) || len(got.Similar) != 0 ||
+	if !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel}}, slices.Equal) ||
 		neighbor(got.Previous) != prequel || !neighbor(got.Next).IsZero() {
-		t.Fatalf("allow list: %v %v %v %v", shelves(got), relatedIDs(got.Similar), neighbor(got.Previous), neighbor(got.Next))
+		t.Fatalf("allow list: %v %v %v", shelves(got), neighbor(got.Previous), neighbor(got.Next))
 	}
 
 	// An adult hiding kids' content browses related titles without it.
@@ -159,7 +156,7 @@ func TestRelatedEpisodes(t *testing.T) {
 
 	for _, c := range []struct{ ep, prev, next uid.ID }{{s1e1, uid.ID{}, s1e2}, {s1e2, s1e1, s2e1}, {s2e1, s1e2, s0e1}, {s0e1, s2e1, uid.ID{}}} {
 		got := e.related(tok, c.ep)
-		if neighbor(got.Previous) != c.prev || neighbor(got.Next) != c.next || len(got.Collections)+len(got.Similar) != 0 {
+		if neighbor(got.Previous) != c.prev || neighbor(got.Next) != c.next || len(got.Collections) != 0 {
 			t.Fatalf("episode %s: %v %v, want %v %v (specials last, an unavailable episode kept)", c.ep, neighbor(got.Previous), neighbor(got.Next), c.prev, c.next)
 		}
 	}

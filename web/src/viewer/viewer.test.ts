@@ -3912,7 +3912,6 @@ describe("related titles and neighbors on details", () => {
           },
           { collection: collection(9, "Long ones"), items: [film(47, "Heat")] },
         ],
-        similar: [film(33, "Willow")],
       }),
     });
     await until(() => r.querySelector("[aria-label=Cast]"));
@@ -3949,7 +3948,6 @@ describe("related titles and neighbors on details", () => {
       fetch: movieRoutes(
         {
           collections: [{ collection: collection(2, "Heists"), items: [film(47, "Heat")] }],
-          similar: [],
         },
         {
           [`GET /profiles/${uid(1)}/occasions`]: page([active(7, "Christmas"), active(8, "Alone")]),
@@ -3984,7 +3982,7 @@ describe("related titles and neighbors on details", () => {
   it("shows no row and no neighbors for an empty answer, a failed read or no connection", async () => {
     const r = root();
     for (const answer of [
-      { collections: [], similar: [] },
+      { collections: [] },
       json({ code: "internal", message: "boom" }, 500),
       () => Promise.reject(new TypeError("Failed to fetch")),
     ]) {
@@ -4014,7 +4012,6 @@ describe("related titles and neighbors on details", () => {
     expect(r.querySelector("main")!.textContent).toBe("Loading");
     answer({
       collections: [{ collection: collection(2, "Heists"), items: [film(47, "Heat")] }],
-      similar: [],
     });
     await until(() => r.querySelector("section[aria-label=Heists]"));
   });
@@ -4025,7 +4022,6 @@ describe("related titles and neighbors on details", () => {
     await boot(r, {
       fetch: movieRoutes({
         collections: [],
-        similar: [],
         previous: film(41, "The Fellowship of the Ring"),
         next: film(52, "The Return of the King"),
       }),
@@ -4074,7 +4070,7 @@ describe("related titles and neighbors on details", () => {
     await at(`#/episode/${uid(22)}`);
     const r = root();
     await boot(r, {
-      fetch: tvRoutes({ collections: [], similar: [], previous: ep(21, 1, 1), next: ep(23, 0, 1) }),
+      fetch: tvRoutes({ collections: [], previous: ep(21, 1, 1), next: ep(23, 0, 1) }),
     });
     await until(() => actions(r).length > 1);
     expect(actions(r).filter(([t]) => /^(Previous|Next)/.test(t!))).toEqual([

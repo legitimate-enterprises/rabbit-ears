@@ -19,7 +19,7 @@ func (s *Server) GetItemRelated(ctx context.Context, r api.GetItemRelatedRequest
 		return nil, err
 	}
 	admin := caller(ctx).asAdmin()
-	out := api.GetItemRelated200JSONResponse{Collections: []api.RelatedCollection{}, Similar: []api.Item{}}
+	out := api.GetItemRelated200JSONResponse{Collections: []api.RelatedCollection{}}
 	for _, c := range rel.Collections {
 		movies, err := s.items(ctx, c.Movies, admin)
 		if err != nil {

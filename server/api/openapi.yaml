@@ -9884,7 +9884,7 @@ components:
 
     ItemRelated:
       type: object
-      required: [collections, similar]
+      required: [collections]
       properties:
         collections:
           type: array
@@ -9895,12 +9895,6 @@ components:
             after it, a side with fewer giving the rest to the other. A
             collection with none is left out.
           items: { $ref: "#/components/schemas/RelatedCollection" }
-        similar:
-          type: array
-          maxItems: 0
-          deprecated: true
-          description: Always empty; kept because released clients require it.
-          items: { $ref: "#/components/schemas/Item" }
         previous:
           $ref: "#/components/schemas/Item"
           description: >-

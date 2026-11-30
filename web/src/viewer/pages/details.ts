@@ -81,7 +81,7 @@ const credits = (ctx: Ctx, itemId: string) =>
   ok(ctx.api.GET("/items/{itemId}/credits", { params: { path: { itemId } } }));
 const genres = (i: Item) => i.genres?.map((g) => g.name).join(", ");
 // What relates is extra to the page: a read that fails leaves it out.
-type Related = Omit<Schemas["ItemRelated"], "similar">;
+type Related = Schemas["ItemRelated"];
 const related = (ctx: Ctx, itemId: string): Promise<Related> =>
   ok(ctx.api.GET("/items/{itemId}/related", { params: { path: { itemId } } })).catch(() => ({
     collections: [],

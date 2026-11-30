@@ -6784,11 +6784,6 @@ export interface components {
         ItemRelated: {
             /** @description A movie's TMDB collection, with its own other movies in collection order, never the movie itself. A collection with more than 10 lists the 10 nearest the movie, 5 before and 5 after it, a side with fewer giving the rest to the other. A collection with none is left out. */
             collections: components["schemas"]["RelatedCollection"][];
-            /**
-             * @deprecated
-             * @description Always empty; kept because released clients require it.
-             */
-            similar: components["schemas"]["Item"][];
             /** @description A movie's previous film in its TMDB collection, or an episode's previous episode of its show in play order (seasons by number, specials last, then episodes by number); absent when none. */
             previous?: components["schemas"]["Item"];
             /** @description The film or episode after it, as previous; absent when none. */
