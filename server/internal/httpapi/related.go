@@ -14,7 +14,7 @@ func (s *Server) GetItemRelated(ctx context.Context, r api.GetItemRelatedRequest
 	if err != nil {
 		return nil, err
 	}
-	rel, err := s.svc.Related.Related(caller(ctx).device.HouseholdID, it, browse(ctx))
+	rel, err := s.svc.Related.Related(it, browse(ctx))
 	if err != nil {
 		return nil, err
 	}

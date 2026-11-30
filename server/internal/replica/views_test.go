@@ -105,8 +105,6 @@ INSERT INTO occasion_keyword (occasion_id, keyword_id) VALUES (uid(301), 900), (
 INSERT INTO item_keyword (item_id, keyword_id) VALUES (uid(1), 900), (uid(10), 900), (uid(12), 900), (uid(4), 901), (uid(1), 901);
 INSERT INTO occasion_exclusion (occasion_id, item_id) VALUES (uid(301), uid(10));
 INSERT INTO occasion_item (occasion_id, item_id) VALUES (uid(301), uid(14)), (uid(302), uid(3));
-INSERT INTO collection (id, source, household_id, name, created_at, modified_at) VALUES (uid(401), 'custom', uid(201), 'Picks', 0, 0);
-INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(401), uid(4), 0), (uid(401), uid(1), 1), (uid(401), uid(2), NULL);
 INSERT INTO media_file (id, path, size_bytes, file_modified_at, duration_ms, created_at, modified_at) VALUES (uid(8), '/a/8', 1, 0, 90000, 0, 0);
 INSERT INTO edition (id, item_id, runtime_ms, created_at, modified_at) VALUES
   (uid(7), uid(3), NULL, 0, 0), (uid(8), uid(5), NULL, 0, 0), (uid(9), uid(1), 7000, 0, 0);
@@ -114,7 +112,7 @@ INSERT INTO edition_file (edition_id, media_file_id) VALUES (uid(8), uid(8)), (u
 INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES
   (uid(501), uid(101), 'Mix', 'movies', 0, 0), (uid(502), uid(103), 'Tunes', 'music', 0, 0);
 INSERT INTO playlist_entry (id, playlist_id, item_id, collection_id, edition_id, rank, added_at, created_at, modified_at) VALUES
-  (uid(601), uid(501), uid(5), NULL, uid(8), 'a0', 0, 0, 0), (uid(602), uid(501), NULL, uid(401), NULL, 'a1', 0, 0, 0),
+  (uid(601), uid(501), uid(5), NULL, uid(8), 'a0', 0, 0, 0),
   (uid(603), uid(501), uid(3), NULL, uid(7), 'a2', 0, 0, 0), (uid(605), uid(501), uid(9), NULL, NULL, 'a2', 0, 0, 0),
   (uid(604), uid(501), uid(1), NULL, NULL, 'a2', 0, 0, 0), (uid(606), uid(501), uid(10), NULL, NULL, 'a3', 0, 0, 0),
   (uid(607), uid(501), uid(15), NULL, NULL, 'a4', 0, 0, 0), (uid(608), uid(501), uid(52), NULL, NULL, 'a5', 0, 0, 0),
@@ -130,6 +128,15 @@ const washed = `UPDATE occasion SET wash_strength = 300, wash_brightness = 30, w
 // skips gives the fixture's Cy skip amounts of their own; the others keep
 // the defaults. Apart from fixture for the reason washed is.
 const skips = `UPDATE account SET skip_forward_seconds = 30, skip_back_seconds = 20 WHERE id = uid(103)`
+
+// collected names TMDB collections in fixture's Mix and elsewhere's Wide
+// and Lent. It is apart from both, which run on the first schema too.
+const collected = `
+INSERT INTO collection (id, tmdb_id, name, created_at, modified_at) VALUES (uid(401), 1, 'Picks', 0, 0), (uid(403), 2, 'Lent', 0, 0);
+INSERT INTO collection_movie (collection_id, item_id) VALUES (uid(401), uid(4)), (uid(401), uid(1)), (uid(401), uid(2)), (uid(403), uid(1)), (uid(403), uid(4));
+INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at) VALUES
+  (uid(602), uid(501), uid(401), 'a1', 0, 0, 0), (uid(626), uid(515), uid(403), 'a0', 0, 0, 0), (uid(627), uid(512), uid(403), 'a2', 0, 0, 0);
+`
 
 // replicaOf is household 201's snapshot of d, opened, so a view reading
 // what a replica never holds fails.
@@ -241,7 +248,7 @@ func same(t *testing.T, what string, got, want []string) {
 
 func TestViewsAnswerAsTheServer(t *testing.T) {
 	d := twoHouseholds(t)
-	// 202's playlist of its own collection, shared with 201.
+	// 202's playlist of a collection, shared with 201.
 	mustExec(t, d, `INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES (uid(515), uid(201), 'read', 0)`)
 	// Shared with the household: one of an R movie alone and an empty one;
 	// Mix shared with a kid; an empty one of a kid's own.

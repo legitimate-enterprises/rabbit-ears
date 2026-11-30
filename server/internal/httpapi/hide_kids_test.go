@@ -15,7 +15,7 @@ import (
 // over collections, genres, people, a playlist and stations.
 type hideFixture struct {
 	g, g2, override, pg, kidShow, adultShow uid.ID
-	kidsSaga, mixedSaga, empty              uid.ID
+	kidsSaga, mixedSaga                     uid.ID
 	family, drama, kidActor, both           uid.ID
 	playlist                                uid.ID
 	kidsStation, mixedStation               uid.ID
@@ -34,9 +34,6 @@ func (e *env) hideFixture() hideFixture {
 
 	f.kidsSaga = e.tmdbCollection(61, "Kids Saga", f.g, f.override)
 	f.mixedSaga = e.tmdbCollection(62, "Mixed Saga", f.g2, f.pg)
-	var c api.Collection
-	e.expect(201, "POST", "/collections", e.plain.token, map[string]any{"name": "Empty"}, &c)
-	f.empty = c.Id
 
 	must(e.t, e.svc.Genres.Repo().SetForItem(f.g, genre.Remote, []genre.Genre{{Name: "Family"}}))
 	must(e.t, e.svc.Genres.Repo().SetForItem(f.pg, genre.Remote, []genre.Genre{{Name: "Drama"}}))
@@ -96,7 +93,7 @@ func TestHideKidsContentOnEveryBrowseRoute(t *testing.T) {
 		var cols api.CollectionPage
 		e.expect(200, "GET", "/collections", tok, nil, &cols)
 		got := collectionIDs(cols)
-		for id, shown := range map[uid.ID]bool{f.kidsSaga: !hidden, f.mixedSaga: true, f.empty: true} {
+		for id, shown := range map[uid.ID]bool{f.kidsSaga: !hidden, f.mixedSaga: true} {
 			if slices.Contains(got, id) != shown {
 				t.Errorf("hidden=%v: collection %s listed=%v in %v", hidden, id, !shown, got)
 			}

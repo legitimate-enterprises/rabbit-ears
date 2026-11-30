@@ -2,24 +2,13 @@ package service
 
 import (
 	"context"
-	"errors"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-var (
-	// ErrCollectionReadOnly means a TMDB collection is changed only by scans.
-	ErrCollectionReadOnly = errors.New("a TMDB collection cannot be changed")
-	// ErrNotAMovie means a collection holds movies only.
-	ErrNotAMovie = errors.New("a collection holds movies only")
-	// ErrSmartCollection means a smart collection's rules choose its movies.
-	ErrSmartCollection = errors.New("a smart collection's movies follow its rules")
-)
-
-// CollectionService manages TMDB and custom movie collections.
+// CollectionService manages movie collections.
 type CollectionService struct {
 	repo  *collection.Repo
 	items *ItemService
@@ -33,74 +22,6 @@ func NewCollectionService(repo *collection.Repo, items *ItemService) *Collection
 
 // Repo exposes the repository.
 func (s *CollectionService) Repo() *collection.Repo { return s.repo }
-
-func writable(c *collection.Collection) error {
-	if c.Source != collection.Custom {
-		return ErrCollectionReadOnly
-	}
-	return nil
-}
-
-// movable is writable for a change to the collection's movies or order.
-func movable(c *collection.Collection) error {
-	if err := writable(c); err != nil || !c.Smart {
-		return err
-	}
-	return ErrSmartCollection
-}
-
-// Rename sets a custom collection's name.
-func (s *CollectionService) Rename(c *collection.Collection, name string, by *uid.ID) error {
-	if err := writable(c); err != nil {
-		return err
-	}
-	c.Name = name
-	return s.repo.Update(c, by)
-}
-
-// Delete removes a custom collection.
-func (s *CollectionService) Delete(c *collection.Collection) error {
-	if err := writable(c); err != nil {
-		return err
-	}
-	return s.repo.Delete(c.ID)
-}
-
-// AddMovie puts a movie in a custom collection.
-func (s *CollectionService) AddMovie(c *collection.Collection, it *item.Item) error {
-	if err := movable(c); err != nil {
-		return err
-	}
-	if it.Kind != item.Movie {
-		return ErrNotAMovie
-	}
-	return s.repo.AddMovie(c.ID, it.ID)
-}
-
-// RemoveMovie takes a movie out of a custom collection.
-func (s *CollectionService) RemoveMovie(c *collection.Collection, movieID uid.ID) error {
-	if err := movable(c); err != nil {
-		return err
-	}
-	return s.repo.RemoveMovie(c.ID, movieID)
-}
-
-// MoveMovie moves a movie of a custom collection to position at, nil for
-// last; the first move hand-orders the collection.
-func (s *CollectionService) MoveMovie(c *collection.Collection, movieID uid.ID, at *int) error {
-	if err := movable(c); err != nil {
-		return err
-	}
-	return s.repo.MoveMovie(c.ID, movieID, at)
-}
-
-// ResetOrder returns a custom collection to release order.
-func (s *CollectionService) ResetOrder(c *collection.Collection) error {
-	if err := movable(c); err != nil {
-		return err
-	}
-	return s.repo.ResetOrder(c.ID)
-}
 
 // Artwork returns the local file of a collection's poster or backdrop: its
 // own TMDB image, else its first movie the audience may see. db.ErrNotFound

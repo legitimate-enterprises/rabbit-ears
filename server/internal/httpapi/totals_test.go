@@ -86,11 +86,9 @@ func TestPlaylistTotals(t *testing.T) {
 func TestCollectionTotals(t *testing.T) {
 	e := newEnv(t)
 	films := e.library("movies")
-	g, r := e.film(films, "Meadow", "2001-01-01", "G"), e.film(films, "Undertow", "2001-01-01", "R")
-	for name, movie := range map[string]uid.ID{"A": g, "B": r, "C": g} {
-		var c api.Collection
-		e.expect(201, "POST", "/collections", e.plain.token, map[string]any{"name": name}, &c)
-		e.expect(204, "PUT", "/collections/"+itoa(c.Id)+"/movies/"+itoa(movie), e.plain.token, nil, nil)
+	for i, rating := range []string{"G", "R", "G"} {
+		name := string(rune('A' + i))
+		e.tmdbCollection(int64(i+1), name, e.film(films, name+"1", "2001-01-01", rating), e.film(films, name+"2", "2002-01-01", rating))
 	}
 	var first, later api.CollectionPage
 	e.expect(200, "GET", "/collections?limit=2", e.plain.token, nil, &first)

@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/smart"
@@ -64,7 +63,7 @@ func (s *Server) GetPlaylistRules(ctx context.Context, r api.GetPlaylistRulesReq
 	if err != nil {
 		return nil, err
 	}
-	rules, err := s.svc.Smart.Rules(&p.ID, nil)
+	rules, err := s.svc.Smart.Rules(p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -83,34 +82,4 @@ func (s *Server) ReplacePlaylistRules(ctx context.Context, r api.ReplacePlaylist
 		return nil, rulesError(err)
 	}
 	return api.ReplacePlaylistRules200JSONResponse(toRules(&rules)), nil
-}
-
-// GetCollectionRules returns a smart collection's rules to whoever sees it.
-func (s *Server) GetCollectionRules(ctx context.Context, r api.GetCollectionRulesRequestObject) (api.GetCollectionRulesResponseObject, error) {
-	v, err := s.seenCollection(ctx, r.CollectionId)
-	if err != nil {
-		return nil, err
-	}
-	rules, err := s.svc.Smart.Rules(nil, &v.ID)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetCollectionRules200JSONResponse(toRules(rules)), nil
-}
-
-// ReplaceCollectionRules makes a custom collection smart or replaces its
-// rules, and applies them.
-func (s *Server) ReplaceCollectionRules(ctx context.Context, r api.ReplaceCollectionRulesRequestObject) (api.ReplaceCollectionRulesResponseObject, error) {
-	v, err := s.collectionToWrite(ctx, r.CollectionId)
-	if err != nil {
-		return nil, err
-	}
-	if v.Source != collection.Custom {
-		return nil, collectionError(service.ErrCollectionReadOnly)
-	}
-	rules := fromRules(*r.Body)
-	if err := s.svc.Smart.PutCollection(&v.Collection, &rules, actor(ctx)); err != nil {
-		return nil, rulesError(err)
-	}
-	return api.ReplaceCollectionRules200JSONResponse(toRules(&rules)), nil
 }

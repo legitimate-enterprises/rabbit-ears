@@ -343,11 +343,10 @@ var targetExpansion = `WITH e AS (
 // Branches is x, the play order of the entries e (id, rank, item_id,
 // collection_id, edition_id): a movie, episode, song or video stands for
 // itself, a show, season, album or artist for its episodes or songs as
-// they are now, a channel for its videos by publish
-// date, oldest first, a collection for its movies in collection.Order (k1
-// and k2 are the position, k3 the date, '~' sorting an undated movie last). A
-// title's row plays the edition its entry names, else the default, and a
-// container's rows each member's default; edition_id is NULL for a title
+// they are now, a channel for its videos by publish date, oldest first, a
+// collection for its movies in collection.Order (k3 the date, '~' sorting
+// an undated movie last). A title's row plays the edition its entry names,
+// else the default, and a container's rows each member's default; edition_id is NULL for a title
 // with no edition. k1 to k8 order the rows within one entry and mean
 // something different in each branch. An artist's songs are those on its
 // albums and those it performs on other albums; a song in both counts once.
@@ -383,7 +382,7 @@ var Branches = `, x AS (
 		COALESCE(s.sort_title, s.parsed_title)
 	FROM e CROSS JOIN item s ON s.artist_id = e.item_id AND +s.kind = 'song' CROSS JOIN item al ON al.id = s.parent_id AND al.parent_id != e.item_id
 	UNION ALL
-	SELECT e.id, e.rank, item.id, ` + edition.DefaultOf("item.id") + `, cm.position IS NULL, COALESCE(cm.position, 0),
+	SELECT e.id, e.rank, item.id, ` + edition.DefaultOf("item.id") + `, 0, 0,
 		COALESCE(` + collection.Date + `, '~'), 0, 0, 0, 0, ` + collection.Title + `
 	FROM e CROSS JOIN collection_movie cm ON cm.collection_id = e.collection_id CROSS JOIN item ON item.id = cm.item_id
 ) `

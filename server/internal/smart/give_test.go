@@ -77,7 +77,7 @@ func TestEveryProfileIsGivenTheDefaultsOnce(t *testing.T) {
 	}
 	for _, def := range Defaults {
 		id := playlistNamed(t, d, 10, def.Name)
-		r, err := New(d).Rules(&id, nil)
+		r, err := New(d).Rules(id)
 		if err != nil || deref(*r) != deref(def.Rules) {
 			t.Errorf("%s rules %s, want %s: %v", def.Name, deref(*r), deref(def.Rules), err)
 		}
@@ -105,7 +105,7 @@ func TestEveryProfileIsGivenTheDefaultsOnce(t *testing.T) {
 	if got := given(t, d, 10); !slices.Equal(got, want) {
 		t.Errorf("after edits Ada has %v", got)
 	}
-	if r, _ := New(d).Rules(&p, nil); deref(*r) != deref(edited) {
+	if r, _ := New(d).Rules(p); deref(*r) != deref(edited) {
 		t.Errorf("edited rules became %s", deref(*r))
 	}
 

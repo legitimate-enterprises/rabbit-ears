@@ -91,8 +91,8 @@ func TestAddPlaylistEntriesAppendsASelection(t *testing.T) {
 	m := e.probed("h264-high41.mp4", e.onDisk("/films/a.mp4"))
 	e.copyOf(m, "chapters.mkv", "Extended")
 	single := e.probed("chapters.mkv", e.onDisk("/films/single.mkv"))
-	var col api.Collection
-	e.expect(201, "POST", "/collections", tok, map[string]any{"name": "Kites"}, &col)
+	films := itemOf(t, e, m).LibraryId
+	col := api.Collection{Id: e.tmdbCollection(7, "Kites", e.film(films, "Paper Kite", "2001-01-01", "PG"), e.film(films, "Iron Kite", "2002-01-01", "PG"))}
 
 	var pl api.Playlist
 	e.expect(201, "POST", base, tok, map[string]any{"name": "P", "kind": "movies"}, &pl)

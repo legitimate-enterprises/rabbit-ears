@@ -245,7 +245,7 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 	mustExec(t, d, `INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (uid(2), 'G', uid(3), 0, 0)`)
 	mustExec(t, d, `INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (uid(1), uid(1), 'P', 'movies', 0, 0)`)
 	mustExec(t, d, `INSERT INTO station (id, account_id, playlist_id, name, visibility, created_at, modified_at) VALUES (uid(1), uid(1), uid(1), 'S', 'private', 0, 0)`)
-	mustExec(t, d, `INSERT INTO collection (id, source, household_id, name, created_at, modified_at) VALUES (uid(1), 'custom', uid(1), 'C', 0, 0)`)
+	mustExec(t, d, `INSERT INTO collection (id, tmdb_id, name, created_at, modified_at) VALUES (uid(1), 1, 'C', 0, 0)`)
 	for _, c := range []struct {
 		write         string
 		synced, scope bool
@@ -253,20 +253,16 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 		{`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(2), uid(1), 0)`, true, false},
 		{`UPDATE account SET name = 'Kid' WHERE id = uid(2)`, true, false},
 		{`UPDATE station SET name = 'T' WHERE id = uid(1)`, true, false},
-		// A household's collection in a playlist no other household holds.
-		{`INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(1), uid(1), uid(1), 'a0', 0, 0, 0)`, true, false},
-		{`DELETE FROM playlist_entry WHERE id = uid(1)`, true, false},
 		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(2), uid(1), 0)`, true, true},
 		{`DELETE FROM household_member WHERE household_id = uid(2)`, true, true},
 		{`INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(1), uid(3), 'read', 0)`, true, true},
 		{`UPDATE playlist_share SET access = 'write'`, true, false},
 		{`INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(2), uid(1), uid(1), 'a0', 0, 0, 0)`, true, true},
+			VALUES (uid(2), uid(1), uid(1), 'a0', 0, 0, 0)`, true, false},
 		{`UPDATE playlist_entry SET rank = 'a1' WHERE id = uid(2)`, true, false},
 		{`INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at)
 			VALUES (uid(3), uid(1), uid(1), 'a2', 0, 0, 0)`, true, false},
-		{`UPDATE playlist_entry SET collection_id = NULL, item_id = uid(2) WHERE id = uid(2)`, true, true},
+		{`UPDATE playlist_entry SET collection_id = NULL, item_id = uid(2) WHERE id = uid(2)`, true, false},
 		{`UPDATE station SET visibility = 'server' WHERE id = uid(1)`, true, true},
 		{`UPDATE account SET household_id = uid(2) WHERE id = uid(2)`, true, true},
 		{`UPDATE device SET household_id = uid(2) WHERE id = uid(1)`, true, true},
@@ -293,7 +289,7 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 // those deletes leave tombstones, and the hand-written ones still run.
 func TestHandWrittenTriggersStillBehave(t *testing.T) {
 	d := seeded(t)
-	mustExec(t, d, `INSERT INTO collection (id, source, tmdb_id, name, created_at, modified_at) VALUES (uid(1), 'tmdb', 10, 'C', 0, 0)`)
+	mustExec(t, d, `INSERT INTO collection (id, tmdb_id, name, created_at, modified_at) VALUES (uid(1), 10, 'C', 0, 0)`)
 	mustExec(t, d, `INSERT INTO collection_movie (collection_id, item_id) VALUES (uid(1), uid(1))`)
 	mustExec(t, d, `INSERT INTO media_file (id, path, size_bytes, file_modified_at, created_at, modified_at) VALUES (uid(1), '/m/1/a.mp4', 1, 0, 0, 0)`)
 	mustExec(t, d, `INSERT INTO edition (id, item_id, created_at, modified_at) VALUES (uid(1), uid(1), 0, 0)`)

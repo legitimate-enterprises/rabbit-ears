@@ -190,7 +190,6 @@ func TestOperatorsByFieldType(t *testing.T) {
 		{"4K", "movies", one("uhd", "isTrue", nil, nil), ids(101)},
 		{"not 4K", "movies", one("uhd", "isFalse", nil, nil), ids(100, 102, 103)},
 		{"favorite movie", "movies", one("favorite", "isTrue", nil, nil), ids()},
-		{"collection field", Collection, one("title", "contains", str("t"), nil), ids(101, 102, 103)},
 		{"episodes in play order, specials last", "tv", one("show", "is", str("BLUEY"), nil), ids(202, 203, 205)},
 		{"episode title", "tv", one("title", "startsWith", str("hosp"), nil), ids(203)},
 		{"season", "tv", one("season", "is", nil, num(1)), ids(202, 203)},
@@ -213,9 +212,6 @@ func TestOperatorsByFieldType(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got := matches(t, d, c.kind, c.r)
-			if c.kind == Collection {
-				slices.SortFunc(got, func(a, b uid.ID) int { return strings.Compare(a.String(), b.String()) })
-			}
 			if !slices.Equal(got, c.expect) {
 				t.Errorf("got %v, want %v", got, c.expect)
 			}
@@ -282,9 +278,6 @@ func TestValidateNamesTheFault(t *testing.T) {
 		{"movies", "groups.0.conditions", Rules{Match: All, Groups: []Group{{Match: All}}}},
 		{"movies", "groups.0.conditions.1.field", cond(Condition{Field: "artist", Operator: "is", Text: str("x")})},
 		{"music", "groups.0.conditions.1.field", cond(Condition{Field: "watched", Operator: "isTrue"})},
-		{Collection, "groups.0.conditions.1.field", cond(Condition{Field: "watched", Operator: "isTrue"})},
-		{Collection, "groups.0.conditions.1.field", cond(Condition{Field: "favorite", Operator: "isTrue"})},
-		{Collection, "groups.0.conditions.1.field", cond(Condition{Field: "playCount", Operator: "is", Number: num(0)})},
 		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "year", Operator: "contains", Text: str("19")})},
 		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "title", Operator: "lt", Number: num(1)})},
 		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "hdr", Operator: "is", Number: num(1)})},
@@ -304,7 +297,6 @@ func TestValidateNamesTheFault(t *testing.T) {
 		{"music", "order.limit", ordered(Order{Limit: MaxLimit + 1})},
 		{"music", "order.playDays", ordered(Order{PlayDays: -1})},
 		{"music", "order.playDays", ordered(Order{PlayDays: MaxPlayDays + 1})},
-		{Collection, "order.playDays", ordered(Order{PlayDays: 30})},
 	} {
 		err := Validate(c.kind, &c.r)
 		var bad *Invalid
@@ -452,47 +444,12 @@ func TestPersonalFieldsReadTheOwner(t *testing.T) {
 	}
 }
 
-// A smart collection holds what its rules match in release order, its hand
-// order cleared.
-func TestASmartCollection(t *testing.T) {
-	d := open(t)
-	exec(t, d, `INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (uid(20), 'Home', uid(10), 0, 0)`)
-	exec(t, d, `INSERT INTO collection (id, source, household_id, name, created_at, modified_at) VALUES (uid(400), 'custom', uid(20), 'R', 0, 0)`)
-	exec(t, d, `INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(400), uid(101), 0), (uid(400), uid(100), 1)`)
-	c := &struct{ ID uid.ID }{uid.N(400)}
-	r := one("contentRating", "is", str("R"), nil)
-	if err := New(d).put(list{collectionID: &c.ID, kind: Collection}, &r, nil); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := d.Query(`SELECT item_id, position IS NULL FROM collection_movie WHERE collection_id = uid(400) ORDER BY item_id`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = rows.Close() }()
-	var got []string
-	for rows.Next() {
-		var id uid.ID
-		var bare bool
-		if err := rows.Scan(&id, &bare); err != nil {
-			t.Fatal(err)
-		}
-		got = append(got, fmt.Sprint(id, bare))
-	}
-	if want := []string{fmt.Sprint(uid.N(100), true), fmt.Sprint(uid.N(102), true)}; !slices.Equal(got, want) {
-		t.Errorf("movies %v, want %v", got, want)
-	}
-	back, err := New(d).Rules(nil, &c.ID)
-	if err != nil || back.Match != All || len(back.Groups) != 1 || *back.Groups[0].Conditions[0].Text != "R" {
-		t.Errorf("rules %+v %v", back, err)
-	}
-}
-
 // Rules read back as written, and a second put replaces them.
 func TestRulesReadBack(t *testing.T) {
 	d := open(t)
 	p := playlistOf(t, d, 500, "music")
 	s := New(d)
-	if _, err := s.Rules(&p.ID, nil); err == nil {
+	if _, err := s.Rules(p.ID); err == nil {
 		t.Fatal("rules of a manual playlist")
 	}
 	in := Rules{Match: Any, Groups: []Group{
@@ -505,7 +462,7 @@ func TestRulesReadBack(t *testing.T) {
 	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(302, 303)) {
 		t.Errorf("entries %v", got)
 	}
-	back, err := s.Rules(&p.ID, nil)
+	back, err := s.Rules(p.ID)
 	if err != nil || fmt.Sprintf("%+v", deref(*back)) != fmt.Sprintf("%+v", deref(in)) {
 		t.Errorf("read back %+v, %v", deref(*back), err)
 	}
@@ -513,7 +470,7 @@ func TestRulesReadBack(t *testing.T) {
 	if err := s.PutPlaylist(p, &again, nil); err != nil {
 		t.Fatal(err)
 	}
-	if back, _ := s.Rules(&p.ID, nil); len(back.Groups) != 1 || len(back.Groups[0].Conditions) != 1 {
+	if back, _ := s.Rules(p.ID); len(back.Groups) != 1 || len(back.Groups[0].Conditions) != 1 {
 		t.Errorf("replaced %+v", back)
 	}
 	// An order reads back as written; rules put without one keep it, as a
@@ -529,7 +486,7 @@ func TestRulesReadBack(t *testing.T) {
 	if err := s.PutPlaylist(p, &again, nil); err != nil {
 		t.Fatal(err)
 	}
-	if back, _ := s.Rules(&p.ID, nil); deref(*back) != `all [all title contains "a"] order duration desc limit 1 days 7` {
+	if back, _ := s.Rules(p.ID); deref(*back) != `all [all title contains "a"] order duration desc limit 1 days 7` {
 		t.Errorf("rules without an order became %s", deref(*back))
 	}
 	again.Order = &Order{}

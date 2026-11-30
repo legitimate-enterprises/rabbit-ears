@@ -167,7 +167,6 @@ func TestChangesPageAPass(t *testing.T) {
 		`UPDATE watch_state SET position_ms = 6 WHERE account_id = uid(112)`,
 		`DELETE FROM account_allow WHERE account_id = uid(112)`,
 		`UPDATE playlist SET name = 'Hidden' WHERE id = uid(511)`,
-		`DELETE FROM collection_movie WHERE collection_id = uid(402)`,
 		`UPDATE account SET name = 'Yo' WHERE id = uid(112)`,
 	} {
 		mustExec(t, d, q)
@@ -294,7 +293,6 @@ func TestChanged(t *testing.T) {
 		`UPDATE playlist SET name = 'Hidden' WHERE id = uid(511)`,
 		`INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at) VALUES (uid(625), uid(511), uid(2), 'a1', 0, 0, 0)`,
 		`DELETE FROM station_day WHERE station_id = uid(701)`,
-		`DELETE FROM collection_movie WHERE collection_id = uid(402)`,
 	} {
 		mustExec(t, d, q)
 		if changed(v) {

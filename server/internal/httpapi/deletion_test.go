@@ -357,7 +357,6 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	link := e.newLink()
 	e.expect(200, "POST", "/link/"+link.Code+"/approve", e.plain.token, nil, nil)
 
-	e.expect(201, "POST", "/collections", e.plain.token, map[string]any{"name": "Kites"}, nil)
 	e.startOn(e.plain.token, owner, m)
 	e.expect(200, "PUT", owned+"/watch-state/"+itoa(m), e.plain.token, map[string]any{"watched": true}, nil)
 

@@ -65,12 +65,6 @@ func TestRelatedMovies(t *testing.T) {
 	origin := e.film(films, "Origin", "2000-05-01", "PG")
 	prequel, sequel, finale := e.film(films, "Prequel", "1998-05-01", "PG"), e.film(films, "Sequel", "2003-05-01", "R"), e.film(films, "Finale", "2006-05-01", "G")
 	saga := e.tmdbCollection(10, "Saga", finale, sequel, origin, prequel)
-	pal := e.film(films, "Pal", "2010-05-01", "PG")
-	var favorites api.Collection
-	e.expect(201, "POST", "/collections", e.plain.token, map[string]any{"name": "Favorites"}, &favorites)
-	for _, m := range []uid.ID{origin, sequel, pal} {
-		e.expect(204, "PUT", "/collections/"+itoa(favorites.Id)+"/movies/"+itoa(m), e.plain.token, nil, nil)
-	}
 
 	// Sharing cast and crew relates nothing.
 	lead := e.person("Lead")
@@ -83,8 +77,8 @@ func TestRelatedMovies(t *testing.T) {
 	e.credit(show, []uid.ID{lead})
 
 	got := e.related(e.plain.token, origin)
-	if want := [][]uid.ID{{saga, prequel, sequel, finale}, {favorites.Id, sequel, pal}}; !slices.EqualFunc(shelves(got), want, slices.Equal) {
-		t.Fatalf("the TMDB collection first, each with its own other films: %v, want %v", shelves(got), want)
+	if want := [][]uid.ID{{saga, prequel, sequel, finale}}; !slices.EqualFunc(shelves(got), want, slices.Equal) {
+		t.Fatalf("its collection with its own other films: %v, want %v", shelves(got), want)
 	}
 	if got.Similar == nil || len(got.Similar) != 0 {
 		t.Fatalf("similar is always empty: %v", relatedIDs(got.Similar))
@@ -95,26 +89,21 @@ func TestRelatedMovies(t *testing.T) {
 	if got := e.related(e.plain.token, prequel); !neighbor(got.Previous).IsZero() || neighbor(got.Next) != origin {
 		t.Fatalf("nothing before the first film: %+v", got)
 	}
-	if got := e.related(e.plain.token, pal); !neighbor(got.Previous).IsZero() || !neighbor(got.Next).IsZero() || !slices.EqualFunc(shelves(got), [][]uid.ID{{favorites.Id, origin, sequel}}, slices.Equal) {
-		t.Fatalf("a custom collection gives no neighbors: %+v", got)
-	}
 	if got := e.related(e.plain.token, stranger); len(got.Collections) != 0 || len(got.Similar) != 0 {
 		t.Fatalf("a film in no collection has nothing related: %+v", got)
 	}
 	if got := e.related(e.admin.token, origin); !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel, sequel, finale}}, slices.Equal) {
-		t.Fatalf("another household's collection is not listed: %v", shelves(got))
+		t.Fatalf("every household sees the same collections: %v", shelves(got))
 	}
 	if got := e.related(e.plain.token, show); got.Collections == nil || got.Similar == nil || len(got.Collections)+len(got.Similar) != 0 || got.Previous != nil || got.Next != nil {
 		t.Fatalf("a show has nothing related: %+v", got)
 	}
-	var marathon api.Collection
-	e.expect(201, "POST", "/collections", e.plain.token, map[string]any{"name": "Marathon"}, &marathon)
 	var reels []uid.ID
 	for i := range 13 {
 		reels = append(reels, e.film(films, "Reel "+itoa(int64(i)), itoa(int64(1980+i))+"-01-01", "PG"))
-		e.expect(204, "PUT", "/collections/"+itoa(marathon.Id)+"/movies/"+itoa(reels[i]), e.plain.token, nil, nil)
 	}
-	if got, want := shelves(e.related(e.plain.token, reels[6])), [][]uid.ID{slices.Concat([]uid.ID{marathon.Id}, reels[1:6], reels[7:12])}; !slices.EqualFunc(got, want, slices.Equal) {
+	marathon := e.tmdbCollection(11, "Marathon", reels...)
+	if got, want := shelves(e.related(e.plain.token, reels[6])), [][]uid.ID{slices.Concat([]uid.ID{marathon}, reels[1:6], reels[7:12])}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Fatalf("the ten nearest others: %v, want %v", got, want)
 	}
 
@@ -123,7 +112,7 @@ func TestRelatedMovies(t *testing.T) {
 	k := e.kid(e.plain, "Kid")
 	kid := e.kidDevice(e.plain, k.Id)
 	got = e.related(kid, origin)
-	if want := [][]uid.ID{{saga, prequel, finale}, {favorites.Id, pal}}; !slices.EqualFunc(shelves(got), want, slices.Equal) {
+	if want := [][]uid.ID{{saga, prequel, finale}}; !slices.EqualFunc(shelves(got), want, slices.Equal) {
 		t.Fatalf("kid collections %v, want %v", shelves(got), want)
 	}
 	if neighbor(got.Previous) != prequel || neighbor(got.Next) != finale {
@@ -145,7 +134,7 @@ func TestRelatedMovies(t *testing.T) {
 
 	// An adult hiding kids' content browses related titles without it.
 	e.expect(200, "PUT", "/profiles/"+itoa(e.plain.account.ID)+"/preferences", e.plain.token, map[string]any{"hideKidsContent": true}, nil)
-	if got := e.related(e.plain.token, origin); !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel, sequel}, {favorites.Id, sequel, pal}}, slices.Equal) {
+	if got := e.related(e.plain.token, origin); !slices.EqualFunc(shelves(got), [][]uid.ID{{saga, prequel, sequel}}, slices.Equal) {
 		t.Fatalf("kids' content stays out of an adult's browsing: %v", shelves(got))
 	}
 	e.expect(401, "GET", "/items/"+itoa(origin)+"/related", "", nil, nil)

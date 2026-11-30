@@ -1,6 +1,6 @@
-// Package smart holds the rules of smart playlists and collections, and
-// applies them: it writes the titles they match into the list's entries or
-// movies, so everything else reads a smart list as any other.
+// Package smart holds the rules of smart playlists and applies them: it
+// writes the titles they match into the playlist's entries, so everything
+// else reads a smart playlist as any other.
 package smart
 
 import (
@@ -12,16 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
-
-// Collection is the kind of list a custom collection is, beside a
-// playlist's kinds.
-const Collection = "collection"
 
 // Matches: All needs every part to match, Any one.
 const (
@@ -180,9 +175,6 @@ func Validate(kind string, r *Rules) error {
 
 // what names a list of kind.
 func what(kind string) string {
-	if kind == Collection {
-		return "a collection"
-	}
 	return "a " + kind + " playlist"
 }
 
@@ -301,31 +293,29 @@ func New(d db.DBTX) *Service { return &Service{d: d, Now: time.Now} }
 
 // list is one smart list as a run applies it.
 type list struct {
-	id                       uid.ID
-	playlistID, collectionID *uid.ID
-	kind                     string
-	owner                    *uid.ID
+	id         uid.ID
+	playlistID uid.ID
+	kind       string
+	owner      uid.ID
 }
 
-// listOf reads smart lists with the kind each holds and, for a playlist,
-// its owner.
-const listOf = `SELECT l.id, l.playlist_id, l.collection_id, COALESCE(p.kind, 'collection'), p.account_id
-	FROM smart_list l LEFT JOIN playlist p ON p.id = l.playlist_id`
+// listOf reads smart lists with the kind and owner of each playlist.
+const listOf = `SELECT l.id, l.playlist_id, p.kind, p.account_id FROM smart_list l JOIN playlist p ON p.id = l.playlist_id`
 
 func scanList(s db.Scanner) (list, error) {
 	var l list
-	return l, db.Wrap(s.Scan(&l.id, &l.playlistID, &l.collectionID, &l.kind, &l.owner))
+	return l, db.Wrap(s.Scan(&l.id, &l.playlistID, &l.kind, &l.owner))
 }
 
-// Rules returns the rules of the playlist, or else of the collection, or
-// db.ErrNotFound when it has none.
-func (s *Service) Rules(playlistID, collectionID *uid.ID) (*Rules, error) {
+// Rules returns the rules of the playlist, or db.ErrNotFound when it has
+// none.
+func (s *Service) Rules(playlistID uid.ID) (*Rules, error) {
 	var id uid.ID
 	r := &Rules{Order: &Order{}}
 	var field sql.NullString
 	var limit, days sql.NullInt64
-	err := s.d.QueryRow(`SELECT id, match, sort_field, sort_descending, item_limit, play_days FROM smart_list WHERE playlist_id = ? OR collection_id = ?`,
-		playlistID, collectionID).Scan(&id, &r.Match, &field, &r.Order.Descending, &limit, &days)
+	err := s.d.QueryRow(`SELECT id, match, sort_field, sort_descending, item_limit, play_days FROM smart_list WHERE playlist_id = ?`,
+		playlistID).Scan(&id, &r.Match, &field, &r.Order.Descending, &limit, &days)
 	if err != nil {
 		return nil, db.Wrap(err)
 	}
@@ -364,12 +354,7 @@ func (s *Service) Rules(playlistID, collectionID *uid.ID) (*Rules, error) {
 // PutPlaylist validates r for p, stores it as p's rules, replacing any, and
 // applies them, all or nothing.
 func (s *Service) PutPlaylist(p *playlist.Playlist, r *Rules, by *uid.ID) error {
-	return s.put(list{playlistID: &p.ID, kind: p.Kind, owner: &p.AccountID}, r, by)
-}
-
-// PutCollection is PutPlaylist for a custom collection.
-func (s *Service) PutCollection(c *collection.Collection, r *Rules, by *uid.ID) error {
-	return s.put(list{collectionID: &c.ID, kind: Collection}, r, by)
+	return s.put(list{playlistID: p.ID, kind: p.Kind, owner: p.AccountID}, r, by)
 }
 
 func (s *Service) put(l list, r *Rules, by *uid.ID) error {
@@ -378,7 +363,7 @@ func (s *Service) put(l list, r *Rules, by *uid.ID) error {
 	}
 	return db.InTx(s.d, func(d db.DBTX) error {
 		if r.Order == nil {
-			had, err := New(d).Rules(l.playlistID, l.collectionID)
+			had, err := New(d).Rules(l.playlistID)
 			switch {
 			case errors.Is(err, db.ErrNotFound):
 				r.Order = &Order{}
@@ -400,13 +385,13 @@ func (s *Service) put(l list, r *Rules, by *uid.ID) error {
 			days = o.PlayDays
 		}
 		now := db.Ms(time.Now())
-		err := d.QueryRow(`SELECT id FROM smart_list WHERE playlist_id = ? OR collection_id = ?`, l.playlistID, l.collectionID).Scan(&l.id)
+		err := d.QueryRow(`SELECT id FROM smart_list WHERE playlist_id = ?`, l.playlistID).Scan(&l.id)
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			l.id = uid.New()
-			_, err = d.Exec(`INSERT INTO smart_list (id, playlist_id, collection_id, match, sort_field, sort_descending, item_limit, play_days,
-				created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-				l.id, l.playlistID, l.collectionID, r.Match, field, o.Descending, limit, days, now, now, by, by)
+			_, err = d.Exec(`INSERT INTO smart_list (id, playlist_id, match, sort_field, sort_descending, item_limit, play_days,
+				created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+				l.id, l.playlistID, r.Match, field, o.Descending, limit, days, now, now, by, by)
 		case err == nil:
 			if _, err = d.Exec(`UPDATE smart_list SET match = ?, sort_field = ?, sort_descending = ?, item_limit = ?, play_days = ?, modified_at = ?,
 				modified_by = ? WHERE id = ?`, r.Match, field, o.Descending, limit, days, now, by, l.id); err == nil {
@@ -434,8 +419,8 @@ func (s *Service) put(l list, r *Rules, by *uid.ID) error {
 	})
 }
 
-// apply writes the titles r matches as of now into l, reporting whether
-// it changed.
+// apply writes the titles r matches as of now into l's playlist, reporting
+// whether it changed.
 func apply(d db.DBTX, l list, r Rules, now time.Time) (bool, error) {
 	q, args := compile(l.kind, r, now)
 	rows, err := d.Query(q, append([]any{l.owner}, args...)...)
@@ -443,10 +428,7 @@ func apply(d db.DBTX, l list, r Rules, now time.Time) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if l.playlistID != nil {
-		return playlist.New(d).SetItems(*l.playlistID, ids)
-	}
-	return collection.New(d).SetMovies(*l.collectionID, ids)
+	return playlist.New(d).SetItems(l.playlistID, ids)
 }
 
 // give gives each profile not revoked, while a music library exists, every
@@ -509,7 +491,7 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		r, err := s.Rules(l.playlistID, l.collectionID)
+		r, err := s.Rules(l.playlistID)
 		var moved bool
 		if err == nil {
 			err = Validate(l.kind, r)
@@ -529,9 +511,9 @@ func (s *Service) Run(ctx context.Context) (string, error) {
 			continue
 		}
 		changed++
-		if s.Events != nil && l.playlistID != nil {
-			if to, err := playlist.New(s.d).Audience(*l.playlistID); err == nil && len(to) > 0 {
-				s.Events.Publish(live.Event{Kind: live.Playlist, PlaylistID: l.playlistID, AccountIDs: to})
+		if s.Events != nil {
+			if to, err := playlist.New(s.d).Audience(l.playlistID); err == nil && len(to) > 0 {
+				s.Events.Publish(live.Event{Kind: live.Playlist, PlaylistID: &l.playlistID, AccountIDs: to})
 			}
 		}
 	}

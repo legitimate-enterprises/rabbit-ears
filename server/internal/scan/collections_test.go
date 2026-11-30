@@ -104,12 +104,9 @@ func (e *collectionEnv) refresh(t *testing.T) {
 	}
 }
 
-// nobody is a household that holds no collection of its own.
-var nobody = uid.N(999)
-
 func (e *collectionEnv) tmdb(t *testing.T) []*collection.View {
 	t.Helper()
-	vs, err := e.collections.List(nobody, item.Audience{}, 100, 0)
+	vs, err := e.collections.List(item.Audience{}, 100, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,14 +120,14 @@ func TestRefreshRecordsTMDBCollections(t *testing.T) {
 	e.refresh(t)
 
 	vs := e.tmdb(t)
-	if len(vs) != 1 || vs[0].TMDBID == nil || *vs[0].TMDBID != 9001 || vs[0].Name != "The Lantern Keeper Collection" ||
+	if len(vs) != 1 || vs[0].TMDBID != 9001 || vs[0].Name != "The Lantern Keeper Collection" ||
 		vs[0].Overview != "Every film about the last lantern." || vs[0].PosterPath != "/lanternSaga.jpg" || vs[0].MovieCount != 2 {
 		t.Fatalf("%+v", vs)
 	}
 	if got, _ := e.collections.Movies(vs[0].ID, item.Audience{}, 10, 0); !slices.Equal(got, []uid.ID{one, two}) {
 		t.Fatalf("only the library's movies, by release date: %v", got)
 	}
-	if of, _ := e.collections.ForMovie(nobody, solo, item.Audience{}); len(of) != 0 {
+	if of, _ := e.collections.ForMovie(solo, item.Audience{}); len(of) != 0 {
 		t.Fatalf("%+v", of)
 	}
 	for _, p := range []string{"w500/lanternSaga.jpg", "w1280/lanternSagaWide.jpg"} {

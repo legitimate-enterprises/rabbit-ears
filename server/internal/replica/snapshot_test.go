@@ -17,8 +17,8 @@ import (
 )
 
 // elsewhere adds household 202 beside fixture's 201, with something of its
-// own in every table a household's scope limits, a server station 201 sees
-// playing a collection of 202's, and a device in each. 201's stations are
+// own in every table a household's scope limits, a server station 201 sees,
+// and a device in each. 201's stations are
 // seen apart by its kids and its adult hiding kids' content.
 const elsewhere = `
 INSERT INTO account (id, kind, email, name, password_hash, created_at, modified_at) VALUES (uid(111), 'adult', 'zed@example.test', 'Zed', 'zed-hash', 0, 0);
@@ -33,8 +33,6 @@ INSERT INTO credit (id, item_id, person_id, kind, character, position, created_a
 INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(501), uid(104), 'read', 0);
 INSERT INTO watch_state (account_id, item_id, position_ms, changed_at) VALUES (uid(112), uid(1), 5, 0), (uid(103), uid(2), 7, 0);
 INSERT INTO account_allow (account_id, item_id) VALUES (uid(112), uid(3));
-INSERT INTO collection (id, source, household_id, name, created_at, modified_at) VALUES (uid(402), 'custom', uid(202), 'Theirs', 0, 0);
-INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(402), uid(1), 0);
 INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (uid(511), uid(111), 'Private', 'movies', 0, 0);
 INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at) VALUES (uid(621), uid(511), uid(1), 'a0', 0, 0, 0);
 INSERT INTO station (id, account_id, playlist_id, name, visibility, created_at, modified_at) VALUES
@@ -53,11 +51,7 @@ INSERT INTO station_program (id, station_id, item_id, edition_id, entry_id, loop
   (uid(731), uid(703), uid(1), uid(9), uid(622), 0, 0, 0, 1000, 0, 0);
 INSERT INTO station_loop (station_id, position, entry_id, item_id) VALUES (uid(703), 0, uid(622), uid(1));
 INSERT INTO cover (id, station_id, item_id, created_at, modified_at) VALUES (uid(741), uid(703), uid(1), 0, 0);
-INSERT INTO collection (id, source, household_id, name, created_at, modified_at) VALUES (uid(403), 'custom', uid(202), 'Lent', 0, 0);
-INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(403), uid(1), 0), (uid(403), uid(4), 1);
 INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (uid(515), uid(111), 'Lent', 'movies', 0, 0);
-INSERT INTO playlist_entry (id, playlist_id, item_id, collection_id, rank, added_at, created_at, modified_at) VALUES
-  (uid(626), uid(515), NULL, uid(403), 'a0', 0, 0, 0), (uid(627), uid(512), NULL, uid(403), 'a2', 0, 0, 0);
 INSERT INTO device (id, token_hash, name, platform, account_id, household_id, created_at, modified_at) VALUES
   (uid(1), 'tok-here', 'Here', 'ios', uid(101), uid(201), 0, 0), (uid(2), 'tok-there', 'There', 'ios', uid(111), uid(202), 0, 0);
 INSERT INTO download (id, device_id, account_id, item_id, media_file_id, quality, created_at, modified_at) VALUES
@@ -95,6 +89,7 @@ func twoHouseholds(t *testing.T) *sql.DB {
 	mustExec(t, d, washed)
 	mustExec(t, d, skips)
 	mustExec(t, d, elsewhere)
+	mustExec(t, d, collected)
 	return d
 }
 
@@ -120,20 +115,18 @@ func TestSnapshotHoldsTheHouseholdAndNoOther(t *testing.T) {
 		t.Errorf("replica_meta %v", got)
 	}
 	for q, want := range map[string]int64{
-		`SELECT count(*) FROM account WHERE id IN (uid(111), uid(112))`:        0,
-		`SELECT count(*) FROM account_card WHERE id IN (uid(111), uid(112))`:   0,
-		`SELECT count(*) FROM household WHERE id = uid(202)`:                   0,
-		`SELECT count(*) FROM watch_state WHERE account_id = uid(112)`:         0,
-		`SELECT count(*) FROM account_allow WHERE account_id = uid(112)`:       0,
-		`SELECT count(*) FROM collection WHERE id = uid(402)`:                  0,
-		`SELECT count(*) FROM collection_movie WHERE collection_id = uid(402)`: 0,
-		`SELECT count(*) FROM playlist WHERE id = uid(511)`:                    0,
-		`SELECT count(*) FROM playlist_entry WHERE id = uid(621)`:              0,
-		`SELECT count(*) FROM station WHERE id = uid(701)`:                     0,
-		`SELECT count(*) FROM station_day WHERE station_id = uid(701)`:         0,
-		`SELECT count(*) FROM download WHERE device_id = uid(2)`:               0,
-		`SELECT count(*) FROM station WHERE id = uid(705)`:                     0,
-		`SELECT count(*) FROM playlist_share WHERE playlist_id = uid(512)`:     0,
+		`SELECT count(*) FROM account WHERE id IN (uid(111), uid(112))`:      0,
+		`SELECT count(*) FROM account_card WHERE id IN (uid(111), uid(112))`: 0,
+		`SELECT count(*) FROM household WHERE id = uid(202)`:                 0,
+		`SELECT count(*) FROM watch_state WHERE account_id = uid(112)`:       0,
+		`SELECT count(*) FROM account_allow WHERE account_id = uid(112)`:     0,
+		`SELECT count(*) FROM playlist WHERE id = uid(511)`:                  0,
+		`SELECT count(*) FROM playlist_entry WHERE id = uid(621)`:            0,
+		`SELECT count(*) FROM station WHERE id = uid(701)`:                   0,
+		`SELECT count(*) FROM station_day WHERE station_id = uid(701)`:       0,
+		`SELECT count(*) FROM download WHERE device_id = uid(2)`:             0,
+		`SELECT count(*) FROM station WHERE id = uid(705)`:                   0,
+		`SELECT count(*) FROM playlist_share WHERE playlist_id = uid(512)`:   0,
 		// Another household's server station brings what shows and plays
 		// it, and nothing more of its owner.
 		`SELECT count(*) FROM station WHERE id = uid(703) AND household_id = uid(202)`: 1,

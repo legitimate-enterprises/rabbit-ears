@@ -221,57 +221,6 @@ func converged(t *testing.T, d *sql.DB, household uid.ID, c copyOf, since *int64
 	}
 }
 
-// Household 201 holds a collection of 202's while a playlist that reaches
-// it, aired by a station 201 sees or shared with 201, names it. As entries
-// for it come and go, its movies change and the share ends, 201's client,
-// pulling after each change, holds what a fresh snapshot holds.
-func TestReachedCollectionsConverge(t *testing.T) {
-	d := twoHouseholds(t)
-	ctx := context.Background()
-	s := syncOf(t, d)
-	c := copyOf{}
-	since, err := pull(ctx, s, uid.N(201), c, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, step := range []struct {
-		q         string
-		has, lack []string // collections, as copyOf keys them
-	}{
-		{`SELECT 1`, []string{key(403)}, []string{key(402)}},
-		{`INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(628), uid(512), uid(402), 'a3', 0, 0, 0)`, []string{key(402)}, nil},
-		{`INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(402), uid(5), 1)`, nil, nil},
-		{`DELETE FROM collection_movie WHERE collection_id = uid(402) AND item_id = uid(1)`, nil, nil},
-		{`UPDATE collection SET name = 'Theirs too' WHERE id = uid(402)`, nil, nil},
-		{`DELETE FROM playlist_entry WHERE id = uid(628)`, nil, []string{key(402)}},
-		{`UPDATE playlist_entry SET collection_id = uid(402) WHERE id = uid(627)`, []string{key(402)}, []string{key(403)}},
-		{`UPDATE playlist_entry SET collection_id = uid(403) WHERE id = uid(627)`, []string{key(403)}, []string{key(402)}},
-		{`INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES (uid(515), uid(201), 'read', 0)`, nil, nil},
-		{`INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(629), uid(515), uid(402), 'a1', 0, 0, 0)`, []string{key(402)}, nil},
-		{`INSERT INTO collection_movie (collection_id, item_id, position) VALUES (uid(402), uid(2), 2)`, nil, nil},
-		{`DELETE FROM playlist_household_share WHERE playlist_id = uid(515)`, []string{key(403)}, []string{key(402)}},
-		{`UPDATE station SET visibility = 'household' WHERE id = uid(703)`, nil, []string{key(403)}},
-	} {
-		mustExec(t, d, step.q)
-		if since, err = pull(ctx, s, uid.N(201), c, since); err != nil {
-			t.Fatal(err)
-		}
-		converged(t, d, uid.N(201), c, since, "after "+step.q)
-		for _, k := range step.has {
-			if c["collection"][k] == "" {
-				t.Errorf("after %s 201 lacks collection %s", step.q, k)
-			}
-		}
-		for _, k := range step.lack {
-			if c["collection"][k] != "" {
-				t.Errorf("after %s 201 holds collection %s", step.q, k)
-			}
-		}
-	}
-}
-
 // Household 201 sees 202's server station 703 and what it plays. As it is
 // narrowed, widened, edited, moved to another playlist and deleted, 201's
 // client, pulling after each change, holds what a fresh snapshot holds.

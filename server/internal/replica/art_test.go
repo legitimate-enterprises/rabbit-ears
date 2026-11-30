@@ -26,7 +26,7 @@ INSERT INTO item_metadata (item_id, source, provider, poster_path) VALUES
   (uid(31), 'local', 'local', 'images/caa/31.jpg'), (uid(35), 'local', 'local', 'thumbnails/music/35.png'),
   (uid(42), 'local', 'local', 'thumbnails/music/42.jpg'), (uid(52), 'local', 'local', 'cache/youtube/UCgrown.jpg'),
   (uid(53), 'local', 'local', '/library/Grown/video-thumb.jpg');
-INSERT INTO collection (id, source, tmdb_id, name, poster_path, created_at, modified_at) VALUES (uid(450), 'tmdb', 7, 'Saga', '/saga.jpg', 0, 0);
+INSERT INTO collection (id, tmdb_id, name, poster_path, created_at, modified_at) VALUES (uid(450), 7, 'Saga', '/saga.jpg', 0, 0);
 INSERT INTO collection_movie (collection_id, item_id) VALUES (uid(450), uid(1)), (uid(450), uid(3));
 `
 

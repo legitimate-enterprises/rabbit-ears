@@ -229,7 +229,7 @@ func (s *Scanner) storeCollection(ctx context.Context, it *item.Item, d *tmdb.De
 	default:
 		logstore.Log("tmdb").Warn("Collection lookup failed; keeping what the movie named", "item_id", it.ID, "collection", ref.ID, "err", err)
 	}
-	c := &collection.Collection{TMDBID: &ref.ID, Name: ref.Name, Overview: ref.Overview, PosterPath: ref.PosterPath, BackdropPath: ref.BackdropPath}
+	c := &collection.Collection{TMDBID: ref.ID, Name: ref.Name, Overview: ref.Overview, PosterPath: ref.PosterPath, BackdropPath: ref.BackdropPath}
 	if err := s.Collections.PutTMDB(c); err != nil {
 		return err
 	}

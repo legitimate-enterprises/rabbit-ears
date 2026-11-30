@@ -7,11 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -22,9 +20,6 @@ type fixture struct {
 	r     *collection.Repo
 	items *item.Repo
 	lib   uid.ID
-	home  uid.ID
-	away  uid.ID
-	adult uid.ID
 	kidPG item.Audience
 }
 
@@ -32,13 +27,6 @@ func setup(t *testing.T) fixture {
 	t.Helper()
 	d := dbtest.OpenPreferLocal(t)
 	f := fixture{d: d, r: collection.New(d), items: item.New(d)}
-	for i, h := range []*uid.ID{&f.home, &f.away} {
-		a := &account.Account{Kind: account.Adult, Email: string(rune('a'+i)) + "@example.test", Name: "A"}
-		must(t, account.New(d).Create(a, nil))
-		hh := &household.Household{Name: "H", AdultID: a.ID}
-		must(t, household.New(d).Create(hh, nil))
-		*h, f.adult = hh.ID, a.ID
-	}
 	l := &library.Library{Name: "Movies", Kind: library.Movies}
 	must(t, library.New(d).Create(l, nil))
 	f.lib = l.ID
@@ -62,6 +50,17 @@ func (f fixture) movie(t *testing.T, title, date, rating string) uid.ID {
 	return it.ID
 }
 
+// saga is a TMDB collection of movies.
+func (f fixture) saga(t *testing.T, tmdbID int64, movies ...uid.ID) *collection.Collection {
+	t.Helper()
+	c := &collection.Collection{TMDBID: tmdbID, Name: "Saga " + strconv.FormatInt(tmdbID, 10)}
+	must(t, f.r.PutTMDB(c))
+	for _, m := range movies {
+		must(t, f.r.SetTMDBMovie(m, &c.ID))
+	}
+	return c
+}
+
 func ids(vs []*collection.View) (out []uid.ID) {
 	for _, v := range vs {
 		out = append(out, v.ID)
@@ -72,34 +71,34 @@ func ids(vs []*collection.View) (out []uid.ID) {
 func TestTMDBCollectionAppearsAtTwoMoviesAndGoesWithTheLast(t *testing.T) {
 	f := setup(t)
 	one, two := f.movie(t, "Gale Runner", "2004-06-01", "PG"), f.movie(t, "Gale Runner Returns", "2001-02-03", "R")
-	c := &collection.Collection{TMDBID: ptr(77), Name: "Gale Runner Saga", Overview: "Wind.", PosterPath: "/p.jpg"}
+	c := &collection.Collection{TMDBID: 77, Name: "Gale Runner Saga", Overview: "Wind.", PosterPath: "/p.jpg"}
 	must(t, f.r.PutTMDB(c))
 	must(t, f.r.SetTMDBMovie(one, &c.ID))
-	if got, _ := f.r.List(f.home, item.Audience{}, 10, 0); len(got) != 0 {
+	if got, _ := f.r.List(item.Audience{}, 10, 0); len(got) != 0 {
 		t.Fatalf("one movie is not a collection yet: %v", ids(got))
 	}
 	must(t, f.r.SetTMDBMovie(two, &c.ID))
-	got, err := f.r.List(f.away, item.Audience{}, 10, 0)
-	if err != nil || !slices.Equal(ids(got), []uid.ID{c.ID}) || got[0].MovieCount != 2 || got[0].Source != collection.TMDB {
+	got, err := f.r.List(item.Audience{}, 10, 0)
+	if err != nil || !slices.Equal(ids(got), []uid.ID{c.ID}) || got[0].MovieCount != 2 {
 		t.Fatalf("server-wide at two: %+v %v", got, err)
 	}
 	if order, _ := f.r.Movies(c.ID, item.Audience{}, 10, 0); !slices.Equal(order, []uid.ID{two, one}) {
 		t.Fatalf("by release date: %v", order)
 	}
-	if v, err := f.r.Seen(f.home, c.ID, f.kidPG); err != nil || v.MovieCount != 1 {
+	if v, err := f.r.Seen(c.ID, f.kidPG); err != nil || v.MovieCount != 1 {
 		t.Fatalf("a kid counts only what they may see: %+v %v", v, err)
 	}
 
 	// Again with the same TMDB id updates in place and keeps an overview the
 	// fetch could not give.
-	again := &collection.Collection{TMDBID: ptr(77), Name: "Gale Runner Cycle"}
+	again := &collection.Collection{TMDBID: 77, Name: "Gale Runner Cycle"}
 	must(t, f.r.PutTMDB(again))
 	if g, _ := f.r.Get(c.ID); again.ID != c.ID || g.Name != "Gale Runner Cycle" || g.Overview != "Wind." || g.PosterPath != "" {
 		t.Fatalf("%+v", g)
 	}
 
-	// A movie is in one TMDB collection: moving it leaves the old one.
-	other := &collection.Collection{TMDBID: ptr(78), Name: "Other Saga"}
+	// A movie is in one collection: moving it leaves the old one.
+	other := &collection.Collection{TMDBID: 78, Name: "Other Saga"}
 	must(t, f.r.PutTMDB(other))
 	must(t, f.r.SetTMDBMovie(two, &other.ID))
 	if order, _ := f.r.Movies(c.ID, item.Audience{}, 10, 0); !slices.Equal(order, []uid.ID{one}) {
@@ -107,7 +106,7 @@ func TestTMDBCollectionAppearsAtTwoMoviesAndGoesWithTheLast(t *testing.T) {
 	}
 	must(t, f.r.SetTMDBMovie(one, nil))
 	if _, err := f.r.Get(c.ID); !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("an empty TMDB collection goes: %v", err)
+		t.Fatalf("an empty collection goes: %v", err)
 	}
 	must(t, f.items.Delete(two))
 	if _, err := f.r.Get(other.ID); !errors.Is(err, db.ErrNotFound) {
@@ -115,29 +114,20 @@ func TestTMDBCollectionAppearsAtTwoMoviesAndGoesWithTheLast(t *testing.T) {
 	}
 }
 
-func TestCustomCollectionsStayInTheirHousehold(t *testing.T) {
+func TestMoviesAreInReleaseOrderAsTheReaderSeesThem(t *testing.T) {
 	f := setup(t)
 	g, r := f.movie(t, "Paper Kite", "1999-01-01", "G"), f.movie(t, "Iron Kite", "", "R")
 	undated := f.movie(t, "Bare Kite", "", "G")
-	c := &collection.Collection{HouseholdID: &f.home, Name: "kites"}
-	empty := &collection.Collection{HouseholdID: &f.home, Name: "Afternoon"}
-	theirs := &collection.Collection{HouseholdID: &f.away, Name: "Theirs"}
-	for _, x := range []*collection.Collection{c, empty, theirs} {
-		must(t, f.r.Create(x, nil))
+	c := f.saga(t, 1, r, undated, g)
+	adultOnly := f.saga(t, 2, f.movie(t, "Steel Kite", "2001-01-01", "R"), f.movie(t, "Lead Kite", "2002-01-01", "R"))
+	if got, _ := f.r.List(f.kidPG, 10, 0); !slices.Equal(ids(got), []uid.ID{c.ID}) || got[0].MovieCount != 2 {
+		t.Fatalf("a kid sees none without a movie they may see: %+v", got)
 	}
-	for _, m := range []uid.ID{r, undated, g} {
-		must(t, f.r.AddMovie(c.ID, m))
+	if n, err := f.r.Count(f.kidPG); err != nil || n != 1 {
+		t.Fatalf("%d %v", n, err)
 	}
-	must(t, f.r.AddMovie(c.ID, g)) // idempotent
-	got, err := f.r.List(f.home, item.Audience{}, 10, 0)
-	if err != nil || !slices.Equal(ids(got), []uid.ID{empty.ID, c.ID}) || got[1].MovieCount != 3 || got[1].Source != collection.Custom {
-		t.Fatalf("by name, empty ones too for adults: %+v %v", got, err)
-	}
-	if _, err := f.r.Seen(f.away, c.ID, item.Audience{}); !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("another household: %v", err)
-	}
-	if got, _ := f.r.List(f.home, f.kidPG, 10, 0); !slices.Equal(ids(got), []uid.ID{c.ID}) || got[0].MovieCount != 2 {
-		t.Fatalf("a kid sees no empty collection: %+v", got)
+	if _, err := f.r.Seen(adultOnly.ID, f.kidPG); !errors.Is(err, db.ErrNotFound) {
+		t.Fatal(err)
 	}
 	if order, _ := f.r.Movies(c.ID, item.Audience{}, 10, 0); !slices.Equal(order, []uid.ID{g, undated, r}) {
 		t.Fatalf("dated first, then by title: %v", order)
@@ -148,32 +138,13 @@ func TestCustomCollectionsStayInTheirHousehold(t *testing.T) {
 	if order, _ := f.r.Movies(c.ID, item.Audience{}, 1, 1); !slices.Equal(order, []uid.ID{undated}) {
 		t.Fatalf("paged: %v", order)
 	}
-	if of, _ := f.r.ForMovie(f.home, g, item.Audience{}); !slices.Equal(ids(of), []uid.ID{c.ID}) {
+	if of, _ := f.r.ForMovie(g, item.Audience{}); !slices.Equal(ids(of), []uid.ID{c.ID}) {
 		t.Fatalf("%v", ids(of))
-	}
-	if of, _ := f.r.ForMovie(f.away, g, item.Audience{}); len(of) != 0 {
-		t.Fatalf("%v", ids(of))
-	}
-
-	must(t, f.r.RemoveMovie(c.ID, r))
-	if err := f.r.RemoveMovie(c.ID, r); !errors.Is(err, db.ErrNotFound) {
-		t.Fatal(err)
-	}
-	c.Name = "Kites"
-	must(t, f.r.Update(c, &f.adult))
-	if got, err := f.r.Get(c.ID); err != nil || got.CreatedBy != nil || *got.ModifiedBy != f.adult {
-		t.Fatalf("the renaming profile is the last author: %+v %v", got, err)
-	}
-	must(t, f.r.Delete(empty.ID))
-	if got, _ := f.r.List(f.home, item.Audience{}, 10, 0); !slices.Equal(ids(got), []uid.ID{c.ID}) || got[0].Name != "Kites" || got[0].MovieCount != 2 {
-		t.Fatalf("%+v", got)
 	}
 }
 
 func TestAroundIsTheTenNearestOtherMoviesInOrder(t *testing.T) {
 	f := setup(t)
-	c := &collection.Collection{HouseholdID: &f.home, Name: "Long"}
-	must(t, f.r.Create(c, nil))
 	var m []uid.ID
 	for i := range 13 {
 		rating := "PG"
@@ -181,8 +152,8 @@ func TestAroundIsTheTenNearestOtherMoviesInOrder(t *testing.T) {
 			rating = "R"
 		}
 		m = append(m, f.movie(t, "Part "+string(rune('A'+i)), strconv.Itoa(2000+i)+"-01-01", rating))
-		must(t, f.r.AddMovie(c.ID, m[i]))
 	}
+	c := f.saga(t, 1, m...)
 	join := slices.Concat[[]uid.ID]
 	for _, tc := range []struct {
 		name  string
@@ -205,121 +176,23 @@ func TestAroundIsTheTenNearestOtherMoviesInOrder(t *testing.T) {
 	}
 }
 
-// handOrdered makes a custom collection of Kite A to D, released in that
-// order, and returns it with their ids.
-func handOrdered(t *testing.T, f fixture) (*collection.Collection, []uid.ID) {
-	t.Helper()
-	c := &collection.Collection{HouseholdID: &f.home, Name: "Kites"}
-	must(t, f.r.Create(c, nil))
-	var m []uid.ID
-	for i := range 4 {
-		m = append(m, f.movie(t, "Kite "+string(rune('A'+i)), strconv.Itoa(2000+i)+"-01-01", "PG"))
-		must(t, f.r.AddMovie(c.ID, m[i]))
-	}
-	return c, m
-}
-
-func movies(t *testing.T, f fixture, id uid.ID) []uid.ID {
-	t.Helper()
-	got, err := f.r.Movies(id, item.Audience{}, 20, 0)
-	must(t, err)
-	return got
-}
-
-func at(n int) *int { return &n }
-
-func TestMoveMovieHandOrdersAndEveryConsumerFollows(t *testing.T) {
-	f := setup(t)
-	c, m := handOrdered(t, f)
-	if v, _ := f.r.Seen(f.home, c.ID, item.Audience{}); v.CustomOrder {
-		t.Fatal("release order until moved")
-	}
-	must(t, f.r.MoveMovie(c.ID, m[3], at(0)))
-	want := []uid.ID{m[3], m[0], m[1], m[2]}
-	if got := movies(t, f, c.ID); !slices.Equal(got, want) {
-		t.Fatalf("first move numbers every movie from release order, then moves: %v want %v", got, want)
-	}
-	if v, _ := f.r.Seen(f.home, c.ID, item.Audience{}); !v.CustomOrder {
-		t.Fatal("hand-ordered after a move")
-	}
-	if got, _ := f.r.Around(c.ID, m[0], item.Audience{}, 2); !slices.Equal(got, []uid.ID{m[3], m[1]}) {
-		t.Fatalf("Around follows the hand order: %v", got)
-	}
-
-	must(t, f.r.MoveMovie(c.ID, m[3], at(99)))
-	if got := movies(t, f, c.ID); !slices.Equal(got, m) {
-		t.Fatalf("past the end moves it last: %v", got)
-	}
-	must(t, f.r.MoveMovie(c.ID, m[0], nil))
-	if got := movies(t, f, c.ID); !slices.Equal(got, []uid.ID{m[1], m[2], m[3], m[0]}) {
-		t.Fatalf("no position moves it last: %v", got)
-	}
-	if err := f.r.MoveMovie(c.ID, uid.N(999999), at(0)); !errors.Is(err, db.ErrNotFound) {
-		t.Fatalf("a movie not in it: %v", err)
-	}
-
-	early := f.movie(t, "Kite Z", "1990-01-01", "PG")
-	must(t, f.r.AddMovie(c.ID, early))
-	if got := movies(t, f, c.ID); !slices.Equal(got, []uid.ID{m[1], m[2], m[3], m[0], early}) {
-		t.Fatalf("a movie added to a hand-ordered collection goes last: %v", got)
-	}
-	must(t, f.r.AddMovie(c.ID, early))
-	must(t, f.r.RemoveMovie(c.ID, m[2]))
-	if got := movies(t, f, c.ID); !slices.Equal(got, []uid.ID{m[1], m[3], m[0], early}) {
-		t.Fatalf("removing keeps the rest in order: %v", got)
-	}
-
-	must(t, f.r.ResetOrder(c.ID))
-	if got := movies(t, f, c.ID); !slices.Equal(got, []uid.ID{early, m[0], m[1], m[3]}) {
-		t.Fatalf("reset returns release order: %v", got)
-	}
-	if v, _ := f.r.Seen(f.home, c.ID, item.Audience{}); v.CustomOrder {
-		t.Fatal("reset clears the badge")
-	}
-}
-
-func TestAddingToAReleaseOrderedCollectionStaysPositionless(t *testing.T) {
-	f := setup(t)
-	c, m := handOrdered(t, f)
-	early := f.movie(t, "Kite Early", "1990-01-01", "PG")
-	must(t, f.r.AddMovie(c.ID, early))
-	if got := movies(t, f, c.ID); !slices.Equal(got, append([]uid.ID{early}, m...)) {
-		t.Fatalf("%v", got)
-	}
-	if v, _ := f.r.Seen(f.home, c.ID, item.Audience{}); v.CustomOrder {
-		t.Fatal("adding does not hand-order")
-	}
-}
-
-// Only a TMDB collection feeds up next and neighbors, and no route gives it
-// positions; this puts them there to show both read the shared order.
-func TestUpNextAndNeighborsFollowAHandOrder(t *testing.T) {
+func TestUpNextAndNeighborsFollowReleaseOrder(t *testing.T) {
 	f := setup(t)
 	a, b, c := f.movie(t, "Gale A", "2001-01-01", "PG"), f.movie(t, "Gale B", "2002-01-01", "PG"), f.movie(t, "Gale C", "2003-01-01", "PG")
-	saga := &collection.Collection{TMDBID: ptr(5), Name: "Gale Saga"}
-	must(t, f.r.PutTMDB(saga))
-	for i, id := range []uid.ID{c, a, b} {
-		must(t, f.r.SetTMDBMovie(id, &saga.ID))
-		_, err := f.d.Exec(`UPDATE collection_movie SET position = ? WHERE collection_id = ? AND item_id = ?`, i, saga.ID, id)
-		must(t, err)
+	f.saga(t, 5, c, a, b)
+	if next, err := f.r.NextMovie(a, item.Audience{}); err != nil || next == nil || *next != b {
+		t.Fatalf("up next: %v %v", next, err)
 	}
-	if next, err := f.r.NextMovie(c, item.Audience{}); err != nil || next == nil || *next != a {
-		t.Fatalf("up next after the first of the hand order: %v %v", next, err)
-	}
-	if prev, next, err := f.r.MovieNeighbors(a, item.Audience{}); err != nil || prev == nil || *prev != c || next == nil || *next != b {
-		t.Fatalf("neighbors in the hand order: %v %v %v", prev, next, err)
+	if prev, next, err := f.r.MovieNeighbors(b, item.Audience{}); err != nil || prev == nil || *prev != a || next == nil || *next != c {
+		t.Fatalf("neighbors: %v %v %v", prev, next, err)
 	}
 }
-
-func ptr(n int64) *int64 { return &n }
 
 // A collection's order reads each movie's shown date and title by its key;
 // building every title's shown metadata first costs a whole-library pass.
 func TestMovieOrderLooksUpEachMovie(t *testing.T) {
 	f := setup(t)
-	c := &collection.Collection{HouseholdID: &f.home, Name: "C"}
-	must(t, f.r.Create(c, nil))
-	must(t, f.r.AddMovie(c.ID, f.movie(t, "A", "2001-01-01", "G")))
+	c := f.saga(t, 1, f.movie(t, "A", "2001-01-01", "G"))
 	p := &dbtest.Planner{DBTX: f.d}
 	if _, err := collection.New(p).Movies(c.ID, item.Audience{}, -1, 0); err != nil {
 		t.Fatal(err)
@@ -337,13 +210,13 @@ func TestCollectionArtIsItsOwnElseItsFirstSeenMovies(t *testing.T) {
 	must(t, f.items.SetMetadata(&item.Metadata{ItemID: kids, Status: item.Matched, ContentRating: "G", PosterPath: "/kite.jpg"}))
 	must(t, f.items.SetMetadata(&item.Metadata{ItemID: grown, Status: item.Matched, ContentRating: "R", PosterPath: "/iron.jpg",
 		BackdropPath: "/iron-wide.jpg"}))
-	c := &collection.Collection{TMDBID: ptr(90), Name: "Kites"}
+	c := &collection.Collection{TMDBID: 90, Name: "Kites"}
 	must(t, f.r.PutTMDB(c))
 	must(t, f.r.SetTMDBMovie(kids, &c.ID))
 	must(t, f.r.SetTMDBMovie(grown, &c.ID))
 	art := func(a item.Audience) item.Art {
 		t.Helper()
-		v, err := f.r.Seen(f.home, c.ID, a)
+		v, err := f.r.Seen(c.ID, a)
 		must(t, err)
 		if got, err := f.r.Art(c.ID, a); err != nil || got != v.Art {
 			t.Fatalf("Art %+v %v, the view %+v", got, err, v.Art)

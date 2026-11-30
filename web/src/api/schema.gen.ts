@@ -219,7 +219,7 @@ export interface paths {
         get?: never;
         /**
          * Moves the calling device to another household its signed-in adult is in.
-         * @description The device then shows that household: its Who's watching, its household stations, custom collections and devices. It acts as its signed-in adult again, unlocked, and its playback and Watch together end. That adult must be the active profile (403) and in the household (404); `SignInResult.households` lists theirs. In a household not their own they are `present` and manage nothing of it.
+         * @description The device then shows that household: its Who's watching, its household stations and devices. It acts as its signed-in adult again, unlocked, and its playback and Watch together end. That adult must be the active profile (403) and in the household (404); `SignInResult.households` lists theirs. In a household not their own they are `present` and manage nothing of it.
          */
         put: operations["moveDevice"];
         post?: never;
@@ -743,7 +743,7 @@ export interface paths {
          *     made a kid. A kid may do none of it, and neither may a present
          *     adult: every operation that changes another profile, the
          *     household's adults and invites, its device links, its profile
-         *     offers or its custom collections answers them 403, while their own
+         *     offers answers them 403, while their own
          *     PIN, preferences, watch state and playlists stay theirs.
          */
         get: operations["listProfiles"];
@@ -3433,20 +3433,15 @@ export interface paths {
         };
         /**
          * The movie collections the active profile may see, by name.
-         * @description A collection is a set of movies from the Movies libraries, either a
-         *     TMDB franchise collection or a custom one kept on the server. A TMDB
-         *     collection is server-wide, read-only, and listed once the library
-         *     holds two of its movies; it never names parts the library lacks. A
-         *     custom collection belongs to the device's household and is seen by
-         *     that household only, kids included; every collection operation
-         *     answers 404 for another household's. While a kid is active, a
-         *     collection is listed only when it holds a movie the kid may see,
-         *     and movieCount counts only those.
+         * @description A collection is a TMDB franchise collection of movies from the
+         *     Movies libraries: server-wide, read-only, and listed once the
+         *     library holds two of its movies; it never names parts the library
+         *     lacks. While a kid is active, a collection is listed only when it
+         *     holds a movie the kid may see, and movieCount counts only those.
          */
         get: operations["listCollections"];
         put?: never;
-        /** Makes an empty custom collection in the device's household. Answers 403 while a kid is active. */
-        post: operations["createCollection"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3464,11 +3459,9 @@ export interface paths {
         };
         /** @description A collection listCollections would not list is not found. */
         get: operations["getCollection"];
-        /** Renames a custom collection. A TMDB collection answers 403, as does any while a kid is active. */
-        put: operations["replaceCollection"];
+        put?: never;
         post?: never;
-        /** Deletes a custom collection. A TMDB collection answers 403, as does any while a kid is active. */
-        delete: operations["deleteCollection"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3485,112 +3478,11 @@ export interface paths {
         };
         /**
          * The collection's movies the active profile may see.
-         * @description By position while customOrder, else by release date, a movie with
-         *     only a parsed year first in its year and an undated one last, then
-         *     by title. A playlist holding the collection plays them in this order.
+         * @description By release date, a movie with only a parsed year first in its year
+         *     and an undated one last, then by title. A playlist holding the collection plays them in this order.
          */
         get: operations["listCollectionMovies"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collections/{collectionId}/movies/{itemId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Adds a movie to a custom collection.
-         * @description Anything but a movie answers 400; an item the profile may not see
-         *     answers 404; a TMDB collection, a smart one, or any while a kid is
-         *     active, answers 403.
-         */
-        put: operations["addCollectionMovie"];
-        post?: never;
-        /** Removes a movie from a custom collection; a movie not in it answers 404. Writes are refused as addCollectionMovie. */
-        delete: operations["removeCollectionMovie"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collections/{collectionId}/movies/{itemId}/position": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Reorder. Moves the movie to position, shifting the others; absent position or one past the end moves it last. Writes are refused as addCollectionMovie.
-         * @description The first move of a collection in release order gives every movie a
-         *     position from that order, then moves this one; the collection is
-         *     then hand-ordered (customOrder) and listCollectionMovies, a playlist
-         *     holding it and a movie's related collections follow that order. A
-         *     movie added later goes last. A movie not in the collection answers
-         *     404.
-         */
-        put: operations["replaceCollectionMoviePosition"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collections/{collectionId}/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Returns the collection to release order, clearing every position. Writes are refused as addCollectionMovie. */
-        delete: operations["resetCollectionOrder"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collections/{collectionId}/rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        /** A smart collection's rules, for a collection the active profile may see; one without rules answers 404. */
-        get: operations["getCollectionRules"];
-        /**
-         * Makes a custom collection smart or replaces its rules; its movies become those they match, at once. A TMDB collection, or any while a kid is active, answers 403.
-         * @description Movie fields only: watched, playCount and favorite answer 400. The
-         *     movies keep release order. While it has rules, adding, removing and
-         *     reordering its movies answer 403. The server applies the rules again
-         *     whenever the library changes. Every profile sees only the movies it
-         *     may see.
-         */
-        put: operations["replaceCollectionRules"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3611,8 +3503,8 @@ export interface paths {
         /**
          * The collection's image.
          * @deprecated
-         * @description A TMDB collection's own poster or backdrop. A custom collection, or
-         *     a TMDB one without that image, shows its first movie's, in
+         * @description The collection's own poster or backdrop. One without that image
+         *     shows its first movie's, in
          *     listCollectionMovies order for the active profile. 404 when none
          *     has one. The image Collection.posterUrl or backdropUrl names,
          *     cached for a day and revalidated; kept because released clients
@@ -4569,8 +4461,7 @@ export interface components {
          *     account always goes with everything of its own: its devices, watch
          *     state, playlists with their shares and the stations that play them,
          *     the shares it was given, its stations, its single sign-on links,
-         *     its device links and its Watch together. Custom collections belong
-         *     to the household and go only with it.
+         *     its device links and its Watch together.
          */
         AccountDeletion: {
             /**
@@ -6864,30 +6755,18 @@ export interface components {
             items: components["schemas"]["PlaylistPlayOrderItem"][];
             nextOffset?: number;
         };
-        /**
-         * @description tmdb is a TMDB franchise collection, server-wide and read-only; custom is kept by one household.
-         * @enum {string}
-         */
-        CollectionSource: "tmdb" | "custom";
         Collection: {
             id: components["schemas"]["Id"];
-            source: components["schemas"]["CollectionSource"];
             name: string;
-            /** @description TMDB's overview; a custom collection has none. */
+            /** @description TMDB's overview. */
             overview?: string;
-            /** @description The household of a custom collection; absent for TMDB. */
-            householdId?: components["schemas"]["Id"];
             /**
              * Format: int64
-             * @description The TMDB collection id; absent for custom.
+             * @description The TMDB collection id.
              */
-            tmdbId?: number;
+            tmdbId: number;
             /** @description Its movies the active profile may see. */
             movieCount: number;
-            /** @description True while a custom collection's movies are in a hand order, set by replaceCollectionMoviePosition; false for release order, and always for TMDB. Always sent; optional so a copy a client stored before the field existed still reads. */
-            customOrder?: boolean;
-            /** @description True while rules choose its movies (getCollectionRules). Always sent; optional so a copy a client stored before the field existed still reads. */
-            smart?: boolean;
             /** @description Server-relative URL of the collection's poster: its own TMDB image, else its first movie's in listCollectionMovies order for the active profile, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
             posterUrl?: string;
             /** @description Server-relative URL of the collection's backdrop, as posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
@@ -6896,27 +6775,19 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
-            createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
-            modifiedBy?: components["schemas"]["Id"];
-        };
-        CollectionMoviePositionInput: {
-            /** @description Where the movie goes, from 0; past the end or absent puts it last. */
-            position?: number;
         };
         /**
          * @description all: every one of the parts must match; any: one is enough.
          * @enum {string}
          */
         SmartMatch: "all" | "any";
-        /** @description What a smart playlist or collection holds: the titles that match `match` of its groups, each group matching `match` of its conditions, as `order` orders and cuts them. At most 50 conditions in all. The server always sends `order`; rules replaced without one keep the list's. */
+        /** @description What a smart playlist holds: the titles that match `match` of its groups, each group matching `match` of its conditions, as `order` orders and cuts them. At most 50 conditions in all. The server always sends `order`; rules replaced without one keep the list's. */
         SmartRules: {
             match: components["schemas"]["SmartMatch"];
             groups: components["schemas"]["SmartGroup"][];
             order?: components["schemas"]["SmartOrder"];
         };
-        /** @description How a smart list orders and cuts the titles its conditions match. With `field`, a number field of the list's kind, by it ascending, or descending, a missing value last and ties in the kind's fixed order; without, the fixed order alone. With `limit`, only the first that many titles; without, all. With `playDays`, playCount counts only the plays of the last that many days, in the conditions and the order alike (not for a collection); without, every play. The server dates plays from the release that added playDays on, so playDays counts none before it. An empty order is the fixed order of every title. */
+        /** @description How a smart list orders and cuts the titles its conditions match. With `field`, a number field of the list's kind, by it ascending, or descending, a missing value last and ties in the kind's fixed order; without, the fixed order alone. With `limit`, only the first that many titles; without, all. With `playDays`, playCount counts only the plays of the last that many days, in the conditions and the order alike; without, every play. The server dates plays from the release that added playDays on, so playDays counts none before it. An empty order is the fixed order of every title. */
         SmartOrder: {
             field?: components["schemas"]["SmartField"];
             /** @default false */
@@ -6939,8 +6810,7 @@ export interface components {
          *     positive operator holds when any one matches, isNot and notContains
          *     when none does, so also for an empty list.
          *
-         *     movies (and collections, without watched, playCount and favorite):
-         *     title, contentRating, genre, cast, director (text); year, runtime in
+         *     movies: title, contentRating, genre, cast, director (text); year, runtime in
          *     minutes, playCount (number); hdr, uhd (a 4K file), watched, favorite
          *     (boolean). tv, of each episode: title, show, contentRating, genre,
          *     cast (text, the last three the show's); season, episode, year,
@@ -6966,11 +6836,6 @@ export interface components {
         SmartField: "title" | "year" | "runtime" | "contentRating" | "genre" | "cast" | "director" | "hdr" | "uhd" | "watched" | "playCount" | "favorite" | "show" | "season" | "episode" | "artist" | "album" | "duration" | "explicit" | "lossless" | "added" | "released" | "lastPlayed" | "favorited";
         /** @enum {string} */
         SmartOperator: "is" | "isNot" | "contains" | "notContains" | "startsWith" | "endsWith" | "lt" | "le" | "gt" | "ge" | "isTrue" | "isFalse";
-        CollectionInput: {
-            /** @description On createCollection: the new collection's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On replaceCollection, an id other than the path's answers 400. */
-            id?: components["schemas"]["Id"];
-            name: string;
-        };
         CollectionPage: {
             items: components["schemas"]["Collection"][];
             nextOffset?: number;
@@ -6978,7 +6843,7 @@ export interface components {
             total: number;
         };
         ItemRelated: {
-            /** @description A movie's collections, its TMDB collection first, then the household's custom ones by name, each with its own other movies in collection order, never the movie itself. A collection with more than 10 lists the 10 nearest the movie, 5 before and 5 after it, a side with fewer giving the rest to the other. A collection with none is left out. */
+            /** @description A movie's TMDB collection, with its own other movies in collection order, never the movie itself. A collection with more than 10 lists the 10 nearest the movie, 5 before and 5 after it, a side with fewer giving the rest to the other. A collection with none is left out. */
             collections: components["schemas"]["RelatedCollection"][];
             /**
              * @deprecated
@@ -14200,35 +14065,6 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
-    createCollection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CollectionInput"];
-            };
-        };
-        responses: {
-            /** @description Created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Collection"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
     getCollection: {
         parameters: {
             query?: never;
@@ -14250,61 +14086,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    replaceCollection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CollectionInput"];
-            };
-        };
-        responses: {
-            /** @description Updated. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Collection"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    deleteCollection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted, with every playlist entry that held it; later entries move up on the playlist's next write. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
@@ -14334,172 +14115,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    addCollectionMovie: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Added; idempotent. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    removeCollectionMovie: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    replaceCollectionMoviePosition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                itemId: components["parameters"]["ItemId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CollectionMoviePositionInput"];
-            };
-        };
-        responses: {
-            /** @description The collection, hand-ordered. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Collection"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    resetCollectionOrder: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The collection, no longer hand-ordered; idempotent. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Collection"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    getCollectionRules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The rules. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SmartRules"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    replaceCollectionRules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SmartRules"];
-            };
-        };
-        responses: {
-            /** @description Saved and applied. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SmartRules"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };

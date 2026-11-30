@@ -118,23 +118,7 @@ const (
 	// aired are the playlists of those stations, which one of another
 	// household brings without its owner's other playlists.
 	aired = `SELECT playlist_id FROM station WHERE id IN (` + stations + `)`
-	// collections are TMDB's, the household's and those an entry of a
-	// playlist it holds names, without their owner's others.
-	collections = `household_id IS NULL OR household_id = ?1
-		OR id IN (SELECT collection_id FROM playlist_entry WHERE playlist_id IN (` + playlists + ` UNION ` + aired + `))`
 )
-
-// crossing is whether the playlist entry row names a household's own
-// collection in a playlist other households may hold: one shared, aired by
-// a station others may see, or of an owner in more than one household.
-// Only such an entry decides whether another household holds the
-// collection, so an edit of a playlist no one else holds snapshots no one.
-func crossing(row string) string {
-	return row + `.collection_id IN (SELECT id FROM collection WHERE household_id IS NOT NULL) AND (` + row + `.playlist_id IN (
-		SELECT playlist_id FROM playlist_share UNION SELECT playlist_id FROM playlist_household_share
-		UNION SELECT playlist_id FROM station WHERE visibility <> 'private')
-		OR (SELECT COUNT(*) FROM membership m JOIN playlist p ON p.account_id = m.account_id WHERE p.id = ` + row + `.playlist_id) > 1)`
-}
 
 // V1 is sync schema 1. It carries only what the REST API shows a household
 // member who is not an admin, and never a secret, a path on the server or
@@ -187,11 +171,9 @@ var V1 = Schema{
 		// every item response shows their effect.
 		{Name: "server_info", Source: "server_info", Key: []string{"id"}, Cols: plain("id", "name", "metadata_source", "metadata_mode")},
 
-		{Name: "collection", Source: "collection", Key: []string{"id"}, Cols: plain("id", "source", "household_id", "tmdb_id", "name",
-			"overview", "poster_path", "backdrop_path", "created_at", "modified_at", "created_by", "modified_by"), Scope: collections},
-		{Name: "collection_movie", Source: "collection_movie", Key: []string{"collection_id", "item_id"},
-			Cols: plain("collection_id", "item_id", "position"), Scope: `collection_id IN (SELECT id FROM collection WHERE ` + collections + `)`,
-			TombScope: `k1 IN (SELECT id FROM collection WHERE ` + collections + `) OR ` + gone("k1", "collection")},
+		{Name: "collection", Source: "collection", Key: []string{"id"}, Cols: plain("id", "tmdb_id", "name", "overview", "poster_path",
+			"backdrop_path", "created_at", "modified_at")},
+		{Name: "collection_movie", Source: "collection_movie", Key: []string{"collection_id", "item_id"}, Cols: plain("collection_id", "item_id")},
 
 		{Name: "household", Source: "household", Key: []string{"id"}, Cols: plain("id", "name", "adult_id", "created_at", "modified_at", "created_by",
 			"modified_by"),
@@ -242,9 +224,9 @@ var V1 = Schema{
 		{Name: "playlist_entry", Source: "playlist_entry", Key: []string{"id"}, Cols: plain("id", "playlist_id", "item_id",
 			"collection_id", "rank", "added_at", "edition_id", "created_at", "modified_at", "created_by", "modified_by"), Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `)`},
 		// A smart list's rules are not synced: clients read which lists are
-		// smart, and their titles from playlist_entry and collection_movie.
-		{Name: "smart_list", Source: "smart_list", Key: []string{"id"}, Cols: plain("id", "playlist_id", "collection_id", "created_at"),
-			Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `) OR collection_id IN (SELECT id FROM collection WHERE ` + collections + `)`},
+		// smart, and their titles from playlist_entry.
+		{Name: "smart_list", Source: "smart_list", Key: []string{"id"}, Cols: plain("id", "playlist_id", "created_at"),
+			Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `)`},
 		{Name: "playlist_share", Source: "playlist_share", Key: []string{"playlist_id", "account_id"},
 			Cols:      plain("playlist_id", "account_id", "access", "created_at"),
 			Scope:     `account_id IN (` + members + `) OR playlist_id IN (` + owned + `)`,
@@ -319,7 +301,6 @@ var V1 = Schema{
 		"account":                  {Update: []string{"household_id", "email"}},
 		"playlist":                 {Update: []string{"account_id"}},
 		"station":                  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
-		"playlist_entry":           {Rows: true, Update: []string{"playlist_id", "collection_id"}, When: crossing},
 		"device":                   {Update: []string{"household_id"}},
 		"occasion":                 {Update: []string{"active"}},
 		// A snapshot alone carries the dates, as holiday_date.

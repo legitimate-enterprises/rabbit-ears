@@ -213,9 +213,7 @@ func TestEachObjectCarriesItsArtURL(t *testing.T) {
 	m := e.film(films, "Paper Kite", "2001-01-01", "PG")
 	must(t, items.SetMetadata(&item.Metadata{ItemID: m, Status: item.Matched, PosterPath: "/kite.jpg", BackdropPath: "/kite-wide.jpg"}))
 	var c api.Collection
-	e.expect(201, "POST", "/collections", tok, map[string]any{"name": "Kites"}, &c)
-	e.expect(204, "PUT", "/collections/"+itoa(c.Id)+"/movies/"+itoa(m), tok, nil, nil)
-	e.expect(200, "GET", "/collections/"+itoa(c.Id), tok, nil, &c)
+	e.expect(200, "GET", "/collections/"+itoa(e.tmdbCollection(7, "Kites", m, e.movie(films, "Zinc Kite"))), tok, nil, &c)
 	same("collection poster", c.PosterUrl, "/collections/"+itoa(c.Id)+"/artwork/poster")
 	same("collection backdrop", c.BackdropUrl, "/collections/"+itoa(c.Id)+"/artwork/backdrop")
 

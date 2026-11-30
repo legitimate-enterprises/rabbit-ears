@@ -94,8 +94,6 @@ func TestReplayableOperations(t *testing.T) {
 		"createPlaylist", "replacePlaylist", "deletePlaylist", "addPlaylistEntry", "addPlaylistEntries", "replacePlaylistEntry",
 		"removePlaylistEntry", "createPlaylistShare", "replacePlaylistShare", "deletePlaylistShare", "createPlaylistHouseholdShare",
 		"replacePlaylistHouseholdShare", "deletePlaylistHouseholdShare",
-		"createCollection", "replaceCollection", "deleteCollection", "addCollectionMovie", "removeCollectionMovie",
-		"replaceCollectionMoviePosition", "resetCollectionOrder",
 		"createStation", "replaceStation", "deleteStation", "rescheduleStation",
 		"allowItem", "disallowItem", "setKidsContent", "clearKidsContent", "setKidsContents", "setYouTubeChannelForKids",
 		"setProfilePreferences", "putFavorite", "deleteFavorite", "sendFriendRequest", "deleteFriendRequest", "deleteFriend",
@@ -180,7 +178,7 @@ func TestIdsAreCanonicalUUIDv7(t *testing.T) {
 		if err := validate("GET", "/api/v2/items?libraryId="+id, ""); err != nil {
 			t.Errorf("query %s: %v", id, err)
 		}
-		if err := validate("POST", "/api/v2/collections", `{"name":"x","id":"`+id+`"}`); err != nil {
+		if err := validate("POST", "/api/v2/profiles/"+good+"/playlists", `{"name":"x","kind":"movies","id":"`+id+`"}`); err != nil {
 			t.Errorf("body %s: %v", id, err)
 		}
 	}
@@ -199,11 +197,11 @@ func TestIdsAreCanonicalUUIDv7(t *testing.T) {
 		if validate("GET", "/api/v2/items?libraryId="+id, "") == nil {
 			t.Errorf("query %s passed", id)
 		}
-		if validate("POST", "/api/v2/collections", `{"name":"x","id":"`+id+`"}`) == nil {
+		if validate("POST", "/api/v2/profiles/"+good+"/playlists", `{"name":"x","kind":"movies","id":"`+id+`"}`) == nil {
 			t.Errorf("body %s passed", id)
 		}
 	}
-	if validate("POST", "/api/v2/collections", `{"name":"x","id":1}`) == nil {
+	if validate("POST", "/api/v2/profiles/"+good+"/playlists", `{"name":"x","kind":"movies","id":1}`) == nil {
 		t.Error("integer id passed")
 	}
 

@@ -12,15 +12,14 @@ const (
 
 // field is one thing a condition can test, as SQL over a leaf. A scalar's
 // expr is the value; a list's from is "FROM … WHERE <its link to the leaf>"
-// and expr its element's value there. personal reads the owner, bound at
-// ?1, and now is bound at ?2. since, when set, is the value counting only
-// what came after the instant it is given.
+// and expr its element's value there. The owner is bound at ?1 and now at
+// ?2. since, when set, is the value counting only what came after the
+// instant it is given.
 type field struct {
-	typ      int
-	personal bool
-	expr     string
-	from     string
-	since    func(at string) string
+	typ   int
+	expr  string
+	from  string
+	since func(at string) string
 }
 
 // daysSince is the whole days from the Unix ms instant at to now.
@@ -62,11 +61,11 @@ func fileOf(a, kind, cond string) string {
 }
 
 func watched(a string) field {
-	return field{typ: boolean, personal: true, expr: `(SELECT w.watched FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = ` + a + `.id)`}
+	return field{typ: boolean, expr: `(SELECT w.watched FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = ` + a + `.id)`}
 }
 
 func playCount(a string) field {
-	return field{typ: number, personal: true,
+	return field{typ: number,
 		expr: `COALESCE((SELECT w.play_count FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = ` + a + `.id), 0)`,
 		since: func(at string) string {
 			return `(SELECT COUNT(*) FROM play p WHERE p.account_id = ?1 AND p.item_id = ` + a + `.id AND p.played_at > ` + at + `)`
@@ -84,7 +83,7 @@ const released = `(SELECT CAST(julianday(?2 / 1000, 'unixepoch')
 
 // favorite is whether the owner starred any item of set (an SQL list).
 func favorite(set string) field {
-	return field{typ: boolean, personal: true, expr: `EXISTS (SELECT 1 FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (` + set + `))`}
+	return field{typ: boolean, expr: `EXISTS (SELECT 1 FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (` + set + `))`}
 }
 
 var (
@@ -108,21 +107,11 @@ var movieFields = map[string]field{
 	"favorite":      favorite("item.id"),
 }
 
-// catalog is the fields of each kind of list: a playlist's kind, or
-// Collection. A movies list's leaf is item; a tv list's is the episode
+// catalog is the fields of each kind of playlist. A movies list's leaf is item; a tv list's is the episode
 // item, its season se and show sh; a music list's the song s, its album al,
 // the album's artist ar and the song's own artist pa.
 var catalog = map[string]map[string]field{
 	"movies": movieFields,
-	Collection: func() map[string]field {
-		out := map[string]field{}
-		for k, f := range movieFields {
-			if !f.personal {
-				out[k] = f
-			}
-		}
-		return out
-	}(),
 	"tv": {
 		"title":         {typ: text, expr: titleOf("item")},
 		"show":          {typ: text, expr: titleOf("sh")},
@@ -154,10 +143,10 @@ var catalog = map[string]map[string]field{
 		"favorite":  favorite("s.id, al.id, ar.id, s.artist_id"),
 		"added":     {typ: number, expr: daysSince(`s.added_at`)},
 		"released":  {typ: number, expr: released},
-		"lastPlayed": {typ: number, personal: true,
+		"lastPlayed": {typ: number,
 			expr: daysSince(`(SELECT w.last_played_at FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = s.id)`)},
 		// The latest star of what favorite reads.
-		"favorited": {typ: number, personal: true,
+		"favorited": {typ: number,
 			expr: daysSince(`(SELECT MAX(f.created_at) FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (s.id, al.id, ar.id, s.artist_id))`)},
 	},
 }
@@ -178,5 +167,4 @@ var leaves = map[string]string{
 		ORDER BY %[2]sCOALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) COLLATE NOCASE,
 			COALESCE(al.sort_title, al.parsed_title) COLLATE NOCASE, al.id, COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number,
 			COALESCE(s.sort_title, s.parsed_title) COLLATE NOCASE, s.id`,
-	Collection: `SELECT item.id FROM item WHERE item.kind = 'movie' AND (%[1]s) ORDER BY %[2]sitem.id`,
 }

@@ -123,8 +123,6 @@ func TestAPresentAdultManagesNothingThere(t *testing.T) {
 	m := e.movie(e.library("movies"), "Film")
 	k := e.kid(e.admin, "Ned")
 	e.putIn(e.plain.account.ID, e.admin.household)
-	var c api.Collection
-	e.expect(201, "POST", "/collections", e.admin.token, map[string]any{"name": "Kites"}, &c)
 	link := e.newLink()
 	kid, self := "/profiles/"+itoa(k.Id), "/profiles/"+itoa(e.plain.account.ID)
 	there := e.presentDevice(e.plain, e.admin.household)
@@ -150,10 +148,6 @@ func TestAPresentAdultManagesNothingThere(t *testing.T) {
 			{"GET", "/link/" + link.Code, nil},
 			{"POST", "/link/" + link.Code + "/approve", nil},
 			{"POST", "/link/" + link.Code + "/deny", nil},
-			{"POST", "/collections", map[string]any{"name": "Mine"}},
-			{"PUT", "/collections/" + itoa(c.Id), map[string]any{"name": "Theirs"}},
-			{"PUT", "/collections/" + itoa(c.Id) + "/movies/" + itoa(m), nil},
-			{"DELETE", "/collections/" + itoa(c.Id), nil},
 		} {
 			if got, raw := e.do(r.method, r.path, token, r.body, nil); got != 403 {
 				t.Fatalf("%s %s = %d, want 403: %s", r.method, r.path, got, raw)
@@ -163,7 +157,6 @@ func TestAPresentAdultManagesNothingThere(t *testing.T) {
 	e.expect(204, "PUT", self+"/pin", there, map[string]any{"pin": "1234"}, nil)
 	e.expect(200, "PUT", self+"/preferences", there, map[string]any{"autoplay": false}, nil)
 	e.expect(200, "PUT", self+"/watch-state/"+itoa(m), there, map[string]any{"watched": true}, nil)
-	e.expect(200, "GET", "/collections/"+itoa(c.Id), there, nil, nil)
 	e.expect(201, "POST", "/profiles", e.plain.token, map[string]any{"name": "Own", "birthday": "2018-05-01"}, nil)
 }
 

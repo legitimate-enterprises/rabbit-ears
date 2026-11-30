@@ -160,69 +160,6 @@ func TestSmartPlaylistReadsTheOwner(t *testing.T) {
 	}
 }
 
-// A smart collection holds the movies its rules match; its movies and
-// order are the rules', and a TMDB collection takes none.
-func TestSmartCollection(t *testing.T) {
-	e := newEnv(t)
-	films := e.library("movies")
-	g, r := e.film(films, "Gentle", "2001-01-01", "G"), e.film(films, "Rough", "2002-01-01", "R")
-	tok := e.plain.token
-	var c api.Collection
-	e.expect(201, "POST", "/collections", tok, map[string]any{"name": "Rough ones"}, &c)
-	one := "/collections/" + itoa(c.Id)
-	e.expect(204, "PUT", one+"/movies/"+itoa(g), tok, nil, nil)
-	e.expect(404, "GET", one+"/rules", tok, nil, nil)
-	e.expect(200, "PUT", one+"/rules", tok, rated("R"), nil)
-	e.expect(200, "GET", one, tok, nil, &c)
-	if c.Smart == nil || !*c.Smart || c.MovieCount != 1 {
-		t.Fatalf("%+v", c)
-	}
-	var page api.ItemPage
-	e.expect(200, "GET", one+"/movies", tok, nil, &page)
-	if len(page.Items) != 1 || page.Items[0].Id != r {
-		t.Fatalf("%+v", page)
-	}
-	e.expect(200, "GET", one+"/rules", tok, nil, nil)
-
-	for _, call := range []struct{ method, path string }{
-		{"PUT", one + "/movies/" + itoa(g)}, {"DELETE", one + "/movies/" + itoa(r)},
-		{"PUT", one + "/movies/" + itoa(r) + "/position"}, {"DELETE", one + "/order"},
-	} {
-		var body any
-		if call.method == "PUT" && call.path != one+"/movies/"+itoa(g) {
-			body = map[string]any{"position": 0}
-		}
-		if raw := e.expect(403, call.method, call.path, tok, body, nil); errorCode(t, raw) != "forbidden" {
-			t.Errorf("%s %s: %s", call.method, call.path, raw)
-		}
-	}
-	e.expect(200, "PUT", one, tok, map[string]any{"name": "Renamed"}, nil)
-
-	if got := fieldOf(t, e.expect(400, "PUT", one+"/rules", tok, map[string]any{"match": "all", "groups": []any{map[string]any{"match": "all",
-		"conditions": []any{map[string]any{"field": "watched", "operator": "isTrue"}}}}}, nil)); got != "groups.0.conditions.0.field" {
-		t.Errorf("a personal field: %s", got)
-	}
-	saga := e.tmdbCollection(10, "Saga", g, r)
-	e.expect(403, "PUT", "/collections/"+itoa(saga)+"/rules", tok, rated("R"), nil)
-	e.expect(404, "GET", "/collections/"+itoa(saga)+"/rules", tok, nil, nil)
-
-	// A kid sees it once it holds what they may watch, and still may not
-	// write its rules.
-	e.expect(200, "PUT", one+"/rules", tok, rated("G"), nil)
-	k := e.kid(e.plain, "Kid")
-	e.expect(403, "PUT", one+"/rules", e.kidDevice(e.plain, k.Id), rated("R"), nil)
-	var theirs api.Collection
-	e.expect(201, "POST", "/collections", e.admin.token, map[string]any{"name": "Theirs"}, &theirs)
-	e.expect(404, "PUT", "/collections/"+itoa(theirs.Id)+"/rules", tok, rated("G"), nil)
-
-	e.expect(204, "DELETE", one, tok, nil, nil)
-	var n int
-	must(t, e.db.QueryRow(`SELECT COUNT(*) FROM smart_list`).Scan(&n))
-	if n != 0 {
-		t.Fatalf("%d smart lists outlive their collection", n)
-	}
-}
-
 // A station on its own smart playlist plays the new titles once
 // rescheduled, and its kind is the rules'.
 func TestSmartStation(t *testing.T) {

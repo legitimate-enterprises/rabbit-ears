@@ -99,7 +99,7 @@ func (s *Server) downloadTarget(ctx context.Context, who *account.Account, a ite
 		}
 		return lists.Expand(&it.ID, nil, t.EditionId, a)
 	case t.CollectionId != nil:
-		if _, err := s.svc.Collections.Repo().Seen(caller(ctx).device.HouseholdID, *t.CollectionId, a); err != nil {
+		if _, err := s.svc.Collections.Repo().Seen(*t.CollectionId, a); err != nil {
 			return nil, err
 		}
 		return lists.Expand(nil, t.CollectionId, nil, a)
