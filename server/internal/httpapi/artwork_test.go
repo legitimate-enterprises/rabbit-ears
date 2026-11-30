@@ -28,6 +28,18 @@ func (f *fakeImages) CacheImage(_ context.Context, dir, size, path string) (stri
 	return dest, os.WriteFile(dest, []byte(size+path), 0o600)
 }
 
+// art fetches the image at the address a response carries; none answers
+// 404.
+func (e *env) art(token string, url *string) (int, string) {
+	e.t.Helper()
+	if url == nil {
+		return http.StatusNotFound, ""
+	}
+	status, raw := e.do("GET", strings.TrimPrefix(*url, httpapi.BasePath), token, nil, nil)
+	return status, string(raw)
+}
+
+// An item without an image of its own shows its nearest ancestor's.
 func TestItemArtworkFallsBackToAncestors(t *testing.T) {
 	e := newEnv(t)
 	images := &fakeImages{}
@@ -47,61 +59,32 @@ func TestItemArtworkFallsBackToAncestors(t *testing.T) {
 	must(t, items.SetMetadata(&item.Metadata{ItemID: show.ID, Status: item.Matched, PosterPath: "/show.jpg", BackdropPath: "/wide.jpg"}))
 	must(t, items.SetMetadata(&item.Metadata{ItemID: ep.ID, Status: item.Matched, PosterPath: "/still.jpg"}))
 
-	get := func(id uid.ID, kind string) string {
+	get := func(id uid.ID) api.Item {
 		t.Helper()
-		status, raw := e.do("GET", "/items/"+itoa(id)+"/artwork/"+kind, e.plain.token, nil, nil)
-		if status != 200 {
-			t.Fatalf("%s %s: %d %s", id, kind, status, raw)
-		}
-		return string(raw)
+		var it api.Item
+		e.expect(200, "GET", "/items/"+itoa(id), e.plain.token, nil, &it)
+		return it
 	}
 	for _, c := range []struct {
-		id         uid.ID
-		kind, want string
+		url  *string
+		want string
 	}{
-		{ep.ID, "poster", "w500/still.jpg"},
-		{ep.ID, "backdrop", "w1280/wide.jpg"},
-		{season.ID, "poster", "w500/show.jpg"},
-		{show.ID, "backdrop", "w1280/wide.jpg"},
+		{get(ep.ID).PosterUrl, "w500/still.jpg"},
+		{get(ep.ID).BackdropUrl, "w1280/wide.jpg"},
+		{get(season.ID).PosterUrl, "w500/show.jpg"},
+		{get(show.ID).BackdropUrl, "w1280/wide.jpg"},
 	} {
-		if got := get(c.id, c.kind); got != c.want {
-			t.Errorf("%s %s = %q, want %q", c.id, c.kind, got, c.want)
+		if status, got := e.art(e.plain.token, c.url); status != 200 || got != c.want {
+			t.Errorf("%v = %d %q, want %q", c.url, status, got, c.want)
 		}
 	}
-	if !strings.Contains(string(e.expect(404, "GET", "/items/"+itoa(bare.ID)+"/artwork/poster", e.plain.token, nil, nil)), "not_found") {
-		t.Error("an item without artwork answers not_found")
+	if b := get(bare.ID); b.PosterUrl != nil || b.BackdropUrl != nil {
+		t.Errorf("an item without artwork carries %v %v", b.PosterUrl, b.BackdropUrl)
 	}
-	// A tile the client has keeps it a day, then revalidates without a body.
-	req, err := http.NewRequest("GET", e.url+"/items/"+itoa(ep.ID)+"/artwork/poster", nil)
-	must(t, err)
-	e.authorize(req, e.plain.token)
-	res, err := http.DefaultClient.Do(req)
-	must(t, err)
-	_ = res.Body.Close()
-	tag := res.Header.Get("ETag")
-	if tag != `"w500/still.jpg"` || res.Header.Get("Cache-Control") != "private, max-age=86400" || res.Header.Get("Content-Type") != "image/jpeg" {
-		t.Errorf("headers: %v", res.Header)
-	}
-	req.Header.Set("If-None-Match", tag)
-	res, err = http.DefaultClient.Do(req)
-	must(t, err)
-	_ = res.Body.Close()
-	if res.StatusCode != 304 || res.Header.Get("ETag") != tag {
-		t.Errorf("revalidation: %d %v", res.StatusCode, res.Header)
-	}
-	req.Header.Set("If-None-Match", `"w500/old.jpg"`)
-	if res, err = http.DefaultClient.Do(req); err != nil || res.StatusCode != 200 {
-		t.Errorf("a changed image is sent again: %v %v", res, err)
-	}
-	_ = res.Body.Close()
-
-	e.expect(400, "GET", "/items/"+itoa(show.ID)+"/artwork/logo", e.plain.token, nil, nil)
-	e.expect(401, "GET", "/items/"+itoa(show.ID)+"/artwork/poster", "", nil, nil)
 }
 
-// An address answers its image for a year, immutable, to any device, and
-// is the image the item's own endpoint answers. A TMDB image no data names
-// is never downloaded.
+// An address answers its image for a year, immutable, to any device. A
+// TMDB image no data names is never downloaded.
 func TestArtworkIsServedAtTheAddressTheDataCarries(t *testing.T) {
 	e := newEnv(t)
 	data := t.TempDir()
@@ -124,11 +107,11 @@ func TestArtworkIsServedAtTheAddressTheDataCarries(t *testing.T) {
 		got.BackdropUrl == nil || *got.BackdropUrl != httpapi.BasePath+"/artwork/local/0123abcd.jpg" {
 		t.Fatalf("urls %v %v", got.PosterUrl, got.BackdropUrl)
 	}
-	for kind, u := range map[string]string{"poster": *got.PosterUrl, "backdrop": *got.BackdropUrl} {
-		res, body := e.raw("GET", strings.TrimPrefix(u, httpapi.BasePath), e.plain.token)
-		_, old := e.raw("GET", "/items/"+itoa(movie.ID)+"/artwork/"+kind, e.plain.token)
-		if res.StatusCode != 200 || string(body) != string(old) || res.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" {
-			t.Errorf("%s: %d %q, the item's endpoint %q, %v", kind, res.StatusCode, body, old, res.Header)
+	for u, want := range map[string]string{*got.PosterUrl: "w500/lamp.jpg", *got.BackdropUrl: "frame"} {
+		res, body := e.raw("GET", strings.TrimPrefix(u, httpapi.BasePath), e.admin.token)
+		if res.StatusCode != 200 || string(body) != want || res.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" ||
+			res.Header.Get("Content-Type") != "image/jpeg" {
+			t.Errorf("%s: %d %q, want %q, %v", u, res.StatusCode, body, want, res.Header)
 		}
 	}
 
@@ -154,15 +137,13 @@ func TestArtworkIsServedAtTheAddressTheDataCarries(t *testing.T) {
 	e.expect(401, "GET", "/artwork/local/0123abcd.jpg", "", nil, nil)
 }
 
-// Every object that shows an image carries its URL, which serves what its
-// deprecated id endpoint does.
+// Every object that shows an image carries the address of that image.
 func TestEachObjectCarriesItsArtURL(t *testing.T) {
 	e := newEnv(t)
 	data := t.TempDir()
 	dbtest.DataDir(t, data)
 	images := &fakeImages{}
 	e.svc.Items.Images, e.svc.Items.ImageDir = images, filepath.Join(data, "images")
-	e.svc.People.Images, e.svc.People.ImageDir = images, e.svc.Items.ImageDir
 	items, tok := e.svc.Items.Repo(), e.plain.token
 	stored := func(rel string) string {
 		p := filepath.Join(data, rel)
@@ -170,16 +151,10 @@ func TestEachObjectCarriesItsArtURL(t *testing.T) {
 		must(t, os.WriteFile(p, []byte(rel), 0o600))
 		return p
 	}
-	same := func(what string, url *string, old string) {
+	same := func(what string, url *string, want string) {
 		t.Helper()
-		if url == nil {
-			t.Errorf("%s: no URL", what)
-			return
-		}
-		res, body := e.raw("GET", strings.TrimPrefix(*url, httpapi.BasePath), tok)
-		_, want := e.raw("GET", old, tok)
-		if res.StatusCode != 200 || string(body) != string(want) {
-			t.Errorf("%s: %s %d %q, the id endpoint %q", what, *url, res.StatusCode, body, want)
+		if status, body := e.art(tok, url); status != 200 || body != want {
+			t.Errorf("%s: %v %d %q, want %q", what, url, status, body, want)
 		}
 	}
 
@@ -195,9 +170,9 @@ func TestEachObjectCarriesItsArtURL(t *testing.T) {
 	e.expect(200, "GET", "/music/songs/"+itoa(song), tok, nil, &gotSong)
 	e.expect(200, "GET", "/music/albums/"+itoa(al.ID), tok, nil, &album)
 	e.expect(200, "GET", "/music/artists/"+itoa(*al.ParentID), tok, nil, &artist)
-	same("song", gotSong.PosterUrl, "/items/"+itoa(song)+"/artwork/poster")
-	same("album", album.PosterUrl, "/items/"+itoa(al.ID)+"/artwork/poster")
-	same("artist", artist.PosterUrl, "/items/"+itoa(*al.ParentID)+"/artwork/poster")
+	same("song", gotSong.PosterUrl, "thumbnails/music/beef.jpg")
+	same("album", album.PosterUrl, "thumbnails/music/beef.jpg")
+	same("artist", artist.PosterUrl, "thumbnails/music/beef.jpg")
 
 	tb := e.youtubeLibrary()
 	must(t, items.SetLocal(&item.Metadata{ItemID: tb.channel, Status: item.Matched, PosterPath: stored("cache/youtube/UCabc.jpg")}))
@@ -205,30 +180,30 @@ func TestEachObjectCarriesItsArtURL(t *testing.T) {
 	var channel api.YouTubeChannel
 	e.expect(200, "GET", "/youtube/videos/"+itoa(tb.newer), tok, nil, &video)
 	e.expect(200, "GET", "/youtube/channels/"+itoa(tb.channel), tok, nil, &channel)
-	same("video", video.PosterUrl, "/items/"+itoa(tb.newer)+"/artwork/poster")
-	same("video's channel", video.ChannelPosterUrl, "/items/"+itoa(tb.channel)+"/artwork/poster")
-	same("channel", channel.PosterUrl, "/items/"+itoa(tb.channel)+"/artwork/poster")
+	same("video", video.PosterUrl, "cache/youtube/UCabc.jpg")
+	same("video's channel", video.ChannelPosterUrl, "cache/youtube/UCabc.jpg")
+	same("channel", channel.PosterUrl, "cache/youtube/UCabc.jpg")
 
 	films := e.library("movies")
 	m := e.film(films, "Paper Kite", "2001-01-01", "PG")
 	must(t, items.SetMetadata(&item.Metadata{ItemID: m, Status: item.Matched, PosterPath: "/kite.jpg", BackdropPath: "/kite-wide.jpg"}))
 	var c api.Collection
 	e.expect(200, "GET", "/collections/"+itoa(e.tmdbCollection(7, "Kites", m, e.movie(films, "Zinc Kite"))), tok, nil, &c)
-	same("collection poster", c.PosterUrl, "/collections/"+itoa(c.Id)+"/artwork/poster")
-	same("collection backdrop", c.BackdropUrl, "/collections/"+itoa(c.Id)+"/artwork/backdrop")
+	same("collection poster", c.PosterUrl, "w500/saga.jpg")
+	same("collection backdrop", c.BackdropUrl, "w1280/kite-wide.jpg")
 
 	var p api.Person
 	e.expect(201, "POST", "/people", e.admin.token, map[string]any{"name": "Ann Lee", "tmdbId": 1, "profilePath": "/ann.jpg"}, &p)
-	same("person", p.HeadshotUrl, "/people/"+itoa(p.Id)+"/artwork")
+	same("person", p.HeadshotUrl, "w185/ann.jpg")
 	credits := map[string]any{"cast": []map[string]any{{"personId": p.Id, "character": "Hero"}}, "crew": []any{}}
 	var cr api.ItemCredits
 	e.expect(200, "PUT", "/items/"+itoa(m)+"/credits", e.admin.token, credits, &cr)
-	same("credit", cr.Cast[0].HeadshotUrl, "/people/"+itoa(p.Id)+"/artwork")
+	same("credit", cr.Cast[0].HeadshotUrl, "w185/ann.jpg")
 
 	base := "/profiles/" + itoa(e.plain.account.ID) + "/playlists"
 	var pl api.Playlist
 	e.expect(201, "POST", base, tok, map[string]any{"name": "Weekend", "kind": "movies"}, &pl)
 	e.expect(201, "POST", base+"/"+itoa(pl.Id)+"/entries", tok, map[string]any{"itemId": m}, nil)
 	e.expect(200, "GET", base+"/"+itoa(pl.Id), tok, nil, &pl)
-	same("playlist", pl.PosterUrl, "/items/"+itoa(m)+"/artwork/poster")
+	same("playlist", pl.PosterUrl, "w500/kite.jpg")
 }

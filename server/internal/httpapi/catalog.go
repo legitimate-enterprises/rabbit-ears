@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"mime"
 	"os"
 	"path/filepath"
 	"slices"
@@ -358,24 +357,6 @@ func (s *Server) editions(itemID uid.ID) (*[]api.Edition, error) {
 		out = append(out, v)
 	}
 	return &out, nil
-}
-
-// GetItemArtwork serves an image the active profile may see.
-func (s *Server) GetItemArtwork(ctx context.Context, r api.GetItemArtworkRequestObject) (api.GetItemArtworkResponseObject, error) {
-	it, err := s.seen(ctx, r.ItemId)
-	if err != nil {
-		return nil, err
-	}
-	path, err := s.svc.Items.Artwork(ctx, it, audience(ctx), r.Kind == api.Backdrop)
-	if err != nil {
-		return nil, err
-	}
-	f, size, tag, err := openArtwork(path, r.Params.IfNoneMatch)
-	if err != nil || f == nil {
-		return api.GetItemArtwork304Response{Headers: api.GetItemArtwork304ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, err
-	}
-	return api.GetItemArtwork200ImageResponse{Body: f, ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
-		Headers: api.GetItemArtwork200ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, nil
 }
 
 const artworkCache = "private, max-age=86400"

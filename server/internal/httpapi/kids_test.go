@@ -252,11 +252,15 @@ func TestMusicForKids(t *testing.T) {
 		}
 	}
 	for _, path := range []string{"/music/artists/" + itoa(m.guest.Id), "/music/artists/" + itoa(m.folder.Id), "/music/albums/" + itoa(m.loose.Id),
-		"/music/songs/" + itoa(m.songs[1].Id), "/items/" + itoa(m.loose.Id) + "/artwork/poster"} {
+		"/music/songs/" + itoa(m.songs[1].Id)} {
 		e.expect(404, "GET", path, tok, nil, nil)
 	}
 	e.expect(200, "GET", "/music/songs/"+itoa(m.songs[0].Id), tok, nil, nil)
-	e.expect(200, "GET", "/items/"+itoa(m.album.Id)+"/artwork/poster", tok, nil, nil)
+	var album api.MusicAlbum
+	e.expect(200, "GET", "/music/albums/"+itoa(m.album.Id), tok, nil, &album)
+	if status, _ := e.art(tok, album.PosterUrl); status != 200 {
+		t.Fatalf("the art of an album the kid may hear: %d", status)
+	}
 	e.expect(404, "POST", "/playback/sessions", tok, map[string]any{"profileId": k.Id, "itemId": m.songs[1].Id, "snapshot": songSnapshot(true, false)}, nil)
 	e.expect(201, "POST", "/playback/sessions", tok, map[string]any{"profileId": k.Id, "itemId": m.songs[0].Id, "snapshot": songSnapshot(true, false)}, nil)
 	var recent api.MusicRecentPage
@@ -289,13 +293,17 @@ func TestArtistArtForKidsSkipsExplicitAlbums(t *testing.T) {
 	must(t, os.WriteFile(cover, []byte("explicit cover"), 0o600))
 	must(t, e.svc.Items.Repo().SetLocal(&item.Metadata{ItemID: newer.ID, Title: "Loud", PosterPath: cover}))
 
-	poster := "/items/" + itoa(m.band.Id) + "/artwork/poster"
-	if _, body := e.raw("GET", poster, e.plain.token); string(body) != "explicit cover" {
+	poster := func(token string) (int, string) {
+		var a api.MusicArtist
+		e.expect(200, "GET", "/music/artists/"+itoa(m.band.Id), token, nil, &a)
+		return e.art(token, a.PosterUrl)
+	}
+	if _, body := poster(e.plain.token); body != "explicit cover" {
 		t.Fatalf("an adult sees the newest album's art: %q", body)
 	}
 	k := e.kid(e.plain, "Kid")
-	if res, body := e.raw("GET", poster, e.kidDevice(e.plain, k.Id)); res.StatusCode != 200 || string(body) == "explicit cover" {
-		t.Fatalf("a kid sees the art of an album they may not hear: %d %q", res.StatusCode, body)
+	if status, body := poster(e.kidDevice(e.plain, k.Id)); status != 200 || body == "explicit cover" {
+		t.Fatalf("a kid sees the art of an album they may not hear: %d %q", status, body)
 	}
 }
 

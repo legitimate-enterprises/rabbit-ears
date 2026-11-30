@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"mime"
-	"path/filepath"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
@@ -110,24 +108,6 @@ func (s *Server) ReplacePerson(_ context.Context, r api.ReplacePersonRequestObje
 // DeletePerson removes a person and their credits.
 func (s *Server) DeletePerson(_ context.Context, r api.DeletePersonRequestObject) (api.DeletePersonResponseObject, error) {
 	return api.DeletePerson204Response{}, s.svc.People.Repo().Delete(r.PersonId)
-}
-
-// GetPersonArtwork serves the headshot of a person the active profile may see.
-func (s *Server) GetPersonArtwork(ctx context.Context, r api.GetPersonArtworkRequestObject) (api.GetPersonArtworkResponseObject, error) {
-	p, err := s.seenPerson(ctx, r.PersonId)
-	if err != nil {
-		return nil, err
-	}
-	path, err := s.svc.People.Artwork(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	f, size, tag, err := openArtwork(path, r.Params.IfNoneMatch)
-	if err != nil || f == nil {
-		return api.GetPersonArtwork304Response{Headers: api.GetPersonArtwork304ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, err
-	}
-	return api.GetPersonArtwork200ImageResponse{Body: f, ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
-		Headers: api.GetPersonArtwork200ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, nil
 }
 
 // GetItemCredits returns the cast and key crew of an item the active profile may see.

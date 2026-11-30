@@ -54,7 +54,7 @@ func itemIDs(page api.ItemPage) (out []uid.ID) {
 // collectionRoutes is every route a collection id reaches.
 func collectionRoutes(id uid.ID) []string {
 	c := "/collections/" + itoa(id)
-	return []string{c, c + "/movies", c + "/artwork/poster"}
+	return []string{c, c + "/movies"}
 }
 
 // A kid sees only the movies they may see of a collection; one holding
@@ -91,11 +91,12 @@ func TestCollectionsForKids(t *testing.T) {
 	if !slices.Equal(itemIDs(movies), []uid.ID{pg}) {
 		t.Fatalf("a kid sees only movies they may see: %+v", movies)
 	}
-	status, raw := e.do("GET", "/collections/"+itoa(saga)+"/artwork/poster", kt, nil, nil)
-	if status != 200 || string(raw) != "w500/paper.jpg" {
+	if status, raw := e.art(kt, got.PosterUrl); status != 200 || raw != "w500/paper.jpg" {
 		t.Fatalf("without its own poster, the first movie the kid may see: %d %s", status, raw)
 	}
-	if status, raw = e.do("GET", "/collections/"+itoa(saga)+"/artwork/poster", tok, nil, nil); status != 200 || string(raw) != "w500/iron.jpg" {
+	var theirs api.Collection
+	e.expect(200, "GET", "/collections/"+itoa(saga), tok, nil, &theirs)
+	if status, raw := e.art(tok, theirs.PosterUrl); status != 200 || raw != "w500/iron.jpg" {
 		t.Fatalf("the adult's first movie: %d %s", status, raw)
 	}
 	var it api.Item
@@ -140,11 +141,14 @@ func TestTMDBCollectionsNeedTwoMovies(t *testing.T) {
 			t.Fatalf("server-wide: %+v", c)
 		}
 	}
-	status, raw := e.do("GET", one+"/artwork/poster", e.plain.token, nil, nil)
-	if status != 200 || string(raw) != "w500/saga.jpg" {
+	var c api.Collection
+	e.expect(200, "GET", one, e.plain.token, nil, &c)
+	if status, raw := e.art(e.plain.token, c.PosterUrl); status != 200 || raw != "w500/saga.jpg" {
 		t.Fatalf("its own poster: %d %s", status, raw)
 	}
-	e.expect(404, "GET", one+"/artwork/backdrop", e.plain.token, nil, nil)
+	if c.BackdropUrl != nil {
+		t.Fatalf("no backdrop, yet %s", *c.BackdropUrl)
+	}
 
 	must(t, e.svc.Items.Repo().Delete(b))
 	e.expect(404, "GET", one, e.plain.token, nil, nil)

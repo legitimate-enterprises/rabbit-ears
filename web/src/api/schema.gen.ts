@@ -1412,30 +1412,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/items/{itemId}/artwork/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                itemId: components["parameters"]["ItemId"];
-                kind: components["schemas"]["ArtworkKind"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The item's image, or its nearest ancestor's when it has none.
-         * @deprecated
-         * @description The image Item.posterUrl or backdropUrl names, cached for a day and revalidated; kept because released clients use it.
-         */
-        get: operations["getItemArtwork"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/items/{itemId}/credits": {
         parameters: {
             query?: never;
@@ -1764,29 +1740,6 @@ export interface paths {
         put: operations["replacePerson"];
         post?: never;
         delete: operations["deletePerson"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/{personId}/artwork": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                personId: components["parameters"]["PersonId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The person's headshot.
-         * @deprecated
-         * @description The image Person.headshotUrl names, cached for a day and revalidated; kept because released clients use it.
-         */
-        get: operations["getPersonArtwork"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3484,35 +3437,6 @@ export interface paths {
          *     and an undated one last, then by title. A playlist holding the collection plays them in this order.
          */
         get: operations["listCollectionMovies"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/collections/{collectionId}/artwork/{kind}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                kind: components["schemas"]["ArtworkKind"];
-            };
-            cookie?: never;
-        };
-        /**
-         * The collection's image.
-         * @deprecated
-         * @description The collection's own poster or backdrop. One without that image
-         *     shows its first movie's, in
-         *     listCollectionMovies order for the active profile. 404 when none
-         *     has one. The image Collection.posterUrl or backdropUrl names,
-         *     cached for a day and revalidated; kept because released clients
-         *     use it.
-         */
-        get: operations["getCollectionArtwork"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10078,44 +10002,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    getItemArtwork: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
-            path: {
-                itemId: components["parameters"]["ItemId"];
-                kind: components["schemas"]["ArtworkKind"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Image bytes, cached by the server from the metadata provider. */
-            200: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/*": string;
-                };
-            };
-            /** @description The client's copy, named by If-None-Match, is current. */
-            304: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     getItemCredits: {
         parameters: {
             query?: never;
@@ -10837,43 +10723,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getPersonArtwork: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
-            path: {
-                personId: components["parameters"]["PersonId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Image bytes, cached by the server from the metadata provider. */
-            200: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/*": string;
-                };
-            };
-            /** @description The client's copy, named by If-None-Match, is current. */
-            304: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -14129,45 +13978,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    getCollectionArtwork: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
-            path: {
-                collectionId: components["parameters"]["CollectionId"];
-                kind: components["schemas"]["ArtworkKind"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Image bytes, cached by the server from the metadata provider. */
-            200: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/*": string;
-                };
-            };
-            /** @description The client's copy, named by If-None-Match, is current. */
-            304: {
-                headers: {
-                    ETag: string;
-                    "Cache-Control": string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];

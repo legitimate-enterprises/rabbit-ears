@@ -2,8 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"mime"
-	"path/filepath"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
@@ -75,24 +73,6 @@ func (s *Server) ListCollectionMovies(ctx context.Context, r api.ListCollectionM
 	}
 	out.Items, err = s.items(ctx, rows, caller(ctx).asAdmin())
 	return out, err
-}
-
-// GetCollectionArtwork serves a collection's image, or its first movie's.
-func (s *Server) GetCollectionArtwork(ctx context.Context, r api.GetCollectionArtworkRequestObject) (api.GetCollectionArtworkResponseObject, error) {
-	v, err := s.shownCollection(ctx, r.CollectionId)
-	if err != nil {
-		return nil, err
-	}
-	path, err := s.svc.Collections.Artwork(ctx, &v.Collection, browse(ctx), r.Kind == api.Backdrop)
-	if err != nil {
-		return nil, err
-	}
-	f, size, tag, err := openArtwork(path, r.Params.IfNoneMatch)
-	if err != nil || f == nil {
-		return api.GetCollectionArtwork304Response{Headers: api.GetCollectionArtwork304ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, err
-	}
-	return api.GetCollectionArtwork200ImageResponse{Body: f, ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
-		Headers: api.GetCollectionArtwork200ResponseHeaders{CacheControl: artworkCache, ETag: tag}}, nil
 }
 
 // movieCollections names the collections a movie is in that the active

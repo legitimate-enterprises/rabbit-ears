@@ -13,7 +13,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -154,12 +154,13 @@ func TestTheHeaderDecidesOverTheCookie(t *testing.T) {
 	e := newEnv(t)
 	k := e.kid(e.plain, "Kid")
 	kid := e.kidDevice(e.plain, k.Id)
-	lib := e.library("movies")
-	m := e.film(lib, "Late Show", "2001-01-01", "R")
-	e.svc.Items.Images, e.svc.Items.ImageDir = &fakeImages{}, t.TempDir()
-	must(t, e.svc.Items.Repo().SetMetadata(&item.Metadata{ItemID: m, Status: item.Matched, ContentRating: "R", PosterPath: "/late.jpg"}))
-	tagged := "/items/" + itoa(m) + "/artwork/poster"
-	e.expect(404, "GET", tagged, kid, nil, nil)
+	// An image only the adult is shown.
+	owned := "/profiles/" + itoa(e.plain.account.ID) + "/playlists"
+	var pl api.Playlist
+	e.expect(201, "POST", owned, e.plain.token, map[string]any{"name": "Late Shows", "kind": "movies"}, &pl)
+	e.upload(owned+"/"+itoa(pl.Id)+"/image", e.plain.token, pngOf(t, 64, 64), &pl)
+	tagged := strings.TrimPrefix(*pl.ImageUrl, httpapi.BasePath)
+	e.expect(403, "GET", tagged, kid, nil, nil)
 	e.expect(200, "GET", tagged, e.plain.token, nil, nil)
 	both := func(header, cookie string) int {
 		req, err := http.NewRequest("GET", e.url+tagged, nil)
@@ -174,14 +175,14 @@ func TestTheHeaderDecidesOverTheCookie(t *testing.T) {
 	if s := both("bogus", e.plain.token); s != http.StatusUnauthorized {
 		t.Errorf("a bad header with a good cookie = %d", s)
 	}
-	if s := both(kid, e.plain.token); s != http.StatusNotFound {
+	if s := both(kid, e.plain.token); s != http.StatusForbidden {
 		t.Errorf("a kid's header with an adult's cookie = %d", s)
 	}
 	if s := both(e.plain.token, "bogus"); s == http.StatusUnauthorized {
 		t.Errorf("a good header with a bad cookie = %d", s)
 	}
 	other := "rabbit-ears-device-8478=another-servers-token"
-	if s, raw := e.cookie("GET", tagged, other, cookieName+"="+kid); s != http.StatusNotFound {
+	if s, raw := e.cookie("GET", tagged, other, cookieName+"="+kid); s != http.StatusForbidden {
 		t.Errorf("a kid's cookie beside another server's = %d %s", s, raw)
 	}
 	if s, _ := e.cookie("GET", tagged, other); s != http.StatusUnauthorized {

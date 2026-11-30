@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
@@ -148,13 +149,19 @@ func TestMusicBrowse(t *testing.T) {
 
 	// Album art is the FLAC's embedded cover; a song and an artist show
 	// their album's.
-	for _, id := range []uid.ID{m.album.Id, m.songs[1].Id, m.band.Id, m.loose.Id} {
-		res, body := e.raw("GET", "/items/"+itoa(id)+"/artwork/poster", e.plain.token)
+	for what, url := range map[string]*string{"album": m.album.PosterUrl, "song": m.songs[1].PosterUrl, "artist": m.band.PosterUrl,
+		"loose album": m.loose.PosterUrl} {
+		if url == nil {
+			t.Fatalf("no art for the %s", what)
+		}
+		res, body := e.raw("GET", strings.TrimPrefix(*url, httpapi.BasePath), e.plain.token)
 		if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/jpeg" || len(body) < 100 {
-			t.Fatalf("art of %s: %d %q", id, res.StatusCode, res.Header.Get("Content-Type"))
+			t.Fatalf("art of the %s: %d %q", what, res.StatusCode, res.Header.Get("Content-Type"))
 		}
 	}
-	e.expect(404, "GET", "/items/"+itoa(m.guest.Id)+"/artwork/poster", e.plain.token, nil, nil)
+	if m.guest.PosterUrl != nil {
+		t.Fatalf("a guest without an album of their own carries %s", *m.guest.PosterUrl)
+	}
 }
 
 // songSnapshot is a music client at home: FLAC, MP3 and MP4 files, FLAC,

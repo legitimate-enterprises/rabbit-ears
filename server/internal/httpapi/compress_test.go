@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 )
 
@@ -53,7 +56,9 @@ func TestJSONIsGzippedWhenAccepted(t *testing.T) {
 		t.Errorf("a client without gzip got %q", res.Header.Get("Content-Encoding"))
 	}
 	// Images are compressed already, and a 304 has no body to compress.
-	res = e.encoded("/items/"+itoa(it.ID)+"/artwork/poster", "gzip")
+	var got api.Item
+	e.expect(200, "GET", "/items/"+itoa(it.ID), e.plain.token, nil, &got)
+	res = e.encoded(strings.TrimPrefix(*got.PosterUrl, httpapi.BasePath), "gzip")
 	body, _ := io.ReadAll(res.Body)
 	if res.Header.Get("Content-Encoding") != "" || string(body) != "w500/heat.jpg" {
 		t.Errorf("artwork: %v %q", res.Header, body)

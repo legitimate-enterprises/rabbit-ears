@@ -2043,51 +2043,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /items/{itemId}/artwork/{kind}:
-    parameters:
-      - $ref: "#/components/parameters/ItemId"
-      - name: kind
-        in: path
-        required: true
-        schema: { $ref: "#/components/schemas/ArtworkKind" }
-    get:
-      operationId: getItemArtwork
-      tags: [items]
-      security: [{ device: [] }, { deviceCookie: [] }]
-      summary: The item's image, or its nearest ancestor's when it has none.
-      deprecated: true
-      description: >-
-        The image Item.posterUrl or backdropUrl names, cached for a day and
-        revalidated; kept because released clients use it.
-      parameters:
-        - name: If-None-Match
-          in: header
-          schema: { type: string }
-      responses:
-        "200":
-          description: Image bytes, cached by the server from the metadata provider.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
-          content:
-            image/*:
-              schema: { type: string, format: binary }
-        "304":
-          description: The client's copy, named by If-None-Match, is current.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /items/{itemId}/credits:
     parameters:
       - $ref: "#/components/parameters/ItemId"
@@ -2629,47 +2584,6 @@ paths:
         "204": { description: Deleted with their credits. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
-  /people/{personId}/artwork:
-    parameters:
-      - $ref: "#/components/parameters/PersonId"
-    get:
-      operationId: getPersonArtwork
-      tags: [people]
-      security: [{ device: [] }, { deviceCookie: [] }]
-      summary: The person's headshot.
-      deprecated: true
-      description: >-
-        The image Person.headshotUrl names, cached for a day and
-        revalidated; kept because released clients use it.
-      parameters:
-        - name: If-None-Match
-          in: header
-          schema: { type: string }
-      responses:
-        "200":
-          description: Image bytes, cached by the server from the metadata provider.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
-          content:
-            image/*:
-              schema: { type: string, format: binary }
-        "304":
-          description: The client's copy, named by If-None-Match, is current.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
-        "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /media-files:
@@ -5310,56 +5224,6 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ItemPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
-
-  /collections/{collectionId}/artwork/{kind}:
-    parameters:
-      - $ref: "#/components/parameters/CollectionId"
-      - name: kind
-        in: path
-        required: true
-        schema: { $ref: "#/components/schemas/ArtworkKind" }
-    get:
-      operationId: getCollectionArtwork
-      tags: [collections]
-      security: [{ device: [] }, { deviceCookie: [] }]
-      summary: The collection's image.
-      description: |
-        The collection's own poster or backdrop. One without that image
-        shows its first movie's, in
-        listCollectionMovies order for the active profile. 404 when none
-        has one. The image Collection.posterUrl or backdropUrl names,
-        cached for a day and revalidated; kept because released clients
-        use it.
-      deprecated: true
-      parameters:
-        - name: If-None-Match
-          in: header
-          schema: { type: string }
-      responses:
-        "200":
-          description: Image bytes, cached by the server from the metadata provider.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
-          content:
-            image/*:
-              schema: { type: string, format: binary }
-        "304":
-          description: The client's copy, named by If-None-Match, is current.
-          headers:
-            ETag:
-              required: true
-              schema: { type: string }
-            Cache-Control:
-              required: true
-              schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "501": { $ref: "#/components/responses/NotImplemented" }

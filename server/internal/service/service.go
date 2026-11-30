@@ -157,7 +157,7 @@ func New(d *sql.DB) *Services {
 		Music:        NewMusicService(item.New(d)),
 		YouTube:      NewYouTubeService(youtube.New(d)),
 		Playlists:    NewPlaylistService(playlist.New(d), edition.New(d), station.New(d), account.New(d)),
-		Collections:  NewCollectionService(collection.New(d), items),
+		Collections:  NewCollectionService(collection.New(d)),
 		Stations:     stations,
 		Covers:       NewCoverService(cover.New(d), playlist.New(d), item.New(d)),
 		Together:     watching,
@@ -364,9 +364,6 @@ func (s *GenreService) Repo() *genre.Repo { return s.repo }
 // PersonService manages people, their credits and headshots.
 type PersonService struct {
 	repo *person.Repo
-	// Images caches provider headshots under ImageDir; nil serves none.
-	Images   ImageCache
-	ImageDir string
 }
 
 // NewPersonService returns a PersonService over repo.
@@ -374,15 +371,6 @@ func NewPersonService(repo *person.Repo) *PersonService { return &PersonService{
 
 // Repo exposes the repository.
 func (s *PersonService) Repo() *person.Repo { return s.repo }
-
-// Artwork returns the local file of the person's headshot, downloading it on
-// first use; db.ErrNotFound when they have none.
-func (s *PersonService) Artwork(ctx context.Context, p *person.Person) (string, error) {
-	if s.Images == nil || p.ProfilePath == "" {
-		return "", db.ErrNotFound
-	}
-	return s.Images.CacheImage(ctx, s.ImageDir, "w185", p.ProfilePath)
-}
 
 // MediaFileService manages files, tracks and chapters.
 type MediaFileService struct{ repo *mediafile.Repo }

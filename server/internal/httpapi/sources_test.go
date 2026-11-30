@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
 )
@@ -21,7 +22,10 @@ func TestItemFollowsTheMetadataSettings(t *testing.T) {
 	items := e.svc.Items.Repo()
 	m := &item.Item{LibraryID: lib, Kind: item.Movie, ParsedTitle: "lamplight"}
 	must(t, items.Create(m))
-	frame := filepath.Join(t.TempDir(), "frame.jpg")
+	data := t.TempDir()
+	dbtest.DataDir(t, data)
+	frame := filepath.Join(data, "thumbnails", "local", "frame.jpg")
+	must(t, os.MkdirAll(filepath.Dir(frame), 0o750))
 	must(t, os.WriteFile(frame, []byte("frame"), 0o600))
 	must(t, items.SetLocal(&item.Metadata{ItemID: m.ID, Title: "Lamplight", BackdropPath: frame}))
 	pid := int64(603)
@@ -38,7 +42,7 @@ func TestItemFollowsTheMetadataSettings(t *testing.T) {
 	if *got.Metadata.BackdropPath != "frame.jpg" {
 		t.Fatalf("a viewer sees no server folder: %q", *got.Metadata.BackdropPath)
 	}
-	if _, raw := e.do("GET", "/items/"+itoa(m.ID)+"/artwork/backdrop", e.plain.token, nil, nil); string(raw) != "frame" || images.calls != 0 {
+	if _, raw := e.art(e.plain.token, got.BackdropUrl); raw != "frame" || images.calls != 0 {
 		t.Fatalf("local backdrop %q after %d downloads", raw, images.calls)
 	}
 
@@ -51,7 +55,7 @@ func TestItemFollowsTheMetadataSettings(t *testing.T) {
 	if *got.Metadata.BackdropPath != "/wide.jpg" {
 		t.Fatalf("a TMDB path is served whole: %q", *got.Metadata.BackdropPath)
 	}
-	if _, raw := e.do("GET", "/items/"+itoa(m.ID)+"/artwork/backdrop", e.plain.token, nil, nil); string(raw) != "w1280/wide.jpg" {
+	if _, raw := e.art(e.plain.token, got.BackdropUrl); raw != "w1280/wide.jpg" {
 		t.Fatalf("remote backdrop %q", raw)
 	}
 }

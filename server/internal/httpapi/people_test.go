@@ -1,7 +1,6 @@
 package httpapi_test
 
 import (
-	"net/http"
 	"reflect"
 	"testing"
 
@@ -76,7 +75,7 @@ func TestGenresCRUDAndKidAudience(t *testing.T) {
 func TestPeopleCreditsSearchAndArtwork(t *testing.T) {
 	e := newEnv(t)
 	images := &fakeImages{}
-	e.svc.People.Images, e.svc.People.ImageDir = images, t.TempDir()
+	e.svc.Items.Images, e.svc.Items.ImageDir = images, t.TempDir()
 	c := e.catalog()
 	var ann, bob api.Person
 	e.expect(201, "POST", "/people", e.admin.token, map[string]any{"name": "Ann Lee", "tmdbId": 1, "profilePath": "/ann.jpg"}, &ann)
@@ -124,22 +123,13 @@ func TestPeopleCreditsSearchAndArtwork(t *testing.T) {
 		t.Fatalf("title search: %+v", items)
 	}
 
-	art := "/people/" + itoa(ann.Id) + "/artwork"
-	status, raw := e.do("GET", art, e.plain.token, nil, nil)
-	if status != 200 || string(raw) != "w185/ann.jpg" {
+	e.expect(200, "GET", "/people/"+itoa(ann.Id), e.plain.token, nil, &ann)
+	if status, raw := e.art(e.plain.token, ann.HeadshotUrl); status != 200 || raw != "w185/ann.jpg" {
 		t.Fatalf("%d %s", status, raw)
 	}
-	req, err := http.NewRequest("GET", e.url+art, nil)
-	must(t, err)
-	e.authorize(req, e.plain.token)
-	req.Header.Set("If-None-Match", `"w185/ann.jpg"`)
-	res, err := http.DefaultClient.Do(req)
-	must(t, err)
-	_ = res.Body.Close()
-	if res.StatusCode != 304 || res.Header.Get("Cache-Control") != "private, max-age=86400" {
-		t.Errorf("revalidation: %d %v", res.StatusCode, res.Header)
+	if bob.HeadshotUrl != nil {
+		t.Fatalf("a person without a headshot carries %s", *bob.HeadshotUrl)
 	}
-	e.expect(404, "GET", "/people/"+itoa(bob.Id)+"/artwork", e.plain.token, nil, nil)
 
 	// A kid sees only people and credits of titles under their ceilings.
 	k := e.kid(e.plain, "Kid")
@@ -158,7 +148,6 @@ func TestPeopleCreditsSearchAndArtwork(t *testing.T) {
 		t.Fatalf("uncredited people are hidden from kids: %+v", people)
 	}
 	e.expect(404, "GET", "/people/"+itoa(bea.Id), e.plain.token, nil, nil)
-	e.expect(404, "GET", "/people/"+itoa(bea.Id)+"/artwork", e.plain.token, nil, nil)
 
 	id := "/people/" + itoa(bob.Id)
 	e.expect(200, "PUT", id, e.admin.token, map[string]any{"name": "Robert Annan"}, &bob)
