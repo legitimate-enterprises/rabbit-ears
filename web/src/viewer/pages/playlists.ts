@@ -86,7 +86,7 @@ const create = (ctx: Ctx, name: string, kind: Kind) =>
  * A dialog around one name field; submit runs act, errors stay in the dialog. Given smart, a
  * Smart switch, off at first, hands the name to smart instead, once this dialog is closed.
  */
-export function nameDialog(
+function nameDialog(
   heading: string,
   go: string,
   value: string,
@@ -531,9 +531,7 @@ export function confirmDelete(heading: string, note: string, act: () => Promise<
 }
 
 /** A button that opens a dialog of choices from list, or a new one made by make, and adds to the pick. Adults only. */
-export function addButton<
-  T extends { id: string; name: string; shared?: boolean; smart?: boolean },
->(
+function addButton<T extends { id: string; name: string; shared?: boolean; smart?: boolean }>(
   ctx: Ctx,
   label: string,
   noun: string,

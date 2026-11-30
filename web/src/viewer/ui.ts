@@ -47,9 +47,8 @@ const PATHS: Record<string, string> = {
   station:
     "M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4zM7.5 8a6 6 0 0 0 0 8M16.5 8a6 6 0 0 1 0 8M4.5 5a10 10 0 0 0 0 14M19.5 5a10 10 0 0 1 0 14",
   collection: "M8 8h12v12H8zM4 16V4h12",
-  // A hand-made order, and the handle that moves a row within one.
+  // A sort order.
   order: "M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4",
-  grip: "M5 9h14M5 15h14",
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM4 20c0-4 4-6 8-6s8 2 8 6",
   house: "M3 11 12 4l9 7v9H3z",
   sparkle:

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { api, seed, seedMusic, signIn } from "./support";
 
-test("an adult makes a plain playlist, and a smart playlist and collection whose titles follow their rules", async ({
+test("an adult makes a plain playlist, and a smart playlist whose titles follow its rules", async ({
   page,
   request,
 }) => {
@@ -63,23 +63,6 @@ test("an adult makes a plain playlist, and a smart playlist and collection whose
   await expect(entries).not.toContainText(first);
   const playlistId = page.url().split("#/playlist/")[1];
 
-  await page.evaluate(() => (location.hash = "#/movies?view=collections"));
-  await expect(page.getByRole("button", { name: "New smart collection" })).toHaveCount(0);
-  await page.getByRole("button", { name: "New collection" }).click();
-  named = page.getByRole("dialog", { name: "New collection" });
-  await named.getByLabel("Name").fill("Just the one");
-  await named.getByRole("switch", { name: "Smart" }).check();
-  await named.getByRole("button", { name: "Create" }).click();
-  sheet = page.getByRole("dialog", { name: "New smart collection" });
-  await sheet.getByLabel("Value").fill(first);
-  await sheet.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Just the one" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Movies" }).getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Edit order" })).toHaveCount(0);
-
-  await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page).toHaveURL(/view=collections/);
   const me = await (await request.get(`${api}/me`, { headers })).json();
   for (const id of [playlistId, plainId])
     expect(

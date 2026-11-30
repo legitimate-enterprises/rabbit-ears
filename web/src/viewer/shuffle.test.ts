@@ -165,7 +165,7 @@ describe("shuffled", () => {
 
 describe("Shuffle", () => {
   it("is beside Play on a show, season and collection, and absent with nothing to play", async () => {
-    const col = { id: uid(7), source: "custom", name: "Rainy", movieCount: 1, customOrder: false };
+    const col = { id: uid(7), name: "Rainy", movieCount: 1, tmdbId: 7 };
     const extra = {
       [`GET /collections/${uid(7)}`]: col,
       [`GET /collections/${uid(7)}/movies`]: page([item(40, "movie")]),

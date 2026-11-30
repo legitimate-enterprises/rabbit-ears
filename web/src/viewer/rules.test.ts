@@ -42,10 +42,10 @@ const open = (kind: RulesKind, extra: Partial<Parameters<typeof rulesDialog>[0]>
 beforeEach(() => document.body.replaceChildren());
 
 describe("fields", () => {
-  it("offers each kind its own fields, and a collection none of the owner's", () => {
+  it("offers each kind its own fields", () => {
     const labels = (kind: RulesKind) => {
       document.body.replaceChildren();
-      open(kind, kind === "collection" ? { kindChoice: "none" } : {});
+      open(kind);
       return text(sel(rows()[0], "Field").options);
     };
     expect(labels("movies")).toEqual([
@@ -94,18 +94,6 @@ describe("fields", () => {
       "Last played",
       "Favorited",
     ]);
-    expect(labels("collection")).toEqual([
-      "Title",
-      "Year",
-      "Runtime",
-      "Content rating",
-      "Genre",
-      "Cast",
-      "Director",
-      "HDR",
-      "4K",
-    ]);
-    expect(dlg().querySelector("select[aria-label=Kind]")).toBeNull();
   });
 
   it("gives text, number and yes/no fields their operators and values", () => {
@@ -388,14 +376,11 @@ describe("order", () => {
     });
   });
 
-  it("drops an order field the new kind lacks, and offers a collection no play window", () => {
+  it("drops an order field the new kind lacks", () => {
     open("music", { name: "x" });
     pick(osel("Order by"), "added");
     pick(dlg().querySelector<HTMLSelectElement>("select[aria-label=Kind]")!, "movies");
     expect(osel("Order by").value).toBe("");
-    document.body.replaceChildren();
-    open("collection", { kindChoice: "none" });
-    expect(orderOf().querySelector("input[aria-label='Plays from the last days']")).toBeNull();
   });
 
   it("puts a 400 about the order under the order", async () => {

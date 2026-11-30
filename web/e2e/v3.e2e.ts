@@ -290,51 +290,6 @@ test("a show's Shuffle plays each episode once from its start, never asking the 
   }
 });
 
-test("a custom collection holds a movie, shows on its details, is one row in a movies playlist, and rows its other films", async ({
-  page,
-  request,
-}) => {
-  const headers = await seed(request);
-  await signIn(page);
-  await tab(page, "Movies").click();
-  await pick(page, /h264-high41/).click();
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Add to collection" }).click();
-  const dlg = page.getByRole("dialog", { name: "Add to collection" });
-  await dlg.getByLabel("New collection").fill("Rainy day picks");
-  await dlg.getByRole("button", { name: "Create and add" }).click();
-  // The dialog closes once the movie is in; the menu's "Added to" label does not outlive a redraw.
-  await expect(dlg).toBeHidden();
-
-  await tab(page, "Movies").click();
-  await pick(page, /h264-high41/).click();
-  await page.getByRole("main").getByRole("link", { name: "Rainy day picks" }).click();
-  await expect(page.getByRole("heading", { name: "Rainy day picks" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Movies" }).locator(".qrow")).toHaveCount(1);
-  await addToList(page, "Collected", false);
-
-  await openList(page, "Movies", "Collected");
-  const entries = page.getByRole("region", { name: "Entries" });
-  await expect(entries.locator(".qrow")).toHaveCount(1);
-  await expect(entries).toContainText("Rainy day picks");
-  await expect(entries).toContainText("1 movie");
-
-  await deleteList(request, headers, "Collected");
-  const cols = await (await request.get(`${api}/collections`, { headers })).json();
-  const rainy = cols.items.find((x: { name: string }) => x.name === "Rainy day picks");
-  const movies = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
-  const other = movies.find((m: { parsedTitle: string }) => m.parsedTitle !== "h264-high41");
-  await request.put(`${api}/collections/${rainy.id}/movies/${other.id}`, { headers });
-  await tab(page, "Movies").click();
-  await pick(page, /h264-high41/).click();
-  await expect(
-    page.getByRole("region", { name: "Rainy day picks" }).locator("a.poster"),
-  ).toHaveAttribute("href", `#/movie/${other.id}`);
-
-  for (const c of cols.items.filter((x: { name: string }) => x.name === "Rainy day picks"))
-    await request.delete(`${api}/collections/${c.id}`, { headers });
-});
-
 test("two adults watch a movie together: join, play, pause and leave apply to both", async ({
   page,
   browser,

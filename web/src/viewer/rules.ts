@@ -1,4 +1,4 @@
-// The rule editor of smart playlists, collections and station content: and/or groups of
+// The rule editor of smart playlists and station content: and/or groups of
 // conditions over the fields the server's catalog gives each kind.
 import { dialog, errorLine, field, h, input, showError } from "../shared/dom";
 import { ApiError } from "../shared/api";
@@ -12,8 +12,7 @@ type Operator = Schemas["SmartOperator"];
 type Match = Schemas["SmartMatch"];
 type Order = Schemas["SmartOrder"];
 type Type = "text" | "number" | "bool";
-/** A playlist kind, or "collection": movie fields without the owner's. */
-export type RulesKind = Schemas["PlaylistKind"] | "collection";
+export type RulesKind = Schemas["PlaylistKind"];
 export interface Draft {
   name: string;
   kind: RulesKind;
@@ -69,23 +68,21 @@ const FIELDS: Record<Field, { label: string; type: Type; unit?: string }> = {
   lastPlayed: { label: "Last played", type: "number", unit: AGO },
   favorited: { label: "Favorited", type: "number", unit: AGO },
 };
-/** The owner's own data, which collections, shared by a household, never read. */
 const OWN: Field[] = ["watched", "playCount", "favorite"];
 const PERSONAL: Field[] = [...OWN, "lastPlayed", "favorited"];
-const MOVIE: Field[] = [
-  "title",
-  "year",
-  "runtime",
-  "contentRating",
-  "genre",
-  "cast",
-  "director",
-  "hdr",
-  "uhd",
-  ...OWN,
-];
 const CATALOG: Record<RulesKind, Field[]> = {
-  movies: MOVIE,
+  movies: [
+    "title",
+    "year",
+    "runtime",
+    "contentRating",
+    "genre",
+    "cast",
+    "director",
+    "hdr",
+    "uhd",
+    ...OWN,
+  ],
   tv: [
     "title",
     "show",
@@ -116,7 +113,6 @@ const CATALOG: Record<RulesKind, Field[]> = {
     "lastPlayed",
     "favorited",
   ],
-  collection: MOVIE.filter((f) => !PERSONAL.includes(f)),
 };
 const KINDS: [Schemas["PlaylistKind"], string][] = [
   ["movies", "Movies"],
@@ -308,7 +304,7 @@ export function rulesDialog(o: {
     { role: "group", "aria-label": "Order" },
     orderLine,
     h("div.conds", "Keep the first ", limit, " titles"),
-    kind === "collection" ? null : h("div.conds", "Count plays from the last ", playDays, " days"),
+    h("div.conds", "Count plays from the last ", playDays, " days"),
     orderErr,
   );
 
@@ -443,9 +439,7 @@ export function rulesDialog(o: {
               ...(order.field ? { field: order.field } : {}),
               descending: !!order.field && !!order.descending,
               ...(limit.value.trim() ? { limit: Number(limit.value.trim()) } : {}),
-              ...(kind !== "collection" && playDays.value.trim()
-                ? { playDays: Number(playDays.value.trim()) }
-                : {}),
+              ...(playDays.value.trim() ? { playDays: Number(playDays.value.trim()) } : {}),
             },
           },
         }).then(d.close, (x: Error) => {

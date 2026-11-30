@@ -50,7 +50,7 @@ export async function grid(
     ];
   }
   if (collections) {
-    const { tiles, create } = await collectionTiles(ctx);
+    const tiles = await collectionTiles(ctx);
     return [
       h(
         "div.titlerow",
@@ -58,7 +58,6 @@ export async function grid(
         h("span.sub", plural(tiles.length, "collection")),
         ...views,
       ),
-      h("div.filters", h("span.grow"), create),
       section(
         "Collections",
         tiles.length ? h("div.grid", ...tiles) : h("p.sub", "No collections yet."),

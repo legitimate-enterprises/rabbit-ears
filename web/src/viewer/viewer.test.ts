@@ -3732,7 +3732,7 @@ describe("More on details", () => {
           : e.textContent,
     );
 
-  it("holds watched, kids' content, the allow lists, then Add to playlist, station and collection", async () => {
+  it("holds watched, kids' content, the allow lists, then Add to playlist and station", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
@@ -3749,7 +3749,6 @@ describe("More on details", () => {
       "---",
       "Add to playlist",
       "Add to station",
-      "Add to collection",
     ]);
     const opt = (t: string) =>
       [...r.querySelectorAll<HTMLElement>("[role=menu] [role^=menuitem]")].find((e) =>
@@ -3844,7 +3843,6 @@ describe("More on details", () => {
       "---",
       "Add to playlist",
       "Add to station",
-      "Add to collection",
     ]);
     expect(calls.some((c) => c.key === `GET /items/${uid(30)}/allowed-for`)).toBe(false);
 
@@ -3867,7 +3865,7 @@ describe("related titles and neighbors on details", () => {
   const collection = (id: number, name: string) => ({
     id: uid(id),
     name,
-    source: "tmdb",
+    tmdbId: id,
     movieCount: 2,
     createdAt: ts,
     modifiedAt: ts,

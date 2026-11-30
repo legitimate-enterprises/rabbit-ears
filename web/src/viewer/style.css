@@ -1746,20 +1746,6 @@
     flex: none;
     background: var(--ctl);
   }
-  .actions .dyn {
-    display: contents;
-  }
-  .grip {
-    flex: none;
-    padding: 0 12px;
-    color: var(--muted);
-    cursor: grab;
-  }
-  .mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
   /* Status marks over artwork, at its bottom trailing corner. */
   .marks {
     position: absolute;

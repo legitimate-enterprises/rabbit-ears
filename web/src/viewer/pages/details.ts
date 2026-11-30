@@ -43,7 +43,6 @@ import { watchTogether } from "../together";
 import { markWatched } from "../select";
 import { shuffleButton } from "../shuffle";
 import { star } from "../favorites";
-import { addToCollection } from "./collections";
 import { occasionRows } from "./occasion";
 import { addToPlaylist, addToStation } from "./playlists";
 import { videoTile } from "./youtube";
@@ -354,7 +353,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
             [
               addToPlaylist(ctx, m.id, "movies", () => editionId),
               addToStation(ctx, m.id, "movies", () => editionId),
-              addToCollection(ctx, m.id),
             ],
             inProgress(w) ? () => dismiss(ctx, m.id) : undefined,
           ),
