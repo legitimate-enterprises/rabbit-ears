@@ -6720,6 +6720,15 @@ components:
             a scheme and host, with a port unless it is the scheme's own,
             and no path. RABBIT_EARS_URL sets it at start-up; absent when
             that is unset.
+        timeZone:
+          type: string
+          example: America/New_York
+          description: >-
+            The IANA name of the time zone the server keeps local time in:
+            station schedules and days, and scan hours. A client draws
+            those, from the API or its replica, in this zone rather than
+            the device's. Absent when the server's zone has no name, as
+            when /etc/localtime is a copy rather than a link.
 
     Attribution:
       type: object
@@ -10035,7 +10044,7 @@ components:
     StationTimeRange:
       type: object
       description: >-
-        A range of the day in the server's local time, as 18:00 to 22:00.
+        A range of the day in the server's local time (Health.timeZone), as 18:00 to 22:00.
         A to at or before from runs past midnight, and belongs to the day
         it starts on.
       required: [from, to]
@@ -10058,7 +10067,8 @@ components:
         (any day when days is empty) within those times (all day when times
         is empty), and one still running when its window closes plays to
         its end. timing places each program after the one before ends.
-        Hours, half hours, days and times are the server's local time.
+        Hours, half hours, days and times are the server's local time,
+        in Health.timeZone.
 
         The identity image is imageUrl when present, else the client's
         own, drawn from the name. A

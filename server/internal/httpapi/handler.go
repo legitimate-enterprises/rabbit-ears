@@ -12,6 +12,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sysinfo"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
 )
 
@@ -60,7 +61,8 @@ func (s *Server) GetHealth(context.Context, api.GetHealthRequestObject) (api.Get
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetHealth200JSONResponse{Status: api.Ok, Version: s.version, SetupRequired: admins == 0, PublicUrl: optStr(s.svc.PublicURL)}
+	out := api.GetHealth200JSONResponse{Status: api.Ok, Version: s.version, SetupRequired: admins == 0, PublicUrl: optStr(s.svc.PublicURL),
+		TimeZone: optStr(sysinfo.TimeZone())}
 	if info, err := s.svc.Server.Get(); err == nil {
 		out.ServerName = &info.Name
 	} else if !errors.Is(err, db.ErrNotFound) {

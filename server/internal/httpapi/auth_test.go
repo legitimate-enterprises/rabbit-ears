@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -16,6 +17,16 @@ func TestHealthIsPublic(t *testing.T) {
 	e.expect(200, "GET", "/health", "", nil, &h)
 	if h.Status != "ok" || h.Version != "1.2.3" {
 		t.Fatalf("%+v", h)
+	}
+	// The zone named is the one the server keeps local time in.
+	if h.TimeZone == nil {
+		t.Fatal("no timeZone")
+	}
+	zone, err := time.LoadLocation(*h.TimeZone)
+	now := time.Now()
+	_, here := now.Zone()
+	if _, there := now.In(zone).Zone(); err != nil || there != here {
+		t.Fatalf("timeZone %q is not local time: %v", *h.TimeZone, err)
 	}
 	e.expect(405, "POST", "/health", "", nil, nil)
 	e.expect(404, "GET", "/nope", "", nil, nil)

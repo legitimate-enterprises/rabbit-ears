@@ -4345,6 +4345,11 @@ export interface components {
              * @example https://media.example.com
              */
             publicUrl?: string;
+            /**
+             * @description The IANA name of the time zone the server keeps local time in: station schedules and days, and scan hours. A client draws those, from the API or its replica, in this zone rather than the device's. Absent when the server's zone has no name, as when /etc/localtime is a copy rather than a link.
+             * @example America/New_York
+             */
+            timeZone?: string;
         };
         Attribution: {
             /** @example TMDB */
@@ -6903,7 +6908,7 @@ export interface components {
         StationTiming: "continuous" | "half_hour" | "hour";
         /** @enum {string} */
         Weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
-        /** @description A range of the day in the server's local time, as 18:00 to 22:00. A to at or before from runs past midnight, and belongs to the day it starts on. */
+        /** @description A range of the day in the server's local time (Health.timeZone), as 18:00 to 22:00. A to at or before from runs past midnight, and belongs to the day it starts on. */
         StationTimeRange: {
             /** @description Always sent. On createStation and replaceStation: the range's id, a UUIDv7 the client chose; absent, the server chooses one. A range replaceStation is given keeps its id when it sends it again; an id in use by another station's range, or given twice, answers 409. */
             id?: components["schemas"]["Id"];
@@ -6916,7 +6921,8 @@ export interface components {
          *     (any day when days is empty) within those times (all day when times
          *     is empty), and one still running when its window closes plays to
          *     its end. timing places each program after the one before ends.
-         *     Hours, half hours, days and times are the server's local time.
+         *     Hours, half hours, days and times are the server's local time,
+         *     in Health.timeZone.
          *
          *     The identity image is imageUrl when present, else the client's
          *     own, drawn from the name. A

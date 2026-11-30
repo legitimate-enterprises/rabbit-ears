@@ -1,7 +1,7 @@
 // Package sysinfo reads the host's hardware and load for the admin
-// Settings and Dashboard. Each supported operating system supplies the
-// readings in its own file: cpuModel, memoryTotal, memoryUsed and a
-// cpuMeter.
+// Settings and Dashboard, and names its time zone. Each supported
+// operating system supplies the readings in its own file: cpuModel,
+// memoryTotal, memoryUsed and a cpuMeter.
 package sysinfo
 
 import (
