@@ -6234,7 +6234,8 @@ paths:
         one SQLite database: the schema's tables holding every row the
         household may see, its views, among them those that apply each
         profile's kid filter such as profile_item and profile_station, and
-        its indexes. Every id column, `household_id` included, holds the
+        profile_home_row, every kind of each profile's Account.homeRows by
+        position, and its indexes. Every id column, `household_id` included, holds the
         id's 16 bytes as a BLOB; getSyncChanges sends the same ids as
         canonical UUID strings, which the client writes back as those bytes.
         Its one-row table replica_meta holds `schema`, `version`, the
