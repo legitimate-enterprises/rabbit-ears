@@ -15,6 +15,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/joincode"
@@ -388,6 +389,20 @@ func (s *AccountService) Update(a *account.Account, by *uid.ID) error {
 		return keepingAnAdmin(d, func() error { return account.New(d).Update(a, by) })
 	})
 }
+
+// SetPreferences saves a and, unless home is nil, replaces its Home rows
+// with home, together.
+func (s *AccountService) SetPreferences(a *account.Account, home []homerow.Row, by *uid.ID) error {
+	return db.InTx(s.d, func(d db.DBTX) error {
+		if err := account.New(d).Update(a, by); err != nil || home == nil {
+			return err
+		}
+		return homerow.New(d).Replace(a.ID, home)
+	})
+}
+
+// HomeRows is every kind of the profile's Home rows, in its order.
+func (s *AccountService) HomeRows(id uid.ID) ([]homerow.Row, error) { return homerow.New(s.d).List(id) }
 
 // Revoke saves a, which the caller has revoked, and signs out every device
 // of it or acting as it; revoking the last active admin is ErrLastAdmin.

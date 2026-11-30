@@ -875,8 +875,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Sets a profile's color, autoplay and skip amounts, and the active adult's own hideKidsContent.
-         * @description The active adult sets their own color, autoplay, skip amounts and hideKidsContent, and the color, autoplay and skip amounts of any kid of the household. An active kid sets their own autoplay and skip amounts only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
+         * Sets a profile's color, autoplay, skip amounts and Home rows, and the active adult's own hideKidsContent.
+         * @description The active adult sets their own color, autoplay, skip amounts, Home rows and hideKidsContent, and the color, autoplay, skip amounts and Home rows of any kid of the household. An active kid sets their own autoplay, skip amounts and Home rows only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
          */
         put: operations["setProfilePreferences"];
         post?: never;
@@ -1692,8 +1692,10 @@ export interface paths {
         };
         /**
          * The profile's Home rows, in the order Home shows them.
-         * @description Every row is one HomeRowKind, in this order, and a row with no
-         *     entries is left out:
+         * @description Every row is one HomeRowKind. continue_watching is first; the rest
+         *     follow in the order of the profile's Account.homeRows, which
+         *     leaves out those it turns off, and is by default the order below.
+         *     A row with no entries is left out:
          *
          *     - continue_watching: movies, episodes and YouTube videos with a
          *       resume position, watched or not, most recently played first;
@@ -4592,6 +4594,8 @@ export interface components {
             skipForwardSeconds?: components["schemas"]["SkipSeconds"];
             /** @description Always present. How far a player's skip back control jumps; 10 for a new profile. Set with setProfilePreferences. */
             skipBackSeconds?: components["schemas"]["SkipSeconds"];
+            /** @description On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences. */
+            homeRows?: components["schemas"]["HomeRowSetting"][];
             /** Format: date-time */
             revokedAt?: string;
             /** Format: date-time */
@@ -4616,6 +4620,17 @@ export interface components {
             skipForwardSeconds?: components["schemas"]["SkipSeconds"];
             /** @description The active profile's own, or an adult's for a kid of the household. */
             skipBackSeconds?: components["schemas"]["SkipSeconds"];
+            /** @description Replaces the profile's Home rows, in this order; a kind left out follows them, on, in getHome's default order, so an empty list restores the defaults. A kind listed twice is a bad_request. The active profile's own, or an adult's for a kid of the household. */
+            homeRows?: components["schemas"]["HomeRowSetting"][];
+        };
+        /** @description One kind of Home row of a profile, and whether getHome shows it. */
+        HomeRowSetting: {
+            /**
+             * @description A HomeRowKind other than continue_watching, which is always first and always shown. occasion stands for every occasion row, which move and show together.
+             * @enum {string}
+             */
+            kind: "next_up" | "on_now" | "occasion" | "recently_added" | "new_videos";
+            enabled: boolean;
         };
         /**
          * @description The seconds one press of a skip control jumps. Any other value is a bad_request.

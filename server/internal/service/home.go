@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
@@ -16,7 +17,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
 )
 
-// Home's rows, in the order Home shows them.
+// Home's rows, in the order Home shows them by default.
 const (
 	HomeContinueWatching = "continue_watching"
 	HomeNextUp           = "next_up"
@@ -39,14 +40,15 @@ type HomeService struct {
 	watch     *watchstate.Repo
 	youtube   *youtube.Repo
 	files     *mediafile.Repo
+	rows      *homerow.Repo
 	occasions *OccasionService
 	stations  *StationService
 }
 
 // NewHomeService returns a HomeService over its repositories and services.
-func NewHomeService(items *item.Repo, watch *watchstate.Repo, yt *youtube.Repo, files *mediafile.Repo,
+func NewHomeService(items *item.Repo, watch *watchstate.Repo, yt *youtube.Repo, files *mediafile.Repo, rows *homerow.Repo,
 	occasions *OccasionService, stations *StationService) *HomeService {
-	return &HomeService{items, watch, yt, files, occasions, stations}
+	return &HomeService{items, watch, yt, files, rows, occasions, stations}
 }
 
 // HomeRow is one row of Home: Kind is one of the Home constants, and
@@ -71,7 +73,8 @@ type HomeEntry struct {
 }
 
 // Home is the viewer's Home on the calendar day, given at midnight UTC,
-// as the viewer's audience sees it; a row with no entries is left out.
+// as the viewer's audience sees it: Continue watching, then the rows the
+// profile shows in its order. A row with no entries is left out.
 func (s *HomeService) Home(v station.Viewer, day time.Time) ([]HomeRow, error) {
 	progress, err := s.watch.ShowProgress(v.ProfileID, v.Audience, -1, 0)
 	if err != nil {
@@ -92,40 +95,54 @@ func (s *HomeService) Home(v station.Viewer, day time.Time) ([]HomeRow, error) {
 	if err = add(HomeContinueWatching, nil, es, err); err != nil {
 		return nil, err
 	}
-	es, err = s.nextUp(v, progress)
-	if err = add(HomeNextUp, nil, es, err); err != nil {
-		return nil, err
-	}
-	es, err = s.onNow(v)
-	if err = add(HomeOnNow, nil, es, err); err != nil {
-		return nil, err
-	}
-	active, err := s.occasions.Active(day, v.Audience, nil)
+	order, err := s.rows.List(v.ProfileID)
 	if err != nil {
 		return nil, err
 	}
-	for i := range active {
-		ms, err := s.items.List(item.Filter{OccasionID: &active[i].ID, Catalog: true, Daily: time.Now().UTC(), Audience: v.Audience, Limit: homeShelf})
-		if err == nil {
-			es, err = s.entries(v, ms, byShow)
+	for _, r := range order {
+		if !r.Enabled {
+			continue
 		}
-		if err = add(HomeOccasion, &active[i], es, err); err != nil {
+		switch r.Kind {
+		case HomeNextUp:
+			es, err = s.nextUp(v, progress)
+			err = add(r.Kind, nil, es, err)
+		case HomeOnNow:
+			es, err = s.onNow(v)
+			err = add(r.Kind, nil, es, err)
+		case HomeOccasion:
+			var active []ActiveOccasion
+			active, err = s.occasions.Active(day, v.Audience, nil)
+			for i := 0; err == nil && i < len(active); i++ {
+				var ms []*item.Item
+				ms, err = s.items.List(item.Filter{OccasionID: &active[i].ID, Catalog: true, Daily: time.Now().UTC(), Audience: v.Audience, Limit: homeShelf})
+				if err == nil {
+					es, err = s.entries(v, ms, byShow)
+				}
+				err = add(r.Kind, &active[i], es, err)
+			}
+		case HomeRecentlyAdded:
+			es, err = s.recent(v, byShow)
+			err = add(r.Kind, nil, es, err)
+		case HomeNewVideos:
+			es, err = s.newVideos(v)
+			err = add(r.Kind, nil, es, err)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
-	es, err = s.recent(v, byShow)
-	if err = add(HomeRecentlyAdded, nil, es, err); err != nil {
-		return nil, err
-	}
+	return rows, nil
+}
+
+// newVideos is the profile's unwatched YouTube videos, newest first.
+func (s *HomeService) newVideos(v station.Viewer) ([]HomeEntry, error) {
 	vs, err := s.youtube.Videos(youtube.VideoFilter{Unwatched: true, AccountID: &v.ProfileID, Audience: v.Audience, Limit: homeShelf})
-	es = nil
+	var es []HomeEntry
 	for _, vv := range vs {
 		es = append(es, HomeEntry{Video: vv})
 	}
-	if err = add(HomeNewVideos, nil, es, err); err != nil {
-		return nil, err
-	}
-	return rows, nil
+	return es, err
 }
 
 // resuming is Continue watching: movies, episodes and videos in progress,

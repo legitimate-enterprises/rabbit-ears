@@ -21,6 +21,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/favorite"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/gravatar"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/joincode"
@@ -172,7 +173,7 @@ func New(d *sql.DB) *Services {
 		DataDir:      os.TempDir(),
 		TMDB:         NewTMDBService(serverinfo.New(d)),
 	}
-	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), s.Occasions, s.Stations)
+	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s
 }

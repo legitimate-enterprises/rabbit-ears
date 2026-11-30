@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
@@ -143,7 +145,8 @@ func (s *Server) withAvatars(ctx context.Context, as ...*api.Account) {
 }
 
 // placed fills, on profiles shown on a device of a household, how many
-// households each is in and whether an adult is only present in that one.
+// households each is in, whether an adult is only present in that one, and
+// its Home rows.
 func (s *Server) placed(householdID uid.ID, as ...*api.Account) error {
 	for _, a := range as {
 		hs, err := s.svc.Accounts.Repo().Households(&account.Account{ID: a.Id, HouseholdID: a.HouseholdId})
@@ -152,6 +155,15 @@ func (s *Server) placed(householdID uid.ID, as ...*api.Account) error {
 		}
 		n, present := len(hs), a.Kind == api.Adult && (a.HouseholdId == nil || *a.HouseholdId != householdID)
 		a.Households, a.Present = &n, &present
+		rows, err := s.svc.Accounts.HomeRows(a.Id)
+		if err != nil {
+			return err
+		}
+		home := make([]api.HomeRowSetting, len(rows))
+		for i, r := range rows {
+			home[i] = api.HomeRowSetting{Kind: api.HomeRowSettingKind(r.Kind), Enabled: r.Enabled}
+		}
+		a.HomeRows = &home
 	}
 	return nil
 }
@@ -197,10 +209,10 @@ func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarReq
 		Headers: api.GetProfileAvatar200ResponseHeaders{CacheControl: artworkCache}}, nil
 }
 
-// SetProfilePreferences sets a profile's color, autoplay and skip amounts,
-// an adult's own or a kid's of the household, and whether an adult hides
-// kids' content, their own. An active kid sets their own autoplay and skip
-// amounts alone.
+// SetProfilePreferences sets a profile's color, autoplay, skip amounts and
+// Home rows, an adult's own or a kid's of the household, and whether an
+// adult hides kids' content, their own. An active kid sets their own
+// autoplay, skip amounts and Home rows alone.
 func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePreferencesRequestObject) (api.SetProfilePreferencesResponseObject, error) {
 	a, err := s.member(ctx, r.ProfileId)
 	if err != nil {
@@ -221,7 +233,17 @@ func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePref
 	a.NoAutoplay = !or(r.Body.Autoplay, !a.NoAutoplay)
 	a.SkipForwardSeconds = int(or(r.Body.SkipForwardSeconds, api.SkipSeconds(a.SkipForwardSeconds)))
 	a.SkipBackSeconds = int(or(r.Body.SkipBackSeconds, api.SkipSeconds(a.SkipBackSeconds)))
-	if err := s.svc.Accounts.Repo().Update(a, actor(ctx)); err != nil {
+	var home []homerow.Row
+	if r.Body.HomeRows != nil {
+		home = []homerow.Row{}
+		for _, v := range *r.Body.HomeRows {
+			if slices.ContainsFunc(home, func(h homerow.Row) bool { return h.Kind == string(v.Kind) }) {
+				return nil, invalid("homeRows", "lists "+string(v.Kind)+" twice")
+			}
+			home = append(home, homerow.Row{Kind: string(v.Kind), Enabled: v.Enabled})
+		}
+	}
+	if err := s.svc.Accounts.SetPreferences(a, home, actor(ctx)); err != nil {
 		return nil, err
 	}
 	if err := s.profileChanged(a); err != nil {

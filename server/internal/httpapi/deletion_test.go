@@ -359,6 +359,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 
 	e.startOn(e.plain.token, owner, m)
 	e.expect(200, "PUT", owned+"/watch-state/"+itoa(m), e.plain.token, map[string]any{"watched": true}, nil)
+	e.expect(200, "PUT", owned+"/preferences", e.plain.token, map[string]any{"homeRows": []any{map[string]any{"kind": "on_now", "enabled": false}}}, nil)
 
 	var pl api.Playlist
 	e.expect(201, "POST", owned+"/playlists", e.plain.token, map[string]any{"name": "Mine", "kind": "movies"}, &pl)
