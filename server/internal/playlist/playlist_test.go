@@ -86,11 +86,11 @@ func TestPlaylistCRUD(t *testing.T) {
 	if err := f.r.Create(&playlist.Playlist{AccountID: f.adult, Name: "x", Kind: "podcast"}, nil); err == nil {
 		t.Fatal("unknown kind accepted")
 	}
-	all, err := f.r.List(f.adult, "", 10, 0)
+	all, err := f.r.List(f.adult, "", item.Audience{}, 10, 0)
 	if err != nil || len(all) != 2 || all[0].ID != movies.ID {
 		t.Fatalf("by name ignoring case: %v %v", all, err)
 	}
-	if music, _ := f.r.List(f.adult, playlist.Music, 10, 0); len(music) != 1 || music[0].ID != road.ID {
+	if music, _ := f.r.List(f.adult, playlist.Music, item.Audience{}, 10, 0); len(music) != 1 || music[0].ID != road.ID {
 		t.Fatalf("music only: %v", music)
 	}
 	road.Name = "Sunday drive"
@@ -754,14 +754,14 @@ func TestShares(t *testing.T) {
 	if all, err := f.r.Shares(p.ID, 10, 0); err != nil || len(all) != 1 || all[0].Access != playlist.Write {
 		t.Fatal(err, all)
 	}
-	list, err := f.r.List(b.ID, "", 10, 0)
+	list, err := f.r.List(b.ID, "", item.Audience{}, 10, 0)
 	if err != nil || len(list) != 2 || list[0].ID != own.ID || list[1].ID != p.ID {
 		t.Fatalf("own and shared by name: %v %+v", err, list)
 	}
-	if list, _ := f.r.List(b.ID, playlist.Movies, 10, 0); len(list) != 0 {
+	if list, _ := f.r.List(b.ID, playlist.Movies, item.Audience{}, 10, 0); len(list) != 0 {
 		t.Fatalf("%+v", list)
 	}
-	if list, _ := f.r.List(f.adult, "", 10, 0); len(list) != 1 {
+	if list, _ := f.r.List(f.adult, "", item.Audience{}, 10, 0); len(list) != 1 {
 		t.Fatalf("a share lists nothing more for its owner: %+v", list)
 	}
 	if err := f.r.DeleteShare(p.ID, b.ID); err != nil {
@@ -814,7 +814,7 @@ func TestHouseholdShares(t *testing.T) {
 	}
 	listed := func(id uid.ID, want int) {
 		t.Helper()
-		if list, err := f.r.List(id, "", 10, 0); err != nil || len(list) != want {
+		if list, err := f.r.List(id, "", item.Audience{}, 10, 0); err != nil || len(list) != want {
 			t.Fatalf("listed for %s: %v %+v", id, err, list)
 		}
 	}

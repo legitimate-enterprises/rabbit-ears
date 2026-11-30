@@ -3030,8 +3030,9 @@ export interface paths {
          *     adult renames, changes or deletes them, and a deleted one never
          *     comes back. A kid owns only those and only reads them, so a kid's
          *     page holds them and the playlists shared with the kid or a
-         *     household of theirs. A playlist
-         *     a station owns is not listed. Another household's
+         *     household of theirs that play something the kid may see; one that
+         *     plays nothing the kid may see is not found for them on any route.
+         *     A playlist a station owns is not listed. Another household's
          *     profile is not found, and other profiles answer 403 while a kid is
          *     active.
          */

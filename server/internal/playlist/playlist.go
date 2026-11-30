@@ -103,20 +103,36 @@ func (r *Repo) Get(id uid.ID) (*Playlist, error) {
 	return scan(r.d.QueryRow(`SELECT `+cols+` FROM playlist WHERE id = ?`, id))
 }
 
-// listed is the rows List pages and Count counts, bound at ?1 and ?2.
-const listed = ` (account_id = ?1 OR id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1)) AND (?2 = '' OR kind = ?2) AND NOT station_owned`
+// listed is the rows List pages and Count counts, the profile bound at ?1,
+// the kind at ?2 and the profile's audience at ?6 to ?10. A kid's
+// audience gets those that reach it only while they play something it may
+// see.
+var listed = ` (account_id = ?1 OR id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1) AND (?6 <> 1 OR id IN (
+		WITH e AS (SELECT id, rank, item_id, collection_id, edition_id FROM playlist_entry
+			WHERE playlist_id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1))` + Branches + `
+		SELECT (SELECT pe.playlist_id FROM playlist_entry pe WHERE pe.id = x.entry_id)` + visible + `)))
+	AND (?2 = '' OR kind = ?2) AND NOT station_owned`
 
 // Count is how many playlists List matches, ignoring limit and offset.
-func (r *Repo) Count(accountID uid.ID, kind string) (n int, err error) {
-	return n, db.Wrap(r.d.QueryRow(`SELECT COUNT(*) FROM playlist WHERE`+listed, accountID, kind).Scan(&n))
+func (r *Repo) Count(accountID uid.ID, kind string, a item.Audience) (n int, err error) {
+	return n, db.Wrap(r.d.QueryRow(`SELECT COUNT(*) FROM playlist WHERE`+listed, append([]any{accountID, kind, nil, nil, nil}, a.Args()...)...).Scan(&n))
 }
 
 // List pages by name a profile's own playlists and those that reach it, of
-// one kind or any (""), leaving out those stations own.
-func (r *Repo) List(accountID uid.ID, kind string, limit, offset int) ([]*Playlist, error) {
+// one kind or any (""), leaving out those stations own, as the profile's
+// audience a lists them.
+func (r *Repo) List(accountID uid.ID, kind string, a item.Audience, limit, offset int) ([]*Playlist, error) {
 	rows, err := r.d.Query(`SELECT `+cols+` FROM playlist WHERE`+listed+`
-		ORDER BY name COLLATE NOCASE, id LIMIT ?3 OFFSET ?4`, accountID, kind, limit, offset)
+		ORDER BY name COLLATE NOCASE, id LIMIT ?3 OFFSET ?4`, append([]any{accountID, kind, limit, offset, nil}, a.Args()...)...)
 	return db.Collect(rows, err, scan)
+}
+
+// Plays reports whether the playlist's play order holds a row the audience
+// may see.
+func (r *Repo) Plays(playlistID uid.ID, a item.Audience) (bool, error) {
+	var ok bool
+	err := r.d.QueryRow(expansion+`SELECT EXISTS (SELECT 1`+visible+`)`, args(playlistID, nil, nil, nil, a)...).Scan(&ok)
+	return ok, db.Wrap(err)
 }
 
 // Share access: read sees, plays and makes a station of the playlist;

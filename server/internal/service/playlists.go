@@ -64,12 +64,22 @@ func NewPlaylistService(repo *playlist.Repo, editions *edition.Repo, stations *s
 
 // Access is what the profile may do with p: Owner, or the strongest access
 // its shares give the profile, directly or through a household it is in,
-// else ErrNotShared.
+// else ErrNotShared. A kid's shares reach p only while it plays something
+// the kid may see.
 func (s *PlaylistService) Access(p *playlist.Playlist, accountID uid.ID) (string, error) {
 	if p.AccountID == accountID {
 		return Owner, nil
 	}
 	got, err := s.repo.Access(p.ID, accountID)
+	if err == nil && got != "" {
+		var who *account.Account
+		if who, err = s.accounts.Get(accountID); err == nil && who.Kind == account.Kid {
+			var plays bool
+			if plays, err = s.repo.Plays(p.ID, AudienceFor(who)); !plays {
+				got = ""
+			}
+		}
+	}
 	if err == nil && got == "" {
 		err = ErrNotShared
 	}

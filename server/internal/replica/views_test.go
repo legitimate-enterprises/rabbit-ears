@@ -243,6 +243,14 @@ func TestViewsAnswerAsTheServer(t *testing.T) {
 	d := twoHouseholds(t)
 	// 202's playlist of its own collection, shared with 201.
 	mustExec(t, d, `INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES (uid(515), uid(201), 'read', 0)`)
+	// Shared with the household: one of an R movie alone and an empty one;
+	// Mix shared with a kid; an empty one of a kid's own.
+	mustExec(t, d, `INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES
+		(uid(503), uid(101), 'Late', 'movies', 0, 0), (uid(504), uid(101), 'Empty', 'movies', 0, 0), (uid(505), uid(103), 'Own', 'movies', 0, 0)`)
+	mustExec(t, d, `INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at) VALUES (uid(691), uid(503), uid(4), 'a0', 0, 0, 0)`)
+	mustExec(t, d, `INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES
+		(uid(503), uid(201), 'write', 0), (uid(504), uid(201), 'read', 0)`)
+	mustExec(t, d, `INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(501), uid(105), 'read', 0)`)
 	r := replicaOf(t, d)
 	items, accounts := item.New(d), account.New(d)
 	titles := ids(t, d, `SELECT id FROM item`)
@@ -330,6 +338,21 @@ func TestViewsAnswerAsTheServer(t *testing.T) {
 		if len(want) == 0 || !slices.Equal(got, want) {
 			t.Errorf("playlist_row:\n got %v\nwant %v", got, want)
 		}
+	})
+
+	t.Run("profile_playlist", func(t *testing.T) {
+		lists := playlist.New(d)
+		var want []string
+		for _, a := range profiles {
+			listed, err := lists.List(a.ID, "", service.AudienceFor(a), 1000, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range listed {
+				want = append(want, row(a.ID, p.ID))
+			}
+		}
+		same(t, "profile_playlist", rowsOf(t, r, `SELECT account_id, playlist_id FROM profile_playlist`), want)
 	})
 
 	t.Run("profile_station", func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -221,6 +222,55 @@ func TestPlaylistNotSharedIsNotFound(t *testing.T) {
 	// A share is the recipient's alone: the owner's route under the
 	// recipient's profile is another household's profile.
 	e.expect(404, "GET", s.under(e.admin.account.ID), tok, nil, nil)
+}
+
+// A kid sees a playlist shared with them, directly or through a
+// household, only while it holds something they may play, on every route;
+// one of their own they see empty or not. Adults see every one.
+func TestKidsSeeSharedPlaylistsWithSomethingToPlay(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup()
+	k := e.kid(e.plain, "Kid") // PG ceiling
+	tok, base := e.plain.token, "/profiles/"+itoa(e.plain.account.ID)+"/playlists"
+	make := func(name string, items ...uid.ID) uid.ID {
+		var p api.Playlist
+		e.expect(201, "POST", base, tok, map[string]any{"name": name, "kind": "movies"}, &p)
+		for _, id := range items {
+			e.expect(201, "POST", base+"/"+itoa(p.Id)+"/entries", tok, map[string]any{"itemId": id}, nil)
+		}
+		return p.Id
+	}
+	late, empty, direct := make("Late", s.r), make("Empty"), make("Direct", s.r)
+	for _, id := range []uid.ID{s.pl.Id, late, empty} {
+		e.expect(201, "POST", base+"/"+itoa(id)+"/household-shares", tok, map[string]any{"householdId": e.plain.household.ID, "access": "write"}, nil)
+	}
+	e.expect(201, "POST", base+"/"+itoa(direct)+"/shares", tok, map[string]any{"profileId": k.Id, "access": "read"}, nil)
+	own := &playlist.Playlist{AccountID: k.Id, Name: "Mine", Kind: playlist.Movies}
+	must(t, e.svc.Playlists.Repo().Create(own, nil))
+
+	kt, kids := e.kidDevice(e.plain, k.Id), "/profiles/"+itoa(k.Id)+"/playlists"
+	var page api.PlaylistPage
+	e.expect(200, "GET", kids, kt, nil, &page)
+	var got []uid.ID
+	for _, p := range page.Items {
+		got = append(got, p.Id)
+	}
+	if !slices.Equal(got, []uid.ID{s.pl.Id, own.ID}) || page.Total != 2 {
+		t.Fatalf("a kid lists the shared playlist they may play from and their own: %+v", page)
+	}
+	for _, id := range []uid.ID{s.pl.Id, own.ID} {
+		e.expect(200, "GET", kids+"/"+itoa(id), kt, nil, nil)
+	}
+	for _, id := range []uid.ID{late, empty, direct} {
+		for _, sub := range []string{"", "/entries", "/play-order", "/rules", "/image"} {
+			e.expect(404, "GET", kids+"/"+itoa(id)+sub, kt, nil, nil)
+		}
+	}
+
+	e.expect(200, "GET", base, tok, nil, &page)
+	if page.Total != 4 {
+		t.Fatalf("the adult lists every one of theirs: %+v", page)
+	}
 }
 
 func TestPlaylistSharedWithKids(t *testing.T) {

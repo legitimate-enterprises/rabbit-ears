@@ -184,14 +184,16 @@ func (s *Server) entryWith(ctx context.Context, e *playlist.Entry, t playlist.To
 func (s *Server) ListPlaylists(ctx context.Context, r api.ListPlaylistsRequestObject) (api.ListPlaylistsResponseObject, error) {
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
 	out := api.ListPlaylists200JSONResponse{Items: []api.Playlist{}}
-	if _, err := s.playlistProfile(ctx, r.ProfileId, playlist.Read); err != nil {
-		return nil, err
-	}
-	rows, err := s.svc.Playlists.Repo().List(r.ProfileId, enumStr(r.Params.Kind), limit+1, offset)
+	who, err := s.playlistProfile(ctx, r.ProfileId, playlist.Read)
 	if err != nil {
 		return nil, err
 	}
-	if out.Total, err = s.svc.Playlists.Repo().Count(r.ProfileId, enumStr(r.Params.Kind)); err != nil {
+	a := service.AudienceFor(who)
+	rows, err := s.svc.Playlists.Repo().List(r.ProfileId, enumStr(r.Params.Kind), a, limit+1, offset)
+	if err != nil {
+		return nil, err
+	}
+	if out.Total, err = s.svc.Playlists.Repo().Count(r.ProfileId, enumStr(r.Params.Kind), a); err != nil {
 		return nil, err
 	}
 	rows, out.NextOffset = window(rows, limit, offset)
