@@ -123,7 +123,7 @@ var (
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "keyframe_probe", "keyframe",
-		"client_log_entry", "play", "default_playlist_given"}
+		"client_log_entry", "play", "default_playlist_given", "home_row"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -132,7 +132,7 @@ var (
 		"occasion", "occasion_exclusion", "occasion_item", "occasion_keyword", "occasion_phrase", "person",
 		"playlist", "playlist_entry", "playlist_household_share", "playlist_share", "profile_offer",
 		"server_info", "station", "station_day", "station_loop", "station_program", "station_time", "track",
-		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list"}
+		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
 	unkeyedIDs = []string{"log_entry.session_id", "log_entry.item_id", "station_loop.entry_id",
 		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
@@ -303,7 +303,7 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 		}
 	}
 	if got := names(t, d, "view"); !slices.Equal(got, []string{"credit_shown", "item_file", "item_genre_shown",
-		"item_keyword_shown", "item_shown", "item_sort", "membership", "metadata_setting", "playlist_reach"}) {
+		"item_keyword_shown", "item_shown", "item_sort", "membership", "metadata_setting", "playlist_reach", "profile_home_row"}) {
 		t.Errorf("views %v", got)
 	}
 	// Sync triggers are installed by internal/replica, never by a migration.

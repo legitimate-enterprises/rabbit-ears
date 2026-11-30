@@ -15,7 +15,7 @@ import (
 // copied are the server's views a snapshot carries as the server defines
 // them, dependencies first.
 var copied = []string{"item_file", "metadata_setting", "item_shown", "item_genre_shown", "credit_shown", "item_keyword_shown",
-	"membership", "playlist_reach"}
+	"membership", "playlist_reach", "profile_home_row"}
 
 // Views is the CREATE VIEW statement of every view of a snapshot,
 // dependencies first: the server's own as d defines them, then those

@@ -217,6 +217,8 @@ var V1 = Schema{
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		{Name: "favorite", Source: "favorite", Key: []string{"account_id", "item_id"}, Cols: plain("account_id", "item_id", "created_at"),
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
+		{Name: "home_row", Source: "home_row", Key: []string{"account_id", "kind"}, Cols: plain("account_id", "kind", "position", "enabled"),
+			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		// station_owned is not in a response, but which playlists the lists
 		// leave out is.
 		{Name: "playlist", Source: "playlist", Key: []string{"id"}, Cols: plain("id", "account_id", "name", "kind", "last_played_at",
