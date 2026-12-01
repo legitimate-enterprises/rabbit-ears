@@ -150,7 +150,6 @@ export async function grid(
     },
     query,
     () => redraw(),
-    [pick.toggle],
   );
   // With Hide on, the unfiltered lists leave kids' titles out; the Kids filter asks for them by kidsContent.
   const hiding = !!ctx.profile.hideKidsContent;
@@ -246,7 +245,14 @@ export async function grid(
   };
   draw();
   return [
-    h("div.titlerow", h("h1", kind === "tv" ? "TV" : "Movies"), count, ...views),
+    h(
+      "div.titlerow",
+      h("h1", kind === "tv" ? "TV" : "Movies"),
+      count,
+      ...views,
+      h("span.grow"),
+      pick.toggle,
+    ),
     line,
     section(kind === "tv" ? "Shows" : "Movies", out),
     pick.bar,

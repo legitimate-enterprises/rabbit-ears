@@ -5,6 +5,7 @@ import { setToken } from "../shared/api";
 import { boot } from "../app";
 import { at, calls, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import { clickPick } from "./select";
 
 vi.mock("hls.js", () => ({
   default: class {
@@ -106,7 +107,8 @@ describe("selection mode", () => {
 
   it("selects every loaded item with Cmd-A and leaves with Escape", async () => {
     const r = await movies();
-    button(r, "Select")!.click();
+    const old = button(r, "Select")!;
+    old.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true }));
     expect(picked(r)).toEqual([uid(3), uid(2), uid(1)]);
     button(r, "Not kids' content")!.click();
@@ -115,12 +117,107 @@ describe("selection mode", () => {
       itemIds: [uid(3), uid(2), uid(1)],
       kidsContent: false,
     });
-    await until(() => button(document.body, "Select"));
+    await until(() => button(document.body, "Select") !== old);
     const s = document.body;
     button(s, "Select")!.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(s.querySelector<HTMLElement>(".selbar")!.hidden).toBe(true);
     expect(picked(s)).toEqual([]);
+  });
+
+  it("leaves Cmd-A to a text field while selecting", async () => {
+    const r = await movies();
+    button(r, "Select")!.click();
+    const field = r.appendChild(document.createElement("input"));
+    const ev = new KeyboardEvent("keydown", {
+      key: "a",
+      metaKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    field.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(picked(r)).toEqual([]);
+  });
+
+  it("puts Select at the end of the title row, hides it while selecting, and leaves by the bar's Done", async () => {
+    const r = await movies();
+    const select = button(r, "Select")!;
+    expect(select.parentElement!.matches(".titlerow")).toBe(true);
+    expect(select.previousElementSibling!.matches(".grow")).toBe(true);
+    expect(select.nextElementSibling).toBeNull();
+    expect(r.querySelector(".ctl")!.textContent).not.toContain("Select");
+    select.click();
+    expect(select.hidden).toBe(true);
+    expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(false);
+    const done = button(r, "Done")!;
+    done.focus();
+    done.click();
+    expect(select.hidden).toBe(false);
+    expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(true);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it("starts selecting with a tile picked from the checkbox beside its link", async () => {
+    const r = await movies();
+    await until(() => tile(r, 2).nextElementSibling);
+    const box = tile(r, 2).nextElementSibling as HTMLButtonElement;
+    expect(box.tagName).toBe("BUTTON");
+    expect(box.getAttribute("aria-label")).toBe("Select M2");
+    expect(tile(r, 2).contains(box)).toBe(false);
+    box.click();
+    expect(picked(r)).toEqual([uid(2)]);
+    expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(false);
+    expect(button(r, "Select")!.hidden).toBe(true);
+    expect(document.activeElement).toBe(tile(r, 2));
+    click(tile(r, 1), { shiftKey: true });
+    expect(picked(r)).toEqual([uid(2), uid(1)]);
+  });
+
+  it("toggles on Cmd- or Ctrl-click and takes a Shift range without opening a tab or selecting text", async () => {
+    const r = await movies();
+    button(r, "Select")!.click();
+    for (const init of [{ metaKey: true }, { ctrlKey: true }]) {
+      const ev = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+      tile(r, 3).dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    expect(picked(r)).toEqual([]);
+    click(tile(r, 2), { metaKey: true });
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey: true });
+    tile(r, 1).dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    const shift = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true });
+    tile(r, 1).dispatchEvent(shift);
+    expect(shift.defaultPrevented).toBe(true);
+    expect(picked(r)).toEqual([uid(2), uid(1)]);
+  });
+
+  it("leaves modifier clicks on tiles to the browser outside selection mode", async () => {
+    const r = await movies();
+    const untouched = () => {
+      for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+        let prevented: boolean | undefined;
+        // Stops jsdom following the link once the page's handlers have run.
+        window.addEventListener(
+          "click",
+          (e) => ((prevented = e.defaultPrevented), e.preventDefault()),
+          { once: true },
+        );
+        tile(r, 2).dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, ...init }),
+        );
+        expect(prevented).toBe(false);
+      }
+      const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey: true });
+      tile(r, 2).dispatchEvent(down);
+      expect(down.defaultPrevented).toBe(false);
+      expect(picked(r)).toEqual([]);
+    };
+    untouched();
+    button(r, "Select")!.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    untouched();
   });
 
   it("offers a kid only marking watched", async () => {
@@ -195,5 +292,74 @@ describe("selection mode", () => {
     expect(button(r, "Add to playlist")).toBeUndefined();
     expect(button(r, "Add to station")).toBeUndefined();
     expect(button(r, "Kids' content")).toBeDefined();
+  });
+});
+
+describe("clickPick", () => {
+  const order = ["a", "b", "c", "d", "e"];
+  /** Applies clicks, [id, shift], in turn from a starting selection and anchor. */
+  const run = (clicks: [string, boolean][], start: string[] = [], anchor?: string) => {
+    const s = clicks.reduce((s, [id, shift]) => clickPick(order, s.picked, s.anchor, id, shift), {
+      picked: new Set(start) as ReadonlySet<string>,
+      anchor,
+    });
+    return { picked: [...s.picked].sort(), anchor: s.anchor };
+  };
+
+  it("toggles the clicked item and anchors there", () => {
+    expect(run([["b", false]])).toEqual({ picked: ["b"], anchor: "b" });
+    expect(
+      run([
+        ["b", false],
+        ["b", false],
+      ]),
+    ).toEqual({ picked: [], anchor: "b" });
+  });
+
+  it("adds the run from the anchor forward and keeps the anchor", () => {
+    expect(
+      run([
+        ["b", false],
+        ["d", true],
+      ]),
+    ).toEqual({ picked: ["b", "c", "d"], anchor: "b" });
+  });
+
+  it("adds the run from the anchor backward and keeps the anchor", () => {
+    expect(
+      run([
+        ["d", false],
+        ["b", true],
+      ]),
+    ).toEqual({ picked: ["b", "c", "d"], anchor: "d" });
+  });
+
+  it("ranges from where a later toggle moved the anchor", () => {
+    expect(
+      run([
+        ["b", false],
+        ["d", false],
+        ["e", true],
+      ]),
+    ).toEqual({
+      picked: ["b", "d", "e"],
+      anchor: "d",
+    });
+  });
+
+  it("takes a Shift-click with no anchor as a plain click", () => {
+    expect(run([["c", true]])).toEqual({ picked: ["c"], anchor: "c" });
+    expect(run([["c", true]], ["c"])).toEqual({ picked: [], anchor: "c" });
+  });
+
+  it("adds a range to a disjoint selection without dropping or toggling what it already holds", () => {
+    expect(run([["e", true]], ["a", "d"], "c")).toEqual({
+      picked: ["a", "c", "d", "e"],
+      anchor: "c",
+    });
+  });
+
+  it("takes a Shift-click as a plain click once the anchor is no longer listed", () => {
+    expect(run([["c", true]], ["a"], "z")).toEqual({ picked: ["a", "c"], anchor: "c" });
   });
 });

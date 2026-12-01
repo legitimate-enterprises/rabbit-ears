@@ -101,7 +101,7 @@ describe("YouTube section", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
     await until(() => r.querySelector(".grid.vids a"));
-    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTube428 videosVideosChannels");
+    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTube428 videosVideosChannelsSelect");
     const tile = r.querySelector(".grid.vids a")!;
     expect(tile.getAttribute("href")).toBe(`#/video/${uid(60)}`);
     expect(tile.textContent).toBe("The dishwasher videoWorkbench Weekly · 42m · today");

@@ -162,6 +162,7 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
   }
   const body = h("div");
   const pick = selection(ctx, videos ? "video" : "channel", body);
+  head.append(h("span.grow"), pick.toggle);
   const sum = (list: Channel[], unwatched: boolean) =>
     list.reduce((n, c) => n + (unwatched ? c.unwatchedCount : c.videoCount), 0);
   let fills = 0;
@@ -251,7 +252,6 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
         },
     query,
     fill,
-    [pick.toggle],
   );
   await fill(state);
   return [head, line, body, pick.bar];

@@ -202,6 +202,7 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     view as "artists" | "songs" | "albums"
   ];
   const pick = kind && ctx.profile.kind !== "kid" ? selection(ctx, kind, body) : undefined;
+  if (pick) head.append(h("span.grow"), pick.toggle);
   let line: HTMLElement = filters;
   // A list's Favorites filter reads the favorites of its kind once, when first turned on.
   let starred: Set<string> | undefined;
@@ -256,7 +257,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
       { list: "artists", toggles: FAVORITES, pick: genre(genresOf(list)) },
       query,
       show,
-      [pick?.toggle],
     );
     line = c.line;
     await show(c.state);
@@ -302,7 +302,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
       { list: "songs", toggles: FAVORITES, pick: genre(genresOf(albums)), sorts: SONG_SORTS },
       query,
       show,
-      [pick?.toggle],
     );
     line = c.line;
     await show(c.state);
@@ -334,7 +333,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
       },
       query,
       show,
-      [pick?.toggle],
     );
     line = c.line;
     await show(c.state);

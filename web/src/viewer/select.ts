@@ -1,6 +1,7 @@
-// Selection mode over a library grid or list: Select toggles it, a click
-// toggles an item, Shift-click a range, Cmd/Ctrl-A every loaded item, and
-// Escape or Done leaves. The bar applies one bulk request per action.
+// Selection mode over a library grid or list: Select or a tile's checkbox
+// enters it, a click toggles an item, Shift-click a range, Cmd/Ctrl-A every
+// loaded item, and Escape or the bar's Done leaves. The bar applies one bulk
+// request per action.
 import { h } from "../shared/dom";
 import { ok } from "../shared/api";
 import type { Ctx } from "./data";
@@ -29,12 +30,35 @@ export const markWatched = (ctx: Ctx, itemIds: string[], watched: boolean) =>
   );
 
 /**
- * Selection over the [data-id] elements inside root, whatever root redraws to. Returns the Select
- * button for the filters row and the action bar to place after root.
+ * A click's effect in the displayed order: Shift adds the run from a listed anchor through id and
+ * keeps the anchor; any other click toggles id and anchors there.
+ */
+export function clickPick(
+  order: string[],
+  picked: ReadonlySet<string>,
+  anchor: string | undefined,
+  id: string,
+  shift: boolean,
+) {
+  const next = new Set(picked);
+  const a = anchor === undefined ? -1 : order.indexOf(anchor);
+  if (shift && a >= 0) {
+    const b = order.indexOf(id);
+    for (const x of order.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(x);
+    return { picked: next, anchor };
+  }
+  if (!next.delete(id)) next.add(id);
+  return { picked: next, anchor: id };
+}
+
+/**
+ * Selection over the [data-id] elements inside root, whatever root redraws to; each poster tile
+ * gains a checkbox beside its link. Returns the Select button for the title row and the action bar
+ * to place after root.
  */
 export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
   const adult = ctx.profile.kind === "adult";
-  const picked = new Set<string>();
+  let picked: ReadonlySet<string> = new Set<string>();
   let anchor: string | undefined;
   let on = false;
   const tiles = () => [...root.querySelectorAll<HTMLElement>("[data-id]")];
@@ -66,25 +90,43 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     for (const b of bar.querySelectorAll<HTMLButtonElement>("button.act"))
       b.disabled = !picked.size;
   };
-  const watch = new MutationObserver(() => on && paint());
+  // The checkbox is the link's sibling, in a wrapper it is placed over, since a link may not hold a button.
+  const boxes = () => {
+    for (const t of root.querySelectorAll<HTMLElement>("a.poster[data-id]")) {
+      if (t.parentElement!.matches(".seltile")) continue;
+      const wrap = h("div.seltile");
+      t.replaceWith(wrap);
+      wrap.append(
+        t,
+        h(
+          "button.selbox",
+          {
+            type: "button",
+            "aria-label": `Select ${t.querySelector("b")?.textContent ?? ""}`,
+            onclick: () => enter(t),
+          },
+          h("span", { "aria-hidden": "true" }),
+        ),
+      );
+    }
+  };
+  const watch = new MutationObserver(() => (boxes(), on && paint()));
+  watch.observe(root, { childList: true, subtree: true });
 
-  const click = (e: MouseEvent) => {
+  const tileOf = (e: Event) => {
     const t = (e.target as Element).closest<HTMLElement>("[data-id]");
-    if (!t || !root.contains(t)) return;
+    return t && root.contains(t) ? t : undefined;
+  };
+  // Cmd/Ctrl- and Shift-click would open a tab or window, and Shift-press extend the text selection.
+  const click = (e: MouseEvent) => {
+    const t = tileOf(e);
+    if (!t) return;
     e.preventDefault();
     e.stopPropagation();
-    const id = idOf(t);
-    const all = tiles().map(idOf);
-    if (e.shiftKey && anchor !== undefined && all.includes(anchor)) {
-      const [a, b] = [all.indexOf(anchor), all.indexOf(id)].sort((x, y) => x - y);
-      for (const x of all.slice(a, b + 1)) picked.add(x);
-    } else {
-      if (picked.has(id)) picked.delete(id);
-      else picked.add(id);
-      anchor = id;
-    }
+    ({ picked, anchor } = clickPick(tiles().map(idOf), picked, anchor, idOf(t), e.shiftKey));
     paint();
   };
+  const press = (e: MouseEvent) => e.shiftKey && tileOf(e) && e.preventDefault();
   const key = (e: KeyboardEvent) => {
     const el = e.target as Element;
     // A dialog the bar opened handles its own keys.
@@ -93,42 +135,44 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     const typing = el.closest?.("input, textarea, select");
     if (!typing && e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      for (const t of tiles()) picked.add(idOf(t));
+      picked = new Set([...picked, ...tiles().map(idOf)]);
       paint();
     }
   };
 
-  const enter = () => {
+  /** Enters with tile t picked, if given; the hidden control that entered hands focus to a tile. */
+  function enter(t?: HTMLElement) {
     on = true;
-    toggle.textContent = "Done";
-    toggle.setAttribute("aria-pressed", "true");
+    if (t) {
+      anchor = idOf(t);
+      picked = new Set([anchor]);
+    }
+    toggle.hidden = true;
     bar.hidden = false;
     root.classList.add("selecting");
     root.addEventListener("click", click, true);
+    root.addEventListener("mousedown", press, true);
     document.addEventListener("keydown", key);
     window.addEventListener("hashchange", leave, { once: true });
-    watch.observe(root, { childList: true, subtree: true });
     paint();
-  };
+    (t ?? root.querySelector<HTMLElement>("a[data-id], [data-id] button") ?? done).focus();
+  }
   function leave() {
+    const fromBar = bar.contains(document.activeElement);
     on = false;
-    picked.clear();
+    picked = new Set();
     anchor = undefined;
-    toggle.textContent = "Select";
-    toggle.setAttribute("aria-pressed", "false");
+    toggle.hidden = false;
     bar.hidden = true;
     root.classList.remove("selecting");
     root.removeEventListener("click", click, true);
+    root.removeEventListener("mousedown", press, true);
     document.removeEventListener("keydown", key);
     window.removeEventListener("hashchange", leave);
-    watch.disconnect();
     paint();
+    if (fromBar) toggle.focus();
   }
-  const toggle = h(
-    "button.btn.s",
-    { type: "button", "aria-pressed": "false", onclick: () => (on ? leave() : enter()) },
-    "Select",
-  );
+  const toggle = h("button.clr", { type: "button", onclick: () => enter() }, "Select");
 
   const act = (label: string, run: (itemIds: string[]) => Promise<unknown>) =>
     h(
@@ -153,6 +197,7 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
       )
     : [];
 
+  const done = h("button.btn.p", { type: "button", onclick: () => leave() }, "Done");
   const bar = h(
     "div.selbar",
     { role: "toolbar", "aria-label": "Selection", hidden: true },
@@ -162,7 +207,8 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     adult && KIDS.includes(kind) && act("Kids' content", kids(true)),
     adult && KIDS.includes(kind) && act("Not kids' content", kids(false)),
     ...adds,
-    h("button.btn.p", { type: "button", onclick: () => leave() }, "Done"),
+    done,
   );
+  boxes();
   return { toggle, bar };
 }

@@ -35,7 +35,6 @@ export function controls(
   spec: Spec,
   query: URLSearchParams,
   change: (s: State) => unknown,
-  extra: (HTMLElement | null | undefined)[] = [],
 ) {
   const storeKey = `rabbit-ears.sort.${ctx.profile.id}.${spec.list}`;
   const isSort = (v: string | null) => (spec.sorts?.some(([o]) => o === v) ? v! : undefined);
@@ -254,7 +253,6 @@ export function controls(
       clear,
       h("span.grow"),
       sortWrap,
-      ...extra,
     ),
   );
   return { state: s, line };
