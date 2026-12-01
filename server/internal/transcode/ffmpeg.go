@@ -7,9 +7,11 @@ package transcode
 import (
 	"fmt"
 	"maps"
+	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
@@ -50,14 +52,19 @@ type Job struct {
 	Rung     playback.Rung
 	Segment  int
 	OutDir   string
-	// Bounds, for copied video, are the segment starts; the encoder then
-	// writes one file per keyframe and the Manager joins them into segments.
+	// Bounds are the segment starts, as StreamBounds gives them. With video
+	// the encoder writes one file per keyframe and the Manager joins them
+	// into segments.
 	Bounds []Bound
+	// AudioFrom is the frame on the AAC grid that converted audio starts
+	// at in a run past segment zero; nil starts it where the run's first
+	// segment nominally does.
+	AudioFrom *int64
 }
 
 // gops reports whether the encoder writes one file per keyframe.
 func (j Job) gops() bool {
-	return j.Bounds != nil && j.Video != nil && j.Entry.VideoAction != session.ActionConvert
+	return j.Bounds != nil && j.Video != nil
 }
 
 // gopName is the encoder's file for the n-th keyframe of its run, when
@@ -82,28 +89,38 @@ const lead = 1
 // whichever segment the encoder started from; the keyframe expression sees
 // time from the seek point, so it needs no offset. Copied video can only
 // split on the source's keyframes; with Bounds its segments follow them
-// exactly.
+// exactly. Converted audio of a stream with Bounds, or of a song, reads the
+// file a second time, from before the run's first segment, so its AAC
+// frames continue the run before's (see audioArgs).
 func Args(j Job) []string {
 	e := j.Entry
 	convert, _, hwDecode := j.modes()
 	start := j.Segment * SegmentSeconds
-	gops := j.gops()
-	seek := strconv.Itoa(start)
-	if gops {
-		// Just before the keyframe: ffmpeg seeks a container that is not
-		// indexed by presentation time, such as Matroska with B-frames, to an
-		// earlier keyframe, and -copypriorss 0 drops what comes before the
-		// seek. Converted audio, trimmed to the seek, starts with the keyframe.
-		seek = strconv.FormatFloat(j.Bounds[j.Segment].At-0.0005, 'f', -1, 64)
-	}
-
+	gops, aligned := j.gops(), j.aligned()
 	a := []string{"-hide_banner", "-nostdin", "-v", "error", "-y"}
 	if hwDecode {
 		a = append(a, "-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld")
 	}
-	a = append(a, "-ss", seek, "-copyts", "-i", j.Input)
+	audioIn := 0
+	if aligned && j.Video == nil {
+		a = append(append(a, j.audioSeek()...), "-copyts", "-i", j.Input)
+	} else {
+		seek := strconv.Itoa(start)
+		if gops && !convert {
+			// Just before the keyframe: ffmpeg seeks a container that is not
+			// indexed by presentation time, such as Matroska with B-frames, to
+			// an earlier keyframe, and -copypriorss 0 drops what comes before
+			// the seek.
+			seek = strconv.FormatFloat(j.Bounds[j.Segment].At-0.0005, 'f', -1, 64)
+		}
+		a = append(a, "-ss", seek, "-copyts", "-i", j.Input)
+		if aligned {
+			a = append(append(a, j.audioSeek()...), "-i", j.Input)
+			audioIn = 1
+		}
+	}
 	offset := lead
-	if convert {
+	if convert && !gops {
 		// Trim copied audio to the seek point too, or the muxer measures the
 		// first segment from an earlier audio packet and cuts it short.
 		a = append(a, "-ss", strconv.Itoa(start))
@@ -113,11 +130,14 @@ func Args(j Job) []string {
 	if gops {
 		a = append(a, "-copypriorss", "0")
 	}
-	a = append(a, streamArgs(j)...)
+	a = append(a, streamArgs(j, audioIn, aligned)...)
 	hlsTime, first, name := strconv.Itoa(SegmentSeconds), j.Segment, "%d"+segmentExt(e.TS)
-	if gops {
+	switch {
+	case gops:
 		// A cut at every keyframe; the Manager groups them by Bounds.
 		hlsTime, first, name = "0.001", 0, "g%d"+segmentExt(e.TS)
+	case aligned:
+		hlsTime = songTime(AudioRate(j.Audio))
 	}
 	a = append(a, "-map_metadata", "-1", "-map_chapters", "-1", "-f", "hls", "-hls_time", hlsTime)
 	if e.TS {
@@ -142,8 +162,8 @@ func (j Job) modes() (convert, burn, hwDecode bool) {
 }
 
 // streamArgs maps j's video and audio, each encoded or copied as its entry
-// says.
-func streamArgs(j Job) []string {
+// says; the audio from input audioIn, on the shared AAC grid when aligned.
+func streamArgs(j Job, audioIn int, aligned bool) []string {
 	e := j.Entry
 	convert, burn, hwDecode := j.modes()
 	var a []string
@@ -186,9 +206,9 @@ func streamArgs(j Job) []string {
 		}
 	}
 	if j.Audio != nil {
-		a = append(a, "-map", stream(j.Audio))
+		a = append(a, "-map", strconv.Itoa(audioIn)+":"+strconv.Itoa(j.Audio.StreamIndex))
 		if e.AudioAction == session.ActionConvert {
-			a = append(a, "-c:a", "aac", "-ac", strconv.Itoa(max(e.AudioChannels, 1)), "-b:a", strconv.FormatInt(playback.AudioBitrate(e, j.Video == nil), 10))
+			a = append(a, audioArgs(j, aligned)...)
 		} else {
 			a = append(a, "-c:a", "copy")
 		}
@@ -205,11 +225,132 @@ func FileArgs(j Job, out string) []string {
 	if hwDecode {
 		a = append(a, "-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld")
 	}
-	a = append(append(a, "-i", j.Input), streamArgs(j)...)
+	a = append(append(a, "-i", j.Input), streamArgs(j, 0, false)...)
 	return append(a, "-map_metadata", "-1", "-movflags", "+faststart", "-f", "mp4", out)
 }
 
 func stream(t *mediafile.Track) string { return "0:" + strconv.Itoa(t.StreamIndex) }
+
+// aacFrame is the samples in one AAC frame.
+const aacFrame = 1024
+
+// preroll is how many AAC frames a run encodes before its first kept one,
+// for the encoder's overlapping transform and adaptive state to settle into
+// what an earlier run reached there: about two seconds, which a join needs
+// to match one run to within the codec's noise.
+const preroll = 96
+
+// aligned reports whether j's converted audio sits on the shared AAC grid:
+// frame k starts at k*aacFrame samples of AudioRate from the source's zero,
+// in every run of the stream.
+func (j Job) aligned() bool {
+	return j.Audio != nil && j.Entry.AudioAction == session.ActionConvert && j.Bounds != nil
+}
+
+// AudioRate is the sample rate t converts to: its own, or for a source
+// above 48 kHz the 44.1 kHz or 48 kHz it is a multiple of.
+func AudioRate(t *mediafile.Track) int {
+	if t == nil || t.SampleRate == nil {
+		return 48000
+	}
+	switch r := *t.SampleRate; {
+	case r <= 48000:
+		return r
+	case r%44100 == 0:
+		return 44100
+	}
+	return 48000
+}
+
+// songFrames is the AAC frames in each segment of a song at rate r.
+func songFrames(r int) int64 { return int64(math.Round(SegmentSeconds * float64(r) / aacFrame)) }
+
+// songTime is the muxer's segment length for a song at rate r: a hair
+// under songFrames, so a frame on the cut, its time rounded to MPEG-TS's
+// 90 kHz clock, still starts the next segment; the hair adds up across a
+// run's segments to under a frame within three hours.
+func songTime(r int) string {
+	return strconv.FormatFloat(float64(songFrames(r))*aacFrame/float64(r)-0.000012, 'f', 6, 64)
+}
+
+// audioFrom is the frame of the grid j's first kept AAC frame starts at.
+// Without AudioFrom: a song's segment n starts a frame before n songFrames,
+// as the run from zero writes one of encoder priming first; a segment with
+// video, at the first frame not before its bound, where the muxer puts the
+// first audio packet after a keyframe without B-frames before it.
+func (j Job) audioFrom() int64 {
+	if j.AudioFrom != nil {
+		return *j.AudioFrom
+	}
+	r := float64(AudioRate(j.Audio))
+	if j.Video == nil {
+		return int64(j.Segment)*songFrames(int(r)) - 1
+	}
+	return int64(math.Ceil(j.Bounds[j.Segment].At*r/aacFrame - 1e-9))
+}
+
+// audioSeek is the input options reading j's audio from preroll frames
+// before its first kept one, and a second more for the seek to land in.
+// The run from zero reads from the start: a seek to zero can lose a
+// container's first frame.
+func (j Job) audioSeek() []string {
+	if j.Segment == 0 {
+		return nil
+	}
+	at := float64(max(j.audioFrom()-preroll, 0))*aacFrame/float64(AudioRate(j.Audio)) - 1
+	if at <= 0 {
+		return nil
+	}
+	return []string{"-ss", strconv.FormatFloat(at, 'f', 6, 64)}
+}
+
+// audioArgs encodes j's audio as AAC. Aligned, a run past segment zero
+// starts its audio on the grid preroll frames early and drops the packets
+// before audioFrom, so its first kept frame is the one an earlier run wrote
+// there, bit for bit in all but the encoder's rounding.
+func audioArgs(j Job, aligned bool) []string {
+	e := j.Entry
+	out := max(e.AudioChannels, 1)
+	a := []string{"-c:a", "aac", "-ac", strconv.Itoa(out), "-b:a", strconv.FormatInt(playback.AudioBitrate(e, j.Video == nil), 10)}
+	var resample []string
+	if aligned {
+		first := int64(0)
+		if j.Segment > 0 {
+			k := j.audioFrom()
+			first = max(k-preroll, 0) * aacFrame
+			// The filter sees encoder time, before -output_ts_offset.
+			drop := strconv.FormatFloat((float64(k)-0.5)*aacFrame/float64(AudioRate(j.Audio)), 'f', 9, 64)
+			a = append(a, "-bsf:a", "noise=drop=lt(pts*tb\\,"+drop+")")
+		}
+		// async pads or trims the start to first, on the grid.
+		resample = append(resample, "async=1", "first_pts="+strconv.FormatInt(first, 10))
+	}
+	if r := AudioRate(j.Audio); j.Audio == nil || j.Audio.SampleRate == nil || *j.Audio.SampleRate != r {
+		// Twice the default filter keeps what folds back from above the
+		// new Nyquist frequency 50 dB down rather than 20.
+		resample = append(resample, "osr="+strconv.Itoa(r), "filter_size=64")
+	}
+	src := 2
+	if j.Audio != nil && j.Audio.Channels != nil {
+		src = *j.Audio.Channels
+	}
+	if out >= src {
+		if resample == nil {
+			return a
+		}
+		return append(a, "-af", "aresample="+strings.Join(resample, ":"))
+	}
+	// The downmix matrix sums channels at full weight, so correlated ones
+	// pass full scale; the limiter, with its lookahead's delay taken back
+	// out, leaves every sample under its ceiling as it was. The ceiling,
+	// -3 dBFS, leaves the AAC encoder room to overshoot and stay under -1.
+	resample = append(resample, "ochl="+downmixLayouts[out])
+	return append(a, "-af", "aresample="+strings.Join(resample, ":")+",alimiter=limit=0.708:attack=5:release=50:level=0:latency=1")
+}
+
+// downmixLayouts is the layout each channel count downmixes to, as AAC
+// codes it.
+var downmixLayouts = map[int]string{1: "mono", 2: "stereo", 3: "3.0", 4: "4.0", 5: "5.0", 6: "5.1", 7: "6.1(back)", 8: "7.1"}
 
 // swToneMap is swscale's perceptual HDR-to-SDR mapping, as options that
 // follow a scale filter's size.

@@ -273,10 +273,10 @@ func (h *streams) rung(w http.ResponseWriter, r *http.Request, s *streamReq) {
 	dur := or(s.file.DurationMs, 0)
 	video := playback.VideoTrack(s.media)
 	// Copied video cuts only on source keyframes, so its segments follow them.
-	var bounds []transcode.Bound
+	var probed []transcode.Bound
 	if video != nil && s.entry.VideoAction == session.ActionCopy {
 		ctx, cancel := context.WithTimeout(r.Context(), boundsWait)
-		bounds, err = h.svc.Playback.Engine.Bounds(ctx, s.file)
+		probed, err = h.svc.Playback.Engine.Bounds(ctx, s.file)
 		cancel()
 		if err != nil {
 			if r.Context().Err() == nil {
@@ -286,6 +286,7 @@ func (h *streams) rung(w http.ResponseWriter, r *http.Request, s *streamReq) {
 			return
 		}
 	}
+	bounds := transcode.StreamBounds(s.entry, video, s.audio(), probed, dur)
 	durs := transcode.Durations(bounds, dur)
 	if video != nil && s.entry.VideoAction == session.ActionConvert {
 		durs = transcode.FoldTail(durs)

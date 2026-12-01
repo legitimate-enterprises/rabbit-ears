@@ -3,14 +3,17 @@ package transcode
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,6 +24,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -503,6 +507,11 @@ func (m *Manager) start(st Stream, n int) (*encoder, error) {
 	}
 	j := st.Job
 	j.Segment, j.OutDir = n, dir
+	if j.aligned() && n > 0 {
+		if j.AudioFrom = audioEnd(dir, n-1, j); j.AudioFrom == nil && j.Video != nil && j.Entry.VideoAction == session.ActionCopy {
+			j.AudioFrom = keyframeAudio(j)
+		}
+	}
 	args := Args(j)
 	//nolint:gosec // arguments are built from probed facts and server paths
 	cmd := exec.Command("ffmpeg", args...)
@@ -531,6 +540,90 @@ func (m *Manager) start(st Stream, n int) (*encoder, error) {
 	m.encoders[st.SessionID] = e
 	m.mu.Unlock()
 	return e, nil
+}
+
+// tsDelay is the seconds the MPEG-TS muxer adds to every timestamp: twice
+// ffmpeg's default -muxdelay.
+const tsDelay = 1.4
+
+// audioEnd is the frame on j's AAC grid that follows the audio of segment
+// n, when an earlier run left that segment in dir; a run starting at n+1
+// then continues it exactly, wherever the muxer cut.
+func audioEnd(dir string, n int, j Job) *int64 {
+	seg, err := os.ReadFile(filepath.Join(dir, segmentName(n, j.Entry.TS))) //nolint:gosec // an encoder's own output
+	if err != nil {
+		return nil
+	}
+	shift := lead + tsDelay
+	if !j.Entry.TS {
+		init, err := os.ReadFile(filepath.Join(dir, InitName)) //nolint:gosec // an encoder's own output
+		if err != nil {
+			return nil
+		}
+		seg, shift = append(init, seg...), lead
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", "-i", "pipe:0")
+	cmd.Stdin = bytes.NewReader(seg)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	lines := strings.Fields(string(out))
+	if len(lines) == 0 {
+		return nil
+	}
+	f := strings.Split(strings.TrimSuffix(lines[len(lines)-1], ","), ",")
+	if len(f) < 2 {
+		return nil
+	}
+	pts, err1 := strconv.ParseFloat(f[0], 64)
+	dur, err2 := strconv.ParseFloat(f[1], 64)
+	if err1 != nil || err2 != nil {
+		return nil
+	}
+	k := int64(math.Round((pts + dur - shift) * float64(AudioRate(j.Audio)) / aacFrame))
+	return &k
+}
+
+// keyframeAudio is the first frame on j's AAC grid that the muxer puts
+// with copied video's keyframe at the run's bound, as a run from further
+// back would: the first not decoding before the keyframe. A container
+// without decode times, such as Matroska, has ffmpeg guess the keyframe's
+// as its presentation time less the source's B-frame delay.
+func keyframeAudio(j Job) *int64 {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	at := j.Bounds[j.Segment].At
+	//nolint:gosec // input is a scanned library path
+	out, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-read_intervals", strconv.FormatFloat(at, 'f', -1, 64)+"%+#1",
+		"-select_streams", strconv.Itoa(j.Video.StreamIndex), "-show_entries", "packet=dts_time:stream=has_b_frames", "-of", "json", j.Input).Output()
+	if err != nil {
+		return nil
+	}
+	var r struct {
+		Packets []struct {
+			DTS *string `json:"dts_time"`
+		} `json:"packets"`
+		Streams []struct {
+			Delay int `json:"has_b_frames"`
+		} `json:"streams"`
+	}
+	if json.Unmarshal(out, &r) != nil || len(r.Packets) == 0 || len(r.Streams) == 0 {
+		return nil
+	}
+	dts := at
+	switch {
+	case r.Packets[0].DTS != nil:
+		if dts, err = strconv.ParseFloat(*r.Packets[0].DTS, 64); err != nil {
+			return nil
+		}
+	case j.Video.FrameRate != nil && *j.Video.FrameRate > 0:
+		dts -= float64(r.Streams[0].Delay) / *j.Video.FrameRate
+	}
+	k := int64(math.Ceil(dts*float64(AudioRate(j.Audio))/aacFrame - 1e-9))
+	return &k
 }
 
 // pace pauses the encoder once it leads the player and resumes it when the

@@ -14,6 +14,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 )
 
 // Bound is where a copied-video segment starts: At is the source keyframe,
@@ -369,4 +370,27 @@ func fragments(seg []byte) []byte {
 		return true
 	})
 	return out
+}
+
+// StreamBounds are the segment starts of a stream of e, as Durations and a
+// Job take them: copied video's probed keyframes, converted video's even
+// slots, and a converted song's whole AAC frames at its AudioRate; nil for a
+// copied song, and for a file of unknown length, which then has no segments
+// unless its video is copied.
+func StreamBounds(e *session.PlanEntry, video, audio *mediafile.Track, probed []Bound, durationMs int64) []Bound {
+	step := float64(SegmentSeconds)
+	switch {
+	case video != nil && e.VideoAction == session.ActionCopy:
+		return probed
+	case video == nil && (audio == nil || e.AudioAction != session.ActionConvert):
+		return nil
+	case video == nil:
+		r := AudioRate(audio)
+		step = float64(songFrames(r)) * aacFrame / float64(r)
+	}
+	var b []Bound
+	for n := 0; float64(n)*step < float64(durationMs)/1000; n++ {
+		b = append(b, Bound{At: float64(n) * step})
+	}
+	return b
 }

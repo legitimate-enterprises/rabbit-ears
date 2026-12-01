@@ -600,14 +600,16 @@ func (c *ChannelService) program(t *tuned, st *station.Station, p *station.Progr
 	}
 	video := playback.VideoTrack(m)
 	for i, e := range plan {
-		var bounds []transcode.Bound
+		var probed []transcode.Bound
 		if copies(m, e) {
-			if bounds, err = c.bounds(c.ctx, f, false); errors.Is(err, errUnbounded) {
+			if probed, err = c.bounds(c.ctx, f, false); errors.Is(err, errUnbounded) {
 				continue
 			} else if err != nil {
 				return nil, err
 			}
 		}
+		audio := playback.AudioTrack(m, e.AudioTrackID)
+		bounds := transcode.StreamBounds(e, video, audio, probed, deref(f.DurationMs))
 		// A program is cut at its scheduled end: no segment starts after it.
 		durs := transcode.Durations(bounds, deref(f.DurationMs))
 		if video != nil && e.VideoAction == session.ActionConvert {
@@ -631,7 +633,7 @@ func (c *ChannelService) program(t *tuned, st *station.Station, p *station.Progr
 				sub = tr
 			}
 		}
-		stream := transcode.Stream{Key: "0", Job: transcode.Job{Input: f.Path, Entry: e, Video: video, Audio: playback.AudioTrack(m, e.AudioTrackID),
+		stream := transcode.Stream{Key: "0", Job: transcode.Job{Input: f.Path, Entry: e, Video: video, Audio: audio,
 			Subtitle: sub, Rung: playback.Rungs(e, video)[0], Bounds: bounds}}
 		src, err := c.listen(t.session, sourceKey(st.ID, p, f.ID, e), stream, video != nil && e.VideoAction == session.ActionConvert)
 		if errors.Is(err, transcode.ErrBusy) {
