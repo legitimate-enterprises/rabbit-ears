@@ -16,7 +16,7 @@ test("an adult deletes their own account and every device of theirs signs out", 
     await signIn(other, { email: gil.email, profile: "Gil" });
     await expect(other.getByRole("button", { name: "Gil" })).toBeVisible();
 
-    await page.evaluate(() => (location.hash = "#/preferences"));
+    await page.evaluate(() => (location.hash = "#/preferences/account"));
     await page.getByRole("button", { name: "Delete account…" }).click();
     const ask = page.getByRole("dialog", { name: "Delete your account?" });
     await expect(ask).toContainText("It cannot be undone. The household stays as it is.");

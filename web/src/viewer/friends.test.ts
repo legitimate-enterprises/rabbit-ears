@@ -71,34 +71,38 @@ beforeEach(async () => {
 });
 
 describe("friends", () => {
-  it("is in an adult's profile menu, and a kid has neither the item nor the page", async () => {
-    await at("#/");
+  it("is a section of an adult's Preferences, and a kid has neither the section nor the page", async () => {
+    await at("#/preferences");
     const adult = root();
-    await boot(adult, { fetch: mockFetch(routes({ "GET /items": { items: [] } })) });
-    await until(() => adult.querySelector("[role=menu][aria-label=Profile]"));
+    await boot(adult, { fetch: mockFetch(routes()) });
+    await until(() => adult.querySelector("nav[aria-label='Preferences sections']"));
+    const nav = adult.querySelector("nav[aria-label='Preferences sections']")!;
+    expect(nav.querySelector("a[href='#/preferences/friends']")!.textContent).toMatch(/^Friends/);
     const menu = adult.querySelector("[role=menu][aria-label=Profile]")!;
-    expect(text(menu.querySelectorAll("[role=menuitem]"))).toContain("Friends");
-    expect(button(menu, "Friends")!.getAttribute("href")).toBe("#/friends");
+    expect(text(menu.querySelectorAll("[role=menuitem]"))).not.toContain("Friends");
 
     document.body.replaceChildren();
     window.onhashchange = null;
     calls.length = 0;
-    await at("#/friends");
+    await at("#/preferences/friends");
     const kid = root();
     await boot(kid, {
       fetch: mockFetch(routes({ "GET /me": me(2), "GET /items": { items: [] } })),
     });
     await until(() => kid.querySelector("[role=menu][aria-label=Profile]"));
+    expect(location.hash).toBe("#/");
     expect(text(kid.querySelectorAll("[role=menuitem]"))).not.toContain("Friends");
     expect(calls.map((c) => c.key).filter((k) => k.includes("/friend"))).toEqual([]);
   });
 
   it("shows requests by name, friends, and sent requests collapsed and all alike", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
-    await until(() => r.querySelector("h1")?.textContent === "Friends" && r.querySelector("li"));
-    expect(text(r.querySelectorAll("h2"))).toEqual(["Requests", "Friends"]);
+    await until(
+      () => r.querySelector(".pane h2")?.textContent === "Friends" && r.querySelector("li"),
+    );
+    expect(text(r.querySelectorAll(".pane h3"))).toEqual(["Requests", "Friends"]);
     const req = r.querySelector("section[aria-label=Requests] li")!;
     expect(req.querySelector("b")!.textContent).toBe("Nora");
     expect(req.querySelector(".sub")!.textContent).toBe("Wants to be friends");
@@ -116,7 +120,7 @@ describe("friends", () => {
   });
 
   it("leaves out Requests and Sent when there are none, and says how to add a friend", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, {
       fetch: mockFetch(
@@ -126,8 +130,8 @@ describe("friends", () => {
         }),
       ),
     });
-    await until(() => r.querySelector("h2"));
-    expect(text(r.querySelectorAll("h2"))).toEqual(["Friends"]);
+    await until(() => r.querySelector(".pane h3"));
+    expect(text(r.querySelectorAll(".pane h3"))).toEqual(["Friends"]);
     expect(r.querySelector("details")).toBeNull();
     expect(r.querySelector("section[aria-label=Friends] .sub")!.textContent).toBe(
       "No friends yet. Add someone by their email to share playlists and watch together.",
@@ -135,7 +139,7 @@ describe("friends", () => {
   });
 
   it("accepts a request and reads the lists again", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
     await until(() => button(r, "Accept"));
@@ -146,7 +150,7 @@ describe("friends", () => {
   });
 
   it("says a sender can no longer be added on 409 and drops the row", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, {
       fetch: mockFetch(
@@ -166,7 +170,7 @@ describe("friends", () => {
   });
 
   it("declines at once, without asking", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
     await until(() => button(r, "Decline"));
@@ -177,7 +181,7 @@ describe("friends", () => {
   });
 
   it("withdraws a sent request without asking", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
     await until(() => button(r, "Withdraw"));
@@ -186,7 +190,7 @@ describe("friends", () => {
   });
 
   it("removes a friend after the confirmation", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
     await until(() => r.querySelector("[aria-label='More for Marcus']"));
@@ -205,7 +209,7 @@ describe("friends", () => {
 
   it("sends a request with the one answer for every 202, and maps 400 and 429", async () => {
     let status = 202;
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, {
       fetch: mockFetch(
@@ -263,7 +267,7 @@ describe("friends", () => {
   });
 
   it("reads the lists again when the window regains focus", async () => {
-    await at("#/friends");
+    await at("#/preferences/friends");
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
     await until(() => r.querySelector("li"));

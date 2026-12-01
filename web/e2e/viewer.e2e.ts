@@ -158,7 +158,7 @@ test("copied video resumes, skips and scrubs on one timeline without falling bac
   await signIn(page);
   // Skip back becomes the profile's own amount; skip forward stays as it was.
   await expect(page.getByRole("navigation", { name: "Library" })).toBeVisible();
-  await page.evaluate(() => (location.hash = "#/preferences"));
+  await page.evaluate(() => (location.hash = "#/preferences/playback"));
   await page.getByLabel("Skip back").selectOption("20");
   await expect
     .poll(async () => (await (await request.get(`${api}/me`, { headers })).json()).profiles)

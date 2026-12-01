@@ -523,7 +523,7 @@ describe("who's watching", () => {
     expect(pin.value).toBe("");
   });
 
-  it("changes the adult's password and says when the current one is wrong", async () => {
+  it("changes the adult's password on Preferences, reached from the old #/password, and says when the current one is wrong", async () => {
     await at("#/password");
     const r = root();
     let wrong = true;
@@ -537,14 +537,17 @@ describe("who's watching", () => {
             : new Response(null, { status: 204 }),
       }),
     });
-    await until(() => r.querySelector("form"));
-    const [current, next, again] = r.querySelectorAll<HTMLInputElement>("input");
+    await until(() => r.querySelector(".pane form"));
+    expect(location.hash).toBe("#/preferences/account/password");
+    expect(r.querySelector(".pane h2")!.textContent).toBe("Change password");
+    expect(r.querySelector(".pane a.back")!.getAttribute("href")).toBe("#/preferences/account");
+    const [current, next, again] = r.querySelectorAll<HTMLInputElement>(".pane form input");
     current.value = "old password!";
     next.value = again.value = "a much better one";
-    r.querySelector("form")!.requestSubmit();
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
     await until(() => r.textContent!.includes("The current password is wrong."));
     wrong = false;
-    r.querySelector("form")!.requestSubmit();
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
     await until(() => r.textContent!.includes("Password changed."));
     expect(calls.filter((c) => c.key === "PUT /me/password").at(-1)!.body).toEqual({
       currentPassword: "old password!",
@@ -964,12 +967,15 @@ describe("device lock", () => {
     });
 
     it("sets both on Preferences for this browser, Skip PIN only while Remember profile is on", async () => {
-      await at("#/preferences");
+      await at("#/preferences/this-browser");
       const r = root();
       await boot(r, { fetch: shell(me(1)) });
       const sw = (name: string) =>
         r.querySelector<HTMLInputElement>(`[role=switch][aria-label="${name}"]`)!;
       await until(() => sw("Remember profile"));
+      expect(r.querySelector(".pane .sub")!.textContent).toBe(
+        "On this browser, for Helga's sign-in.",
+      );
       expect(sw("Remember profile").checked).toBe(true);
       expect(sw("Skip PIN").checked).toBe(true);
       sw("Skip PIN").click();
@@ -3217,7 +3223,7 @@ describe("household", () => {
     }
   });
 
-  it("gives the owner every action on others and only PIN actions on themselves, then resends a code", async () => {
+  it("gives the owner every action on others and only sharing on themselves, then resends a code", async () => {
     await at("#/household");
     const r = root();
     await boot(r, {
@@ -3231,7 +3237,7 @@ describe("household", () => {
     });
     await until(() => r.querySelector(".members li"));
     expect(rows(r)).toEqual({
-      Helga: ["Change PIN", "Remove PIN", "Share with another household…"],
+      Helga: ["Share with another household…"],
       Bea: ["Share with another household…", "Remove"],
       Cy: ["Resend code", "Remove"],
       Jason: ["Edit", "Share with another household…", "Change to adult", "Remove"],
@@ -3256,25 +3262,15 @@ describe("household", () => {
         "GET /profiles": page([members[0], members[1], members[3]]),
         "GET /household/offers": noOffers,
         [`DELETE /profiles/${uid(2)}`]: () => new Response(null, { status: 204 }),
-        [`PUT /profiles/${uid(3)}/pin`]: () => new Response(null, { status: 204 }),
       }),
     });
     await until(() => r.querySelector(".members li"));
     const share = "Share with another household…";
     expect(rows(r)).toEqual({
       Helga: [share],
-      Bea: ["Set PIN", share],
+      Bea: [share],
       Jason: ["Edit", share, "Remove"],
     });
-    button(r, "Set PIN").click();
-    const pinDlg = document.querySelector("[role=dialog]")!;
-    pinDlg.querySelector<HTMLInputElement>("input[type=password]")!.value = "4321";
-    pinDlg.querySelector("form")!.requestSubmit();
-    await until(() => calls.filter((c) => c.key === "GET /me").length === 2);
-    expect(calls.find((c) => c.key === `PUT /profiles/${uid(3)}/pin`)!.body).toEqual({
-      pin: "4321",
-    });
-    await until(() => r.querySelector(".members li"));
     button(r, "Remove").click();
     const dlg = document.querySelector("[role=dialog]")!;
     expect(dlg.textContent).toContain("Remove Jason?");
@@ -3578,7 +3574,7 @@ describe("household", () => {
       ]);
       expect(r.querySelectorAll(".members li .sub svg")).toHaveLength(2);
       expect(rows(r)).toEqual({
-        Helga: ["Change PIN", "Remove PIN", "Share with another household…"],
+        Helga: ["Share with another household…"],
         Jason: [
           "Edit",
           "Share with another household…",
@@ -3650,21 +3646,12 @@ describe("household", () => {
       expect(dlg.querySelector("[role=alert]")!.textContent).toBe("already offered to Mark");
     });
 
-    it("gives a visiting adult nothing to manage, only Leave this household", async () => {
+    it("gives a visiting adult nothing to manage, leaving to Preferences", async () => {
       const visiting = { ...me(6, true, [jo]), account: jo };
-      const r = await open(
-        { [`DELETE /profiles/${uid(6)}`]: () => new Response(null, { status: 204 }) },
-        visiting,
-      );
+      const r = await open({}, visiting);
       expect(rows(r)).toEqual({ Helga: [], Jason: [], Jo: [] });
-      expect(texts(r, ".end a, .end button")).toEqual(["Done", "Leave this household…"]);
+      expect(texts(r, ".end a, .end button")).toEqual(["Done"]);
       expect(calls.some((c) => c.key === "GET /household/offers")).toBe(false);
-      button(r, "Leave this household…").click();
-      const dlg = document.querySelector("[role=dialog]")!;
-      expect(dlg.textContent).toContain("Nothing of yours is deleted.");
-      button(dlg, "Leave").click();
-      await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(6)}`));
-      await until(() => location.hash.startsWith("#/who"));
     });
 
     it("offers a visiting adult no Add kid or Add adult on Who's watching", async () => {
@@ -4324,12 +4311,11 @@ describe("profile menu and preferences", () => {
     expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
       "Switch profile",
       "Preferences",
-      "Friends",
       "Manage household",
       "Admin",
-      "Password",
       "Sign out",
     ]);
+    expect(r.querySelector("header [role=menuitem][href='#/preferences']")).not.toBeNull();
     expect(r.querySelector("header nav")!.textContent).not.toContain("Admin");
     expect(r.querySelector("header [role=menuitem][href='#/admin']")!.textContent).toBe("Admin");
     expect(r.querySelector("header a[href='#/password']:not([role=menuitem])")).toBeNull();
@@ -4361,7 +4347,7 @@ describe("profile menu and preferences", () => {
     expect(r.querySelector(".profile .avatar")!.classList.contains("painted")).toBe(true);
   });
 
-  it("saves the color, Hide kids' content and Autoplay on Preferences", async () => {
+  it("saves the color in the header and Hide kids' content on Browsing, then Autoplay on Playback", async () => {
     await at("#/preferences");
     const r = root();
     const helga = acct(1, "Helga", "adult", { color: "#3C4170", hideKidsContent: false });
@@ -4387,6 +4373,8 @@ describe("profile menu and preferences", () => {
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
       hideKidsContent: true,
     });
+    expect(r.querySelector("[role=switch][aria-label=Autoplay]")).toBeNull();
+    await at("#/preferences/playback");
     await until(() => r.querySelector("[role=switch][aria-label=Autoplay]"));
     calls.length = 0;
     const auto = r.querySelector<HTMLInputElement>("[role=switch][aria-label=Autoplay]")!;
@@ -4398,8 +4386,8 @@ describe("profile menu and preferences", () => {
     });
   });
 
-  it("saves Skip forward and Skip back on Preferences, each its own", async () => {
-    await at("#/preferences");
+  it("saves Skip forward and Skip back on Playback, each its own", async () => {
+    await at("#/preferences/playback");
     const r = root();
     const helga = acct(1, "Helga", "adult", { skipForwardSeconds: 30 });
     await boot(r, {
@@ -4500,8 +4488,8 @@ describe("profile menu and preferences", () => {
     expect(document.activeElement).toBe(control("Move On now down"));
   });
 
-  it("deletes the adult's own account from Preferences once they give the password, then signs out", async () => {
-    await at("#/preferences");
+  it("deletes the adult's own account from Account once they give the password, then signs out", async () => {
+    await at("#/preferences/account");
     const r = root();
     let wrong = true;
     await boot(r, {
@@ -4531,7 +4519,7 @@ describe("profile menu and preferences", () => {
   });
 
   it("tells the server's only admin why their account stays, with nothing to submit", async () => {
-    await at("#/preferences");
+    await at("#/preferences/account");
     const r = root();
     await boot(r, {
       fetch: shell(me(1), { "GET /me/deletion": { outcome: "refused", kidNames: [] } }),
@@ -4542,6 +4530,231 @@ describe("profile menu and preferences", () => {
     const d = document.querySelector<HTMLElement>("[role=dialog]")!;
     expect(d.textContent).toContain("server's only admin");
     expect(d.querySelector("input, form")).toBeNull();
+  });
+});
+
+describe("preferences sections", () => {
+  beforeEach(() => setToken("tok"));
+  const none = () => new Response(null, { status: 204 });
+  const open = async (hash: string, m: unknown = me(1), extra = {}) => {
+    await at(hash);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": m,
+        [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+        [`GET /profiles/${uid(2)}/watch-state`]: page([]),
+        "GET /items": page([]),
+        "GET /genres": page([]),
+        "GET /friend-requests": { incoming: [], outgoing: [] },
+        "GET /friends": page([]),
+        ...extra,
+      }),
+    });
+    await until(() => r.querySelector(".prefs .pane h2"));
+    return r;
+  };
+  const current = (r: Element) => texts(r, ".prefs nav a[aria-current=page]");
+  const heading = (r: Element) => r.querySelector(".prefs .pane h2")!.textContent;
+  const picked = (r: Element) => r.querySelector(".prefs")!.classList.contains("picked");
+
+  it("lists the sections in a navigation beside the header, avatar, name and Color", async () => {
+    const r = await open("#/preferences");
+    const nav = r.querySelector<HTMLElement>(".prefs nav[aria-label='Preferences sections']")!;
+    expect(r.querySelector(".prefs h1")!.textContent).toBe("Preferences");
+    expect(nav.querySelector(".avatar")!.textContent).toBe("H");
+    expect(nav.querySelector(".ident b")!.textContent).toBe("Helga");
+    expect(nav.querySelector(".ident .sub")!.textContent).toBe("For Helga, on every device.");
+    expect(nav.querySelector("[role=radiogroup][aria-label=Color]")).not.toBeNull();
+    expect(
+      [...nav.querySelectorAll("a.cat")].map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Browsing", "#/preferences/browsing"],
+      ["Playback", "#/preferences/playback"],
+      ["This browser", "#/preferences/this-browser"],
+      ["Friends", "#/preferences/friends"],
+      ["Account", "#/preferences/account"],
+    ]);
+  });
+
+  it("maps each route to its section, Browsing when none or an unknown one is named", async () => {
+    const cases: [string, string, string, boolean][] = [
+      ["#/preferences", "Browsing", "Browsing", false],
+      ["#/preferences/browsing", "Browsing", "Browsing", true],
+      ["#/preferences/playback", "Playback", "Playback", true],
+      ["#/preferences/this-browser", "This browser", "This browser", true],
+      ["#/preferences/friends", "Friends", "Friends", true],
+      ["#/preferences/account", "Account", "Account", true],
+      ["#/preferences/account/password", "Account", "Change password", true],
+      ["#/preferences/account/pin", "Account", "Change your PIN", true],
+      ["#/preferences/nonsense", "Browsing", "Browsing", false],
+    ];
+    for (const [hash, section, title, chosen] of cases) {
+      document.body.replaceChildren();
+      window.onhashchange = null;
+      const r = await open(hash);
+      expect([hash, current(r), heading(r), picked(r)]).toEqual([hash, [section], title, chosen]);
+    }
+  });
+
+  it("sends the old Password and Friends addresses to their new places", async () => {
+    for (const [from, to] of [
+      ["#/password", "#/preferences/account/password"],
+      ["#/friends", "#/preferences/friends"],
+    ]) {
+      document.body.replaceChildren();
+      window.onhashchange = null;
+      const r = await open(from);
+      expect(location.hash).toBe(to);
+      expect(r.querySelector(".prefs")).not.toBeNull();
+    }
+  });
+
+  it("sends a kid who types any Preferences address to Home", async () => {
+    for (const hash of ["#/preferences", "#/preferences/account", "#/friends"]) {
+      document.body.replaceChildren();
+      window.onhashchange = null;
+      calls.length = 0;
+      await at(hash);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          "GET /health": health,
+          "GET /me": me(2),
+          "GET /items": page([]),
+          "GET /genres": page([]),
+          [`GET /profiles/${uid(2)}/watch-state`]: page([]),
+        }),
+      });
+      await until(() => location.hash === "#/" && r.querySelector("header .profile"));
+      expect(r.querySelector(".prefs")).toBeNull();
+      expect(calls.map((c) => c.key).filter((k) => k.includes("/friend"))).toEqual([]);
+    }
+  });
+
+  it("at phone width opens a chosen section on its own, with a way back to the list", async () => {
+    const list = await open("#/preferences");
+    expect(list.querySelector(".prefs a.up")).toBeNull();
+    document.body.replaceChildren();
+    window.onhashchange = null;
+    const one = await open("#/preferences/playback");
+    expect(one.querySelector(".prefs a.up")!.getAttribute("href")).toBe("#/preferences");
+    expect(one.querySelector(".prefs a.up")!.textContent).toBe("Preferences");
+    document.body.replaceChildren();
+    window.onhashchange = null;
+    const sub = await open("#/preferences/account/password");
+    expect(sub.querySelector(".prefs a.up")).toBeNull();
+    expect(texts(sub, ".pane a.back")).toEqual(["Account"]);
+    // The stylesheet hides the list or the pane by these classes below the phone breakpoint.
+    const css = readFileSync(resolve(import.meta.dirname, "style.css"), "utf8");
+    expect(css).toMatch(/\.prefs\.picked > nav\s*\{\s*display: none;/);
+    expect(css).toMatch(/\.prefs:not\(\.picked\) > \.pane\s*\{\s*display: none;/);
+  });
+
+  it("moves focus to the pane's heading when a section is chosen", async () => {
+    const r = await open("#/preferences");
+    expect(document.activeElement).not.toBe(r.querySelector(".pane h2"));
+    const link = r.querySelector<HTMLAnchorElement>("a.cat[href='#/preferences/playback']")!;
+    link.focus();
+    await at("#/preferences/playback");
+    await until(() => heading(r) === "Playback");
+    await until(() => document.activeElement === r.querySelector(".pane h2"));
+    expect(r.querySelector(".pane h2")!.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("badges Friends with the requests received", async () => {
+    const r = await open("#/preferences", me(1), {
+      "GET /friend-requests": {
+        incoming: [
+          {
+            id: uid(80),
+            fromProfileId: uid(30),
+            fromName: "Nora",
+            createdAt: ts,
+            expiresAt: ts,
+          },
+        ],
+        outgoing: [],
+      },
+    });
+    await until(() => r.querySelector("a.cat .n:not([hidden])"));
+    const friends = r.querySelector("a.cat[href='#/preferences/friends']")!;
+    expect(friends.querySelector(".n")!.textContent).toBe("1");
+    expect(friends.getAttribute("aria-label")).toBe("Friends, 1 request");
+  });
+
+  it("offers Password, PIN and Delete account on Account, and Admin only to an admin", async () => {
+    const links = (r: Element) => texts(r, ".pane a.lnk b");
+    expect(links(await open("#/preferences/account"))).toEqual(["Password", "PIN"]);
+    document.body.replaceChildren();
+    window.onhashchange = null;
+    const admin = { ...me(1), account: acct(1, "Helga", "adult", { isAdmin: true }) };
+    const r = await open("#/preferences/account", admin);
+    expect(links(r)).toEqual(["Password", "PIN", "Admin"]);
+    expect(r.querySelector(".pane a.lnk[href='#/admin']")).not.toBeNull();
+    expect(r.querySelector(".pane a.lnk[href='#/preferences/account/pin']")!.textContent).toContain(
+      "Four digits, asked for when anyone switches to you.",
+    );
+    expect(r.querySelector(".pane button.danger")!.textContent).toBe("Delete account…");
+    expect(r.textContent).not.toContain("Leave this household");
+  });
+
+  it("sets and removes the adult's own PIN on its page, then returns to Account", async () => {
+    const noPin = { ...me(1), profiles: [acct(1, "Helga")] };
+    let r = await open("#/preferences/account/pin", noPin, {
+      [`PUT /profiles/${uid(1)}/pin`]: none,
+    });
+    expect(heading(r)).toBe("Set a PIN");
+    expect(texts(r, ".pane button")).toEqual(["Save"]);
+    r.querySelector<HTMLInputElement>(".pane input[type=password]")!.value = "4321";
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/pin`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/pin`)!.body).toEqual({
+      pin: "4321",
+    });
+    await until(() => location.hash === "#/preferences/account");
+    await until(() => calls.filter((c) => c.key === "GET /me").length === 2);
+
+    document.body.replaceChildren();
+    window.onhashchange = null;
+    calls.length = 0;
+    r = await open("#/preferences/account/pin", me(1), {
+      [`DELETE /profiles/${uid(1)}/pin`]: none,
+    });
+    expect(heading(r)).toBe("Change your PIN");
+    button(r.querySelector(".pane")!, "Remove PIN").click();
+    await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/pin`));
+    await until(() => location.hash === "#/preferences/account");
+  });
+
+  it("gives a visiting adult Leave this household in place of PIN", async () => {
+    const jo = acct(6, "Jo", "adult", { households: 2, present: true });
+    const visiting = { ...me(6, true, [jo]), account: jo };
+    const r = await open("#/preferences/account", visiting, {
+      [`GET /profiles/${uid(6)}/watch-state`]: page([]),
+      [`DELETE /profiles/${uid(6)}`]: none,
+    });
+    expect(texts(r, ".pane a.lnk b")).toEqual(["Password"]);
+    button(r.querySelector(".pane")!, "Leave this household…").click();
+    const dlg = document.querySelector("[role=dialog]")!;
+    expect(dlg.querySelector("h1")!.textContent).toBe("Leave this household?");
+    expect(dlg.textContent).toContain("Nothing of yours is deleted.");
+    button(dlg, "Leave").click();
+    await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(6)}`));
+    await until(() => location.hash.startsWith("#/who"));
+  });
+
+  it("shows Account, not the PIN page, to a visiting adult who types its address", async () => {
+    const jo = acct(6, "Jo", "adult", { households: 2, present: true });
+    const r = await open(
+      "#/preferences/account/pin",
+      { ...me(6, true, [jo]), account: jo },
+      {
+        [`GET /profiles/${uid(6)}/watch-state`]: page([]),
+      },
+    );
+    expect(heading(r)).toBe("Account");
   });
 });
 

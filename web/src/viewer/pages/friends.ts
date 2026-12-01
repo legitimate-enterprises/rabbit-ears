@@ -15,12 +15,17 @@ const gone = (p: Promise<unknown>) =>
   });
 
 /**
- * The active adult's friends and friend requests, read again on opening, on a return to the
- * window and after every action. A sent request shows only what the sender wrote and when,
- * the same whoever holds the email.
+ * Preferences' Friends pane under heading: the active adult's friends and friend requests, read
+ * again on opening, on a return to the window and after every action, each read telling incoming
+ * how many requests were received. A sent request shows only what the sender wrote and when, the
+ * same whoever holds the email.
  */
-export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
-  const card = h("div.card.kid.household");
+export async function friendsPane(
+  ctx: Ctx,
+  heading: HTMLElement,
+  incoming: (n: number) => void,
+): Promise<Node[]> {
+  const card = h("div");
   let sentOpen = false;
   let reads = 0;
   const draw = async () => {
@@ -31,6 +36,7 @@ export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
     ]);
     // A later read, as on focus during an action, has drawn or will draw newer lists.
     if (mine !== reads) return;
+    incoming(reqs.incoming.length);
     const row = (
       p: Pick<Account, "id" | "name" | "color" | "avatarUrl">,
       sub: string,
@@ -80,7 +86,7 @@ export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
     const requestSection = h(
       "section",
       { "aria-label": "Requests" },
-      h("h2", "Requests"),
+      h("h3", "Requests"),
       requestList,
     );
     const sent = h(
@@ -113,12 +119,11 @@ export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
       ),
     ) as HTMLDetailsElement;
     card.replaceChildren(
-      h("h1", "Friends"),
       ...(requests.length ? [requestSection] : []),
       h(
         "section",
         { "aria-label": "Friends" },
-        h("h2", "Friends"),
+        h("h3", "Friends"),
         list.length
           ? h(
               "ul.members",
@@ -140,11 +145,6 @@ export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
             ),
       ),
       ...(reqs.outgoing.length ? [sent] : []),
-      h(
-        "div.end",
-        h("a.btn.s", { href: "#/" }, "Done"),
-        h("button.btn.p", { type: "button", onclick: add }, "Add Friend"),
-      ),
     );
   };
   const again = () => void draw().catch((e: Error) => toast(e.message));
@@ -227,5 +227,8 @@ export async function friends(ctx: Ctx): Promise<HTMLElement[]> {
   window.addEventListener("hashchange", () => window.removeEventListener("focus", back), {
     once: true,
   });
-  return [card];
+  return [
+    h("div.row", heading, h("button.btn.p", { type: "button", onclick: add }, "Add Friend")),
+    card,
+  ];
 }

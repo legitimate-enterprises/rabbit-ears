@@ -1177,6 +1177,137 @@
     cursor: default;
   }
 
+  /* Preferences: the sections beside the chosen one's pane. Below 700px the list shows alone
+   until a section is picked, then that section alone with a link back to the list. */
+  .prefs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 24px;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  .prefs > nav {
+    flex: 1 1 220px;
+    max-width: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .prefs > nav h1 {
+    margin-bottom: 12px;
+  }
+  .prefs .ident {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 10px 14px;
+  }
+  .prefs .ident > span {
+    display: flex;
+    flex-direction: column;
+  }
+  .prefs > nav .swatches {
+    padding: 0 10px 16px;
+  }
+  .prefs .cat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 8px;
+    color: var(--nav);
+  }
+  .prefs .cat:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .prefs .cat[aria-current="page"] {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.5);
+  }
+  .prefs .n {
+    background: var(--err);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 8px;
+  }
+  .prefs .n[hidden] {
+    display: none;
+  }
+  .prefs > .pane {
+    flex: 999 1 520px;
+    min-width: 0;
+    background: var(--side);
+    border-radius: 14px;
+    padding: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .pane h2 {
+    font-size: 22px;
+    letter-spacing: -0.3px;
+  }
+  /* Focused only to carry the reading point to a newly chosen section. */
+  .pane h2[tabindex]:focus {
+    outline: none;
+  }
+  .pane h3,
+  .pane .sec {
+    font-size: 13px;
+    font-weight: 700;
+    margin: 6px 0 0;
+  }
+  .pane form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 360px;
+  }
+  .lnk {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--text);
+  }
+  .lnk > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lnk svg {
+    flex: none;
+    color: var(--muted);
+  }
+  .prefs .up {
+    display: none;
+  }
+  @media (max-width: 700px) {
+    .prefs > nav {
+      max-width: none;
+    }
+    .prefs.picked > nav {
+      display: none;
+    }
+    .prefs:not(.picked) > .pane {
+      display: none;
+    }
+    .prefs.picked .up {
+      display: inline-flex;
+    }
+    .prefs > .pane {
+      padding: 20px;
+    }
+  }
+
   /* Player */
   .player {
     position: fixed;

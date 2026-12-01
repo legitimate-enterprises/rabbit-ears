@@ -1,11 +1,10 @@
-import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
+import { ApiError, ok } from "../../shared/api";
 import { errorLine, h, input, showError } from "../../shared/dom";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
 import { title, type Ctx } from "../data";
 import { avatar, brand, icon, swatches } from "../ui";
 import { resetMusic } from "../audio";
-import { profileTabs, remember, remembered } from "../device";
-import { deleteAccountButton } from "./deleteAccount";
+import { profileTabs } from "../device";
 
 async function unlock(ctx: Ctx, p: Schemas["Account"], pin?: string, to = "#/") {
   await ok(
@@ -426,60 +425,9 @@ function allowList(ctx: Ctx, profileId: string): HTMLElement {
   return h("div.allow", h("b", "Allowed titles"), list, find, found, err);
 }
 
-export async function password(ctx: Ctx): Promise<HTMLElement[]> {
-  const current = input("password", { required: true, autocomplete: "current-password", id: "pc" });
-  const next = input("password", { required: true, autocomplete: "new-password", id: "pn" });
-  const again = input("password", { required: true, autocomplete: "new-password", id: "pa" });
-  const err = errorLine();
-  const done = h("p.sub", { role: "status" });
-  const form = h(
-    "form.card.kid",
-    {
-      onsubmit: async (e: Event) => {
-        e.preventDefault();
-        done.textContent = "";
-        // Same rules as choosing one on a join link.
-        if (next.value.length < MIN_PASSWORD)
-          return showError(err, `Use at least ${MIN_PASSWORD} characters.`);
-        if (next.value !== again.value) return showError(err, "The new passwords do not match.");
-        try {
-          await ok(
-            ctx.api.PUT("/me/password", {
-              body: { currentPassword: current.value, newPassword: next.value },
-            }),
-          );
-          err.hidden = true;
-          (form as HTMLFormElement).reset();
-          done.textContent = "Password changed.";
-        } catch (x) {
-          showError(
-            err,
-            x instanceof ApiError && x.status === 403
-              ? "The current password is wrong."
-              : (x as Error).message,
-          );
-        }
-      },
-    },
-    h("h1", "Change password"),
-    h("p.sub", `For ${ctx.profile.name}. Your other devices are signed out.`),
-    h("div.field", h("label", { htmlFor: "pc" }, "Current password"), current),
-    h("div.field", h("label", { htmlFor: "pn" }, "New password"), next),
-    h("div.field", h("label", { htmlFor: "pa" }, "Confirm new password"), again),
-    err,
-    done,
-    h(
-      "div.end",
-      h("a.btn.s", { href: "#/" }, "Home"),
-      h("button.btn.p", { type: "submit" }, "Save"),
-    ),
-  );
-  return [h("header.top", brand(false)), h("div.whopage", form)];
-}
-
 const SKIP_SECONDS: Schemas["SkipSeconds"][] = [10, 20, 30, 60];
 
-const skipSelect = (label: string, seconds = 10, onchange?: () => void) =>
+export const skipSelect = (label: string, seconds = 10, onchange?: () => void) =>
   h(
     "select.in",
     { "aria-label": label, onchange },
@@ -488,184 +436,7 @@ const skipSelect = (label: string, seconds = 10, onchange?: () => void) =>
     ),
   ) as HTMLSelectElement;
 
-const skipped = (s: HTMLSelectElement) => SKIP_SECONDS[s.selectedIndex];
-
-type HomeRow = Schemas["HomeRowSetting"];
-
-const HOME_ROWS: Record<HomeRow["kind"], string> = {
-  next_up: "Next up",
-  on_now: "On now",
-  occasion: "Occasions",
-  recently_added: "Recently added",
-  new_videos: "New from your channels",
-};
-
-/**
- * Home's rows after Resume, which is always first: each shown or not, and moved up or down. Each
- * change saves at once and redraws the list in place, focus staying on the control used, or on
- * the row's other move when that one reaches an end.
- */
-function homeRows(ctx: Ctx, err: HTMLElement) {
-  const list = h("ol.homerows", { "aria-label": "Home rows" });
-  const save = async (rows: HomeRow[], focus?: string) => {
-    draw(rows, focus);
-    try {
-      const a = await ok(
-        ctx.api.PUT("/profiles/{profileId}/preferences", {
-          params: { path: { profileId: ctx.profile.id } },
-          body: { homeRows: rows },
-        }),
-      );
-      ctx.profile.homeRows = a.homeRows;
-    } catch (x) {
-      showError(err, (x as Error).message);
-      draw(ctx.profile.homeRows ?? []);
-    }
-  };
-  const draw = (rows: HomeRow[], focus?: string) => {
-    list.replaceChildren(
-      ...rows.map((r, i) => {
-        const name = HOME_ROWS[r.kind];
-        const move = (by: -1 | 1, dir: "up" | "down") =>
-          h(
-            "button.btn.s.move",
-            {
-              type: "button",
-              "aria-label": `Move ${name} ${dir}`,
-              disabled: !rows[i + by],
-              onclick: () => {
-                const next = [...rows];
-                [next[i], next[i + by]] = [next[i + by], next[i]];
-                const atEnd = !next[i + 2 * by];
-                void save(next, `Move ${name} ${atEnd ? (dir === "up" ? "down" : "up") : dir}`);
-              },
-            },
-            icon(dir === "up" ? "chev" : "down"),
-          );
-        const shown = h("input", {
-          type: "checkbox",
-          role: "switch",
-          "aria-label": name,
-          checked: r.enabled,
-          onchange: () =>
-            void save(
-              rows.map((o) => (o === r ? { ...r, enabled: shown.checked } : o)),
-              name,
-            ),
-        }) as HTMLInputElement;
-        return h("li.row", h("b", name), h("span.end", shown, move(-1, "up"), move(1, "down")));
-      }),
-    );
-    if (focus) list.querySelector<HTMLElement>(`[aria-label="${focus}"]`)?.focus();
-  };
-  draw(ctx.profile.homeRows ?? []);
-  return list;
-}
-
-/** The active adult's color, Hide kids' content, Autoplay, skip amounts and Home rows; each change saves at once. */
-export async function preferences(ctx: Ctx): Promise<HTMLElement[]> {
-  const err = errorLine();
-  const save = async (body: Schemas["ProfilePreferences"]) => {
-    try {
-      await ok(
-        ctx.api.PUT("/profiles/{profileId}/preferences", {
-          params: { path: { profileId: ctx.profile.id } },
-          body,
-        }),
-      );
-      // The header, and every listing that hides kids' content, answer from /me again.
-      ctx.reload();
-    } catch (x) {
-      showError(err, (x as Error).message);
-    }
-  };
-  const hide = h("input", {
-    type: "checkbox",
-    role: "switch",
-    "aria-label": "Hide kids' content",
-    checked: !!ctx.profile.hideKidsContent,
-    onchange: () => void save({ hideKidsContent: hide.checked }),
-  }) as HTMLInputElement;
-  const auto = h("input", {
-    type: "checkbox",
-    role: "switch",
-    "aria-label": "Autoplay",
-    checked: ctx.profile.autoplay !== false,
-    onchange: () => void save({ autoplay: auto.checked }),
-  }) as HTMLInputElement;
-  const skipBy = (label: string, key: "skipForwardSeconds" | "skipBackSeconds") => {
-    const s = skipSelect(label, ctx.profile[key], () => void save({ [key]: skipped(s) }));
-    return s;
-  };
-  const account = ctx.me.account.id;
-  const r = remembered(account);
-  const toggle = (label: string, on: boolean) =>
-    h("input", {
-      type: "checkbox",
-      role: "switch",
-      "aria-label": label,
-      checked: on,
-      onchange: () => {
-        remember(account, { profile: keep.checked, skipPin: skip.checked });
-        skipRow.hidden = !keep.checked;
-      },
-    }) as HTMLInputElement;
-  const keep = toggle("Remember profile", r.profile);
-  const skip = toggle("Skip PIN", r.skipPin);
-  const row = (title: string, text: string, el: HTMLElement) =>
-    h("div.row", h("span", h("b", title), h("br"), h("span.sub", text)), el);
-  const skipRow = row("Skip PIN", "Opens without asking for that profile's PIN.", skip);
-  skipRow.hidden = !r.profile;
-  return [
-    h(
-      "div.card.kid",
-      h("h1", "Preferences"),
-      h("p.sub", `For ${ctx.profile.name}, on every device.`),
-      h(
-        "div.field",
-        h("span.lbl", "Color"),
-        swatches(ctx.profile.color, (color) => void save({ color })),
-      ),
-      h(
-        "div.row",
-        h(
-          "span",
-          h("b", "Hide kids' content"),
-          h("br"),
-          h("span.sub", "Leaves movies, shows and channels for kids out of what you browse."),
-        ),
-        hide,
-      ),
-      row("Autoplay", "Plays what's up next 10 seconds after a title ends.", auto),
-      row(
-        "Skip forward",
-        "How far the player's forward button and → jump.",
-        skipBy("Skip forward", "skipForwardSeconds"),
-      ),
-      row(
-        "Skip back",
-        "How far the player's back button and ← jump.",
-        skipBy("Skip back", "skipBackSeconds"),
-      ),
-      h("h2.sec", "Home"),
-      h("p.sub", "Resume comes first. Choose which rows follow it, and in what order."),
-      homeRows(ctx, err),
-      h("p.sub", `On this browser, for ${ctx.me.account.name}'s sign-in.`),
-      row(
-        "Remember profile",
-        "Opens as the last profile used here instead of at Who's watching.",
-        keep,
-      ),
-      skipRow,
-      row(
-        "Delete account",
-        "Removes your account and what is yours from this server.",
-        deleteAccountButton(ctx),
-      ),
-      err,
-    ),
-  ];
-}
+export const skipped = (s: HTMLSelectElement) => SKIP_SECONDS[s.selectedIndex];
 
 export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
   const name = input("text", { required: true, id: "an", maxLength: 100 });

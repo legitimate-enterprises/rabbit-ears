@@ -6,9 +6,9 @@ import { watchArt } from "./viewer/artwork";
 import type { Ctx, Me } from "./viewer/data";
 import { profileTabs, remembered } from "./viewer/device";
 import { signIn, accept } from "./viewer/pages/signIn";
-import { who, addKid, addAdult, password, editKid, preferences } from "./viewer/pages/who";
+import { who, addKid, addAdult, editKid } from "./viewer/pages/who";
+import { preferences } from "./viewer/pages/preferences";
 import { household } from "./viewer/pages/household";
-import { friends } from "./viewer/pages/friends";
 import { search, personPage } from "./viewer/pages/search";
 import { home } from "./viewer/pages/home";
 import { grid } from "./viewer/pages/grid";
@@ -45,6 +45,8 @@ interface Route {
   adult?: true;
   /** The top bar's section it belongs to, when it is not a section itself. */
   section?: string;
+  /** Where a page that moved now is; its old address is replaced by this one. */
+  moved?: string;
   /** The kinds of live event that change what it shows; the player follows its own. */
   live?: Live[];
 }
@@ -69,8 +71,8 @@ const ROUTES: Record<string, Route> = {
   "station-new": { page: adult(newStation), bare: true },
   "station-edit": { page: adult(editStation), bare: true },
   tune: { page: tune, bare: true },
-  preferences: { page: adult(preferences) },
-  friends: { page: adult(friends) },
+  preferences: { page: (c, a) => preferences(c, a), adult: true },
+  friends: { moved: "#/preferences/friends" },
   household: { page: household, bare: true, live: ["household"] },
   show: { page: show, section: "tv", live: WATCHED },
   season: { page: season, section: "tv", live: WATCHED },
@@ -88,7 +90,7 @@ const ROUTES: Record<string, Route> = {
   who: { page: (c, _a, q) => who(c, q), bare: true },
   "add-kid": { page: async (c) => addKid(c), bare: true, adult: true },
   "add-adult": { page: addAdult, bare: true, adult: true },
-  password: { page: password, bare: true, adult: true },
+  password: { moved: "#/preferences/account/password" },
   kid: { page: (c, a) => editKid(c, a[0]), bare: true, adult: true },
   play: { page: (c, a, q) => player(c, a[0], q), bare: true },
   "admin/dashboard": { admin: ["Dashboard", (a) => a.dashboard] },
@@ -336,6 +338,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     const page = route?.page ?? home;
     // A section the server has no library for is Home.
     if (SECTION_KINDS.includes(key) && !shown.has(key)) return location.replace("#/");
+    if (route?.moved) return location.replace(route.moved);
     if (route?.adult && ctx.profile.kind === "kid") return location.replace("#/");
     if (key === "favorites") return location.replace("#/");
     if (inPlace) {
@@ -501,10 +504,8 @@ function profileMenu(ctx: Ctx) {
     [
       opt("Switch profile", ctx.switchProfile),
       adult && opt("Preferences", "#/preferences"),
-      adult && opt("Friends", "#/friends"),
       adult && opt("Manage household", "#/household"),
       adult && ctx.me.account.isAdmin && opt("Admin", "#/admin"),
-      adult && opt("Password", "#/password"),
       opt("Sign out", ctx.signOut),
     ],
   );

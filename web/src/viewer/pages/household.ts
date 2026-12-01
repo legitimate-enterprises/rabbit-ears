@@ -13,9 +13,10 @@ const shared = (p: Account) => (p.households ?? 1) > 1;
 
 /**
  * Members of the device household with what the active adult may do to each:
- * any adult edits and removes kids; each adult sets their own PIN; only the
- * owner resends codes and removes anyone else. An adult only visiting manages
- * nothing and may only leave. The server enforces the same rule.
+ * any adult edits and removes kids; only the owner resends codes and removes
+ * anyone else. An adult only visiting manages nothing. Each adult's own PIN,
+ * and a visiting adult's leaving, are on Preferences' Account. The server
+ * enforces the same rule.
  */
 export async function household(ctx: Ctx): Promise<HTMLElement[]> {
   const top = h("header.top", brand(false));
@@ -77,19 +78,6 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
       [],
       async () => (await ok(ctx.api.DELETE("/profiles/{profileId}", path(p))), ctx.reload()),
     );
-  // The server signs out a device of the leaving adult's own; any other goes back to Who's watching.
-  const leave = () =>
-    ask(
-      "Leave this household?",
-      "You stay in your own household. Nothing of yours is deleted.",
-      "Leave",
-      [],
-      async () => {
-        await ok(ctx.api.DELETE("/profiles/{profileId}", path(ctx.profile)));
-        location.hash = "#/who";
-        ctx.reload();
-      },
-    );
   const toAdult = (p: Account) => {
     const email = input("email", { required: true, autocomplete: "off" });
     ask(
@@ -108,29 +96,6 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
       },
     );
   };
-  const setPin = (p: Account) => {
-    const pin = input("password", {
-      required: true,
-      inputMode: "numeric",
-      maxLength: 4,
-      pattern: "[0-9]{4}",
-      autocomplete: "off",
-    });
-    ask(
-      p.hasPin ? "Change your PIN" : "Set a PIN",
-      "Four digits, asked for when anyone switches to you.",
-      "Save",
-      [field("PIN", pin)],
-      async () => (
-        await ok(
-          ctx.api.PUT("/profiles/{profileId}/pin", { ...path(p), body: { pin: pin.value } }),
-        ),
-        ctx.reload()
-      ),
-    );
-  };
-  const clearPin = (p: Account) =>
-    run(ok(ctx.api.DELETE("/profiles/{profileId}/pin", path(p))).then(ctx.reload));
   const resend = (p: Account) =>
     run(
       ok(ctx.api.POST("/profiles/{profileId}/join-code", path(p))).then((r) =>
@@ -193,12 +158,6 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
         share(p),
         owned && act("Change to adult", () => toAdult(p)),
         removeAct(p),
-      ];
-    if (p.id === ctx.profile.id)
-      return [
-        act(p.hasPin ? "Change PIN" : "Set PIN", () => setPin(p)),
-        p.hasPin && act("Remove PIN", () => clearPin(p)),
-        share(p),
       ];
     if (!owned) return [share(p)];
     return [p.pending && act("Resend code", () => resend(p)), share(p), removeAct(p)];
@@ -292,9 +251,6 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
       h(
         "div.end",
         h("a.btn.s", { href: "#/" }, "Done"),
-        visiting
-          ? h("button.btn.s", { type: "button", onclick: leave }, "Leave this household…")
-          : null,
         !visiting && isOwner ? h("a.btn.s", { href: "#/add-adult" }, "Add adult") : null,
         visiting ? null : h("a.btn.p", { href: "#/add-kid" }, "Add kid"),
       ),

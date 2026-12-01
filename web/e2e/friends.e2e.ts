@@ -31,8 +31,12 @@ test("an adult asks two emails alike, is accepted by one, and removes them", asy
   const wren = await joined(request, headers, "Wren");
   await signIn(page);
   await page.getByRole("button", { name: "Ada" }).click();
-  await page.getByRole("menuitem", { name: "Friends" }).click();
-  await expect(page.getByRole("heading", { name: "Friends", level: 1 })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Preferences" }).click();
+  await page
+    .getByRole("navigation", { name: "Preferences sections" })
+    .getByRole("link", { name: "Friends" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Friends", level: 2 })).toBeVisible();
 
   for (const email of ["wren@example.com", "nobody@example.com"]) {
     await page.getByRole("button", { name: "Add Friend" }).click();
