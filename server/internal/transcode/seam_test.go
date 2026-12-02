@@ -17,9 +17,10 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// seamSource synthesizes 39 s of a steady 1 kHz tone, at rate for a song, so any sample lost,
-// repeated or garbled where two runs meet stands out, with H.264 keyframes
-// every 2 s and B-frames when video. Timestamps in MP4 and FLAC are exact.
+// seamSource synthesizes 39 s of a steady 1 kHz tone, at rate for a song,
+// so any sample lost, repeated or garbled where two runs meet stands out,
+// with H.264 keyframes every 2 s and B-frames when video. Timestamps in MP4
+// and FLAC are exact.
 func seamSource(t *testing.T, video bool, rate int) string {
 	t.Helper()
 	if _, err := exec.LookPath("ffmpeg"); err != nil || testing.Short() {

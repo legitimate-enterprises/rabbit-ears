@@ -20,9 +20,8 @@ func smartLists(got []string) []string {
 	return out
 }
 
-// Which playlists are smart reaches the households that
-// hold them and no other; the rules reach none, and editing them changes
-// no synced row.
+// Which playlists are smart reaches the households that hold them and no
+// other; the rules reach none, and editing them changes no synced row.
 func TestASmartListReachesWhoHoldsIt(t *testing.T) {
 	d := twoHouseholds(t)
 	s := syncOf(t, d)

@@ -115,9 +115,7 @@ func publicURL() (string, error) {
 // startScanning runs the scheduler and file watcher until ctx ends, and
 // reports each finished loop on wg. While client has no TMDB key, metadata
 // runs skip TMDB, and while the metadata settings use no remote data they
-// call no provider. The scheduler also runs stations, the hourly Schedule
-// stations task, and the daily purge of sync history, and tells events of
-// each scan that changed its library.
+// call no provider.
 func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *tmdb.Client, data string, stations, smart func(context.Context) (string, error),
 	events *live.Hub, engine *transcode.Manager, paces *task.Paces) error {
 	if !client.Enabled() {

@@ -10,8 +10,8 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// show makes a show with one episode matched to TMDB id as a scan leaves
-// them: remote rows on both.
+// matchedShow makes a show with one episode matched to TMDB id as a scan
+// leaves them: remote rows on both.
 func (e *env) matchedShow(lib uid.ID, tmdbID int64) (show, ep uid.ID) {
 	e.t.Helper()
 	show, ep = e.show(lib, "The Office", "TV-14")

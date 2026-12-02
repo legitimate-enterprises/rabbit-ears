@@ -292,8 +292,8 @@ func TestRetaggedPerformerIsPruned(t *testing.T) {
 }
 
 // A song file replaced by one with another embedded picture gives its album
-// that picture under a new name; a song added beside it
-// leaves the album's art be.
+// that picture under a new name; a song added beside it leaves the album's
+// art be.
 func TestAlbumArtFollowsAReplacedSong(t *testing.T) {
 	e, _ := musicEnv(t)
 	_, err := e.s.Scan(context.Background(), e.lib, nil)

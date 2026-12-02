@@ -18,8 +18,8 @@ import (
 
 // elsewhere adds household 202 beside fixture's 201, with something of its
 // own in every table a household's scope limits, a server station 201 sees,
-// and a device in each. 201's stations are
-// seen apart by its kids and its adult hiding kids' content.
+// and a device in each. 201's stations are seen apart by its kids and its
+// adult hiding kids' content.
 const elsewhere = `
 INSERT INTO account (id, kind, email, name, password_hash, created_at, modified_at) VALUES (uid(111), 'adult', 'zed@example.test', 'Zed', 'zed-hash', 0, 0);
 INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (uid(202), 'Away', uid(111), 0, 0);

@@ -18,7 +18,6 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// Bounds on what Normalize takes and keeps.
 const (
 	// MaxPixels bounds the canvas a file may claim, so a small file cannot
 	// make the server decode a huge one.

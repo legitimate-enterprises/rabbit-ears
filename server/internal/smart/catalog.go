@@ -107,9 +107,10 @@ var movieFields = map[string]field{
 	"favorite":      favorite("item.id"),
 }
 
-// catalog is the fields of each kind of playlist. A movies list's leaf is item; a tv list's is the episode
-// item, its season se and show sh; a music list's the song s, its album al,
-// the album's artist ar and the song's own artist pa.
+// catalog is the fields of each kind of playlist. A movies list's leaf is
+// item; a tv list's is the episode item, its season se and show sh; a music
+// list's the song s, its album al, the album's artist ar and the song's own
+// artist pa.
 var catalog = map[string]map[string]field{
 	"movies": movieFields,
 	"tv": {

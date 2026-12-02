@@ -45,12 +45,12 @@ const nameOf = (i: Item) => i.metadata?.title || i.parsedTitle;
 const kindOf = (i: Item) => (i.kind === "show" ? "Show" : "Movie");
 const yearOf = (i: Item) => i.metadata?.releaseDate?.slice(0, 4) ?? String(i.parsedYear ?? "");
 const thumb = (i: Item) => h("i.th", { "data-art": artOf(i.posterUrl), "aria-hidden": "true" });
-// A leap year, so February 29 is a day of February.
 // A YYYY-MM-DD date as this browser's local day.
 const local = (s: string) => {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
+// A leap year, so February 29 is a day of February.
 const dayOfMonth = (month: number, day: number) =>
   new Date(2028, month - 1, day).getMonth() === month - 1;
 const whole = (el: HTMLInputElement, min: number, max: number) => {

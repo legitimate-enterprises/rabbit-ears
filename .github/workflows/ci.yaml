@@ -1,8 +1,7 @@
 name: ci
 
-# One chain per stack, each on its own: a stack's lint starts when that
-# stack's style is green, whatever the other stacks are doing. stack.yaml is
-# the chain; a red run names the stack and the gate in its title.
+# One chain (stack.yaml) per stack, each on its own: a stack's lint starts
+# when that stack's style is green, whatever the other stacks are doing.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 on:

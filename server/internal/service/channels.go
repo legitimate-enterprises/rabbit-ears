@@ -289,8 +289,6 @@ func (c *ChannelService) listen(sessionID uid.ID, key string, stream transcode.S
 	return src, nil
 }
 
-// drop takes a session off a source; the last to go stops its encoder and
-// frees its slot and segments.
 // sourcing reports an engine session that is a source's.
 func (c *ChannelService) sourcing(id uid.ID) bool {
 	c.mu.Lock()
@@ -303,6 +301,8 @@ func (c *ChannelService) sourcing(id uid.ID) bool {
 	return false
 }
 
+// drop takes a session off a source; the last to go stops its encoder and
+// frees its slot and segments.
 func (c *ChannelService) drop(sessionID uid.ID, src *source) {
 	c.mu.Lock()
 	delete(src.listeners, sessionID)
