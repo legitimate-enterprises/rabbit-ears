@@ -1,4 +1,3 @@
-# Server targets; the root Makefile fans out here.
 .DEFAULT_GOAL := help
 .PHONY: help deps generate build dist run test test-unit test-integration test-race style lint drift clean
 
@@ -36,12 +35,9 @@ build: generate ## Generate from the spec, build the web client into the binary,
 VERSION = $(shell sed -n 's/^  version: *//p' api/openapi.yaml | head -1)
 DIST_PLATFORMS := darwin/arm64 linux/amd64 linux/arm64
 
-# One archive per platform, each the binary and the license, and the
-# checksums of all of them. Without cgo every platform builds on any host,
-# and -trimpath keeps the host's paths out of the binary. With
-# CODESIGN_IDENTITY set the macOS binary is signed: macOS ties a permission
-# it granted the server, such as reading the media volume, to the signature,
-# and asks again for every unsigned build.
+# Without cgo every platform builds on any host. macOS ties a permission it
+# granted the server, such as reading the media volume, to the binary's
+# signature, and asks again for every unsigned build.
 dist: build ## Release archives into build/dist/ (CODESIGN_IDENTITY signs the macOS binary)
 	rm -rf build/dist build/stage
 	mkdir -p build/dist
@@ -74,7 +70,7 @@ test-integration: ## go test with ffmpeg against fixtures/, fetched when missing
 	go test ./...
 
 # Not a CI tier: the race detector instruments the SQLite driver, itself Go,
-# so a package that queries much runs about fifteen times slower.
+# so a package that queries much runs many times slower.
 test-race: ## Every test under the race detector; a quarter of an hour on a fast Mac
 	../scripts/fetch-fixtures.sh
 	go test -race -timeout 45m ./...

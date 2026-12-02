@@ -57,7 +57,6 @@ func NewFetcher() *Fetcher {
 	return f
 }
 
-// web accepts an absolute http or https URL.
 func web(u *url.URL) error {
 	if u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" {
 		return fmt.Errorf("%w: not an http or https link", ErrLink)

@@ -1,5 +1,4 @@
-# CI runs these same targets. Each stack in STACKS owns a Makefile with the
-# same target names.
+# CI runs these same targets.
 
 STACKS := server web
 
@@ -75,6 +74,5 @@ clean: ## Remove build products and fixtures
 	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s clean || exit $$?; done
 	rm -rf fixtures
 
-# There is no local publish path.
 release: ## Tag origin/main v<version> once CI is green there, and push the tag
 	scripts/cut-release.sh --yes

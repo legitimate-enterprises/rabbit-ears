@@ -50,7 +50,6 @@ func (f fixture) movie(t *testing.T, title, date, rating string) uid.ID {
 	return it.ID
 }
 
-// saga is a TMDB collection of movies.
 func (f fixture) saga(t *testing.T, tmdbID int64, movies ...uid.ID) *collection.Collection {
 	t.Helper()
 	c := &collection.Collection{TMDBID: tmdbID, Name: "Saga " + strconv.FormatInt(tmdbID, 10)}

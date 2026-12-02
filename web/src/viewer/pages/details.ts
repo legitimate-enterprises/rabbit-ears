@@ -178,8 +178,8 @@ async function videoLine(ctx: Ctx, itemId: string, f?: File) {
 }
 
 /**
- * A movie's or show's More: watched and, for a title in progress, Dismiss, then for an adult its kids' content and the kids' allow
- * lists, then what adds it elsewhere.
+ * A movie's or show's More: watched and, for a title in progress, Dismiss, then for an adult its
+ * kids' content and the kids' allow lists, then what adds it elsewhere.
  */
 async function more(
   ctx: Ctx,

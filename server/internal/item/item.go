@@ -91,7 +91,7 @@ func IsKidsContent(kind, rating string, override *bool) bool {
 	return slices.Contains(KidsRatings[kind], rating)
 }
 
-// Metadata is what a provider said about an item. Absent until first fetched.
+// Metadata is one of an item's two metadata rows, local or remote.
 type Metadata struct {
 	ItemID         uid.ID
 	Provider       string
