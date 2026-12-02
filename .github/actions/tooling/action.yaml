@@ -26,4 +26,4 @@ runs:
         docker rm "$id"
     - if: runner.os == 'macOS'
       shell: bash
-      run: brew install ffmpeg
+      run: brew update --quiet && brew install ffmpeg
