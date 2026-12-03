@@ -816,6 +816,18 @@
     gap: 8px;
     align-items: center;
   }
+  .card h2 > .ib {
+    margin-left: auto;
+  }
+  /* An API key past its expiry, which no longer works. */
+  tr.expired > td:not(.act) {
+    opacity: 0.5;
+  }
+  .path.secret {
+    margin: 0;
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
   .optbody.dates {
     flex-direction: column;
     align-items: flex-start;

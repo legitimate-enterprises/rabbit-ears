@@ -90,10 +90,15 @@ export function saveSwitch(
 }
 
 /**
- * A destructive button that asks in a dialog before acting, never with
+ * A button, destructive unless danger is false, that asks in a dialog before acting, never with
  * window.confirm. run's message, if any, shows beside the button afterwards.
  */
-export function confirming(label: string, question: string, run: () => Promise<string | void>) {
+export function confirming(
+  label: string,
+  question: string,
+  run: () => Promise<string | void>,
+  danger = true,
+) {
   const note = sub("");
   const err = errorLine();
   const ask = () => {
@@ -119,7 +124,7 @@ export function confirming(label: string, question: string, run: () => Promise<s
   return h(
     "span.confirm",
     note,
-    h("button.ib.danger", { type: "button", onclick: ask }, label),
+    h(danger ? "button.ib.danger" : "button.ib", { type: "button", onclick: ask }, label),
     err,
   );
 }

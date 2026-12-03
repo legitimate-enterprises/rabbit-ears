@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/apikey"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/cover"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
@@ -64,6 +65,7 @@ type Services struct {
 	Households  *HouseholdService
 	Devices     *DeviceService
 	JoinCodes   *JoinCodeService
+	APIKeys     *APIKeyService
 	DeviceLinks *DeviceLinkService
 	Offers      *OfferService
 	Friends     *FriendService
@@ -174,6 +176,7 @@ func New(d *sql.DB) *Services {
 	}
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
+	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
 	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s

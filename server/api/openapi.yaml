@@ -18,6 +18,18 @@ info:
     `x-while-locked`. An operation marked `x-replayable` may also run later,
     queued by a client while offline, through replaySyncActions.
 
+    An API key, made by an admin with createApiKey, is sent as the bearer
+    token in place of a device token. It acts as the admin who made it, while
+    they may sign in and are still an admin; otherwise, once it expires, and
+    for a wrong `re_` secret it answers 401, counted against the source as a
+    failed sign-in is. Its access decides what it may call: `read` the GET
+    operations without the `admin` scope, `write` every operation without
+    it, `admin` every operation; anything else answers 403. An operation
+    marked `x-no-api-key` answers 403 to every key: it manages keys, sets a
+    password or PIN, deletes an account, hands out a credential for a person,
+    or needs the calling device itself. Operations without security take no
+    token, so a key changes nothing there.
+
     Every error response carries the Error schema. Lists are paged with
     `limit` and `offset`; a page carries `nextOffset` only when more follow.
     A request body over 1 MiB, or 16 MiB on an operation marked `x-upload`,
@@ -184,6 +196,7 @@ paths:
   /auth/sign-out:
     post:
       operationId: signOut
+      x-no-api-key: true
       tags: [auth]
       summary: Revokes the calling device's token.
       x-while-locked: true
@@ -366,6 +379,7 @@ paths:
   /me:
     get:
       operationId: getMe
+      x-no-api-key: true
       tags: [auth]
       x-while-locked: true
       responses:
@@ -379,6 +393,7 @@ paths:
   /me/household:
     put:
       operationId: moveDevice
+      x-no-api-key: true
       tags: [profiles]
       summary: Moves the calling device to another household its signed-in adult is in.
       description: >-
@@ -403,6 +418,7 @@ paths:
   /me/lock:
     post:
       operationId: lockDevice
+      x-no-api-key: true
       tags: [profiles]
       summary: Locks the calling device at Who's watching.
       description: |
@@ -420,6 +436,7 @@ paths:
   /me/password:
     put:
       operationId: changePassword
+      x-no-api-key: true
       tags: [auth]
       summary: Changes the password of the adult signed in on this device.
       description: |
@@ -455,6 +472,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       operationId: deleteOwnAccount
+      x-no-api-key: true
       tags: [auth]
       summary: Deletes the active adult's own account, as getAccountDeletion describes.
       description: |
@@ -481,6 +499,7 @@ paths:
   /local-checks:
     post:
       operationId: startLocalCheck
+      x-no-api-key: true
       tags: [playback]
       summary: Opens a check that the calling device is on the server's own network.
       description: |
@@ -666,6 +685,7 @@ paths:
       - $ref: "#/components/parameters/JoinCodeParam"
     post:
       operationId: approveDeviceLink
+      x-no-api-key: true
       tags: [auth]
       summary: >-
         Approves the code. The device's next poll signs it in as this adult,
@@ -688,6 +708,7 @@ paths:
       - $ref: "#/components/parameters/JoinCodeParam"
     post:
       operationId: denyDeviceLink
+      x-no-api-key: true
       tags: [auth]
       summary: Refuses the code; the device's next poll reads denied.
       responses:
@@ -701,6 +722,7 @@ paths:
   /household/adults:
     post:
       operationId: addHouseholdAdult
+      x-no-api-key: true
       tags: [profiles]
       summary: >-
         The household's owner adds an adult to it. They join with the code, then
@@ -1083,6 +1105,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     put:
       operationId: setProfilePin
+      x-no-api-key: true
       tags: [profiles]
       summary: Sets or resets the PIN of the active adult or a kid in the device household.
       requestBody:
@@ -1098,6 +1121,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
       operationId: clearProfilePin
+      x-no-api-key: true
       tags: [profiles]
       responses:
         "204": { description: PIN removed. }
@@ -1110,6 +1134,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     post:
       operationId: unlockProfile
+      x-no-api-key: true
       tags: [profiles]
       summary: Switches the device to a profile of its household.
       description: |
@@ -1137,6 +1162,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     post:
       operationId: resendProfileJoinCode
+      x-no-api-key: true
       tags: [profiles]
       summary: The owner gives a pending adult a new 7-day code, revoking their unused ones.
       requestBody:
@@ -1161,6 +1187,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     post:
       operationId: makeProfileAdult
+      x-no-api-key: true
       tags: [profiles]
       summary: >-
         The owner turns a kid into a pending adult of the same household,
@@ -2907,6 +2934,7 @@ paths:
   /playback/sessions:
     post:
       operationId: startPlayback
+      x-no-api-key: true
       tags: [playback]
       summary: Starts playing an item for a profile on this device.
       description: |
@@ -3018,6 +3046,7 @@ paths:
       - $ref: "#/components/parameters/SessionId"
     post:
       operationId: movePlaybackSession
+      x-no-api-key: true
       tags: [playback]
       summary: Move here. Ends the active profile's session on another device so this one takes the title over.
       description: |
@@ -3258,6 +3287,7 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
     delete:
       operationId: deleteAccount
+      x-no-api-key: true
       tags: [admin]
       security:
         - device: [admin]
@@ -3276,6 +3306,7 @@ paths:
         schema: { $ref: "#/components/schemas/Id" }
     put:
       operationId: setAccountPassword
+      x-no-api-key: true
       tags: [admin]
       summary: Replaces an adult's password, such as with a temporary one after they forgot theirs. Kids, pending and revoked adults answer 409.
       description: >-
@@ -3556,6 +3587,7 @@ paths:
   /join-codes:
     get:
       operationId: listJoinCodes
+      x-no-api-key: true
       tags: [admin]
       security:
         - device: [admin]
@@ -3577,6 +3609,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       operationId: createJoinCode
+      x-no-api-key: true
       tags: [admin]
       summary: Issues a join link for a pending adult.
       security:
@@ -3606,6 +3639,7 @@ paths:
         schema: { $ref: "#/components/schemas/Id" }
     get:
       operationId: getJoinCode
+      x-no-api-key: true
       tags: [admin]
       security:
         - device: [admin]
@@ -3629,6 +3663,108 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /api-keys:
+    get:
+      operationId: listApiKeys
+      tags: [admin]
+      summary: Every admin's keys, newest first, expired ones too.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: API keys.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeyPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createApiKey
+      tags: [admin]
+      summary: Makes a key that acts as the calling admin; its secret is shown only here.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiKeyInput" }
+      responses:
+        "201":
+          description: Created, with its secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeySecret" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api-keys/{apiKeyId}:
+    parameters:
+      - name: apiKeyId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      operationId: getApiKey
+      tags: [admin]
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "200":
+          description: API key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKey" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteApiKey
+      tags: [admin]
+      summary: Removes a key, live or expired; its secret stops working at once.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api-keys/{apiKeyId}/rotate:
+    parameters:
+      - name: apiKeyId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: rotateApiKey
+      tags: [admin]
+      summary: Gives a key a new secret, shown only here; the old one stops working at once.
+      description: Name, access and expiry stay as they are. An expired key answers 409.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "200":
+          description: Rotated, with its new secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeySecret" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /sessions:
     get:
@@ -3684,6 +3820,7 @@ paths:
   /client-errors:
     post:
       operationId: reportClientErrors
+      x-no-api-key: true
       tags: [system]
       summary: Stores errors a client app met, for the admin Logs page.
       description: >-
@@ -5166,6 +5303,7 @@ paths:
   /watch-together:
     post:
       operationId: openWatchTogether
+      x-no-api-key: true
       tags: [together]
       summary: Watch together. The active profile opens a 5-minute window on a movie, episode or YouTube video.
       description: |
@@ -5291,6 +5429,7 @@ paths:
       - $ref: "#/components/parameters/WatchTogetherId"
     post:
       operationId: joinWatchTogether
+      x-no-api-key: true
       tags: [together]
       summary: The second profile joins on this device.
       description: |
@@ -5519,6 +5658,7 @@ paths:
       - $ref: "#/components/parameters/StationId"
     post:
       operationId: startStationPlayback
+      x-no-api-key: true
       tags: [stations]
       summary: Tune in. Starts a playback session for the active profile on what the station plays now.
       description: |
@@ -5829,6 +5969,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     get:
       operationId: listDownloads
+      x-no-api-key: true
       tags: [downloads]
       summary: This device's downloads for the profile, oldest first.
       description: Only downloads of titles the profile may still see are listed.
@@ -5847,6 +5988,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     post:
       operationId: createDownload
+      x-no-api-key: true
       tags: [downloads]
       summary: Claims one title's file for the profile on this device.
       description: |
@@ -5893,6 +6035,7 @@ paths:
       - $ref: "#/components/parameters/ProfileId"
     post:
       operationId: createDownloads
+      x-no-api-key: true
       tags: [downloads]
       summary: Claims many titles' files for the profile on this device, in order.
       description: |
@@ -5929,6 +6072,7 @@ paths:
       - $ref: "#/components/parameters/DownloadId"
     get:
       operationId: getDownload
+      x-no-api-key: true
       tags: [downloads]
       summary: One of this device's downloads for the profile.
       description: A download of another device, or of a title the profile may no longer see, is not found.
@@ -5943,6 +6087,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
       operationId: deleteDownload
+      x-no-api-key: true
       tags: [downloads]
       summary: The device is done with a download, fetched or not.
       description: >-
@@ -6030,6 +6175,7 @@ paths:
   /events:
     get:
       operationId: listEvents
+      x-no-api-key: true
       tags: [events]
       summary: Live updates. What changed for the active profile since `after`, held until something has.
       description: |
@@ -6195,6 +6341,7 @@ paths:
   /sync/version:
     get:
       operationId: waitSyncVersion
+      x-no-api-key: true
       tags: [sync]
       summary: Wait until this device's replica has changes to read.
       description: >-
@@ -6224,6 +6371,7 @@ paths:
   /sync/actions:
     post:
       operationId: replaySyncActions
+      x-no-api-key: true
       tags: [sync]
       summary: Replay writes a client queued, in order.
       description: |
@@ -6286,11 +6434,12 @@ components:
       type: http
       scheme: bearer
       description: >-
-        Device token. The `admin` scope requires an admin adult. A client also
-        sends X-Client-Version, its own version, and X-Device-Model, the
-        device's model, when it knows them; the server records them with last
-        seen, cleaned and cut to 64 and 100 characters, and keeps the last one
-        reported while a client sends none.
+        Device token, or an API key. The `admin` scope requires an admin
+        adult. A client also sends X-Client-Version, its own version, and
+        X-Device-Model, the device's model, when it knows them; the server
+        records them with last seen, cleaned and cut to 64 and 100
+        characters, and keeps the last one reported while a client sends
+        none.
     deviceCookie:
       type: apiKey
       in: cookie
@@ -7485,6 +7634,63 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/JoinCode" }
+        nextOffset: { type: integer }
+
+    ApiKeyAccess:
+      type: string
+      description: >-
+        read: GET operations without the admin scope. write: every operation
+        without it. admin: every operation. None reaches one marked
+        x-no-api-key.
+      enum: [read, write, admin]
+      x-enum-varnames: [ReadKey, WriteKey, AdminKey]
+
+    ApiKey:
+      type: object
+      required: [id, name, access, accountId, accountName, createdAt, modifiedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        access: { $ref: "#/components/schemas/ApiKeyAccess" }
+        accountId: { $ref: "#/components/schemas/Id", description: "The admin who made it, whom it acts as." }
+        accountName: { type: string }
+        expiresAt: { type: string, format: date-time, description: "From this instant it answers 401; absent, it never expires." }
+        lastUsedAt: { type: string, format: date-time, description: To the minute; absent when never used. }
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when that profile is gone." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last rotated it; absent when that profile is gone." }
+
+    ApiKeyInput:
+      type: object
+      required: [name, access]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+          description: >-
+            The new key's id, a UUIDv7 the client chose; absent, the server
+            chooses one. An id already in use answers 409.
+        name: { type: string, minLength: 1, maxLength: 100 }
+        access: { $ref: "#/components/schemas/ApiKeyAccess" }
+        expiresAt: { type: string, format: date-time, description: "Absent, it never expires. Must be in the future." }
+
+    ApiKeySecret:
+      type: object
+      required: [apiKey, secret]
+      properties:
+        apiKey: { $ref: "#/components/schemas/ApiKey" }
+        secret:
+          type: string
+          description: The bearer token, `re_` and 43 more characters. Shown once and never again.
+          examples: ["re_k7Qf2MxD9vT4hLw8ZpB3nR6yUc1eJ5sAoGiX0tKmVqE"]
+
+    ApiKeyPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ApiKey" }
         nextOffset: { type: integer }
 
     LibraryKind:

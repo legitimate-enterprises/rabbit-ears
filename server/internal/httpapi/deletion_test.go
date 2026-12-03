@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/apikey"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/cover"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
@@ -418,6 +419,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	_, err := e.db.Exec(`INSERT INTO default_playlist_given (account_id, key, created_at) VALUES (?, 'new', 0)`, owner)
 	must(t, err)
 	must(t, passwordreset.New(e.db).Replace(&passwordreset.Reset{TokenHash: "h", AccountID: owner, ExpiresAt: time.Now().Add(time.Hour)}))
+	must(t, apikey.New(e.db).Create(&apikey.Key{Name: "Script", Access: apikey.Read, TokenHash: "h", AccountID: owner}, &owner))
 	for _, other := range []uid.ID{e.admin.account.ID, inv.Account.Id} {
 		a, b := ordered(owner, other)
 		// Nothing writes adult_link, but its keys still name accounts.

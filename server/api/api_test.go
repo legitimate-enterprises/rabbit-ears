@@ -141,6 +141,44 @@ func TestReplayableOperations(t *testing.T) {
 	}
 }
 
+// No API key reaches the operations marked x-no-api-key: those that manage
+// keys, set a password or PIN, decide a TV sign-in, delete an account or
+// hand out a credential for a person, and those that need the calling
+// device itself. Each takes a token; an operation without one ignores keys.
+func TestNoAPIKeyOperations(t *testing.T) {
+	want := []string{
+		"listApiKeys", "createApiKey", "getApiKey", "rotateApiKey", "deleteApiKey",
+		"changePassword", "setAccountPassword", "setProfilePin", "clearProfilePin",
+		"approveDeviceLink", "denyDeviceLink", "deleteAccount", "deleteOwnAccount",
+		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "addHouseholdAdult",
+		"getMe", "moveDevice", "lockDevice", "signOut", "unlockProfile", "startLocalCheck",
+		"startPlayback", "movePlaybackSession", "startStationPlayback", "openWatchTogether", "joinWatchTogether",
+		"createDownload", "createDownloads", "listDownloads", "getDownload", "deleteDownload",
+		"reportClientErrors", "listEvents", "waitSyncVersion", "replaySyncActions",
+	}
+	doc, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for path, item := range doc.Paths.Map() {
+		for method, op := range item.Operations() {
+			if op.Extensions["x-no-api-key"] == nil {
+				continue
+			}
+			got = append(got, strings.ToLower(op.OperationID[:1])+op.OperationID[1:])
+			if op.Extensions["x-no-api-key"] != true || op.Security == nil && len(doc.Security) == 0 || op.Security != nil && len(*op.Security) == 0 {
+				t.Errorf("%s %s: x-no-api-key is not true on an operation that takes a token", method, path)
+			}
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("x-no-api-key:\n got %v\nwant %v", got, want)
+	}
+}
+
 // The guard validates with these options before binding: an id that is not
 // a canonical UUIDv7 fails in a path, a query and a body (400), and one that
 // passes binds into uid.ID through UnmarshalText.

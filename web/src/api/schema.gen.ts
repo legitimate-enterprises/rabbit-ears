@@ -2379,6 +2379,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every admin's keys, newest first, expired ones too. */
+        get: operations["listApiKeys"];
+        put?: never;
+        /** Makes a key that acts as the calling admin; its secret is shown only here. */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys/{apiKeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apiKeyId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getApiKey"];
+        put?: never;
+        post?: never;
+        /** Removes a key, live or expired; its secret stops working at once. */
+        delete: operations["deleteApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys/{apiKeyId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apiKeyId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gives a key a new secret, shown only here; the old one stops working at once.
+         * @description Name, access and expiry stay as they are. An expired key answers 409.
+         */
+        post: operations["rotateApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -4904,6 +4963,60 @@ export interface components {
         };
         JoinCodePage: {
             items: components["schemas"]["JoinCode"][];
+            nextOffset?: number;
+        };
+        /**
+         * @description read: GET operations without the admin scope. write: every operation without it. admin: every operation. None reaches one marked x-no-api-key.
+         * @enum {string}
+         */
+        ApiKeyAccess: "read" | "write" | "admin";
+        ApiKey: {
+            id: components["schemas"]["Id"];
+            name: string;
+            access: components["schemas"]["ApiKeyAccess"];
+            /** @description The admin who made it, whom it acts as. */
+            accountId: components["schemas"]["Id"];
+            accountName: string;
+            /**
+             * Format: date-time
+             * @description From this instant it answers 401; absent, it never expires.
+             */
+            expiresAt?: string;
+            /**
+             * Format: date-time
+             * @description To the minute; absent when never used.
+             */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** @description The profile that created it; absent when that profile is gone. */
+            createdBy?: components["schemas"]["Id"];
+            /** @description The profile that last rotated it; absent when that profile is gone. */
+            modifiedBy?: components["schemas"]["Id"];
+        };
+        ApiKeyInput: {
+            /** @description The new key's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
+            id?: components["schemas"]["Id"];
+            name: string;
+            access: components["schemas"]["ApiKeyAccess"];
+            /**
+             * Format: date-time
+             * @description Absent, it never expires. Must be in the future.
+             */
+            expiresAt?: string;
+        };
+        ApiKeySecret: {
+            apiKey: components["schemas"]["ApiKey"];
+            /**
+             * @description The bearer token, `re_` and 43 more characters. Shown once and never again.
+             * @example re_k7Qf2MxD9vT4hLw8ZpB3nR6yUc1eJ5sAoGiX0tKmVqE
+             */
+            secret: string;
+        };
+        ApiKeyPage: {
+            items: components["schemas"]["ApiKey"][];
             nextOffset?: number;
         };
         /** @enum {string} */
@@ -11958,6 +12071,134 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description API keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Created, with its secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeySecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apiKeyId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description API key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apiKeyId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rotateApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                apiKeyId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated, with its new secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeySecret"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listSessions: {

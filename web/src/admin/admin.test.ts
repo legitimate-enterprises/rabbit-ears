@@ -1790,6 +1790,7 @@ describe("settings", () => {
     "PUT /me/password": noContent,
     "DELETE /transcode-cache": noContent,
     "POST /metadata/refresh": () => new Response(null, { status: 202 }),
+    "GET /api-keys": page([]),
   };
   const open = async (extra: Record<string, Handler | unknown> = {}) => {
     location.hash = "#/admin/settings";
@@ -1830,6 +1831,7 @@ describe("settings", () => {
       "Email",
       "Metadata sources",
       "Admin account",
+      "API keys",
       "Danger zone",
       "About this server",
     ]);
@@ -2243,6 +2245,153 @@ describe("settings", () => {
       newPassword: "correct horse battery",
     });
     expect(cardText("Admin account")).toContain("Password changed");
+  });
+
+  describe("API keys", () => {
+    const key = (id: number, name: string, extra = {}) => ({
+      id: uid(id),
+      name,
+      access: "read",
+      accountId: uid(1),
+      accountName: "Ada",
+      createdAt: "2026-01-01T00:00:00Z",
+      modifiedAt: "2026-01-01T00:00:00Z",
+      ...extra,
+    });
+    const live = key(11, "Home Assistant", {
+      lastUsedAt: new Date(Date.now() - 4 * 60_000).toISOString(),
+    });
+    const lapsed = key(12, "Old importer", { expiresAt: "2026-11-01T12:00:00Z" });
+    const keysCard = () => root.querySelector<HTMLElement>("[aria-label='API keys']")!;
+    const rowOf = (name: string) =>
+      [...keysCard().querySelectorAll("tbody tr")].find((r) => r.textContent?.includes(name))!;
+    const buttons = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.textContent);
+    const dialogBox = () => [...document.querySelectorAll<HTMLElement>(".dialog")].at(-1)!;
+
+    it("lists keys with their access and who made them, an expired one greyed with Delete only", async () => {
+      await open({
+        "GET /api-keys": page([live, { ...key(13, "Provisioning", { access: "admin" }) }, lapsed]),
+      });
+      const cells = [...rowOf("Home Assistant").querySelectorAll("td")].map((c) => c.textContent);
+      expect(cells.slice(0, 5)).toEqual(["Home Assistant", "Read only", "Ada", "Never", "4m ago"]);
+      expect(rowOf("Home Assistant").querySelector("time")?.title).toBeTruthy();
+      expect(buttons(rowOf("Home Assistant"))).toEqual(["Rotate", "Revoke"]);
+      expect(rowOf("Provisioning").querySelector(".tag.warn")?.textContent).toBe("Admin");
+      const old = rowOf("Old importer");
+      expect(old.classList.contains("expired")).toBe(true);
+      expect(rowOf("Home Assistant").classList.contains("expired")).toBe(false);
+      expect(old.textContent).toContain("Expired ");
+      expect(buttons(old)).toEqual(["Delete"]);
+    });
+
+    it("creates a key from the dialog and shows its secret once", async () => {
+      const writeText = vi.fn(() => Promise.resolve());
+      Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+      let listed: unknown[] = [];
+      await open({
+        "GET /api-keys": () => page(listed),
+        "POST /api-keys": (b: unknown) => {
+          listed = [key(14, "Backup", b as object)];
+          return { apiKey: listed[0], secret: "re_secret" };
+        },
+      });
+      click(byText("button", "New API Key"));
+      expect(dialogBox().querySelector("h1")?.textContent).toBe("New API Key");
+      expect(dialogBox().textContent).toContain("No key can change passwords or PINs");
+      type("Name", "Backup");
+      click(
+        byText(
+          ".dialog label.check",
+          "Read and writeCan do what an adult can do in the apps.",
+        )?.querySelector("input"),
+      );
+      const expires = dialogBox().querySelector<HTMLSelectElement>("select")!;
+      expect([...expires.options].map((o) => o.text)).toEqual([
+        "Never",
+        "In 30 days",
+        "In 90 days",
+        "In 1 year",
+      ]);
+      expires.value = "30";
+      click(byText(".dialog button", "Create Key"));
+      await settle();
+      const sent = calls.find((c) => c.key === "POST /api-keys")!.body as Record<string, string>;
+      expect(sent.name).toBe("Backup");
+      expect(sent.access).toBe("write");
+      const days = (Date.parse(sent.expiresAt) - Date.now()) / 86_400_000;
+      expect(days).toBeGreaterThan(29.9);
+      expect(days).toBeLessThanOrEqual(30);
+      expect(dialogBox().querySelector("h1")?.textContent).toBe("Copy your key now");
+      expect(dialogBox().textContent).toContain("re_secret");
+      click(byText(".dialog button", "Copy"));
+      expect(writeText).toHaveBeenCalledWith("re_secret");
+      click(byText(".dialog button", "Done"));
+      expect(document.querySelector(".dialog")).toBeNull();
+      expect(rowOf("Backup").textContent).toContain("Read and write");
+    });
+
+    it("sends no expiry for a key that never expires", async () => {
+      await open({
+        "POST /api-keys": (b: unknown) => ({
+          apiKey: key(15, "Forever", b as object),
+          secret: "re_x",
+        }),
+      });
+      click(byText("button", "New API Key"));
+      type("Name", "Forever");
+      click(byText(".dialog button", "Create Key"));
+      await settle();
+      const sent = calls.find((c) => c.key === "POST /api-keys")!.body as Record<string, string>;
+      expect(sent).toEqual({ name: "Forever", access: "read" });
+    });
+
+    it("rotates only after asking, then shows the new secret", async () => {
+      await open({
+        "GET /api-keys": page([live]),
+        [`POST /api-keys/${uid(11)}/rotate`]: { apiKey: live, secret: "re_rotated" },
+      });
+      click(byText("button", "Rotate"));
+      expect(asked()).toContain(
+        "Home Assistant gets a new key and the current one stops working at once. Its name, access and expiry stay the same.",
+      );
+      answer("No");
+      expect(calls.find((c) => c.key.endsWith("/rotate"))).toBeUndefined();
+      click(byText("button", "Rotate"));
+      answer("Yes");
+      await settle();
+      expect(calls.find((c) => c.key === `POST /api-keys/${uid(11)}/rotate`)).toBeTruthy();
+      expect(dialogBox().querySelector("h1")?.textContent).toBe("Copy your key now");
+      expect(dialogBox().textContent).toContain("re_rotated");
+    });
+
+    it("revokes a live key and deletes an expired one after asking", async () => {
+      let listed = [live, lapsed];
+      await open({
+        "GET /api-keys": () => page(listed),
+        [`DELETE /api-keys/${uid(11)}`]: () => {
+          listed = [lapsed];
+          return noContent();
+        },
+        [`DELETE /api-keys/${uid(12)}`]: () => {
+          listed = [];
+          return noContent();
+        },
+      });
+      click(byText("button", "Revoke"));
+      expect(asked()).toContain("Revoke Home Assistant?");
+      answer("No");
+      expect(calls.find((c) => c.key.startsWith("DELETE /api-keys"))).toBeUndefined();
+      click(byText("button", "Revoke"));
+      answer("Yes");
+      await settle();
+      expect(calls.find((c) => c.key === `DELETE /api-keys/${uid(11)}`)).toBeTruthy();
+      expect(keysCard().textContent).not.toContain("Home Assistant");
+      click(byText("button", "Delete"));
+      expect(asked()).toContain("Delete Old importer?");
+      answer("Yes");
+      await settle();
+      expect(keysCard().textContent).toContain("No API keys yet.");
+    });
   });
 
   it("danger zone actions confirm in the page before acting", async () => {

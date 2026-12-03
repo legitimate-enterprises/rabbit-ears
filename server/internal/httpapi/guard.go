@@ -21,6 +21,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/apikey"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
@@ -46,6 +47,9 @@ const (
 // replayable is the spec extension marking the operations replaySyncActions
 // may run.
 const replayable = "x-replayable"
+
+// noAPIKey is the spec extension marking the operations no API key may call.
+const noAPIKey = "x-no-api-key" //nolint:gosec // an extension name, not a credential
 
 // maxBody is the largest request body accepted, the spec's 1 MiB, and
 // maxUpload that of an operation the spec marks upload.
@@ -85,11 +89,15 @@ type principalKey struct{}
 // Powers follow the active profile; admin needs the signed-in adult active
 // on a device that did not sign in through a link. adminOp marks a request
 // to an operation only admins may call, which therefore holds admin powers.
+// A request with an API key has key set and a device held only in memory,
+// never stored: the operations that write or read back the calling device
+// are marked noAPIKey.
 type principal struct {
 	device  *device.Device
 	account *account.Account
 	profile *account.Account
 	adminOp bool
+	key     *apikey.Key
 }
 
 // asKid reports a device acting as a kid.
@@ -228,10 +236,13 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 		if len(security) > 0 {
 			p, err := replay, error(nil)
 			if !replayed {
-				p, err = g.authenticate(r, route.Operation.Extensions[whileLocked] == true, takesCookie(security))
+				p, err = g.authenticate(r.WithContext(ctx), route.Operation.Extensions[whileLocked] == true, takesCookie(security))
 			}
 			if err == nil {
 				p, err = permitted(p, security)
+			}
+			if err == nil && p.key != nil && !keyAllows(p, route.Operation, r.Method) {
+				err = errForbidden
 			}
 			if err != nil {
 				responseError(w, r, err)
@@ -315,10 +326,12 @@ func (g *guard) replayable(r *http.Request, id string) bool {
 	return err == nil && strings.EqualFold(route.Operation.OperationID, id) && route.Operation.Extensions[replayable] == true
 }
 
-// authenticate resolves the device token to its principal. A locked device
-// is refused unless the operation is open while locked. Without the header,
-// an operation that takes the cookie tries each device cookie: a browser
-// holds one per server of its host.
+// authenticate resolves the device token or API key to its principal. A
+// locked device is refused unless the operation is open while locked.
+// Without the header, an operation that takes the cookie tries each device
+// cookie: a browser holds one per server of its host. A wrong token that
+// looks like a key counts as a failed sign-in; a device token may look like
+// one too, so a key is tried first and the device after.
 func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (principal, error) {
 	var tokens []string
 	if h := r.Header.Get("Authorization"); h != "" || !cookie {
@@ -335,14 +348,28 @@ func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (pri
 	model, version := reported(r)
 	var d *device.Device
 	var a *account.Account
+	var k *apikey.Key
 	err := service.ErrUnauthenticated
 	for _, token := range tokens {
+		isKey := strings.HasPrefix(token, apikey.Prefix)
+		if isKey {
+			if k, a, err = g.svc.APIKeys.Authenticate(token); !errors.Is(err, service.ErrUnauthenticated) {
+				break
+			}
+		}
 		if d, a, err = g.svc.Devices.Authenticate(token, model, version); err == nil {
 			break
+		}
+		if isKey && errors.Is(err, service.ErrUnauthenticated) {
+			err = g.svc.APIKeys.Refuse(service.SourceKey(clientIP(r.Context())))
 		}
 	}
 	if err != nil {
 		return principal{}, err
+	}
+	if k != nil {
+		return principal{device: &device.Device{ID: k.ID, Name: k.Name, AccountID: a.ID, HouseholdID: *a.HouseholdID},
+			account: a, profile: a, key: k}, nil
 	}
 	p, err := acting(g.svc, d, a)
 	if err != nil {
@@ -390,6 +417,24 @@ func permitted(p principal, security openapi3.SecurityRequirements) (principal, 
 		}
 	}
 	return principal{}, errForbidden
+}
+
+// keyAllows reports whether p's API key may call op by method: read only
+// GET operations that are not admin's, write any that is not, admin any;
+// none an operation marked noAPIKey.
+func keyAllows(p principal, op *openapi3.Operation, method string) bool {
+	if op.Extensions[noAPIKey] == true {
+		return false
+	}
+	switch p.key.Access {
+	case apikey.Admin:
+		return true
+	case apikey.Write:
+		return !p.adminOp
+	case apikey.Read:
+		return !p.adminOp && (method == http.MethodGet || method == http.MethodHead)
+	}
+	return false
 }
 
 // acting is the principal a device acts as: the adult who signed in on it,

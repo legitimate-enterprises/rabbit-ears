@@ -113,7 +113,7 @@ func TestIn(t *testing.T) {
 var (
 	userTables = []string{"library", "library_folder", "household", "account", "join_code", "playlist",
 		"playlist_entry", "station", "station_time", "sso_provider", "cover", "download",
-		"profile_offer", "occasion", "friend_request", "smart_list"}
+		"profile_offer", "occasion", "friend_request", "smart_list", "api_key"}
 	systemTables = []string{"track", "chapter", "device", "playback_session", "task", "task_run",
 		"throughput_sample", "log_entry", "genre", "person", "credit", "seek_preview", "device_link", "item",
 		"watch_together", "edition", "media_file", "station_program", "account_identity", "conversion",

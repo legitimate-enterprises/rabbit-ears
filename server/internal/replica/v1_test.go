@@ -155,7 +155,7 @@ func TestNothingSecretIsProjected(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"device", "device_link", "join_code", "sso_provider", "account_identity", "library_folder",
-		"seek_preview", "identity_review", "identity_evidence", "playback_session", "watch_together", "conversion"} {
+		"seek_preview", "identity_review", "identity_evidence", "playback_session", "watch_together", "conversion", "api_key"} {
 		if sources()[name] != nil {
 			t.Errorf("%s is synced", name)
 		}

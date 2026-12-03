@@ -1,7 +1,17 @@
 import type { Ctx } from "../app";
-import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
-import { card, confirming, header, saveSwitch, setting } from "../common";
-import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
+import { ApiError, MIN_PASSWORD, ok, paged } from "../../shared/api";
+import {
+  card,
+  confirming,
+  copy,
+  formEnd,
+  header,
+  saveSwitch,
+  setting,
+  table,
+  when,
+} from "../common";
+import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { bytes } from "../format";
 import type { Schemas } from "../../api/client";
 
@@ -477,6 +487,162 @@ function adminCard(ctx: Ctx) {
   return card("Admin account", slot);
 }
 
+type ApiKey = Schemas["ApiKey"];
+
+const ACCESS: [Schemas["ApiKeyAccess"], string, string][] = [
+  ["read", "Read only", "Can see what you can see. Cannot change or play anything."],
+  ["write", "Read and write", "Can do what an adult can do in the apps."],
+  ["admin", "Admin", "Can also manage users, libraries, tasks and settings."],
+];
+const EXPIRES: [string, string][] = [
+  ["", "Never"],
+  ["30", "In 30 days"],
+  ["90", "In 90 days"],
+  ["365", "In 1 year"],
+];
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+const expired = (k: ApiKey) => !!k.expiresAt && Date.parse(k.expiresAt) <= Date.now();
+
+/** The secret of a key just made or rotated, which the server never shows again. */
+function secretDialog(secret: string) {
+  const btn = h("button.ib", { type: "button" }, "Copy");
+  btn.onclick = () => {
+    void copy(secret);
+    btn.textContent = "Copied";
+    setTimeout(() => (btn.textContent = "Copy"), 2000);
+  };
+  const { box, close } = dialog("Copy your key now");
+  box.append(
+    h(
+      "p.sub",
+      "This is the only time it is shown. Send it as ",
+      h("span.path", "Authorization: Bearer …"),
+    ),
+    h("p.path.secret", secret),
+    h("div.end", btn, h("button.ib.p", { type: "button", onclick: close }, "Done")),
+  );
+}
+
+function newKeyDialog(ctx: Ctx, reload: () => Promise<void>) {
+  const name = input("text", { required: true, maxLength: 100 });
+  const radios = ACCESS.map(
+    ([value], i) =>
+      h("input", { type: "radio", name: "access", value, checked: i === 0 }) as HTMLInputElement,
+  );
+  const expires = pick("Expires", "", EXPIRES);
+  const err = errorLine();
+  const { box, close } = dialog("New API Key");
+  box.append(
+    h(
+      "form.stack",
+      {
+        onsubmit: async (e: Event) => {
+          e.preventDefault();
+          const days = Number(expires.value);
+          try {
+            const made = await ok(
+              ctx.api.POST("/api-keys", {
+                body: {
+                  name: name.value.trim(),
+                  access: radios.find((r) => r.checked)!.value as Schemas["ApiKeyAccess"],
+                  expiresAt: days
+                    ? new Date(Date.now() + days * 86_400_000).toISOString()
+                    : undefined,
+                },
+              }),
+            );
+            close();
+            secretDialog(made.secret);
+            await reload();
+          } catch (x) {
+            showError(err, (x as Error).message);
+          }
+        },
+      },
+      field("Name", name),
+      h(
+        "div.field",
+        { role: "radiogroup", "aria-labelledby": "k-access" },
+        h("span.lb", { id: "k-access" }, "Access"),
+        ...ACCESS.map(([, label, what], i) =>
+          h("label.check", radios[i], h("span", label, h("br"), sub(what))),
+        ),
+      ),
+      field("Expires", expires),
+      h(
+        "p.sub",
+        "No key can change passwords or PINs, approve a TV sign-in, delete accounts, or make other keys.",
+      ),
+      err,
+      formEnd(close, "Create Key"),
+    ),
+  );
+}
+
+function keyRow(ctx: Ctx, k: ApiKey, reload: () => Promise<void>) {
+  const [, access] = ACCESS.find(([v]) => v === k.access) ?? [k.access, k.access];
+  const path = { params: { path: { apiKeyId: k.id } } };
+  const gone = expired(k);
+  return [
+    h("b", k.name),
+    tag(access, k.access === "admin" ? "warn" : ""),
+    k.accountName,
+    k.expiresAt ? (gone ? `Expired ${day(k.expiresAt)}` : day(k.expiresAt)) : "Never",
+    when(k.lastUsedAt),
+    h(
+      "span",
+      gone
+        ? null
+        : confirming(
+            "Rotate",
+            `${k.name} gets a new key and the current one stops working at once. Its name, access and expiry stay the same.`,
+            async () => {
+              secretDialog((await ok(ctx.api.POST("/api-keys/{apiKeyId}/rotate", path))).secret);
+              await reload();
+            },
+            false,
+          ),
+      " ",
+      confirming(
+        gone ? "Delete" : "Revoke",
+        gone ? `Delete ${k.name}?` : `Revoke ${k.name}? Anything using it stops working at once.`,
+        async () => {
+          await ok(ctx.api.DELETE("/api-keys/{apiKeyId}", path));
+          await reload();
+        },
+      ),
+    ),
+  ];
+}
+
+async function apiKeysCard(ctx: Ctx) {
+  const list = h("div");
+  const reload = async () => {
+    const keys = await paged((offset) =>
+      ok(ctx.api.GET("/api-keys", { params: { query: { limit: 200, offset } } })),
+    );
+    const t = table(
+      ["Name", "Access", "Created by", "Expires", "Last used", ""],
+      keys.map((k) => keyRow(ctx, k, reload)),
+      "No API keys yet.",
+    );
+    t.querySelectorAll("tbody tr").forEach((tr, i) =>
+      tr.classList.toggle("expired", expired(keys[i])),
+    );
+    list.replaceChildren(t);
+  };
+  await reload();
+  const c = card(
+    "API keys",
+    sub("A key lets a script or another app use this server as you, without your password."),
+    list,
+  );
+  c.querySelector("h2")!.append(
+    h("button.ib", { type: "button", onclick: () => newKeyDialog(ctx, reload) }, "New API Key"),
+  );
+  return c;
+}
+
 /** Facts the server reads at start-up or detects; none can change here. */
 function aboutCard(ctx: Ctx, s: Schemas["Settings"]) {
   const { storage: st, hardware: hw } = s;
@@ -509,9 +675,10 @@ function aboutCard(ctx: Ctx, s: Schemas["Settings"]) {
 
 export async function settings(ctx: Ctx): Promise<HTMLElement[]> {
   const { api } = ctx;
-  const [s, attribution] = await Promise.all([
+  const [s, attribution, keys] = await Promise.all([
     ok(api.GET("/settings")),
     ok(api.GET("/attribution")),
+    apiKeysCard(ctx),
   ]);
   const danger = card(
     "Danger zone",
@@ -556,6 +723,7 @@ export async function settings(ctx: Ctx): Promise<HTMLElement[]> {
       ),
     ),
     adminCard(ctx),
+    keys,
     danger,
     aboutCard(ctx, s),
   ];
