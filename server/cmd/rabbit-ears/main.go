@@ -236,9 +236,10 @@ func clean(ctx context.Context, d *service.DownloadService) {
 	}
 }
 
-// expire deletes expired friend requests and profile offers hourly, so they
-// leave replicas too; until then every read leaves them out.
-func expire(ctx context.Context, f *service.FriendService, o *service.OfferService) {
+// expire deletes expired friend requests, profile offers and password
+// resets hourly, so they leave replicas too; until then every read leaves
+// them out.
+func expire(ctx context.Context, f *service.FriendService, o *service.OfferService, a *service.AuthService) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -251,6 +252,9 @@ func expire(ctx context.Context, f *service.FriendService, o *service.OfferServi
 			}
 			if _, err := o.Expire(); err != nil {
 				logstore.Log("server").Warn("Could not delete expired profile offers", "err", err)
+			}
+			if _, err := a.ExpireResets(); err != nil {
+				logstore.Log("server").Warn("Could not delete expired password resets", "err", err)
 			}
 		}
 	}
@@ -480,7 +484,7 @@ func run() error {
 	go func() { defer bg.Done(); reap(ctx, svc.Playback) }()
 	go func() { defer bg.Done(); forget(ctx, svc.Auth) }()
 	go func() { defer bg.Done(); clean(ctx, svc.Downloads) }()
-	go func() { defer bg.Done(); expire(ctx, svc.Friends, svc.Offers) }()
+	go func() { defer bg.Done(); expire(ctx, svc.Friends, svc.Offers, svc.Auth) }()
 	go func() { defer bg.Done(); air(ctx, svc.Stations) }()
 	go func() { defer bg.Done(); svc.Downloads.Run(ctx) }()
 	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Events, svc.Playback.Engine, svc.Tasks.Paces); err != nil {

@@ -74,6 +74,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mails a link that sets a new password to the adult who holds an email.
+         * @description Answers 202 alike whether or not an account holds the email, and mails nothing when none does, or when it is a kid's, a pending or a revoked adult's. The link, `<publicUrl>/reset/<token>`, works once and for an hour; mailing another invalidates the one before. 409 while the server sends no email (Health.passwordReset is false). Every request counts toward the limit of `signIn` from its source, and ten for one email within ten minutes answer 429 for it.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-resets/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets the new password a reset link was mailed for and signs this device in.
+         * @description Every other device of the adult is signed out. A token that is not usable (used, expired or replaced) answers 404 and counts toward the limit of `signIn`, as `acceptJoin`'s do.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sign-out": {
         parameters: {
             query?: never;
@@ -2518,6 +2560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends one message to the calling admin's own email through the saved mail server, on or off.
+         * @description Sent before answering. 409 when the mail server or From is not saved, when the admin has no email, or when sending fails; the message then says what the mail server or TLS answered.
+         */
+        post: operations["sendTestEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats": {
         parameters: {
             query?: never;
@@ -4244,6 +4306,8 @@ export interface components {
             setupFromHere?: boolean;
             /** @description Set at first run. */
             serverName?: string;
+            /** @description Whether requestPasswordReset mails links: the server sends email and has a publicUrl to link to. */
+            passwordReset: boolean;
             /**
              * Format: uri
              * @description The address the server is reached at from outside its network: a scheme and host, with a port unless it is the scheme's own, and no path. RABBIT_EARS_URL sets it at start-up; absent when that is unset.
@@ -4317,6 +4381,15 @@ export interface components {
             newOwnerName?: string;
             /** @description The kids deleted with the household, never one another household holds; empty unless the household goes. */
             kidNames: string[];
+        };
+        PasswordResetRequest: {
+            /** Format: email */
+            email: string;
+        };
+        PasswordResetInput: {
+            password: string;
+            deviceName: string;
+            platform: components["schemas"]["Platform"];
         };
         AcceptRequest: {
             name: string;
@@ -5688,7 +5761,7 @@ export interface components {
         /**
          * @description Server settings. Only serverName, tasksPaused, gravatar, the
          *     read-ahead, the transcode limit and cache cap, the metadata source
-         *     and mode, and the write-only TMDB key are editable.
+         *     and mode, the write-only TMDB key and email are editable.
          */
         Settings: {
             serverName: string;
@@ -5719,6 +5792,7 @@ export interface components {
             readAheadSeconds: number;
             /** @description Always present. Whether adults with a Gravatar show it as their picture (Account.avatarUrl). The server fetches and caches each picture; clients never contact gravatar.com. */
             gravatar?: boolean;
+            email: components["schemas"]["EmailSettings"];
         };
         SettingsInput: {
             serverName: string;
@@ -5747,7 +5821,46 @@ export interface components {
             metadataSource?: components["schemas"]["MetadataSource"];
             /** @description Absent keeps the setting. */
             metadataMode?: components["schemas"]["MetadataMode"];
+            email?: components["schemas"]["EmailSettingsInput"];
         };
+        /** @description The mail server the server sends invites, password resets, friend requests and profile offers through, as from serverName at `from`. Mail goes only while enabled and the server has a publicUrl, which its links need. */
+        EmailSettings: {
+            /** @description Starts off. */
+            enabled: boolean;
+            /** @description Absent until saved. */
+            host?: string;
+            /** @description Starts at 465. */
+            port: number;
+            encryption: components["schemas"]["EmailEncryption"];
+            /** @description Absent when none is saved; mail is then sent without signing in. */
+            username?: string;
+            /** @description A password is saved; the password itself is never served. */
+            passwordSet: boolean;
+            /**
+             * Format: email
+             * @description Absent until saved.
+             */
+            from?: string;
+        };
+        /** @description Every member absent keeps its setting. Enabling, or saving while enabled, needs a host and from; without them it is a bad_request on email.host or email.from. */
+        EmailSettingsInput: {
+            enabled?: boolean;
+            /** @description A host name or address alone; empty removes it. */
+            host?: string;
+            port?: number;
+            encryption?: components["schemas"]["EmailEncryption"];
+            /** @description Empty removes it. */
+            username?: string;
+            /** @description Write-only; empty removes it. See EmailSettings.passwordSet. */
+            password?: string;
+            /** @description An email address alone; empty removes it. */
+            from?: string;
+        };
+        /**
+         * @description tls starts TLS with the first byte, as on port 465; starttls upgrades a plain connection, as on 587, and a mail server that does not offer it gets nothing. Mail is never sent unencrypted. Starts tls.
+         * @enum {string}
+         */
+        EmailEncryption: "tls" | "starttls";
         StorageFacts: {
             /** Format: int64 */
             transcodeCacheBytes: number;
@@ -7600,6 +7713,52 @@ export interface operations {
             201: components["responses"]["SignedIn"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Mailed if an account holds the email. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetInput"];
+            };
+        };
+        responses: {
+            201: components["responses"]["SignedIn"];
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -12231,6 +12390,27 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    sendTestEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getStats: {

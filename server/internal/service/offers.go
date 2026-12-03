@@ -28,6 +28,8 @@ type OfferService struct {
 	// Now is the clock for expiry and the sending limit; tests replace it.
 	Now  func() time.Time
 	sent sendLimit
+	// Mail tells the adult who holds a new offer's email of it.
+	Mail *MailService
 }
 
 // NewOfferService returns an OfferService over d.
@@ -43,6 +45,7 @@ func (s *OfferService) now() time.Time { return s.Now().UTC().Truncate(time.Mill
 // Send offers a profile of householdID, from an adult on a device there, to
 // whoever holds email, under id when given, and returns the offer as the
 // household may read it. A profile not in the household is db.ErrNotFound.
+// A new offer is mailed to the adult who holds the email, a repeat is not.
 func (s *OfferService) Send(from *account.Account, householdID, profileID uid.ID, email string, id, by *uid.ID) (*offer.Offer, error) {
 	now := s.now()
 	if err := s.sent.count(from.ID, now); err != nil {
@@ -54,13 +57,13 @@ func (s *OfferService) Send(from *account.Account, householdID, profileID uid.ID
 		o.ID = *id
 	}
 	var out *offer.Offer
-	return out, db.InTx(s.d, func(d db.DBTX) error {
+	var p *account.Account
+	err := db.InTx(s.d, func(d db.DBTX) (err error) {
 		accounts := account.New(d)
 		if in, err := accounts.In(profileID, householdID); err != nil || !in {
 			return cmp.Or(err, db.ErrNotFound)
 		}
-		p, err := accounts.Get(profileID)
-		if err != nil {
+		if p, err = accounts.Get(profileID); err != nil {
 			return err
 		}
 		if p.Pending() || p.RevokedAt != nil {
@@ -69,6 +72,10 @@ func (s *OfferService) Send(from *account.Account, householdID, profileID uid.ID
 		out, err = offer.New(d).Send(o, now, by)
 		return err
 	})
+	if err == nil && out == o {
+		s.Mail.ProfileOffer(from, p.Name, o.Email, o.ExpiresAt)
+	}
+	return out, err
 }
 
 // Sent lists the offers of a household's profiles that have not expired.

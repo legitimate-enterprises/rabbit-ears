@@ -48,7 +48,7 @@ func TestSettingsReadAndEdit(t *testing.T) {
 	want := api.Settings{ServerName: "Den", DataDir: "/data/rabbit-ears", Port: 8477, DatabasePath: "/data/rabbit-ears/rabbit-ears.db", MaxTranscodes: 3, TranscodeCacheCapBytes: 20_000_000_000, ReadAheadSeconds: 300,
 		Storage:  api.StorageFacts{TranscodeCacheBytes: 500, TranscodeCacheCapBytes: 20_000_000_000, DiskFreeBytes: 100 << 30, DiskTotalBytes: 500 << 30},
 		Hardware: api.HardwareFacts{CpuModel: "Apple M4", Cores: 10, MemoryBytes: 16 << 30, VideoToolbox: true},
-		Metadata: api.MetadataSources{TmdbConfigured: true}}
+		Metadata: api.MetadataSources{TmdbConfigured: true}, Email: api.EmailSettings{Port: 465, Encryption: api.Tls}}
 	if got.Gravatar == nil || *got.Gravatar || got.Metadata.Source == nil || got.Metadata.Mode == nil {
 		t.Fatalf("gravatar starts off, and the metadata settings are always present: %+v", got)
 	}

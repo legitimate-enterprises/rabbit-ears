@@ -36,6 +36,8 @@ type FriendService struct {
 	// Now is the clock for expiry and the sending limit; tests replace it.
 	Now  func() time.Time
 	sent sendLimit
+	// Mail tells the adult who holds a new request's email of it.
+	Mail *MailService
 }
 
 // sendLimit holds, by adult, the sends within FriendRequestWindow, oldest
@@ -72,7 +74,8 @@ func (s *sendLimit) count(id uid.ID, now time.Time) error {
 }
 
 // Send asks whoever holds email to be friends with from, under id when
-// given, and returns the request as from may read it.
+// given, and returns the request as from may read it. A new request is
+// mailed to the adult who holds the email, a repeat is not.
 func (s *FriendService) Send(from *account.Account, email string, id *uid.ID) (*friend.Request, error) {
 	now := s.now()
 	if err := s.sent.count(from.ID, now); err != nil {
@@ -82,7 +85,11 @@ func (s *FriendService) Send(from *account.Account, email string, id *uid.ID) (*
 	if id != nil {
 		q.ID = *id
 	}
-	return s.repo.Send(q, now)
+	out, err := s.repo.Send(q, now)
+	if err == nil && out == q {
+		s.Mail.FriendRequest(from, q.Email, q.ExpiresAt)
+	}
+	return out, err
 }
 
 // Sent lists the requests a has sent that have not expired.

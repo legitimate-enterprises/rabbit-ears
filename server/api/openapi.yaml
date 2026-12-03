@@ -130,6 +130,57 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
+  /auth/password-resets:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Mails a link that sets a new password to the adult who holds an email.
+      description: >-
+        Answers 202 alike whether or not an account holds the email, and
+        mails nothing when none does, or when it is a kid's, a pending or a
+        revoked adult's. The link, `<publicUrl>/reset/<token>`, works once
+        and for an hour; mailing another invalidates the one before. 409
+        while the server sends no email (Health.passwordReset is false).
+        Every request counts toward the limit of `signIn` from its source,
+        and ten for one email within ten minutes answer 429 for it.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetRequest" }
+      responses:
+        "202": { description: Mailed if an account holds the email. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /auth/password-resets/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Sets the new password a reset link was mailed for and signs this device in.
+      description: >-
+        Every other device of the adult is signed out. A token that is not
+        usable (used, expired or replaced) answers 404 and counts toward the
+        limit of `signIn`, as `acceptJoin`'s do.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordResetInput" }
+      responses:
+        "201": { $ref: "#/components/responses/SignedIn" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
   /auth/sign-out:
     post:
       operationId: signOut
@@ -3909,6 +3960,23 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /settings/email/test:
+    post:
+      operationId: sendTestEmail
+      tags: [admin]
+      security:
+        - device: [admin]
+      summary: Sends one message to the calling admin's own email through the saved mail server, on or off.
+      description: >-
+        Sent before answering. 409 when the mail server or From is not
+        saved, when the admin has no email, or when sending fails; the
+        message then says what the mail server or TLS answered.
+      responses:
+        "204": { description: Sent. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /stats:
     get:
       operationId: getStats
@@ -6574,7 +6642,7 @@ components:
 
     Health:
       type: object
-      required: [status, version, setupRequired]
+      required: [status, version, setupRequired, passwordReset]
       properties:
         status: { type: string, enum: [ok] }
         version: { type: string, description: Server SemVer. }
@@ -6586,6 +6654,11 @@ components:
             own network, from which alone setup is taken;
             absent once set up.
         serverName: { type: string, description: Set at first run. }
+        passwordReset:
+          type: boolean
+          description: >-
+            Whether requestPasswordReset mails links: the server sends email
+            and has a publicUrl to link to.
         publicUrl:
           type: string
           format: uri
@@ -6684,6 +6757,20 @@ components:
           type: array
           description: The kids deleted with the household, never one another household holds; empty unless the household goes.
           items: { type: string }
+
+    PasswordResetRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
+    PasswordResetInput:
+      type: object
+      required: [password, deviceName, platform]
+      properties:
+        password: { type: string, minLength: 8, maxLength: 72 }
+        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        platform: { $ref: "#/components/schemas/Platform" }
 
     AcceptRequest:
       type: object
@@ -8525,8 +8612,8 @@ components:
       description: |
         Server settings. Only serverName, tasksPaused, gravatar, the
         read-ahead, the transcode limit and cache cap, the metadata source
-        and mode, and the write-only TMDB key are editable.
-      required: [serverName, tasksPaused, dataDir, port, databasePath, storage, hardware, metadata, maxTranscodes, transcodeCacheCapBytes, readAheadSeconds]
+        and mode, the write-only TMDB key and email are editable.
+      required: [serverName, tasksPaused, dataDir, port, databasePath, storage, hardware, metadata, maxTranscodes, transcodeCacheCapBytes, readAheadSeconds, email]
       properties:
         serverName: { type: string }
         tasksPaused:
@@ -8572,6 +8659,7 @@ components:
             Always present. Whether adults with a Gravatar show it as their
             picture (Account.avatarUrl). The server fetches and caches each
             picture; clients never contact gravatar.com.
+        email: { $ref: "#/components/schemas/EmailSettings" }
 
     SettingsInput:
       type: object
@@ -8611,6 +8699,53 @@ components:
         metadataMode:
           $ref: "#/components/schemas/MetadataMode"
           description: Absent keeps the setting.
+        email: { $ref: "#/components/schemas/EmailSettingsInput" }
+
+    EmailSettings:
+      type: object
+      description: >-
+        The mail server the server sends invites, password resets, friend
+        requests and profile offers through, as from serverName at `from`.
+        Mail goes only while enabled and the server has a publicUrl, which
+        its links need.
+      required: [enabled, port, encryption, passwordSet]
+      properties:
+        enabled: { type: boolean, description: Starts off. }
+        host: { type: string, description: Absent until saved. }
+        port: { type: integer, minimum: 1, maximum: 65535, description: Starts at 465. }
+        encryption: { $ref: "#/components/schemas/EmailEncryption" }
+        username: { type: string, description: Absent when none is saved; mail is then sent without signing in. }
+        passwordSet:
+          type: boolean
+          description: A password is saved; the password itself is never served.
+        from: { type: string, format: email, description: Absent until saved. }
+
+    EmailSettingsInput:
+      type: object
+      description: >-
+        Every member absent keeps its setting. Enabling, or saving while
+        enabled, needs a host and from; without them it is a bad_request
+        on email.host or email.from.
+      properties:
+        enabled: { type: boolean }
+        host: { type: string, maxLength: 253, description: A host name or address alone; empty removes it. }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        encryption: { $ref: "#/components/schemas/EmailEncryption" }
+        username: { type: string, maxLength: 256, description: Empty removes it. }
+        password:
+          type: string
+          maxLength: 256
+          description: Write-only; empty removes it. See EmailSettings.passwordSet.
+        from: { type: string, maxLength: 254, description: An email address alone; empty removes it. }
+
+    EmailEncryption:
+      type: string
+      enum: [tls, starttls]
+      description: >-
+        tls starts TLS with the first byte, as on port 465; starttls
+        upgrades a plain connection, as on 587, and a mail server that does
+        not offer it gets nothing. Mail is never sent unencrypted. Starts
+        tls.
 
     StorageFacts:
       type: object

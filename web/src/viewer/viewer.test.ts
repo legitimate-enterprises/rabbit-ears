@@ -196,6 +196,88 @@ describe("sign in and join", () => {
     expect(calls.some((c) => c.key === "POST /join/ABCD-2345")).toBe(false);
   });
 
+  it("offers Forgot password? only while the server mails resets, and answers alike for every email", async () => {
+    const r = root();
+    await boot(r, { fetch: mockFetch({ "GET /health": health }) });
+    const forgot = () =>
+      [...r.querySelectorAll("a")].find((a) => a.textContent === "Forgot password?");
+    expect(forgot()).toBeUndefined();
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": { ...health, passwordReset: true },
+        "POST /auth/password-resets": () => new Response(null, { status: 202 }),
+      }),
+    });
+    forgot()!.click();
+    expect(r.querySelector("h1")!.textContent).toBe("Reset your password");
+    r.querySelector<HTMLInputElement>("input[type=email]")!.value = "h@example.com";
+    r.querySelector("form")!.requestSubmit();
+    await until(() => r.querySelector("h1")?.textContent === "Check your email");
+    expect(r.textContent).toContain("If that address has an account, a reset link is on its way.");
+    expect(calls.find((c) => c.key === "POST /auth/password-resets")?.body).toEqual({
+      email: "h@example.com",
+    });
+    [...r.querySelectorAll("a")].find((a) => a.textContent === "Back to sign in")!.click();
+    expect(r.querySelector("h1")!.textContent).toBe("Sign in to Rabbit Ears");
+  });
+
+  it("sets a new password from a reset link, checked locally first, and signs in", async () => {
+    const token = "A".repeat(43);
+    history.replaceState(null, "", `/reset/${token}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": me(1),
+        [`POST /auth/password-resets/${token}`]: { token: "tok", me: me(1) },
+      }),
+    });
+    expect(r.querySelector("h1")!.textContent).toBe("Choose a new password");
+    const [pw, again] = r.querySelectorAll<HTMLInputElement>("input[type=password]");
+    pw.value = again.value = "short";
+    r.querySelector("form")!.requestSubmit();
+    expect(r.textContent).toContain("Use at least 12 characters.");
+    pw.value = "correct horse battery";
+    again.value = "correct horse batterz";
+    r.querySelector("form")!.requestSubmit();
+    expect(r.textContent).toContain("The passwords do not match.");
+    expect(calls.some((c) => c.key.startsWith("POST /auth/password-resets"))).toBe(false);
+    again.value = pw.value;
+    r.querySelector("form")!.requestSubmit();
+    await until(() => localStorage.getItem("rabbit-ears.admin.token") === "tok");
+    expect(calls.find((c) => c.key === `POST /auth/password-resets/${token}`)?.body).toEqual({
+      password: "correct horse battery",
+      deviceName: expect.any(String),
+      platform: "web",
+    });
+  });
+
+  it("says when a reset link is no longer valid, with a way back to sign in", async () => {
+    const token = "B".repeat(43);
+    for (const path of [`/reset/${token}`, "/reset/cut-short"]) {
+      history.replaceState(null, "", path);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          "GET /health": health,
+          [`POST /auth/password-resets/${token}`]: json({ code: "not_found", message: "x" }, 404),
+        }),
+      });
+      const pw = r.querySelectorAll<HTMLInputElement>("input[type=password]");
+      if (pw.length) {
+        pw[0].value = pw[1].value = "correct horse battery";
+        r.querySelector("form")!.requestSubmit();
+      }
+      await until(
+        () => r.querySelector("h1")?.textContent === "This reset link is no longer valid.",
+      );
+      expect(
+        [...r.querySelectorAll("a")].find((a) => a.textContent === "Sign in")!.getAttribute("href"),
+      ).toBe("/");
+      r.remove();
+    }
+  });
+
   it("says when the invite is no longer valid", async () => {
     history.replaceState(null, "", "/join/NOPE-NOPE");
     const r = root();

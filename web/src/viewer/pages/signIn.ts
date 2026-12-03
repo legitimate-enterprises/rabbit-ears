@@ -10,7 +10,9 @@ const deviceName = () =>
 const frame = (d: D, card: HTMLElement) => h("div.solo", h("header.top", d.brand()), card);
 const submitButton = (label: string) => h("button.btn.p.wide", { type: "submit" }, label);
 
-export function signIn(root: HTMLElement, d: D & { invite: (code: string) => void }) {
+type SignInD = D & { invite: (code: string) => void; canReset: boolean };
+
+export function signIn(root: HTMLElement, d: SignInD) {
   const email = input("email", { autocomplete: "username", required: true });
   const password = input("password", { autocomplete: "current-password", required: true });
   const err = errorLine();
@@ -49,6 +51,12 @@ export function signIn(root: HTMLElement, d: D & { invite: (code: string) => voi
     field("Password", password),
     err,
     submitButton("Sign in"),
+    d.canReset &&
+      h(
+        "a",
+        { href: "#", onclick: (e: Event) => (e.preventDefault(), forgotStep(root, d)) },
+        "Forgot password?",
+      ),
     h(
       "a",
       { href: "#", onclick: (e: Event) => (e.preventDefault(), codeStep(root, d)) },
@@ -127,8 +135,59 @@ export const dashed = (typed: string) => {
   return v.length > 4 ? `${v.slice(0, 4)}-${v.slice(4)}` : v;
 };
 
+const backToSignIn = (root: HTMLElement, d: SignInD) =>
+  h(
+    "a",
+    { href: "#", onclick: (e: Event) => (e.preventDefault(), signIn(root, d)) },
+    "Back to sign in",
+  );
+
+/** Asks for an email to mail a reset link to; the answer is the same whether or not it has an account. */
+function forgotStep(root: HTMLElement, d: SignInD) {
+  const email = input("email", { autocomplete: "username", required: true });
+  const err = errorLine();
+  root.replaceChildren(
+    frame(
+      d,
+      h(
+        "form.card",
+        {
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            try {
+              await ok(d.api.POST("/auth/password-resets", { body: { email: email.value } }));
+              root.replaceChildren(
+                frame(
+                  d,
+                  h(
+                    "div.card",
+                    h("h1", "Check your email"),
+                    h("p.sub", "If that address has an account, a reset link is on its way."),
+                    backToSignIn(root, d),
+                  ),
+                ),
+              );
+            } catch (x) {
+              showError(
+                err,
+                x instanceof ApiError && x.status === 429 ? tooMany(x) : (x as Error).message,
+              );
+            }
+          },
+        },
+        h("h1", "Reset your password"),
+        h("p.sub", "We'll email you a link to choose a new one."),
+        field("Email", email),
+        err,
+        submitButton("Send Reset Link"),
+        backToSignIn(root, d),
+      ),
+    ),
+  );
+}
+
 /** Manual entry of an XXXX-XXXX code. */
-function codeStep(root: HTMLElement, d: D & { invite: (code: string) => void }) {
+function codeStep(root: HTMLElement, d: SignInD) {
   const code = input("text", { autocomplete: "off", maxLength: 9, required: true });
   code.addEventListener("input", () => (code.value = dashed(code.value)));
   root.replaceChildren(
@@ -170,9 +229,7 @@ export async function accept(root: HTMLElement, d: D & { code: string }) {
     );
   }
   const name = input("text", { value: preview.name, required: true, maxLength: 100 });
-  const pw = input("password", { autocomplete: "new-password", required: true });
-  const again = input("password", { autocomplete: "new-password", required: true });
-  const pwErr = h("span.err", { hidden: true });
+  const pw = newPassword();
   const err = errorLine();
   const who = preview.invitedBy ?? "Someone";
   root.replaceChildren(
@@ -183,24 +240,14 @@ export async function accept(root: HTMLElement, d: D & { code: string }) {
         {
           onsubmit: async (e: Event) => {
             e.preventDefault();
-            pwErr.hidden = true;
-            if (pw.value.length < MIN_PASSWORD)
-              return (
-                (pwErr.textContent = `Use at least ${MIN_PASSWORD} characters.`),
-                void (pwErr.hidden = false)
-              );
-            if (pw.value !== again.value)
-              return (
-                (pwErr.textContent = "The passwords do not match."),
-                void (pwErr.hidden = false)
-              );
+            if (!pw.valid()) return;
             try {
               const r = await ok(
                 d.api.POST("/join/{code}", {
                   params: { path: { code: d.code } },
                   body: {
                     name: name.value,
-                    password: pw.value,
+                    password: pw.value(),
                     deviceName: deviceName(),
                     platform: "web",
                   },
@@ -216,12 +263,87 @@ export async function accept(root: HTMLElement, d: D & { code: string }) {
         h("h1", `${who} invited you to ${serverName()}`),
         h("p.sub", "Create your account to join."),
         field("Name", name),
-        field("Password", pw),
-        field("Confirm password", again),
-        pwErr,
+        ...pw.fields,
         err,
         submitButton("Create account"),
         h("p.sub", "This device will show your household. You can add kids after you sign in."),
+      ),
+    ),
+  );
+}
+
+/** A new password typed twice; valid() says what is wrong with it before it is sent. */
+function newPassword() {
+  const pw = input("password", { autocomplete: "new-password", required: true });
+  const again = input("password", { autocomplete: "new-password", required: true });
+  const err = h("span.err", { hidden: true });
+  const valid = () => {
+    err.textContent =
+      pw.value.length < MIN_PASSWORD
+        ? `Use at least ${MIN_PASSWORD} characters.`
+        : pw.value !== again.value
+          ? "The passwords do not match."
+          : "";
+    err.hidden = !err.textContent;
+    return err.hidden;
+  };
+  return {
+    value: () => pw.value,
+    valid,
+    fields: [field("Password", pw), field("Confirm password", again), err],
+  };
+}
+
+/** The page a mailed reset link opens: a new password, then signed in as after a join. */
+export function reset(root: HTMLElement, d: D & { token: string }) {
+  const pw = newPassword();
+  const err = errorLine();
+  const gone = () =>
+    root.replaceChildren(
+      frame(
+        d,
+        h(
+          "div.card",
+          h("h1", "This reset link is no longer valid."),
+          h("p.sub", "Ask for a new one from the sign-in page."),
+          h("a", { href: "/" }, "Sign in"),
+        ),
+      ),
+    );
+  // A link cut short in copying can never work.
+  if (!/^[A-Za-z0-9_-]{43}$/.test(d.token)) return gone();
+  root.replaceChildren(
+    frame(
+      d,
+      h(
+        "form.card",
+        {
+          onsubmit: async (e: Event) => {
+            e.preventDefault();
+            if (!pw.valid()) return;
+            try {
+              const r = await ok(
+                d.api.POST("/auth/password-resets/{token}", {
+                  params: { path: { token: d.token } },
+                  body: { password: pw.value(), deviceName: deviceName(), platform: "web" },
+                }),
+              );
+              setToken(r.token);
+              whichHousehold(root, d, r);
+            } catch (x) {
+              if (x instanceof ApiError && x.status === 404) return gone();
+              showError(
+                err,
+                x instanceof ApiError && x.status === 429 ? tooMany(x) : (x as Error).message,
+              );
+            }
+          },
+        },
+        h("h1", "Choose a new password"),
+        h("p.sub", `For your account on ${serverName()}. Your other devices will be signed out.`),
+        ...pw.fields,
+        err,
+        submitButton("Set Password"),
       ),
     ),
   );

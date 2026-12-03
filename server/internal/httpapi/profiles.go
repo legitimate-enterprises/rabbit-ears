@@ -864,6 +864,27 @@ func (s *Server) GetJoin(ctx context.Context, r api.GetJoinRequestObject) (api.G
 	return api.GetJoin200JSONResponse{Name: a.Name, InvitedBy: optStr(by), ExpiresAt: j.ExpiresAt}, nil
 }
 
+// RequestPasswordReset mails a reset link, answering alike whether or not
+// an account holds the email.
+func (s *Server) RequestPasswordReset(ctx context.Context, r api.RequestPasswordResetRequestObject) (api.RequestPasswordResetResponseObject, error) {
+	if err := s.svc.Auth.RequestReset(service.SourceKey(clientIP(ctx)), string(r.Body.Email)); err != nil {
+		return nil, err
+	}
+	return api.RequestPasswordReset202Response{}, nil
+}
+
+// ResetPassword redeems a reset link and signs the device in.
+func (s *Server) ResetPassword(ctx context.Context, r api.ResetPasswordRequestObject) (api.ResetPasswordResponseObject, error) {
+	b := r.Body
+	sg, out, err := s.svc.Auth.ResetPassword(service.SourceKey(clientIP(ctx)), r.Token, b.Password, b.DeviceName, string(b.Platform))
+	if err := s.signedOut(out, err); err != nil {
+		return nil, err
+	}
+	logstore.Log("auth").Info("Reset the password of " + sg.Adult.Name + " by a mailed link")
+	res, err := s.signedIn(sg)
+	return api.ResetPassword201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
+}
+
 // ChangePassword replaces the password of the active adult and signs out
 // their other devices.
 func (s *Server) ChangePassword(ctx context.Context, r api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {

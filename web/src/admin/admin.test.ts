@@ -409,6 +409,7 @@ const serverSettings = {
     videoToolbox: true,
   },
   metadata: { tmdbConfigured: true },
+  email: { enabled: false, port: 465, encryption: "tls", passwordSet: false },
   maxTranscodes: 3,
   transcodeCacheCapBytes: 20_000_000_000,
   readAheadSeconds: 300,
@@ -1826,6 +1827,7 @@ describe("settings", () => {
       "Server",
       "Profiles",
       "Transcoding",
+      "Email",
       "Metadata sources",
       "Admin account",
       "Danger zone",
@@ -2101,6 +2103,105 @@ describe("settings", () => {
     expect(calls.find((c) => c.key === "PUT /settings")?.body).toEqual({
       serverName: "Den",
       gravatar: true,
+    });
+  });
+
+  describe("email", () => {
+    type Email = typeof serverSettings.email & { host?: string; from?: string; username?: string };
+    // Merges an update as the server does: the password comes back only as passwordSet.
+    const saving = (email: Email) => ({
+      "PUT /settings": (b: unknown) => {
+        const { password, ...rest } = (b as { email: Email & { password?: string } }).email;
+        Object.assign(email, rest, password ? { passwordSet: true } : {});
+        return { ...serverSettings, email };
+      },
+    });
+    const sw = () =>
+      root.querySelector<HTMLInputElement>("[role=switch][aria-label='Send email']")!;
+    const field = (label: string) =>
+      root.querySelector<HTMLInputElement>(`[aria-label='${label}']`)!;
+    const change = (label: string, value: string) => {
+      field(label).value = value;
+      field(label).dispatchEvent(new Event("change"));
+    };
+    const puts = () =>
+      calls
+        .filter((c) => c.key === "PUT /settings")
+        .map((c) => (c.body as { email: unknown }).email);
+
+    it("shows only the switch while off, and turns on once the server and From are saved", async () => {
+      const email: Email = { ...serverSettings.email };
+      await open(saving(email));
+      expect(sw().checked).toBe(false);
+      expect(field("Mail server host")).toBeNull();
+      expect(cardText("Email")).not.toContain("What gets sent");
+      click(sw());
+      await settle();
+      expect(puts()).toEqual([]);
+      expect(cardText("Email")).toContain("Fill in the mail server and From to start sending.");
+      expect(cardText("Email")).toContain("What gets sent");
+      change("Mail server host", "smtp.example.com");
+      change("Port", "587");
+      await settle();
+      change("Encryption", "starttls");
+      await settle();
+      change("Username", "ada");
+      await settle();
+      change("From", "tv@example.com");
+      await settle();
+      expect(puts()).toEqual([
+        { host: "smtp.example.com", port: 465 },
+        { host: "smtp.example.com", port: 587 },
+        { encryption: "starttls" },
+        { username: "ada" },
+        { from: "tv@example.com", enabled: true },
+      ]);
+      expect(email.enabled).toBe(true);
+      expect(cardText("Email")).not.toContain("Fill in the mail server");
+      click(sw());
+      await settle();
+      expect(puts().at(-1)).toEqual({ enabled: false });
+      expect(field("Mail server host")).toBeNull();
+    });
+
+    it("sends a typed password once and never shows it", async () => {
+      const email: Email = { ...serverSettings.email, enabled: true, host: "h", from: "f@x.y" };
+      await open({
+        "GET /settings": { ...serverSettings, email, publicUrl: "https://tv.example.com" },
+        ...saving(email),
+      });
+      expect(field("Password").value).toBe("");
+      expect(field("Password").placeholder).toBe("");
+      change("Password", "s3cret");
+      await settle();
+      expect(puts()).toEqual([{ password: "s3cret" }]);
+      expect(field("Password").value).toBe("");
+      expect(field("Password").placeholder).toBe("Saved. Type to replace.");
+      change("Password", "");
+      await settle();
+      expect(puts()).toHaveLength(1);
+      expect(cardText("Email")).not.toContain("Links in email need a public address");
+    });
+
+    it("warns without a public address and sends a test to the admin", async () => {
+      const email = { ...serverSettings.email, enabled: true, host: "h", from: "f@x.y" };
+      let answer = noContent;
+      await open({
+        "GET /settings": { ...serverSettings, email },
+        "POST /settings/email/test": () => answer(),
+      });
+      expect(cardText("Email")).toContain(
+        "Links in email need a public address. Set RABBIT_EARS_URL.",
+      );
+      expect(cardText("Email")).toContain("Sends one message to your own address, ada@example.com");
+      click(byText("button", "Send Test Email"));
+      await settle();
+      expect(cardText("Email")).toContain("Sent. Check your inbox.");
+      answer = () => err(409, "conflict", "could not send: 535 bad credentials");
+      click(byText("button", "Send Test Email"));
+      await settle();
+      expect(cardText("Email")).toContain("could not send: 535 bad credentials");
+      expect(cardText("Email")).not.toContain("Sent. Check your inbox.");
     });
   });
 

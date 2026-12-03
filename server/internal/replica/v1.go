@@ -294,7 +294,8 @@ var V1 = Schema{
 		"chapter":         {"thumbnail_path", "created_at", "modified_at"},
 		"station_program": {"created_at", "modified_at"},
 		"server_info": {"created_at", "modified_at", "tasks_paused", "tmdb_key", "gravatar", "read_ahead_seconds", "max_transcodes",
-			"transcode_cache_cap_bytes"},
+			"transcode_cache_cap_bytes", "email_enabled", "smtp_host", "smtp_port", "smtp_encryption", "smtp_username", "smtp_password",
+			"email_from"},
 		"account":          {"pin_failures", "pin_locked_until"},
 		"household_member": {"created_at"},
 		// A station's time range and a cover show no audit field in a
@@ -330,7 +331,7 @@ var V1 = Schema{
 		"library_folder", "log_entry", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
-		"play", "default_playlist_given",
+		"play", "default_playlist_given", "password_reset",
 	},
 }
 

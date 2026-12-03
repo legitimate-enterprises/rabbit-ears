@@ -4,7 +4,11 @@ package serverinfo
 
 import (
 	"errors"
+	"net"
+	"net/mail"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 )
@@ -29,6 +33,7 @@ type Info struct {
 	// TranscodeCacheCapBytes is how much the segment cache holds before idle
 	// sessions' segments are pruned.
 	TranscodeCacheCapBytes int64
+	Email                  Email
 	CreatedAt              time.Time
 	ModifiedAt             time.Time
 }
@@ -43,10 +48,12 @@ func New(d db.DBTX) *Repo { return &Repo{d} }
 func (r *Repo) Get() (*Info, error) {
 	var i Info
 	var created, modified int64
+	e := &i.Email
 	if err := r.d.QueryRow(`SELECT name, tasks_paused, gravatar, COALESCE(tmdb_key, ''), metadata_source, metadata_mode, read_ahead_seconds, max_transcodes,
-		transcode_cache_cap_bytes, created_at, modified_at FROM server_info WHERE id = 1`).
+		transcode_cache_cap_bytes, email_enabled, COALESCE(smtp_host, ''), smtp_port, smtp_encryption, COALESCE(smtp_username, ''),
+		COALESCE(smtp_password, ''), COALESCE(email_from, ''), created_at, modified_at FROM server_info WHERE id = 1`).
 		Scan(&i.Name, &i.TasksPaused, &i.Gravatar, &i.TMDBKey, &i.Metadata.Source, &i.Metadata.Mode, &i.ReadAheadSeconds, &i.MaxTranscodes,
-			&i.TranscodeCacheCapBytes, &created, &modified); err != nil {
+			&i.TranscodeCacheCapBytes, &e.Enabled, &e.Host, &e.Port, &e.Encryption, &e.Username, &e.Password, &e.From, &created, &modified); err != nil {
 		return nil, db.Wrap(err)
 	}
 	i.CreatedAt, i.ModifiedAt = db.FromMs(created), db.FromMs(modified)
@@ -165,4 +172,54 @@ func (r *Repo) TranscodeLimits() (int, int64, error) {
 func (r *Repo) SetTranscodeLimits(maxTranscodes int, cacheCapBytes int64) error {
 	return db.ExecOne(r.d, `UPDATE server_info SET max_transcodes = ?, transcode_cache_cap_bytes = ?, modified_at = ? WHERE id = 1`,
 		maxTranscodes, cacheCapBytes, db.Ms(time.Now().UTC()))
+}
+
+// Email encryptions: TLS from the first byte, as on port 465, or STARTTLS
+// after a plain greeting, as on 587. Mail is never sent unencrypted.
+const (
+	TLS      = "tls"
+	STARTTLS = "starttls"
+)
+
+// Email is the mail server the server sends through. Password is a secret:
+// never served or logged.
+type Email struct {
+	Enabled                  bool
+	Host                     string
+	Port                     int
+	Encryption               string
+	Username, Password, From string
+}
+
+// Invalid names the first field, as the API names it, that keeps e from
+// being saved and says why; "" when e may be saved.
+func (e Email) Invalid() (field, msg string) {
+	switch {
+	case e.Encryption != TLS && e.Encryption != STARTTLS:
+		return "email.encryption", "tls or starttls"
+	case e.Port < 1 || e.Port > 65535:
+		return "email.port", "1 to 65535"
+	case strings.ContainsFunc(e.Host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || r == '/' }),
+		strings.Contains(e.Host, ":") && net.ParseIP(e.Host) == nil:
+		return "email.host", "a host name or address alone, such as smtp.example.com"
+	case e.From != "" && !bareAddress(e.From):
+		return "email.from", "an email address alone, such as tv@example.com"
+	case e.Enabled && e.Host == "":
+		return "email.host", "required to send email"
+	case e.Enabled && e.From == "":
+		return "email.from", "required to send email"
+	}
+	return "", ""
+}
+
+func bareAddress(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Name == "" && a.Address == s
+}
+
+// SetEmail saves the mail server; db.ErrNotFound before first run.
+func (r *Repo) SetEmail(e Email) error {
+	return db.ExecOne(r.d, `UPDATE server_info SET email_enabled = ?, smtp_host = NULLIF(?, ''), smtp_port = ?, smtp_encryption = ?,
+		smtp_username = NULLIF(?, ''), smtp_password = NULLIF(?, ''), email_from = NULLIF(?, ''), modified_at = ? WHERE id = 1`,
+		e.Enabled, e.Host, e.Port, e.Encryption, e.Username, e.Password, e.From, db.Ms(time.Now().UTC()))
 }

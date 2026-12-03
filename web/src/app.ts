@@ -5,7 +5,7 @@ import { avatar, brand, icon, menu, nameServer, opt, placeholder } from "./viewe
 import { watchArt } from "./viewer/artwork";
 import type { Ctx, Me } from "./viewer/data";
 import { profileTabs, remembered } from "./viewer/device";
-import { signIn, accept } from "./viewer/pages/signIn";
+import { signIn, accept, reset } from "./viewer/pages/signIn";
 import { who, addKid, addAdult, editKid } from "./viewer/pages/who";
 import { preferences } from "./viewer/pages/preferences";
 import { household } from "./viewer/pages/household";
@@ -152,6 +152,7 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
   // Asked when needed: a single sign-on returns to / and is then put back on /link.
   const isLink = () => /^\/link\/?$/.test(location.pathname);
   const join = /^\/join\/([A-Za-z0-9-]+)\/?$/.exec(location.pathname)?.[1];
+  const resetToken = /^\/reset\/([^/]*)\/?$/.exec(location.pathname)?.[1];
   const health = await ok(api.GET("/health"));
   if (mine !== boots) return;
   reporter.version = health.version;
@@ -163,6 +164,16 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
       accept(root, {
         api,
         code: join,
+        done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
+        brand,
+      })
+    );
+  if (resetToken !== undefined)
+    return (
+      surface("viewer"),
+      reset(root, {
+        api,
+        token: resetToken,
         done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
         brand,
       })
@@ -206,6 +217,7 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
       done: () => (isLink() || atAdmin() || (location.hash = "#/who"), again()),
       brand,
       invite: (code) => (history.pushState(null, "", `/join/${code}`), again()),
+      canReset: health.passwordReset,
     });
   let me;
   try {

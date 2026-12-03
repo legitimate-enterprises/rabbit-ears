@@ -1,6 +1,6 @@
 import type { Ctx } from "../app";
 import { ApiError, MIN_PASSWORD, ok } from "../../shared/api";
-import { card, confirming, header, setting } from "../common";
+import { card, confirming, header, saveSwitch, setting } from "../common";
 import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { bytes } from "../format";
 import type { Schemas } from "../../api/client";
@@ -266,6 +266,153 @@ function metadataRows(ctx: Ctx, s: Schemas["Settings"]) {
   return box;
 }
 
+const SENT = [
+  [["Invite"], ": the join link, to a new adult's address"],
+  [["Password reset"], ': adds "Forgot password?" to sign-in; the link sets a new password'],
+  [["Friend request", "profile offer"], ": only to an address that already has an account here"],
+] as const;
+
+/**
+ * Email: the switch alone while off. Switched on, its rows show at once; it is saved on only once
+ * a host and From are filled in, which the server needs to send.
+ */
+function emailCard(ctx: Ctx, s: Schemas["Settings"]) {
+  const box = h("div");
+  const switchStatus = sub("");
+  const err = errorLine();
+  const text = (label: string, value = "", props = {}) =>
+    input("text", { "aria-label": label, autocomplete: "off", value, ...props });
+  const host = text("Mail server host", s.email.host, { placeholder: "smtp.example.com" });
+  const port = text("Port", String(s.email.port), { inputMode: "numeric", maxLength: 5 });
+  port.classList.add("port");
+  const encryption = pick("Encryption", s.email.encryption, [
+    ["tls", "TLS"],
+    ["starttls", "STARTTLS"],
+  ]);
+  const username = text("Username", s.email.username);
+  const password = input("password", { "aria-label": "Password", autocomplete: "new-password" });
+  const from = text("From", s.email.from, { type: "email", placeholder: "tv@example.com" });
+  const ready = () => !!host.value.trim() && !!from.value.trim();
+  const pending = () =>
+    (switchStatus.textContent =
+      sw.checked && !s.email.enabled ? "Fill in the mail server and From to start sending." : "");
+  // The password is never served: the field only says whether one is saved.
+  const placeholder = () =>
+    (password.placeholder = s.email.passwordSet ? "Saved. Type to replace." : "");
+  /** Saves email, and turns sending on once switched on and ready. */
+  const save = async (email: Schemas["EmailSettingsInput"]) => {
+    if (sw.checked && !s.email.enabled && ready()) email = { ...email, enabled: true };
+    Object.assign(
+      s,
+      await ok(ctx.api.PUT("/settings", { body: { serverName: s.serverName, email } })),
+    );
+    placeholder();
+    pending();
+  };
+  const row = (
+    label: string,
+    caption: string | null,
+    controls: (HTMLInputElement | HTMLSelectElement)[],
+    email: () => Schemas["EmailSettingsInput"] | null,
+  ) => {
+    const status = sub("");
+    for (const c of controls)
+      c.onchange = async () => {
+        const e = email();
+        if (!e) return;
+        try {
+          await save(e);
+          status.textContent = "Saved";
+        } catch (x) {
+          status.textContent = (x as Error).message;
+        }
+      };
+    return setting(
+      label,
+      caption,
+      status,
+      controls.length > 1 ? h("div.row", ...controls) : controls[0],
+    );
+  };
+  const sw = saveSwitch("Send email", s.email.enabled, err, async (on) => {
+    draw();
+    if (on && !ready()) return void pending();
+    if (on || s.email.enabled) await save({ enabled: on });
+    switchStatus.textContent = "Saved";
+  });
+  const sent = sub("");
+  const test = h(
+    "button.ib",
+    {
+      type: "button",
+      onclick: async () => {
+        sent.textContent = "";
+        try {
+          await ok(ctx.api.POST("/settings/email/test"));
+          sent.textContent = "Sent. Check your inbox.";
+        } catch (x) {
+          sent.textContent = (x as Error).message;
+        }
+      },
+    },
+    "Send Test Email",
+  );
+  const rows = () => [
+    row("Mail server", "Your provider's SMTP host and port", [host, port], () => ({
+      host: host.value.trim(),
+      port: Number(port.value),
+    })),
+    row("Encryption", "TLS for port 465, STARTTLS for 587", [encryption], () => ({
+      encryption: encryption.value as Schemas["EmailEncryption"],
+    })),
+    row("Username", null, [username], () => ({ username: username.value.trim() })),
+    row(
+      "Password",
+      "An app password from your provider. Stored on the server and never shown again.",
+      [password],
+      () => {
+        const v = password.value;
+        password.value = "";
+        return v ? { password: v } : null;
+      },
+    ),
+    row("From", "The address people see", [from], () => ({ from: from.value.trim() })),
+    setting(
+      "Test",
+      `Sends one message to your own address, ${ctx.me.account.email ?? ctx.me.account.name}`,
+      sent,
+      test,
+    ),
+    setting(
+      "What gets sent",
+      null,
+      h(
+        "ul.sub",
+        ...SENT.map(([kinds, what]) =>
+          h("li", ...kinds.flatMap((k, i) => [i ? " and " : "", h("b", k)]), what),
+        ),
+      ),
+    ),
+    ...(s.publicUrl
+      ? []
+      : [h("p.warn", "Links in email need a public address. Set RABBIT_EARS_URL.")]),
+  ];
+  const draw = () =>
+    box.replaceChildren(
+      setting(
+        "Send email",
+        "Invites, password resets, friend requests and profile offers. Off: nothing is ever sent.",
+        switchStatus,
+        sw,
+      ),
+      err,
+      ...(sw.checked ? rows() : []),
+    );
+  placeholder();
+  draw();
+  return card("Email", box);
+}
+
 function passwordForm(ctx: Ctx, done: () => void, cancel: () => void) {
   const current = input("password", { required: true, autocomplete: "current-password" });
   const next = input("password", { required: true, autocomplete: "new-password" });
@@ -391,6 +538,7 @@ export async function settings(ctx: Ctx): Promise<HTMLElement[]> {
     serverCard(ctx, s),
     profilesCard(ctx, s),
     transcodingCard(ctx, s),
+    emailCard(ctx, s),
     card(
       "Metadata sources",
       metadataRows(ctx, s),

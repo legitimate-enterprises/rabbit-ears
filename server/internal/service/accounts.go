@@ -76,6 +76,8 @@ type AuthService struct {
 	failures map[string][]time.Time
 	// checks holds a slot per password being checked.
 	checks chan struct{}
+	// Mail sends invites and password resets.
+	Mail *MailService
 }
 
 // NewAuthService returns an AuthService over d.
@@ -296,12 +298,22 @@ func randomGroups(n int) string {
 }
 
 // IssueJoinCode gives a pending adult an invitation valid for days, under
-// id when given.
+// id when given, and mails it.
 func (s *AuthService) IssueJoinCode(a *account.Account, days int, id, by *uid.ID) (*joincode.JoinCode, error) {
 	if !a.Pending() || a.RevokedAt != nil {
 		return nil, ErrNotJoinable
 	}
-	return newJoinCodeFor(s.d, a.ID, days, id, by)
+	j, err := newJoinCodeFor(s.d, a.ID, days, id, by)
+	return j, s.invited(a, j, err)
+}
+
+// invited mails a the code j unless minting it failed with err, which it
+// returns.
+func (s *AuthService) invited(a *account.Account, j *joincode.JoinCode, err error) error {
+	if err == nil {
+		s.Mail.Invite(a, j)
+	}
+	return err
 }
 
 // newJoinCodeFor creates a code under id, a new one when nil.
@@ -314,7 +326,7 @@ func newJoinCodeFor(d db.DBTX, accountID uid.ID, days int, id, by *uid.ID) (*joi
 }
 
 // ResendJoinCode revokes a pending adult's unused codes and issues a new one,
-// under id when given.
+// under id when given, and mails it.
 func (s *AuthService) ResendJoinCode(a *account.Account, days int, id, by *uid.ID) (*joincode.JoinCode, error) {
 	if !a.Pending() || a.RevokedAt != nil {
 		return nil, ErrNotJoinable
@@ -327,14 +339,14 @@ func (s *AuthService) ResendJoinCode(a *account.Account, days int, id, by *uid.I
 		j, err = newJoinCodeFor(d, a.ID, days, id, by)
 		return err
 	})
-	return j, err
+	return j, s.invited(a, j, err)
 }
 
 // MakeAdult turns a kid into a pending adult of householdID, one of theirs,
 // with a code valid for days; they leave every other household, where they
 // would only be present. Kid rules and the PIN an adult set for them go, and
 // any device acting as them is signed out, since powers follow the active
-// profile. The code takes joinCodeID when given.
+// profile. The code takes joinCodeID when given, and is mailed.
 func (s *AuthService) MakeAdult(a *account.Account, householdID uid.ID, email string, days int, joinCodeID, by *uid.ID) (*joincode.JoinCode, *SignedOut, error) {
 	if a.Kind != account.Kid {
 		return nil, nil, ErrSameKind
@@ -360,7 +372,7 @@ func (s *AuthService) MakeAdult(a *account.Account, householdID uid.ID, email st
 		j, err = newJoinCodeFor(d, a.ID, days, joinCodeID, by)
 		return err
 	})
-	return j, out, err
+	return j, out, s.invited(a, j, err)
 }
 
 // SignedOut is what a change did to the devices it signed out: the devices it
@@ -538,14 +550,15 @@ func removing(d db.DBTX, gone []*account.Account, out *SignedOut) error {
 }
 
 // InviteAdult adds a pending adult to a household with a code valid for days,
-// the adult under id and the code under joinCodeID when given.
+// the adult under id and the code under joinCodeID when given, and mails
+// the code.
 func (s *AuthService) InviteAdult(householdID uid.ID, name, email string, days int, id, joinCodeID, by *uid.ID) (*account.Account, *joincode.JoinCode, error) {
 	a := &account.Account{Kind: account.Adult, Name: name, Email: email, HouseholdID: &householdID, FilterMode: account.FilterRatings}
 	if id != nil {
 		a.ID = *id
 	}
 	var j *joincode.JoinCode
-	return a, j, db.InTx(s.d, func(d db.DBTX) error {
+	err := db.InTx(s.d, func(d db.DBTX) error {
 		if err := account.New(d).Create(a, by); err != nil {
 			return err
 		}
@@ -553,6 +566,7 @@ func (s *AuthService) InviteAdult(householdID uid.ID, name, email string, days i
 		j, err = newJoinCodeFor(d, a.ID, days, joinCodeID, by)
 		return err
 	})
+	return a, j, s.invited(a, j, err)
 }
 
 // PreviewJoin returns the invitee, the code and the inviter's name
@@ -577,18 +591,22 @@ func (s *AuthService) previewJoin(code string) (*account.Account, *joincode.Join
 	if err != nil {
 		return nil, nil, "", err
 	}
-	// An adult added to a household is invited by its owner, else by an admin.
-	by := ""
+	return a, j, inviter(s.d, a), nil
+}
+
+// inviter names who invited a pending adult: the owner of the household
+// they were added to, else an admin; "" when none is left.
+func inviter(d db.DBTX, a *account.Account) string {
 	if a.HouseholdID != nil {
-		if h, err := household.New(s.d).Get(*a.HouseholdID); err == nil {
-			if o, err := account.New(s.d).Get(h.AdultID); err == nil {
-				by = o.Name
+		if h, err := household.New(d).Get(*a.HouseholdID); err == nil {
+			if o, err := account.New(d).Get(h.AdultID); err == nil {
+				return o.Name
 			}
 		}
-	} else if admin, err := account.New(s.d).FirstAdmin(); err == nil {
-		by = admin.Name
+	} else if admin, err := account.New(d).FirstAdmin(); err == nil {
+		return admin.Name
 	}
-	return a, j, by, nil
+	return ""
 }
 
 // AcceptJoin consumes a code: it sets the adult's name and password, gives

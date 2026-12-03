@@ -544,6 +544,19 @@
     width: 220px;
     height: 30px;
   }
+  .set .in.port {
+    width: 72px;
+  }
+  .set ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+  }
+  p.warn {
+    background: rgba(242, 179, 61, 0.18);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 8px 0 0;
+  }
   .set form {
     display: flex;
     flex-direction: column;

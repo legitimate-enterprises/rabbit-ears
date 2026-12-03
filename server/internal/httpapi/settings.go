@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
@@ -30,7 +33,26 @@ func (s *Server) settings() (api.Settings, error) {
 			DiskFreeBytes: int64(f.DiskFree), DiskTotalBytes: int64(f.DiskTotal)}, //nolint:gosec // disk sizes fit int64
 		Hardware: api.HardwareFacts{CpuModel: f.CPUModel, Cores: f.Cores, MemoryBytes: int64(f.MemoryTotal), VideoToolbox: f.VideoToolbox}, //nolint:gosec // memory fits int64
 		Metadata: api.MetadataSources{TmdbConfigured: s.svc.TMDB.Configured(), Source: optEnum[api.MetadataSource](info.Metadata.Source),
-			Mode: optEnum[api.MetadataMode](info.Metadata.Mode)}}, nil
+			Mode: optEnum[api.MetadataMode](info.Metadata.Mode)}, Email: toEmailSettings(info.Email)}, nil
+}
+
+// toEmailSettings serves e but its password, telling only whether one is
+// saved.
+func toEmailSettings(e serverinfo.Email) api.EmailSettings {
+	return api.EmailSettings{Enabled: e.Enabled, Host: optStr(e.Host), Port: e.Port, Encryption: api.EmailEncryption(e.Encryption),
+		Username: optStr(e.Username), PasswordSet: e.Password != "", From: optEnum[openapi_types.Email](e.From)}
+}
+
+// emailFrom applies an email edit to the saved settings; a member left out
+// keeps its setting.
+func emailFrom(in *api.EmailSettingsInput, e serverinfo.Email) serverinfo.Email {
+	if in == nil {
+		return e
+	}
+	e.Enabled, e.Host, e.Port = or(in.Enabled, e.Enabled), strings.TrimSpace(or(in.Host, e.Host)), or(in.Port, e.Port)
+	e.Encryption = string(or(in.Encryption, api.EmailEncryption(e.Encryption)))
+	e.Username, e.Password, e.From = or(in.Username, e.Username), or(in.Password, e.Password), strings.TrimSpace(or(in.From, e.From))
+	return e
 }
 
 // GetSettings returns the editable settings with the facts the Settings
@@ -52,6 +74,10 @@ func (s *Server) ReplaceSettings(ctx context.Context, r api.ReplaceSettingsReque
 		Mode: string(or(r.Body.MetadataMode, api.MetadataMode(info.Metadata.Mode)))}
 	if !sources.Valid() {
 		return nil, invalid("metadataSource", "metadata comes from local or remote, only or preferred")
+	}
+	email := emailFrom(r.Body.Email, info.Email)
+	if field, msg := email.Invalid(); field != "" {
+		return nil, invalid(field, msg)
 	}
 	if key := r.Body.TmdbKey; key != nil {
 		err := s.svc.TMDB.Save(ctx, *key)
@@ -100,8 +126,30 @@ func (s *Server) ReplaceSettings(ctx context.Context, r api.ReplaceSettingsReque
 		s.svc.Playback.Engine.SetLimits(transcode.Limits{CacheCap: cacheCap, MaxVideo: maxVideo})
 		audit(ctx, fmt.Sprintf("Set the transcode limit to %d and the cache cap to %d bytes", maxVideo, cacheCap))
 	}
+	if email != info.Email {
+		if err := s.svc.Server.SetEmail(email); err != nil {
+			return nil, err
+		}
+		switch {
+		case email.Enabled && !info.Email.Enabled:
+			audit(ctx, "Turned email on")
+		case !email.Enabled && info.Email.Enabled:
+			audit(ctx, "Turned email off")
+		default:
+			audit(ctx, "Saved the email settings")
+		}
+	}
 	v, err := s.settings()
 	return api.ReplaceSettings200JSONResponse(v), err
+}
+
+// SendTestEmail sends the test message to the calling admin's email.
+func (s *Server) SendTestEmail(ctx context.Context, _ api.SendTestEmailRequestObject) (api.SendTestEmailResponseObject, error) {
+	if err := s.svc.Mail.Test(caller(ctx).account.Email); err != nil {
+		return nil, err
+	}
+	audit(ctx, "Sent a test email")
+	return api.SendTestEmail204Response{}, nil
 }
 
 // GetStats samples the Dashboard gauges.

@@ -180,3 +180,64 @@ func TestTranscodeLimitsStartAtTheEngineDefaults(t *testing.T) {
 		}
 	}
 }
+
+// Email starts off, on implicit TLS at 465, before and after first run; the
+// row keeps it, password included, through other edits.
+func TestEmailStartsOffAndIsKept(t *testing.T) {
+	r := serverinfo.New(dbtest.Open(t))
+	want := serverinfo.Email{Enabled: true, Host: "smtp.example.com", Port: 587, Encryption: serverinfo.STARTTLS,
+		Username: "tv", Password: "secret", From: "tv@example.com"}
+	if err := r.SetEmail(want); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("no row before first run: %v", err)
+	}
+	if err := r.Save("Den"); err != nil {
+		t.Fatal(err)
+	}
+	if i, err := r.Get(); err != nil || i.Email != (serverinfo.Email{Port: 465, Encryption: serverinfo.TLS}) {
+		t.Fatalf("%+v %v", i.Email, err)
+	}
+	if err := r.SetEmail(want); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Update(&serverinfo.Info{Name: "Attic"}); err != nil {
+		t.Fatal(err)
+	}
+	if i, err := r.Get(); err != nil || i.Email != want {
+		t.Fatalf("editing the row keeps email: %+v %v", i.Email, err)
+	}
+	if err := r.SetEmail(serverinfo.Email{Port: 465, Encryption: "none"}); err == nil {
+		t.Fatal("saved an encryption other than TLS or STARTTLS")
+	}
+}
+
+// Sending needs a host and a From; any field given must be well formed,
+// on or off.
+func TestEmailInvalid(t *testing.T) {
+	ok := serverinfo.Email{Enabled: true, Host: "smtp.example.com", Port: 465, Encryption: serverinfo.TLS, From: "tv@example.com"}
+	if f, m := ok.Invalid(); f != "" {
+		t.Fatalf("%s: %s", f, m)
+	}
+	if f, _ := (serverinfo.Email{Port: 465, Encryption: serverinfo.TLS}).Invalid(); f != "" {
+		t.Fatalf("off and empty is valid, got %s", f)
+	}
+	for field, e := range map[string]serverinfo.Email{
+		"email.host":       {Enabled: true, Port: 465, Encryption: serverinfo.TLS, From: "tv@example.com"},
+		"email.from":       {Enabled: true, Host: "smtp.example.com", Port: 465, Encryption: serverinfo.TLS},
+		"email.port":       {Host: "smtp.example.com", Port: 0, Encryption: serverinfo.TLS},
+		"email.encryption": {Port: 465, Encryption: "ssl"},
+	} {
+		if f, _ := e.Invalid(); f != field {
+			t.Errorf("%+v: %q, want %q", e, f, field)
+		}
+	}
+	for _, host := range []string{"smtp.example.com:465", "smtp://x", "a b", "x\r\nRCPT"} {
+		if f, _ := (serverinfo.Email{Host: host, Port: 465, Encryption: serverinfo.TLS}).Invalid(); f != "email.host" {
+			t.Errorf("host %q: %q", host, f)
+		}
+	}
+	for _, from := range []string{"tv", "TV <tv@example.com>", "tv@example.com\r\nBcc: x@example.com"} {
+		if f, _ := (serverinfo.Email{From: from, Port: 465, Encryption: serverinfo.TLS}).Invalid(); f != "email.from" {
+			t.Errorf("from %q: %q", from, f)
+		}
+	}
+}

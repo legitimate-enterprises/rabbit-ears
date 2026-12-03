@@ -112,6 +112,7 @@ type Services struct {
 	// set.
 	PublicURL string
 	TMDB      *TMDBService
+	Mail      *MailService
 	// Avatars keeps adults' Gravatar pictures; nil shows none.
 	Avatars *gravatar.Cache
 }
@@ -171,6 +172,8 @@ func New(d *sql.DB) *Services {
 		DataDir:      os.TempDir(),
 		TMDB:         NewTMDBService(serverinfo.New(d)),
 	}
+	s.Mail = NewMailService(d, &s.PublicURL)
+	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
 	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s
