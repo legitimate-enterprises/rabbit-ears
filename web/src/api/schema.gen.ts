@@ -4293,15 +4293,19 @@ export interface paths {
          *     request it names would run, with the same validation, permissions
          *     and rules, as `actingProfileId`, which must be a profile of the
          *     device's household that is not revoked, with that profile's
-         *     permissions at the time of the replay. A profile's PIN is not asked,
-         *     and a device locked at Who's watching replays too and stays locked.
+         *     permissions at the time of the replay. A device locked at Who's
+         *     watching replays too and stays locked. An `actingProfileId` with a
+         *     PIN is refused unless it is the device's active profile and the
+         *     device is not locked, so a client sends a PIN profile's queue before
+         *     switching away from it or locking.
          *
          *     Each action the server answers gets one result: `accepted` when the
          *     operation succeeded, `rejected` with the operation's Error `code`
          *     when it answered 4xx. An operation not marked `x-replayable`, or a
          *     `path` and `method` that are not `operationId`'s, is rejected with
          *     `not_replayable`; an `actingProfileId` outside the household, or
-         *     revoked, with `not_found`. When an operation fails on the server, a 5xx, the
+         *     revoked, with `not_found`; one refused for its PIN with
+         *     `pin_required`. When an operation fails on the server, a 5xx, the
          *     batch stops there: that action and every later one are absent from
          *     `results`, and the client sends them again later. The client
          *     removes from its queue only the actions answered.
@@ -7354,7 +7358,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             result: "accepted" | "rejected";
-            /** @description With rejected, an Error code the operation answered, or not_replayable or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes. */
+            /** @description With rejected, an Error code the operation answered, or not_replayable, pin_required or unsupported_version, as replaySyncActions describes. Not an enum, so a later server may add codes. */
             code?: string;
             /** @description With rejected, the Error message. */
             message?: string;

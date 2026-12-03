@@ -310,14 +310,15 @@ func TestReplayRunsOnlyReplayableOperations(t *testing.T) {
 }
 
 // The acting profile is any of the device household's that is not revoked,
-// PIN or no PIN and whatever the device is locked at.
+// whatever the device is locked at, except one with a PIN.
 func TestReplayActsAsAProfileOfTheHousehold(t *testing.T) {
 	e := newEnv(t)
 	m := e.movie(e.library("movies"), "Heat")
 	e.file(m, 600_000)
 	k := e.kid(e.plain, "Kid").Id
+	pinned := e.kid(e.plain, "Pinned").Id
 	gone := e.kid(e.plain, "Gone").Id
-	e.expect(204, "PUT", "/profiles/"+itoa(k)+"/pin", e.plain.token, map[string]any{"pin": "1234"}, nil)
+	e.expect(204, "PUT", "/profiles/"+itoa(pinned)+"/pin", e.plain.token, map[string]any{"pin": "1234"}, nil)
 	e.expect(200, "PUT", "/accounts/"+itoa(gone), e.admin.token, map[string]any{"kind": "kid", "name": "Gone", "birthday": "2018-05-01", "revoked": true}, nil)
 	stranger := e.admin.account.ID
 	put := func(profile uid.ID) map[string]any {
@@ -335,10 +336,49 @@ func TestReplayActsAsAProfileOfTheHousehold(t *testing.T) {
 	rejected(t, res[0], "not_found")
 
 	e.rate(m, "G")
+	rejected(t, e.replay(e.plain, put(pinned))[0], "pin_required")
 	e.expect(204, "POST", "/me/lock", e.plain.token, nil, nil)
 	e.accepted(e.plain, put(k))
 	if e.count(`SELECT COUNT(*) FROM watch_state WHERE account_id = ? AND watched`, k) != 1 || !e.locked(e.plain.token) {
-		t.Fatal("a locked device replays as a kid with a PIN and stays locked")
+		t.Fatal("a locked device replays as a kid and stays locked")
+	}
+	if e.count(`SELECT COUNT(*) FROM watch_state WHERE account_id = ?`, pinned) != 0 {
+		t.Fatal("replayed as a profile with a PIN the device is not active as")
+	}
+}
+
+// A profile with a PIN is acted as only by a device it is active on and
+// that is not locked: a device switched to a kid cannot widen the kid's
+// allow list as the adult whose PIN it lacks.
+func TestReplayAsAProfileWithAPINNeedsItActive(t *testing.T) {
+	e := newEnv(t)
+	m := e.movie(e.library("movies"), "Heat")
+	e.file(m, 600_000)
+	me := e.plain.account.ID
+	var k api.Account
+	e.expect(201, "POST", "/profiles", e.plain.token, map[string]any{"name": "Kid", "birthday": "2018-05-01", "filterMode": "allow_list"}, &k)
+	e.expect(204, "PUT", "/profiles/"+itoa(me)+"/pin", e.plain.token, map[string]any{"pin": "1234"}, nil)
+	allow := func() map[string]any {
+		return action("allowItem", "PUT", "/profiles/"+itoa(k.Id)+"/allowed-items/"+itoa(m), me, nil)
+	}
+	if st, raw := e.unlock(e.plain, k.Id, ""); st != 204 {
+		t.Fatalf("%d %s", st, raw)
+	}
+	rejected(t, e.replay(e.plain, allow())[0], "pin_required")
+	if e.count(`SELECT COUNT(*) FROM account_allow`) != 0 {
+		t.Fatal("a kid's device replayed as the adult with a PIN")
+	}
+	if st, raw := e.unlock(e.plain, me, "1234"); st != 204 {
+		t.Fatalf("%d %s", st, raw)
+	}
+	e.expect(204, "POST", "/me/lock", e.plain.token, nil, nil)
+	rejected(t, e.replay(e.plain, allow())[0], "pin_required")
+	if st, raw := e.unlock(e.plain, me, "1234"); st != 204 {
+		t.Fatalf("%d %s", st, raw)
+	}
+	e.accepted(e.plain, allow())
+	if e.count(`SELECT COUNT(*) FROM account_allow`) != 1 {
+		t.Fatal("the adult's own unlocked device replays as the adult")
 	}
 }
 

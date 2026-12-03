@@ -115,12 +115,17 @@ func (s *Server) answer(ctx context.Context, p principal, a api.SyncAction) (api
 // run sends a through the chain every request takes, as its acting
 // profile with that profile's permissions now. A device locked at Who's
 // watching runs it too: offline, the client could not know of the lock.
+// A profile with a PIN is one only its unlocked device acts as, as Switch
+// would ask its PIN of any other.
 func (s *Server) run(ctx context.Context, p principal, a api.SyncAction) (api.SyncActionResult, bool, error) {
 	acting, err := s.svc.Accounts.Profile(p.device.HouseholdID, a.ActingProfileId)
 	if errors.Is(err, db.ErrNotFound) || err == nil && acting.RevokedAt != nil {
 		return refused(a, string(api.ErrorCodeNotFound), "actingProfileId is not a profile of this household"), true, nil
 	} else if err != nil {
 		return api.SyncActionResult{}, false, err
+	}
+	if acting.PINHash != "" && (acting.ID != p.profile.ID || p.device.LockedAt != nil) {
+		return refused(a, string(api.ErrorCodePinRequired), "actingProfileId has a PIN and is not this device's active profile"), true, nil
 	}
 	var body io.Reader = http.NoBody
 	if a.Body != nil {
