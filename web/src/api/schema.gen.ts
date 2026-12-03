@@ -551,23 +551,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/household/linked-adults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The adults an admin linked the active adult with, by name, whom they may offer profiles to. On a TV, only the links set for TVs. Kids get 403. `email` and `householdId` are left out. */
-        get: operations["listLinkedAdults"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/household/offers": {
         parameters: {
             query?: never;
@@ -575,14 +558,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The offers made to the active adult, and, to an adult of the device household who is not only present there, the offers of its profiles. Newest first. Kids get 403. */
+        /** The profile offers the active adult received and has not declined, and, to an adult of the device household who is not only present there, the offers of its profiles, newest first, until each expires. Kids get 403. */
         get: operations["listProfileOffers"];
         put?: never;
         /**
-         * Offers a profile of the device household to a linked adult, for their own household.
-         * @description An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the other adult accepts, the kid stands in their household too, or the adult is present there. The two must be linked by an admin, on a TV by a link set for TVs (403). A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403. A profile already in the other adult's own household, a pending or revoked one, or a second offer of a profile to one adult is 409.
+         * Offers a profile of the device household to whoever holds an email, for their own household; the answer says nothing of them.
+         * @description An adult of the device household, not only present there, offers any profile of it: a kid in it, themself, or another adult whose own household it is; once the adult who holds the email accepts, the kid stands in their household too, or the adult is present there. The adult who holds the email, unless it is the sender, receives the offer. The answer, and all the offering household can later read of the offer, is the same whoever holds the email: no one, an adult who has not answered or has declined, a pending or revoked adult, the sender themself, or an adult whose household holds the profile already. The offer stays as sent among the household's until it expires, 30 days on, or an adult of the household withdraws it; it goes early only when accepted. A second offer of a profile to an email while one is listed answers that one. Emails compare as sign-in compares them, ignoring case and surrounding space. A profile not in the household is 404; an adult only present in it, or a kid as the active profile, is 403; a pending or revoked profile is 409. More than 20 offers from one adult within a day answer 429.
          */
-        post: operations["createProfileOffer"];
+        post: operations["sendProfileOffer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -601,7 +584,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** The adult offered to declines, or an adult of the offering household, not only present there, withdraws. An offer the active profile does not list is 404. */
+        /** An adult of the offering household, not only present there, withdraws an offer, or the adult offered to declines it. A declined offer leaves the decliner's list only: nothing the offering household reads of it changes. An offer the active adult does not list is 404. Kids get 403. */
         delete: operations["deleteProfileOffer"];
         options?: never;
         head?: never;
@@ -619,7 +602,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The adult offered to accepts: the profile joins their own household, and the offer goes. Only they accept (403); an offer they do not list is 404. A link no longer holding on this TV is 403; a profile no longer to be had, as one revoked, is 409. */
+        /** The adult offered to accepts: the profile joins their own household, and the offer goes. An offer the active adult received and lists is the only one they accept (404); a profile no longer to be had, as one revoked or in their household already, is 409. Kids get 403. */
         post: operations["acceptProfileOffer"];
         delete?: never;
         options?: never;
@@ -900,7 +883,7 @@ export interface paths {
         };
         /**
          * An adult's Gravatar picture, which Account.avatarUrl points at.
-         * @description The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or an adult linked with the active profile; it answers while the device is locked, for Who's watching.
+         * @description The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who's watching.
          */
         get: operations["getProfileAvatar"];
         put?: never;
@@ -2283,46 +2266,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/adult-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Links between adults of different households, newest first. */
-        get: operations["listAdultLinks"];
-        put?: never;
-        /** Links two joined, unrevoked adults whose own households differ, so each sees the other: among the people they share with and watch together with, and as an adult to offer their household's profiles to. A pair linked already, or adults of one household, answer 409. */
-        post: operations["createAdultLink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/adult-links/{accountId}/{otherAccountId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                accountId: components["parameters"]["AccountId"];
-                /** @description The other adult; the two ids name the link in either order. */
-                otherAccountId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        get: operations["getAdultLink"];
-        /** Sets whether the link holds on TVs too. */
-        put: operations["replaceAdultLink"];
-        post?: never;
-        /** Unlinks two adults and deletes the pending profile offers between them. Profiles already shared stay where they are. */
-        delete: operations["deleteAdultLink"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/devices": {
         parameters: {
             query?: never;
@@ -3303,8 +3246,7 @@ export interface paths {
          * Who the adult may share a playlist with, by name.
          * @description The people the adult sees on the calling device: whoever has
          *     joined, and is not revoked, of every household the adult is in,
-         *     their kids included, and the adults an admin linked with them; on
-         *     a TV only the links set for TVs. A kid's profile, or any while a
+         *     their kids included, and, off a TV, their friends. A kid's profile, or any while a
          *     kid is active, answers 403.
          */
         get: operations["listShareCandidates"];
@@ -3416,8 +3358,7 @@ export interface paths {
         /**
          * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
          * @description Those of the device household, and those opened by someone the
-         *     active profile sees (an adult an admin linked them with, on a TV
-         *     only by a link set for TVs; a member of another household of a
+         *     active profile sees (off a TV, a friend; a member of another household of a
          *     shared kid), that are still waiting or that the active profile is
          *     in, and have not ended. Others answer 404 throughout Watch
          *     together. Only titles the active profile may see count: a kid is
@@ -4142,7 +4083,7 @@ export interface paths {
          *     than the deletions the server keeps (90 days) or newer than the
          *     server's version, as after a restore; when a change after
          *     `since` altered which rows the household's replica holds, such as a
-         *     membership, adult link, share, profile offer, a station made,
+         *     membership, friendship, share, profile offer, a station made,
          *     deleted or changing visibility, owner or playlist, or a device moving
          *     household, or when the server was upgraded; and, on a
          *     first page, when more rows changed since `since` than half the
@@ -4619,8 +4560,31 @@ export interface components {
             name: string;
             adultId: components["schemas"]["Id"];
         };
-        /** @description An adult's offer of a profile of their household to an adult linked with them. It names what neither side may otherwise read. */
-        ProfileOffer: {
+        ProfileOfferInput: {
+            /** @description The new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
+            id?: components["schemas"]["Id"];
+            profileId: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+        };
+        /** @description An offer of a profile of the device household, as it was sent. It reads the same whoever holds the email, so it says nothing of them. */
+        OutgoingProfileOffer: {
+            id: components["schemas"]["Id"];
+            profileId: components["schemas"]["Id"];
+            profileName: string;
+            profileKind: components["schemas"]["AccountKind"];
+            /** @description The adult who offered. */
+            fromProfileId: components["schemas"]["Id"];
+            fromName: string;
+            /** @description As the sender wrote it, less surrounding space. */
+            email: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @description An offer to the active adult of a profile of another household. It names what they may not otherwise read. */
+        IncomingProfileOffer: {
             id: components["schemas"]["Id"];
             profileId: components["schemas"]["Id"];
             profileName: string;
@@ -4631,30 +4595,17 @@ export interface components {
             /** @description The adult who offered. */
             fromProfileId: components["schemas"]["Id"];
             fromName: string;
-            /** @description The adult offered to. */
-            toProfileId: components["schemas"]["Id"];
-            toName: string;
+            fromColor: components["schemas"]["ProfileColor"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
-            modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
-            createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
-            modifiedBy?: components["schemas"]["Id"];
-        };
-        ProfileOfferInput: {
-            /** @description On createProfileOffer: the new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
-            id?: components["schemas"]["Id"];
-            profileId: components["schemas"]["Id"];
-            /** @description A linked adult. */
-            toProfileId: components["schemas"]["Id"];
+            expiresAt: string;
         };
         ProfileOfferList: {
-            /** @description Made to the active adult. */
-            incoming: components["schemas"]["ProfileOffer"][];
+            /** @description To the active adult, those they declined left out. */
+            incoming: components["schemas"]["IncomingProfileOffer"][];
             /** @description Of the device household's profiles; empty for an adult only present there. */
-            outgoing: components["schemas"]["ProfileOffer"][];
+            outgoing: components["schemas"]["OutgoingProfileOffer"][];
         };
         FriendRequestInput: {
             /** @description The new request's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
@@ -4688,29 +4639,6 @@ export interface components {
             incoming: components["schemas"]["IncomingFriendRequest"][];
             /** @description From the active adult. */
             outgoing: components["schemas"]["OutgoingFriendRequest"][];
-        };
-        /** @description Two adults of different households who see each other. */
-        AdultLink: {
-            /** @description The lower id of the two. */
-            accountId: components["schemas"]["Id"];
-            otherAccountId: components["schemas"]["Id"];
-            /** @description Whether they see each other on TVs too; off TVs they always do. */
-            tv: boolean;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        AdultLinkInput: {
-            accountId: components["schemas"]["Id"];
-            otherAccountId: components["schemas"]["Id"];
-            /** @default false */
-            tv: boolean;
-        };
-        AdultLinkUpdate: {
-            tv: boolean;
-        };
-        AdultLinkPage: {
-            items: components["schemas"]["AdultLink"][];
-            nextOffset?: number;
         };
         HouseholdPage: {
             items: components["schemas"]["Household"][];
@@ -8326,32 +8254,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    listLinkedAdults: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                offset?: components["parameters"]["Offset"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Linked adults. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     listProfileOffers: {
         parameters: {
             query?: never;
@@ -8374,7 +8276,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    createProfileOffer: {
+    sendProfileOffer: {
         parameters: {
             query?: never;
             header?: never;
@@ -8387,13 +8289,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Offered. */
-            201: {
+            /** @description If they're on this server, they'll get the offer. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProfileOffer"];
+                    "application/json": components["schemas"]["OutgoingProfileOffer"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -8401,6 +8303,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     deleteProfileOffer: {
@@ -8414,7 +8317,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Declined or withdrawn. */
+            /** @description Withdrawn or declined. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -11687,144 +11590,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-        };
-    };
-    listAdultLinks: {
-        parameters: {
-            query?: {
-                limit?: components["parameters"]["Limit"];
-                offset?: components["parameters"]["Offset"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdultLinkPage"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createAdultLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdultLinkInput"];
-            };
-        };
-        responses: {
-            /** @description Linked. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdultLink"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    getAdultLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                accountId: components["parameters"]["AccountId"];
-                /** @description The other adult; the two ids name the link in either order. */
-                otherAccountId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Link. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdultLink"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    replaceAdultLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                accountId: components["parameters"]["AccountId"];
-                /** @description The other adult; the two ids name the link in either order. */
-                otherAccountId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdultLinkUpdate"];
-            };
-        };
-        responses: {
-            /** @description Updated. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdultLink"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    deleteAdultLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                accountId: components["parameters"]["AccountId"];
-                /** @description The other adult; the two ids name the link in either order. */
-                otherAccountId: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unlinked. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     listDevices: {

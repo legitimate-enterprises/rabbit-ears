@@ -1,12 +1,13 @@
-import { ok, paged } from "../../shared/api";
+import { ApiError, ok } from "../../shared/api";
 import { dialog, errorLine, field, h, input, showError } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
+import { toast } from "../handoff";
 import { avatar, brand, formEnd, icon } from "../ui";
+import { day, gone } from "./friends";
 import { invite } from "./who";
 
 type Account = Schemas["Account"];
-type Offer = Schemas["ProfileOffer"];
 
 const KIND = { kid: "Kid", adult: "Adult" } as const;
 const shared = (p: Account) => (p.households ?? 1) > 1;
@@ -102,50 +103,46 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
         showCode(p.name, r.joinCode),
       ),
     );
-  // The offer sheet: p goes to one of the adults an admin connected the active adult with.
-  const offer = async (p: Account) => {
-    const adults = await paged((offset) =>
-      ok(ctx.api.GET("/household/linked-adults", { params: { query: { limit: 200, offset } } })),
-    );
-    let to: string | undefined;
+  // The offer sheet, as Add Friend: p is offered to whoever holds an email, and the answer says nothing of them.
+  const offer = (p: Account) => {
+    const email = input("email", {
+      required: true,
+      autocomplete: "off",
+      placeholder: "name@example.com",
+    });
     const d = ask(
       `Share ${p.name}`,
-      `Offer ${p.name} to an adult in another household. Once they accept, ${p.name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${p.name}'s settings as you can.`,
-      "Send offer",
-      [
-        h("h2", "Offer to"),
-        h(
-          "div.shares",
-          ...adults.map((a) =>
-            h(
-              "label.share",
-              avatar(a, 36),
-              h("b", a.name),
-              h("input", {
-                type: "radio",
-                name: "to",
-                onchange: () => ((to = a.id), (send.disabled = false)),
-              }),
-            ),
-          ),
-        ),
-        h("p.sub", "Only adults the server's admin has connected you with appear here."),
-      ],
+      `Offer ${p.name} to an adult in another household by their email. Once they accept, ${p.name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${p.name}'s settings as you can.`,
+      "Send Offer",
+      [field("Email", email)],
       async () => {
-        await ok(
-          ctx.api.POST("/household/offers", { body: { profileId: p.id, toProfileId: to! } }),
-        );
+        try {
+          await ok(
+            ctx.api.POST("/household/offers", {
+              body: { profileId: p.id, email: email.value.trim() },
+            }),
+          );
+        } catch (x) {
+          if (x instanceof ApiError && x.status === 400)
+            throw new Error("Enter a valid email address.", { cause: x });
+          if (x instanceof ApiError && x.status === 429)
+            throw new Error("You've sent a lot of offers today. Try again later.", { cause: x });
+          throw x;
+        }
+        toast("If they're on this server, they'll get your offer.");
         ctx.reload();
       },
     );
     const send = d.box.querySelector<HTMLButtonElement>("button[type=submit]")!;
     send.disabled = true;
+    email.oninput = () => (send.disabled = !email.value.trim() || !email.checkValidity());
+    email.focus();
   };
 
   const act = (label: string, on: () => unknown) =>
     h("button.btn.s", { type: "button", onclick: on }, label);
   const share = (p: Account) =>
-    !p.pending && !p.revokedAt && act("Share with another household…", () => run(offer(p)));
+    !p.pending && !p.revokedAt && act("Share with another household…", () => offer(p));
   const removeAct = (p: Account) =>
     act(shared(p) ? "Remove from this household…" : "Remove", () => remove(p));
   const actions = (p: Account) => {
@@ -202,38 +199,57 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
       h("span.grow"),
       ...buttons,
     );
-  const offerPath = (o: Offer) => ({ params: { path: { offerId: o.id } } });
-  const answer = (p: Promise<{ response: Response }>) => run(ok(p).then(ctx.reload));
-  const offerRow = (o: Offer, text: string, buttons: HTMLElement[]) =>
-    row({ id: o.profileId, name: o.profileName }, [`${KIND[o.profileKind]} · ${text}`], buttons);
-  const offerRows = [
-    ...(offers?.incoming ?? []).map((o) =>
-      offerRow(o, `${o.fromName} offers to share ${o.profileName} with your household`, [
-        act("Decline", () => answer(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o)))),
-        h(
-          "button.btn.p",
-          {
-            type: "button",
-            onclick: () => answer(ctx.api.POST("/household/offers/{offerId}/accept", offerPath(o))),
-          },
-          "Accept",
-        ),
-      ]),
-    ),
-    ...(offers?.outgoing ?? []).map((o) =>
-      offerRow(o, `Offered to ${o.toName}, waiting`, [
-        act("Withdraw", () => answer(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o)))),
-      ]),
-    ),
-  ];
+  // Offers read as friend requests do: those received under their own heading, those sent in a
+  // list that shows only what was sent, the same whoever holds the email.
+  const offerPath = (id: string) => ({ params: { path: { offerId: id } } });
+  const offerAct = (label: string, cls: string, on: () => Promise<unknown>) =>
+    h(
+      `button.btn.${cls}`,
+      { type: "button", onclick: () => void on().catch((e: Error) => toast(e.message)) },
+      label,
+    );
+  const received = (offers?.incoming ?? []).map((o) => {
+    const li: HTMLElement = row(
+      { id: o.profileId, name: o.profileName },
+      [
+        `${KIND[o.profileKind]} · ${o.fromName} offers to share ${o.profileName} with your household`,
+      ],
+      [
+        offerAct("Decline", "s", async () => {
+          li.remove();
+          await gone(ok(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o.id))));
+          ctx.reload();
+        }),
+        offerAct("Accept", "p", async () => {
+          try {
+            await ok(ctx.api.POST("/household/offers/{offerId}/accept", offerPath(o.id)));
+          } catch (e) {
+            if (!(e instanceof ApiError) || ![404, 409].includes(e.status)) throw e;
+            if (e.status === 409) toast(`${o.profileName} can no longer be added.`);
+          }
+          ctx.reload();
+        }),
+      ],
+    );
+    return li;
+  });
+  const sent = offers?.outgoing ?? [];
 
   page.append(
     h(
       "div.card.kid.household",
       h("h1", "Household"),
       err,
-      ...(offerRows.length
-        ? [h("h2", "Offers"), h("ul.members", ...offerRows), h("h2", "Profiles")]
+      ...(received.length
+        ? [
+            h(
+              "section",
+              { "aria-label": "Offers" },
+              h("h2", "Offers"),
+              h("ul.members", ...received),
+            ),
+            h("h2", "Profiles"),
+          ]
         : []),
       h(
         "ul.members",
@@ -246,6 +262,33 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
         ? h(
             "p.sub",
             "A shared profile is the same in every household it is in: one watch history, one set of playlists and limits. Adults in each of its households can change a kid's settings.",
+          )
+        : null,
+      sent.length
+        ? h(
+            "details",
+            h("summary", `Sent (${sent.length})`),
+            h(
+              "ul.members",
+              ...sent.map((o) =>
+                h(
+                  "li",
+                  h(
+                    "span",
+                    h("b", o.email),
+                    h(
+                      "span.sub",
+                      `${o.profileName} · Sent ${day(o.createdAt)} · Expires ${day(o.expiresAt)}`,
+                    ),
+                  ),
+                  h("span.grow"),
+                  offerAct("Withdraw", "s", async () => {
+                    await gone(ok(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o.id))));
+                    ctx.reload();
+                  }),
+                ),
+              ),
+            ),
           )
         : null,
       h(

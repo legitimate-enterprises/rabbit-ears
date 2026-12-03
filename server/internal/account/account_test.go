@@ -312,7 +312,7 @@ func names(as []*account.Account) string {
 	return out
 }
 
-func TestPeopleAreHouseholdsAndLinkedAdults(t *testing.T) {
+func TestPeopleAreThoseOfTheHouseholds(t *testing.T) {
 	d := dbtest.Open(t)
 	ar, hr := account.New(d), household.New(d)
 	joined := func(email string) (*account.Account, *household.Household) {
@@ -325,7 +325,6 @@ func TestPeopleAreHouseholdsAndLinkedAdults(t *testing.T) {
 	}
 	dad, home := joined("dad")
 	mom, hers := joined("mom")
-	friend, _ := joined("friend")
 	kid := &account.Account{Kind: account.Kid, Name: "kid", HouseholdID: &home.ID}
 	pending := &account.Account{Kind: account.Adult, Name: "pending", Email: "p@example.test", HouseholdID: &home.ID}
 	for _, a := range []*account.Account{kid, pending} {
@@ -364,47 +363,8 @@ func TestPeopleAreHouseholdsAndLinkedAdults(t *testing.T) {
 		t.Fatalf("sharing a kid shows the kid, not the kid's other household: %q", got)
 	}
 
-	lo, hi := dad.ID, friend.ID
-	if _, err := d.Exec(`INSERT INTO adult_link (a_id, b_id, created_at) VALUES (?,?,0)`, lo, hi); err != nil {
-		t.Fatal(err)
-	}
-	if got := people(dad, false); got != "friend kid " {
-		t.Fatalf("a linked adult is seen on a personal device: %q", got)
-	}
-	if got := people(friend, false); got != "dad " {
-		t.Fatalf("a link is seen from both ends: %q", got)
-	}
-	if got := people(dad, true); got != "kid " {
-		t.Fatalf("a link is not seen on a TV by default: %q", got)
-	}
-	linked := func(a *account.Account, tv bool) string {
-		t.Helper()
-		got, err := ar.Linked(a, tv, 10, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return names(got)
-	}
-	if linked(dad, false) != "friend " || linked(friend, false) != "dad " || linked(dad, true) != "" {
-		t.Fatalf("Linked is the links alone, on a TV only those set for TVs: %q", linked(dad, false))
-	}
-	if ok, err := ar.Sees(dad, friend.ID, true); err != nil || ok {
-		t.Fatalf("Sees must agree with People: %v %v", ok, err)
-	}
-	if _, err := d.Exec(`UPDATE adult_link SET tv = 1`); err != nil {
-		t.Fatal(err)
-	}
-	if got := people(dad, true); got != "friend kid " {
-		t.Fatalf("a link set for TVs is seen there: %q", got)
-	}
-	if ok, err := ar.Sees(dad, friend.ID, true); err != nil || !ok {
-		t.Fatalf("Sees must agree with People: %v %v", ok, err)
-	}
 	if ok, _ := ar.Sees(dad, mom.ID, false); ok {
 		t.Fatal("an adult never sees their kid's other household")
-	}
-	if _, err := d.Exec(`INSERT INTO adult_link (a_id, b_id, created_at) VALUES (?,?,0)`, hi, lo); err == nil {
-		t.Fatal("a link is stored once, lower id first")
 	}
 }
 

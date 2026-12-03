@@ -122,7 +122,7 @@ var (
 		"edition_file", "station_day", "station_loop", "playlist_share", "watch_together_member",
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
-		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "keyframe_probe", "keyframe",
+		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "play", "default_playlist_given", "home_row"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
@@ -130,7 +130,7 @@ var (
 		"collection_movie", "cover", "credit", "download", "edition", "edition_file", "favorite", "genre", "household",
 		"household_member", "item", "item_genre", "item_keyword", "item_metadata", "library", "media_file",
 		"occasion", "occasion_exclusion", "occasion_item", "occasion_keyword", "occasion_phrase", "person",
-		"playlist", "playlist_entry", "playlist_household_share", "playlist_share", "profile_offer",
+		"playlist", "playlist_entry", "playlist_household_share", "playlist_share", "profile_offer", "profile_offer_decline",
 		"server_info", "station", "station_day", "station_loop", "station_program", "station_time", "track",
 		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
@@ -648,5 +648,49 @@ func TestMigrationGivesEveryAccountTenSecondSkips(t *testing.T) {
 				t.Errorf("%s = %d: %v", col, s, err)
 			}
 		}
+	}
+}
+
+// Migration 18 makes linked adults friends and readdresses each pending
+// offer to the email of the adult it was made to.
+func TestLinkedAdultsBecomeFriendsAndOffersNameAnEmail(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 17); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := d.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b, c, h, kid, o := []byte{1}, []byte{2}, []byte{3}, []byte{4}, []byte{5}, []byte{6}
+	for _, x := range [][]byte{a, b, c} {
+		exec(`INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', ?, 'x', 0, 0)`, x,
+			fmt.Sprintf("%d@example.test", x[0]))
+	}
+	exec(`INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (?, 'Home', ?, 0, 0)`, h, a)
+	exec(`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (?, 'kid', 'k', ?, 0, 0)`, kid, h)
+	exec(`INSERT INTO adult_link (a_id, b_id, tv, created_at) VALUES (?, ?, 1, 7), (?, ?, 0, 8)`, a, b, a, c)
+	exec(`INSERT INTO friendship (a_id, b_id, created_at) VALUES (?, ?, 5)`, a, c)
+	exec(`INSERT INTO profile_offer (id, profile_id, household_id, from_id, to_id, created_at, modified_at) VALUES (?, ?, ?, ?, ?, 9, 9)`,
+		o, kid, h, a, b)
+	if err := db.Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Query(`SELECT hex(a_id) || hex(b_id) || ':' || created_at FROM friendship ORDER BY a_id, b_id`)
+	got, err := db.Collect(rows, err, db.Column[string])
+	if err != nil || !slices.Equal(got, []string{"0102:7", "0103:5"}) {
+		t.Fatalf("each linked pair is friends once, a friendship already there kept: %v %v", got, err)
+	}
+	var links int
+	var email string
+	var created, left int64
+	if err := d.QueryRow(`SELECT (SELECT COUNT(*) FROM adult_link), email, created_at, expires_at - unixepoch() * 1000
+		FROM profile_offer WHERE id = ?`, o).Scan(&links, &email, &created, &left); err != nil {
+		t.Fatal(err)
+	}
+	if links != 0 || email != "2@example.test" || created != 9 || left < 29*86400e3 || left > 30*86400e3 {
+		t.Fatalf("links %d, offer to %q made at %d with %d ms left", links, email, created, left)
 	}
 }

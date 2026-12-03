@@ -2,48 +2,48 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// Profile offers: an adult offers a profile of their household to an adult
-// an admin linked them with.
+// Profile offers: an adult offers a profile of their household to whoever
+// holds an email, as a friend request is sent.
 
-func (s *Server) toOffer(o *offer.Offer) (api.ProfileOffer, error) {
-	named := map[uid.ID]*account.Account{}
-	for _, id := range []uid.ID{o.ProfileID, o.FromID, o.ToID} {
-		a, err := s.svc.Accounts.Repo().Get(id)
-		if err != nil {
-			return api.ProfileOffer{}, err
-		}
-		named[id] = a
+func (s *Server) toOutgoingOffer(o *offer.Offer) (api.OutgoingProfileOffer, error) {
+	p, err := s.svc.Accounts.Repo().Get(o.ProfileID)
+	if err != nil {
+		return api.OutgoingProfileOffer{}, err
+	}
+	from, err := s.svc.Accounts.Repo().Get(o.FromID)
+	if err != nil {
+		return api.OutgoingProfileOffer{}, err
+	}
+	return api.OutgoingProfileOffer{Id: o.ID, ProfileId: p.ID, ProfileName: p.Name, ProfileKind: api.AccountKind(p.Kind),
+		FromProfileId: from.ID, FromName: from.Name, Email: o.Email, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt}, nil
+}
+
+func (s *Server) toIncomingOffer(o *offer.Offer) (api.IncomingProfileOffer, error) {
+	p, err := s.svc.Accounts.Repo().Get(o.ProfileID)
+	if err != nil {
+		return api.IncomingProfileOffer{}, err
+	}
+	from, err := s.svc.Accounts.Repo().Get(o.FromID)
+	if err != nil {
+		return api.IncomingProfileOffer{}, err
 	}
 	h, err := s.svc.Households.Repo().Get(o.HouseholdID)
 	if err != nil {
-		return api.ProfileOffer{}, err
+		return api.IncomingProfileOffer{}, err
 	}
-	p := named[o.ProfileID]
-	return api.ProfileOffer{Id: o.ID, ProfileId: p.ID, ProfileName: p.Name, ProfileKind: api.AccountKind(p.Kind), HouseholdId: h.ID,
-		HouseholdName: h.Name, FromProfileId: o.FromID, FromName: named[o.FromID].Name, ToProfileId: o.ToID, ToName: named[o.ToID].Name,
-		CreatedAt: o.CreatedAt, ModifiedAt: o.ModifiedAt, CreatedBy: o.CreatedBy, ModifiedBy: o.ModifiedBy}, nil
-}
-
-func (s *Server) toOffers(os []*offer.Offer) ([]api.ProfileOffer, error) {
-	out := []api.ProfileOffer{}
-	for _, o := range os {
-		v, err := s.toOffer(o)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, v)
-	}
-	return out, nil
+	return api.IncomingProfileOffer{Id: o.ID, ProfileId: p.ID, ProfileName: p.Name, ProfileKind: api.AccountKind(p.Kind),
+		HouseholdId: h.ID, HouseholdName: h.Name, FromProfileId: from.ID, FromName: from.Name, FromColor: from.ShownColor(),
+		CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt}, nil
 }
 
 // householdChanged tells the devices of each household that its profiles
@@ -54,61 +54,60 @@ func (s *Server) householdChanged(householdIDs ...uid.ID) {
 	}
 }
 
-// offerChanged tells both sides of an offer, and any household it put the
-// profile in, that it changed.
-func (s *Server) offerChanged(o *offer.Offer, households ...uid.ID) {
+// offerChanged tells the offering household, any household the offer put
+// its profile in, and the adult who holds its email, that it changed.
+func (s *Server) offerChanged(o *offer.Offer, households ...uid.ID) error {
 	s.householdChanged(append(households, o.HouseholdID)...)
-	s.svc.Events.Publish(live.Event{Kind: live.Household, AccountIDs: []uid.ID{o.ToID}})
-}
-
-// ListLinkedAdults pages the adults the active adult may offer profiles to.
-func (s *Server) ListLinkedAdults(ctx context.Context, r api.ListLinkedAdultsRequestObject) (api.ListLinkedAdultsResponseObject, error) {
-	p := caller(ctx)
-	if p.asKid() {
-		return nil, errForbidden
+	to, err := s.svc.Accounts.Repo().ByEmail(o.Email)
+	if errors.Is(err, db.ErrNotFound) {
+		return nil
 	}
-	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.Accounts.Repo().Linked(p.profile, device.TV(p.device.Platform), limit+1, offset)
-	if err != nil {
-		return nil, err
+	if err == nil && to.ID != o.FromID {
+		s.svc.Events.Publish(live.Event{Kind: live.Household, AccountIDs: []uid.ID{to.ID}})
 	}
-	rows, next := window(rows, limit, offset)
-	items := mapAll(rows, toAccount)
-	for i := range items {
-		s.withAvatars(ctx, &items[i])
-		items[i].Email, items[i].HouseholdId = nil, nil
-	}
-	return api.ListLinkedAdults200JSONResponse{Items: items, NextOffset: next}, nil
+	return err
 }
 
 // ListProfileOffers lists the offers made to the active adult and, to an
 // adult who manages the device household, those of its profiles.
 func (s *Server) ListProfileOffers(ctx context.Context, _ api.ListProfileOffersRequestObject) (api.ListProfileOffersResponseObject, error) {
-	p := caller(ctx)
-	if p.asKid() {
-		return nil, errForbidden
-	}
-	in, err := s.svc.Offers.Repo().To(p.profile.ID)
+	p, err := adultCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []*offer.Offer
-	if p.manages() {
-		if out, err = s.svc.Offers.Repo().From(p.device.HouseholdID); err != nil {
+	out := api.ListProfileOffers200JSONResponse{Incoming: []api.IncomingProfileOffer{}, Outgoing: []api.OutgoingProfileOffer{}}
+	got, err := s.svc.Offers.Received(p.profile)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range got {
+		v, err := s.toIncomingOffer(o)
+		if err != nil {
 			return nil, err
 		}
+		out.Incoming = append(out.Incoming, v)
 	}
-	incoming, err := s.toOffers(in)
+	if !p.manages() {
+		return out, nil
+	}
+	sent, err := s.svc.Offers.Sent(p.device.HouseholdID)
 	if err != nil {
 		return nil, err
 	}
-	outgoing, err := s.toOffers(out)
-	return api.ListProfileOffers200JSONResponse{Incoming: incoming, Outgoing: outgoing}, err
+	for _, o := range sent {
+		v, err := s.toOutgoingOffer(o)
+		if err != nil {
+			return nil, err
+		}
+		out.Outgoing = append(out.Outgoing, v)
+	}
+	return out, nil
 }
 
-// CreateProfileOffer offers a profile of the device household to a linked
-// adult: a kid in it, or an adult whose own household it is.
-func (s *Server) CreateProfileOffer(ctx context.Context, r api.CreateProfileOfferRequestObject) (api.CreateProfileOfferResponseObject, error) {
+// SendProfileOffer offers a profile of the device household to whoever
+// holds an email: a kid in it, or an adult whose own household it is. Its
+// answer is made from the offer alone.
+func (s *Server) SendProfileOffer(ctx context.Context, r api.SendProfileOfferRequestObject) (api.SendProfileOfferResponseObject, error) {
 	p := caller(ctx)
 	if !p.manages() {
 		return nil, errForbidden
@@ -126,61 +125,49 @@ func (s *Server) CreateProfileOffer(ctx context.Context, r api.CreateProfileOffe
 			return nil, errForbidden
 		}
 	}
-	o, err := s.svc.Offers.Create(p.profile, p.device.HouseholdID, r.Body.ProfileId, r.Body.ToProfileId, device.TV(p.device.Platform),
-		r.Body.Id, actor(ctx))
+	o, err := s.svc.Offers.Send(p.profile, p.device.HouseholdID, r.Body.ProfileId, string(r.Body.Email), r.Body.Id, actor(ctx))
 	if err != nil {
 		return nil, err
 	}
-	s.offerChanged(o)
-	out, err := s.toOffer(o)
-	return api.CreateProfileOffer201JSONResponse(out), err
-}
-
-// listed returns an offer the active profile lists, and whether it is the
-// adult the offer was made to.
-func (s *Server) listed(ctx context.Context, id uid.ID) (*offer.Offer, bool, error) {
-	p := caller(ctx)
-	o, err := s.svc.Offers.Repo().Get(id)
-	switch {
-	case err != nil:
-		return nil, false, err
-	case p.asKid():
-		return nil, false, errForbidden
-	case o.ToID == p.profile.ID:
-		return o, true, nil
-	case o.HouseholdID == p.device.HouseholdID && p.manages():
-		return o, false, nil
+	if err := s.offerChanged(o); err != nil {
+		return nil, err
 	}
-	return nil, false, db.ErrNotFound
+	out, err := s.toOutgoingOffer(o)
+	return api.SendProfileOffer202JSONResponse(out), err
 }
 
-// DeleteProfileOffer declines or withdraws an offer.
+// DeleteProfileOffer withdraws or declines an offer. A decline tells the
+// decliner's own devices alone.
 func (s *Server) DeleteProfileOffer(ctx context.Context, r api.DeleteProfileOfferRequestObject) (api.DeleteProfileOfferResponseObject, error) {
-	o, _, err := s.listed(ctx, r.OfferId)
+	p, err := adultCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.svc.Offers.Repo().Delete(o.ID); err != nil {
+	var manages *uid.ID
+	if p.manages() {
+		manages = &p.device.HouseholdID
+	}
+	o, withdrawn, err := s.svc.Offers.Delete(p.profile, manages, r.OfferId)
+	if err != nil {
 		return nil, err
 	}
-	s.offerChanged(o)
-	return api.DeleteProfileOffer204Response{}, nil
+	if !withdrawn {
+		s.svc.Events.Publish(live.Event{Kind: live.Household, AccountIDs: []uid.ID{p.profile.ID}})
+		return api.DeleteProfileOffer204Response{}, nil
+	}
+	return api.DeleteProfileOffer204Response{}, s.offerChanged(o)
 }
 
 // AcceptProfileOffer puts an offer's profile into the own household of the
-// adult it was made to.
+// active adult, whom it was made to.
 func (s *Server) AcceptProfileOffer(ctx context.Context, r api.AcceptProfileOfferRequestObject) (api.AcceptProfileOfferResponseObject, error) {
-	o, mine, err := s.listed(ctx, r.OfferId)
+	p, err := adultCaller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !mine {
-		return nil, errForbidden
-	}
-	h, err := s.svc.Offers.Accept(o, device.TV(caller(ctx).device.Platform))
+	o, h, err := s.svc.Offers.Accept(p.profile, r.OfferId)
 	if err != nil {
 		return nil, err
 	}
-	s.offerChanged(o, h)
-	return api.AcceptProfileOffer204Response{}, nil
+	return api.AcceptProfileOffer204Response{}, s.offerChanged(o, h)
 }

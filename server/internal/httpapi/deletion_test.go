@@ -83,7 +83,7 @@ func TestDeletingAnAccountDeletesTheStationsPlayingItsPlaylists(t *testing.T) {
 			cy := e.member(e.plain, "Cy", "cy@example.test")
 			var pl api.Playlist
 			e.expect(201, "POST", "/profiles/"+itoa(cy.account.ID)+"/playlists", cy.token, map[string]any{"name": "Cy's", "kind": "movies"}, &pl)
-			e.link(cy.account.ID, e.admin.account.ID, false)
+			e.makeFriends(cy.account.ID, e.admin.account.ID)
 			e.expect(201, "POST", "/profiles/"+itoa(cy.account.ID)+"/playlists/"+itoa(pl.Id)+"/shares", cy.token,
 				map[string]any{"profileId": e.admin.account.ID, "access": "read"}, nil)
 			var theirs api.Station
@@ -418,6 +418,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	must(t, err)
 	for _, other := range []uid.ID{e.admin.account.ID, inv.Account.Id} {
 		a, b := ordered(owner, other)
+		// Nothing writes adult_link, but its keys still name accounts.
 		_, err := e.db.Exec(`INSERT INTO adult_link (a_id, b_id, created_at) VALUES (?,?,0)`, a, b)
 		must(t, err)
 		_, err = e.db.Exec(`INSERT INTO friendship (a_id, b_id, created_at) VALUES (?,?,0)`, a, b)
@@ -428,8 +429,9 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	e.expect(202, "POST", "/friend-requests", e.admin.token, map[string]any{"email": e.plain.account.Email}, &asked)
 	e.expect(204, "DELETE", "/friend-requests/"+itoa(asked.Id), e.plain.token, nil, nil)
 	e.expect(204, "POST", "/client-errors", e.plain.token, clientErrors(clientError(uid.New(), "Home failed")), nil)
-	e.offer(201, e.plain.token, k.Id, e.admin.account.ID)
-	e.offer(201, e.admin.token, e.kid(e.admin, "Rex").Id, owner)
+	e.offer(202, e.plain.token, k.Id, e.admin.account.Email)
+	rex := e.offer(202, e.admin.token, e.kid(e.admin, "Rex").Id, e.plain.account.Email)
+	e.expect(204, "DELETE", "/household/offers/"+itoa(rex.Id), e.plain.token, nil, nil)
 	e.expect(201, "POST", admins+"/"+itoa(given.Id)+"/shares", e.admin.token, map[string]any{"profileId": owner, "access": "read"}, nil)
 
 	doomed := []uid.ID{owner, k.Id, inv.Account.Id}

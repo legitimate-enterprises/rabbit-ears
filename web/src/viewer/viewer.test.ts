@@ -3519,9 +3519,9 @@ describe("household", () => {
       householdName: "Mark",
       fromProfileId: uid(8),
       fromName: "Mark",
-      toProfileId: uid(1),
-      toName: "Helga",
+      fromColor: "#2E6B5B",
       createdAt: ts,
+      expiresAt: ts,
       ...extra,
     });
     const shared = acct(2, "Jason", "kid", {
@@ -3550,14 +3550,16 @@ describe("household", () => {
       const r = await open({
         "GET /household/offers": {
           incoming: [offer(10), offer(11, { profileName: "Ty", profileKind: "adult" })],
-          outgoing: [offer(12, { profileId: uid(2), profileName: "Jason", toName: "Mark" })],
+          outgoing: [
+            offer(12, { profileId: uid(2), profileName: "Jason", email: "mark@example.com" }),
+          ],
         },
         [`POST /household/offers/${uid(10)}/accept`]: () => new Response(null, { status: 204 }),
         [`DELETE /household/offers/${uid(11)}`]: () => new Response(null, { status: 204 }),
         [`DELETE /household/offers/${uid(12)}`]: () => new Response(null, { status: 204 }),
       });
       expect(texts(r, "h2")).toEqual(["Offers", "Profiles"]);
-      const [mia, ty, jason] = r.querySelectorAll(".members")[0].querySelectorAll("li");
+      const [mia, ty] = r.querySelectorAll("[aria-label=Offers] li");
       expect(mia.querySelector(".sub")!.textContent).toBe(
         "Kid · Mark offers to share Mia with your household",
       );
@@ -3565,7 +3567,12 @@ describe("household", () => {
       expect(ty.querySelector(".sub")!.textContent).toBe(
         "Adult · Mark offers to share Ty with your household",
       );
-      expect(jason.querySelector(".sub")!.textContent).toBe("Kid · Offered to Mark, waiting");
+      const sent = r.querySelector("details")!;
+      expect(sent.querySelector("summary")!.textContent).toBe("Sent (1)");
+      const jason = sent.querySelector("li")!;
+      const day = new Date(ts).toLocaleDateString(undefined, { dateStyle: "medium" });
+      expect(jason.querySelector("b")!.textContent).toBe("mark@example.com");
+      expect(jason.querySelector(".sub")!.textContent).toBe(`Jason · Sent ${day} · Expires ${day}`);
       expect(texts(jason, "button")).toEqual(["Withdraw"]);
       button(mia, "Accept").click();
       button(ty, "Decline").click();
@@ -3623,48 +3630,51 @@ describe("household", () => {
       expect(r.textContent).not.toContain("A shared profile");
     });
 
-    it("offers a profile to a connected adult from the Share sheet", async () => {
-      const r = await open({
-        "GET /household/linked-adults": page([acct(8, "Mark"), acct(9, "Marcus")]),
-        "POST /household/offers": offer(13),
-      });
+    it("offers a profile by email from the Share sheet, saying nothing of who holds it", async () => {
+      const r = await open({ "POST /household/offers": () => json(offer(13), 202) });
       button(r.querySelectorAll(".members li")[1], "Share with another household…").click();
-      await until(() => document.querySelector("[role=dialog]"));
       const dlg = document.querySelector("[role=dialog]")!;
       expect(dlg.querySelector("h1")!.textContent).toBe("Share Jason");
       expect(dlg.textContent).toContain(
-        "Offer Jason to an adult in another household. Once they accept, Jason appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Jason's settings as you can.",
+        "Offer Jason to an adult in another household by their email. Once they accept, Jason appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Jason's settings as you can.",
       );
-      expect(dlg.textContent).toContain(
-        "Only adults the server's admin has connected you with appear here.",
-      );
-      expect(texts(dlg, "label b")).toEqual(["Mark", "Marcus"]);
-      const send = button(dlg, "Send offer") as HTMLButtonElement;
+      const send = button(dlg, "Send Offer") as HTMLButtonElement;
       expect(send.disabled).toBe(true);
-      dlg.querySelectorAll<HTMLInputElement>("input[type=radio]")[1].click();
+      const email = dlg.querySelector<HTMLInputElement>("input[type=email]")!;
+      email.value = " marcus@example.com ";
+      email.dispatchEvent(new Event("input"));
       expect(send.disabled).toBe(false);
       send.click();
       await until(() => calls.some((c) => c.key === "POST /household/offers"));
       expect(calls.find((c) => c.key === "POST /household/offers")!.body).toEqual({
         profileId: uid(2),
-        toProfileId: uid(9),
+        email: "marcus@example.com",
       });
       await until(() => !document.querySelector("[role=dialog]"));
+      expect(document.body.textContent).toContain(
+        "If they're on this server, they'll get your offer.",
+      );
     });
 
-    it("shows a refused offer in the Share sheet", async () => {
-      const r = await open({
-        "GET /household/linked-adults": page([acct(8, "Mark")]),
-        "POST /household/offers": () =>
-          json({ code: "conflict", message: "already offered to Mark" }, 409),
-      });
+    it.each([
+      [400, "bad_request", "email: not an email", "Enter a valid email address."],
+      [
+        429,
+        "too_many_requests",
+        "slow down",
+        "You've sent a lot of offers today. Try again later.",
+      ],
+      [409, "conflict", "not joined yet", "not joined yet"],
+    ])("shows a refused offer (%i) in the Share sheet", async (status, code, message, shown) => {
+      const r = await open({ "POST /household/offers": () => json({ code, message }, status) });
       button(r.querySelectorAll(".members li")[1], "Share with another household…").click();
-      await until(() => document.querySelector("[role=dialog] input[type=radio]"));
       const dlg = document.querySelector("[role=dialog]")!;
-      dlg.querySelector<HTMLInputElement>("input[type=radio]")!.click();
-      button(dlg, "Send offer").click();
+      const email = dlg.querySelector<HTMLInputElement>("input[type=email]")!;
+      email.value = "marcus@example.com";
+      email.dispatchEvent(new Event("input"));
+      button(dlg, "Send Offer").click();
       await until(() => dlg.querySelector("[role=alert]:not([hidden])"));
-      expect(dlg.querySelector("[role=alert]")!.textContent).toBe("already offered to Mark");
+      expect(dlg.querySelector("[role=alert]")!.textContent).toBe(shown);
     });
 
     it("gives a visiting adult nothing to manage, leaving to Preferences", async () => {

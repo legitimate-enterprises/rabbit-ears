@@ -113,7 +113,7 @@ func TestSmartPlaylist(t *testing.T) {
 
 	// Who else may see it reads the rules; only the owner writes them.
 	other := e.admin.account.ID
-	e.link(e.plain.account.ID, other, false)
+	e.makeFriends(e.plain.account.ID, other)
 	e.share(s, other, "write")
 	e.expect(200, "GET", s.under(other)+"/rules", e.admin.token, nil, &back)
 	e.expect(403, "PUT", s.under(other)+"/rules", e.admin.token, rated("R"), nil)
@@ -140,7 +140,7 @@ func TestSmartPlaylistReadsTheOwner(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
 	other := e.admin.account.ID
-	e.link(e.plain.account.ID, other, false)
+	e.makeFriends(e.plain.account.ID, other)
 	e.share(s, other, "read")
 	e.expect(200, "PUT", "/profiles/"+itoa(other)+"/watch-state/"+itoa(s.g), e.admin.token, map[string]any{"watched": true}, nil)
 	e.expect(200, "PUT", s.owner+"/rules", e.plain.token, map[string]any{"match": "all", "groups": []any{map[string]any{"match": "all",

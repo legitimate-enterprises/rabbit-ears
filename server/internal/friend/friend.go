@@ -6,7 +6,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/adultlink"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -124,9 +123,18 @@ func (r *Repo) Expire(now time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
+// pair orders two account ids as a friendship stores them, as the table's
+// CHECK (a_id < b_id) compares BLOBs.
+func pair(a, b uid.ID) (uid.ID, uid.ID) {
+	if a.Compare(b) > 0 {
+		return b, a
+	}
+	return a, b
+}
+
 // Befriend makes two adults friends; friends already stay as they are.
 func (r *Repo) Befriend(a, b uid.ID, now time.Time) error {
-	a, b = adultlink.Pair(a, b)
+	a, b = pair(a, b)
 	_, err := r.d.Exec(`INSERT OR IGNORE INTO friendship (a_id, b_id, created_at) VALUES (?,?,?)`, a, b, db.Ms(now))
 	return db.Wrap(err)
 }
@@ -134,6 +142,6 @@ func (r *Repo) Befriend(a, b uid.ID, now time.Time) error {
 // Unfriend ends the friendship of two adults, in either order, or is
 // db.ErrNotFound.
 func (r *Repo) Unfriend(a, b uid.ID) error {
-	a, b = adultlink.Pair(a, b)
+	a, b = pair(a, b)
 	return db.ExecOne(r.d, `DELETE FROM friendship WHERE a_id = ? AND b_id = ?`, a, b)
 }

@@ -28,7 +28,7 @@ var (
 	// ErrAccessDenied means the profile's access to the playlist does not reach the request.
 	ErrAccessDenied = errors.New("your access to this playlist does not allow that")
 	// ErrShareTarget means the profile is not one the owner may share with.
-	ErrShareTarget = errors.New("share with someone you see: a member of a household of yours, or an adult linked with you")
+	ErrShareTarget = errors.New("share with someone you see: a member of a household of yours, or a friend")
 	// ErrHouseholdShareTarget means the household is not one the owner is in.
 	ErrHouseholdShareTarget = errors.New("share with a household you are in")
 	// ErrKidReadsOnly means a kid was given write access.

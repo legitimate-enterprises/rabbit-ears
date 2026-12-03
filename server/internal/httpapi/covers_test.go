@@ -151,7 +151,7 @@ func TestPlaylistImageUploadValidation(t *testing.T) {
 func TestPlaylistImageIsTheOwners(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
-	e.link(e.plain.account.ID, e.admin.account.ID, false)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	e.share(s, e.admin.account.ID, "write")
 	theirs := s.under(e.admin.account.ID)
 	if status, _, _ := e.send("PUT", theirs+"/image", e.admin.token, "application/octet-stream", pngOf(t, 4, 4)); status != 403 {

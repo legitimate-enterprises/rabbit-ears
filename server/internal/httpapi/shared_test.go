@@ -312,46 +312,6 @@ func TestAnAdultInTwoHouseholdsMovesTheirDevice(t *testing.T) {
 	e.expect(201, "POST", "/profiles", res.Token, map[string]any{"name": "New", "birthday": "2018-05-01"}, nil)
 }
 
-// Only an admin links adults, and only joined adults of different
-// households, once.
-func TestAnAdminLinksAdultsOfDifferentHouseholds(t *testing.T) {
-	e := newEnv(t)
-	plain, admin := e.plain.account.ID, e.admin.account.ID
-	body := func(a, b uid.ID) map[string]any { return map[string]any{"accountId": a, "otherAccountId": b} }
-	e.expect(403, "POST", "/adult-links", e.plain.token, body(plain, admin), nil)
-	var l api.AdultLink
-	e.expect(201, "POST", "/adult-links", e.admin.token, body(plain, admin), &l)
-	if lo, hi := ordered(plain, admin); l.AccountId != lo || l.OtherAccountId != hi || l.Tv {
-		t.Fatalf("lower id first, off TVs: %+v", l)
-	}
-	e.expect(409, "POST", "/adult-links", e.admin.token, body(admin, plain), nil)
-
-	k := e.kid(e.plain, "Mia")
-	var inv api.HouseholdInvite
-	e.expect(201, "POST", "/household/adults", e.admin.token, map[string]any{"name": "Dee", "email": "dee@example.test"}, &inv)
-	cy := e.member(e.plain, "Cy", "cy@example.test")
-	for _, other := range []uid.ID{plain, k.Id, inv.Account.Id, uid.N(999)} {
-		e.expect(400, "POST", "/adult-links", e.admin.token, body(plain, other), nil)
-	}
-	e.expect(409, "POST", "/adult-links", e.admin.token, body(cy.account.ID, plain), nil)
-
-	var page api.AdultLinkPage
-	e.expect(200, "GET", "/adult-links", e.admin.token, nil, &page)
-	if len(page.Items) != 1 || page.Items[0] != l {
-		t.Fatalf("%+v", page)
-	}
-	path := "/adult-links/" + itoa(admin) + "/" + itoa(plain)
-	e.expect(200, "GET", path, e.admin.token, nil, &l)
-	e.expect(200, "PUT", path, e.admin.token, map[string]any{"tv": true}, &l)
-	if !l.Tv {
-		t.Fatalf("not on TVs: %+v", l)
-	}
-	e.expect(403, "DELETE", path, e.plain.token, nil, nil)
-	e.expect(204, "DELETE", path, e.admin.token, nil, nil)
-	e.expect(404, "DELETE", path, e.admin.token, nil, nil)
-	e.expect(404, "GET", path, e.admin.token, nil, nil)
-}
-
 func (e *env) adminAccount(id uid.ID) api.Account {
 	e.t.Helper()
 	var a api.Account

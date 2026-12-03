@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { api, email, password, seed, signIn } from "./support";
+import { api, password, seed, signIn } from "./support";
 
 type Headers = { Authorization: string };
 
@@ -24,7 +24,7 @@ async function joined(request: APIRequestContext, headers: Headers, name: string
   return { Authorization: `Bearer ${(await join.json()).token}` };
 }
 
-test("an admin connects two adults, one shares a kid and the other accepts it", async ({
+test("an adult shares a kid by email and the other adult accepts it", async ({
   browser,
   request,
 }) => {
@@ -37,20 +37,6 @@ test("an admin connects two adults, one shares a kid and the other accepts it", 
   });
   expect(kid.ok()).toBeTruthy();
 
-  const admin = await (await browser.newContext()).newPage();
-  await admin.goto("/#/admin");
-  await admin.getByLabel("Email").fill(email);
-  await admin.getByLabel("Password").fill(password);
-  await admin.getByRole("button", { name: "Sign in" }).click();
-  await admin.getByRole("link", { name: "Users & profiles" }).click();
-  const connected = admin.getByRole("region", { name: "Connected adults" });
-  await connected.getByRole("button", { name: "Connect adults" }).click();
-  const connect = admin.getByRole("dialog", { name: "Connect adults" });
-  await connect.getByLabel("Adult", { exact: true }).selectOption({ label: "Nora" });
-  await connect.getByLabel("Other adult").selectOption({ label: "Marcus" });
-  await connect.getByRole("button", { name: "Connect" }).click();
-  await expect(connected.getByRole("row", { name: /Nora.*Marcus|Marcus.*Nora/ })).toBeVisible();
-
   const offering = await (await browser.newContext()).newPage();
   await signIn(offering, { email: "nora@example.com", profile: "Nora" });
   await offering.getByRole("button", { name: "Nora" }).click();
@@ -58,10 +44,11 @@ test("an admin connects two adults, one shares a kid and the other accepts it", 
   const pip = offering.getByRole("listitem").filter({ hasText: "Pip" });
   await pip.getByRole("button", { name: "Share with another household…" }).click();
   const sheet = offering.getByRole("dialog", { name: "Share Pip" });
-  await expect(sheet.getByRole("button", { name: "Send offer" })).toBeDisabled();
-  await sheet.getByRole("radio", { name: "Marcus" }).check();
-  await sheet.getByRole("button", { name: "Send offer" }).click();
-  await expect(offering.getByText("Offered to Marcus, waiting")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Send Offer" })).toBeDisabled();
+  await sheet.getByLabel("Email").fill("marcus@example.com");
+  await sheet.getByRole("button", { name: "Send Offer" }).click();
+  await offering.getByText("Sent (1)").click();
+  await expect(offering.getByText("marcus@example.com")).toBeVisible();
 
   const accepting = await (await browser.newContext()).newPage();
   await signIn(accepting, { email: "marcus@example.com", profile: "Marcus" });
@@ -73,5 +60,5 @@ test("an admin connects two adults, one shares a kid and the other accepts it", 
   await accepting.evaluate(() => (location.hash = "#/who"));
   await expect(accepting.getByRole("link", { name: "Pip" })).toBeVisible();
   // The offering household hears the offer go, with no reload.
-  await expect(offering.getByText("Offered to Marcus, waiting")).toBeHidden({ timeout: 20_000 });
+  await expect(offering.getByText("Sent (1)")).toBeHidden({ timeout: 20_000 });
 });

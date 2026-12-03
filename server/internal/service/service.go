@@ -65,7 +65,6 @@ type Services struct {
 	Devices     *DeviceService
 	JoinCodes   *JoinCodeService
 	DeviceLinks *DeviceLinkService
-	AdultLinks  *AdultLinkService
 	Offers      *OfferService
 	Friends     *FriendService
 	// ClientErrors stores what client apps report into Logs.
@@ -144,7 +143,6 @@ func New(d *sql.DB) *Services {
 		Devices:      NewDeviceService(device.New(d), account.New(d)),
 		JoinCodes:    NewJoinCodeService(joincode.New(d)),
 		DeviceLinks:  NewDeviceLinkService(d),
-		AdultLinks:   NewAdultLinkService(d),
 		Offers:       NewOfferService(d),
 		Friends:      NewFriendService(d),
 		Sessions:     NewSessionService(session.New(d)),

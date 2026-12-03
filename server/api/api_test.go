@@ -96,7 +96,7 @@ func TestReplayableOperations(t *testing.T) {
 		"replacePlaylistHouseholdShare", "deletePlaylistHouseholdShare",
 		"createStation", "replaceStation", "deleteStation", "rescheduleStation",
 		"allowItem", "disallowItem", "setKidsContent", "clearKidsContent", "setKidsContents", "setYouTubeChannelForKids",
-		"setProfilePreferences", "putFavorite", "deleteFavorite", "sendFriendRequest", "deleteFriendRequest", "deleteFriend",
+		"setProfilePreferences", "putFavorite", "deleteFavorite", "sendFriendRequest", "deleteFriendRequest", "deleteFriend", "sendProfileOffer", "deleteProfileOffer",
 		"reportClientErrors",
 	}
 	doc, err := api.GetSpec()

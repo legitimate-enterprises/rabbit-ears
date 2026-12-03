@@ -2,9 +2,12 @@ package httpapi_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -15,19 +18,11 @@ func (e *env) offers(token string) api.ProfileOfferList {
 	return l
 }
 
-func (e *env) offer(want int, token string, profile, to uid.ID) api.ProfileOffer {
+func (e *env) offer(want int, token string, profile uid.ID, email string) api.OutgoingProfileOffer {
 	e.t.Helper()
-	var o api.ProfileOffer
-	e.expect(want, "POST", "/household/offers", token, map[string]any{"profileId": profile, "toProfileId": to}, &o)
+	var o api.OutgoingProfileOffer
+	e.expect(want, "POST", "/household/offers", token, map[string]any{"profileId": profile, "email": email}, &o)
 	return o
-}
-
-func offerIDs(os []api.ProfileOffer) []uid.ID {
-	var out []uid.ID
-	for _, o := range os {
-		out = append(out, o.Id)
-	}
-	return out
 }
 
 func heardHousehold(evs []api.Event) bool {
@@ -53,12 +48,11 @@ func TestAHouseholdHearsOfProfilesComingAndGoing(t *testing.T) {
 // adult.
 func TestAnOfferGoesWithTheKidsPlaceInTheHousehold(t *testing.T) {
 	e := newEnv(t)
-	e.expect(201, "POST", "/adult-links", e.admin.token, map[string]any{"accountId": e.plain.account.ID, "otherAccountId": e.admin.account.ID}, nil)
 	third := e.adult("third@example.test", false)
 	zed, ada := e.kid(e.plain, "Zed"), e.kid(e.plain, "Ada")
 	e.putIn(zed.Id, third.household)
-	e.offer(201, e.plain.token, zed.Id, e.admin.account.ID)
-	e.offer(201, e.plain.token, ada.Id, e.admin.account.ID)
+	e.offer(202, e.plain.token, zed.Id, e.admin.account.Email)
+	e.offer(202, e.plain.token, ada.Id, e.admin.account.Email)
 	e.expect(204, "DELETE", memberPath(e.plain.household, zed.Id), e.admin.token, nil, nil)
 	e.expect(201, "POST", "/profiles/"+itoa(ada.Id)+"/make-adult", e.plain.token, map[string]any{"email": "ada@example.test"}, nil)
 	if got := e.offers(e.admin.token); len(got.Incoming) != 0 {
@@ -66,77 +60,131 @@ func TestAnOfferGoesWithTheKidsPlaceInTheHousehold(t *testing.T) {
 	}
 }
 
-// An adult offers a kid of their household to an adult an admin linked them
-// with, who alone accepts it into their own household; both hear of it.
-func TestAnAdultOffersAKidToALinkedAdult(t *testing.T) {
+// An adult offers a profile of their household to whoever holds an email,
+// from any device; the adult who holds it alone accepts it into their own
+// household, and both hear of it.
+func TestAnAdultOffersAProfileByEmail(t *testing.T) {
 	e := newEnv(t)
-	plain, admin := e.plain.account.ID, e.admin.account.ID
+	plain, admin, to := e.plain.account.ID, e.admin.account.ID, e.admin.account.Email
 	mia := e.kid(e.plain, "Mia")
-	e.offer(403, e.plain.token, mia.Id, admin)
-	e.expect(201, "POST", "/adult-links", e.admin.token, map[string]any{"accountId": plain, "otherAccountId": admin}, nil)
-
-	var linked api.AccountPage
-	e.expect(200, "GET", "/household/linked-adults", e.plain.token, nil, &linked)
-	if len(linked.Items) != 1 || linked.Items[0].Id != admin || linked.Items[0].Email != nil || linked.Items[0].HouseholdId != nil {
-		t.Fatalf("the linked adult, without email or household: %+v", linked.Items)
-	}
-	tv, _ := e.secondDevice(e.plain, "TV", "roku")
-	e.expect(200, "GET", "/household/linked-adults", tv, nil, &linked)
-	if len(linked.Items) != 0 {
-		t.Fatalf("a link off TVs lists on a TV: %+v", linked.Items)
-	}
-	e.offer(403, tv, mia.Id, admin)
 	e.expect(403, "GET", "/household/offers", e.kidDevice(e.plain, mia.Id), nil, nil)
 	cy := e.member(e.plain, "Cy", "cy@example.test")
 	guest := e.adult("guest@example.test", false)
 	e.putIn(guest.account.ID, e.plain.household)
-	e.offer(403, e.plain.token, guest.account.ID, admin)
+	e.offer(403, e.plain.token, guest.account.ID, to)
 	var inv api.HouseholdInvite
 	e.expect(201, "POST", "/household/adults", e.plain.token, map[string]any{"name": "Dee", "email": "dee@example.test"}, &inv)
-	e.offer(409, e.plain.token, inv.Account.Id, admin)
-	e.offer(404, e.plain.token, admin, admin)
+	e.offer(409, e.plain.token, inv.Account.Id, to)
+	e.offer(404, e.plain.token, admin, to)
 
 	theirs, ours := e.cursor(e.admin.token), e.cursor(cy.token)
-	o := e.offer(201, e.plain.token, mia.Id, admin)
-	if o.ProfileName != "Mia" || o.HouseholdId != e.plain.household.ID || o.FromProfileId != plain || o.ToProfileId != admin {
+	tv, _ := e.secondDevice(e.plain, "TV", "roku")
+	o := e.offer(202, tv, mia.Id, " "+to+" ")
+	if o.ProfileName != "Mia" || o.ProfileKind != api.Kid || o.FromProfileId != plain || o.Email != to {
 		t.Fatalf("%+v", o)
 	}
 	if !heardHousehold(e.heard(e.admin.token, &theirs, "&kinds=household")) || !heardHousehold(e.heard(cy.token, &ours, "&kinds=household")) {
 		t.Fatal("both sides hear of an offer")
 	}
-	e.offer(409, e.plain.token, mia.Id, admin)
-	if got := e.offers(e.admin.token); !slices.Equal(offerIDs(got.Incoming), []uid.ID{o.Id}) || len(got.Outgoing) != 0 {
-		t.Fatalf("incoming to the adult offered to: %+v", got)
+	if again := e.offer(202, cy.token, mia.Id, to); again != o {
+		t.Fatalf("a second offer of a profile to an email answers the first: %+v", again)
 	}
-	if got := e.offers(cy.token); len(got.Incoming) != 0 || !slices.Equal(offerIDs(got.Outgoing), []uid.ID{o.Id}) {
+	in := e.offers(e.admin.token)
+	if len(in.Incoming) != 1 || len(in.Outgoing) != 0 {
+		t.Fatalf("incoming to the adult offered to: %+v", in)
+	}
+	if got := in.Incoming[0]; got.Id != o.Id || got.ProfileName != "Mia" || got.HouseholdId != e.plain.household.ID ||
+		got.HouseholdName != e.plain.household.Name || got.FromProfileId != plain {
+		t.Fatalf("%+v", got)
+	}
+	if got := e.offers(cy.token); len(got.Incoming) != 0 || !slices.Equal(got.Outgoing, []api.OutgoingProfileOffer{o}) {
 		t.Fatalf("outgoing to the offering household's adults: %+v", got)
 	}
-	e.expect(403, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.plain.token, nil, nil)
+	e.expect(404, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.plain.token, nil, nil)
 	e.expect(204, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.admin.token, nil, nil)
 	if !slices.Contains(profileIDs(e, e.admin.token), mia.Id) || !slices.Contains(profileIDs(e, e.plain.token), mia.Id) {
 		t.Fatal("an accepted kid stands in both households")
 	}
 	e.expect(404, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.admin.token, nil, nil)
-	e.offer(409, e.plain.token, mia.Id, admin)
+	if got := e.offers(e.plain.token); len(got.Outgoing) != 0 {
+		t.Fatalf("an accepted offer goes: %+v", got)
+	}
 
-	self := e.offer(201, e.plain.token, plain, admin)
-	e.expect(204, "DELETE", "/household/offers/"+itoa(self.Id), e.admin.token, nil, nil)
-	self = e.offer(201, e.plain.token, plain, admin)
+	self := e.offer(202, e.plain.token, plain, to)
 	e.expect(204, "DELETE", "/household/offers/"+itoa(self.Id), cy.token, nil, nil)
-	self = e.offer(201, e.plain.token, plain, admin)
+	if got := e.offers(e.admin.token); len(got.Incoming) != 0 {
+		t.Fatalf("a withdrawn offer goes: %+v", got)
+	}
+	self = e.offer(202, e.plain.token, plain, to)
 	e.expect(204, "POST", "/household/offers/"+itoa(self.Id)+"/accept", e.admin.token, nil, nil)
 	var p api.Account
 	e.expect(200, "GET", "/profiles/"+itoa(plain), e.admin.token, nil, &p)
 	if p.Present == nil || !*p.Present {
 		t.Fatalf("an accepted adult is present: %+v", p)
 	}
+}
 
-	e.offer(201, e.plain.token, cy.account.ID, admin)
-	ivy := e.kid(e.plain, "Ivy")
-	e.offer(201, e.plain.token, ivy.Id, admin)
-	e.expect(204, "DELETE", "/adult-links/"+itoa(plain)+"/"+itoa(admin), e.admin.token, nil, nil)
+// What the offering household reads of an offer is the same whoever holds
+// the email, whatever they do short of accepting.
+func TestAnOfferSaysNothingOfWhoHoldsTheEmail(t *testing.T) {
+	e := newEnv(t)
+	mia := e.kid(e.plain, "Mia")
+	e.putIn(mia.Id, e.admin.household)
+	shape := func(o api.OutgoingProfileOffer) api.OutgoingProfileOffer {
+		o.Id, o.Email, o.CreatedAt, o.ExpiresAt = uid.ID{}, "", time.Time{}, time.Time{}
+		return o
+	}
+	nobody := e.offer(202, e.plain.token, mia.Id, "nobody@example.test")
+	held := e.offer(202, e.plain.token, mia.Id, e.admin.account.Email)
+	own := e.offer(202, e.plain.token, mia.Id, e.plain.account.Email)
+	if shape(nobody) != shape(held) || shape(nobody) != shape(own) {
+		t.Fatalf("the answers differ: %+v %+v %+v", nobody, held, own)
+	}
+	if got := e.offers(e.plain.token); len(got.Incoming) != 0 || len(got.Outgoing) != 3 {
+		t.Fatalf("an offer to the sender's own email is not received: %+v", got)
+	}
+	e.expect(409, "POST", "/household/offers/"+itoa(held.Id)+"/accept", e.admin.token, nil, nil)
+	c := e.cursor(e.plain.token)
+	e.expect(204, "DELETE", "/household/offers/"+itoa(held.Id), e.admin.token, nil, nil)
+	if got := e.offers(e.admin.token); len(got.Incoming) != 0 {
+		t.Fatalf("a declined offer leaves the decliner's list: %+v", got)
+	}
+	e.expect(404, "DELETE", "/household/offers/"+itoa(held.Id), e.admin.token, nil, nil)
+	if got := e.offers(e.plain.token); len(got.Outgoing) != 3 {
+		t.Fatalf("a decline shows in the offering household: %+v", got)
+	}
+	if heardHousehold(e.heard(e.plain.token, &c, "&kinds=household")) {
+		t.Fatal("the offering household hears of a decline")
+	}
+	if again := e.offer(202, e.plain.token, mia.Id, e.admin.account.Email); again != held {
+		t.Fatalf("a declined offer is sent anew: %+v", again)
+	}
+}
+
+// Offers expire and are limited as friend requests are.
+func TestOffersExpireAndAreLimited(t *testing.T) {
+	e := newEnv(t)
+	now := time.Now().UTC()
+	e.svc.Offers.Now = func() time.Time { return now }
+	mia := e.kid(e.plain, "Mia")
+	o := e.offer(202, e.plain.token, mia.Id, e.admin.account.Email)
+	if !o.ExpiresAt.Equal(o.CreatedAt.Add(service.FriendRequestLife)) {
+		t.Fatalf("%+v", o)
+	}
+	for i := 1; i < service.FriendRequestsPerDay; i++ {
+		e.offer(202, e.plain.token, mia.Id, e.admin.account.Email)
+	}
+	e.offer(429, e.plain.token, mia.Id, e.admin.account.Email)
+	now = now.Add(service.FriendRequestLife)
+	if got := e.offers(e.admin.token); len(got.Incoming) != 0 {
+		t.Fatalf("an expired offer is received: %+v", got)
+	}
 	if got := e.offers(e.plain.token); len(got.Outgoing) != 0 {
-		t.Fatalf("unlinking leaves offers: %+v", got)
+		t.Fatalf("an expired offer is listed: %+v", got)
+	}
+	e.expect(404, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.admin.token, nil, nil)
+	if n, err := e.svc.Offers.Expire(); err != nil || n != 1 {
+		t.Fatalf("expired %d, %v", n, err)
 	}
 }
 
@@ -166,5 +214,51 @@ func TestAHouseholdHearsOfAProfileHidingKidsContent(t *testing.T) {
 	e.expect(200, "PUT", "/profiles/"+itoa(e.plain.account.ID)+"/preferences", e.plain.token, map[string]any{"hideKidsContent": true}, nil)
 	if !heardHousehold(e.heard(e.plain.token, &c, "&kinds=household")) {
 		t.Fatal("not told of the preference")
+	}
+}
+
+// An offer reaches the receiver's households alone, as an incoming row
+// naming them with cards of its sender and its profile; a decline reaches
+// them alone too.
+func TestAnOfferReachesOnlyItsReceiver(t *testing.T) {
+	e := synced(t)
+	r := e.adult("r@example.test", false)
+	third := e.adult("third@example.test", false)
+	mia := e.kid(e.plain, "Mia")
+	before := e.replicaRows(third.token)
+	var o api.OutgoingProfileOffer
+	e.expect(202, "POST", "/household/offers", e.plain.token, map[string]any{"id": uid.N(4242), "profileId": mia.Id, "email": "R@Example.test"}, &o)
+	if o.Id != uid.N(4242) {
+		t.Fatalf("the client's id: %+v", o)
+	}
+	e.expect(400, "POST", "/household/offers", e.plain.token, map[string]any{"profileId": mia.Id, "email": "not an email"}, nil)
+	if l := e.offers(third.token); len(l.Incoming)+len(l.Outgoing) != 0 {
+		t.Fatalf("a third adult lists %+v", l)
+	}
+	hasPrefix := func(rows []string, p string) bool {
+		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, p) })
+	}
+	card := func(rows []string, name string) bool {
+		return slices.ContainsFunc(rows, func(s string) bool { return strings.HasPrefix(s, "account_card:") && strings.Contains(s, name) })
+	}
+	rows := e.replicaRows(r.token)
+	if !hasPrefix(rows, "profile_offer_in:") || hasPrefix(rows, "profile_offer:") || !card(rows, e.plain.account.Name) || !card(rows, "Mia") {
+		t.Fatalf("the receiver's replica %v", rows)
+	}
+	if s := e.replicaRows(e.plain.token); !hasPrefix(s, "profile_offer:") || hasPrefix(s, "profile_offer_in:") || card(s, r.account.Name) {
+		t.Fatalf("the offering household's replica holds the receiver's side: %v", s)
+	}
+	e.expect(404, "DELETE", "/household/offers/"+itoa(o.Id), third.token, nil, nil)
+	e.expect(404, "POST", "/household/offers/"+itoa(o.Id)+"/accept", third.token, nil, nil)
+	sent := e.replicaRows(e.plain.token)
+	e.expect(204, "DELETE", "/household/offers/"+itoa(o.Id), r.token, nil, nil)
+	if !hasPrefix(e.replicaRows(r.token), "profile_offer_decline:") {
+		t.Fatal("a decline does not reach the decliner's household")
+	}
+	if after := e.replicaRows(e.plain.token); !slices.Equal(after, sent) {
+		t.Fatalf("a decline changed the offering household's replica: %v", minus(after, sent))
+	}
+	if after := e.replicaRows(third.token); !slices.Equal(after, before) {
+		t.Fatalf("a third household's replica changed: %v", minus(after, before))
 	}
 }

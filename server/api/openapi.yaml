@@ -701,35 +701,15 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
-  /household/linked-adults:
-    get:
-      operationId: listLinkedAdults
-      tags: [profiles]
-      summary: >-
-        The adults an admin linked the active adult with, by name, whom they
-        may offer profiles to. On a TV, only the links set for TVs. Kids get
-        403. `email` and `householdId` are left out.
-      parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
-      responses:
-        "200":
-          description: Linked adults.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AccountPage" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-
   /household/offers:
     get:
       operationId: listProfileOffers
       tags: [profiles]
       summary: >-
-        The offers made to the active adult, and, to an adult of the device
-        household who is not only present there, the offers of its profiles.
-        Newest first. Kids get 403.
+        The profile offers the active adult received and has not declined,
+        and, to an adult of the device household who is not only present
+        there, the offers of its profiles, newest first, until each
+        expires. Kids get 403.
       responses:
         "200":
           description: Offers.
@@ -739,35 +719,48 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
-      operationId: createProfileOffer
+      operationId: sendProfileOffer
       tags: [profiles]
-      summary: Offers a profile of the device household to a linked adult, for their own household.
+      summary: >-
+        Offers a profile of the device household to whoever holds an email,
+        for their own household; the answer says nothing of them.
       description: >-
         An adult of the device household, not only present there, offers any
         profile of it: a kid in it, themself, or another adult whose own
-        household it is; once the other adult accepts, the kid stands in
-        their household too, or the adult is present there. The two must be
-        linked by an admin, on a TV by a link set for TVs (403). A profile
-        not in the household is 404; an adult only present in it, or a kid
-        as the active profile, is 403. A profile already in the other adult's own
-        household, a pending or revoked one, or a second offer of a profile
-        to one adult is 409.
+        household it is; once the adult who holds the email accepts, the
+        kid stands in their household too, or the adult is present there.
+        The adult who holds the email, unless it is the sender, receives
+        the offer. The answer, and all the offering household can later
+        read of the offer, is the same whoever holds the email: no one, an
+        adult who has not answered or has declined, a pending or revoked
+        adult, the sender themself, or an adult whose household holds the
+        profile already. The offer stays as sent among the household's
+        until it expires, 30 days on, or an adult of the household
+        withdraws it; it goes early only when accepted. A second offer of a
+        profile to an email while one is listed answers that one. Emails
+        compare as sign-in compares them, ignoring case and surrounding
+        space. A profile not in the household is 404; an adult only present
+        in it, or a kid as the active profile, is 403; a pending or revoked
+        profile is 409. More than 20 offers from one adult within a day
+        answer 429.
+      x-replayable: true
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/ProfileOfferInput" }
       responses:
-        "201":
-          description: Offered.
+        "202":
+          description: If they're on this server, they'll get the offer.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ProfileOffer" }
+              schema: { $ref: "#/components/schemas/OutgoingProfileOffer" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /household/offers/{offerId}:
     parameters:
@@ -776,11 +769,14 @@ paths:
       operationId: deleteProfileOffer
       tags: [profiles]
       summary: >-
-        The adult offered to declines, or an adult of the offering household,
-        not only present there, withdraws. An offer the active profile does
-        not list is 404.
+        An adult of the offering household, not only present there,
+        withdraws an offer, or the adult offered to declines it. A declined
+        offer leaves the decliner's list only: nothing the offering
+        household reads of it changes. An offer the active adult does not
+        list is 404. Kids get 403.
+      x-replayable: true
       responses:
-        "204": { description: Declined or withdrawn. }
+        "204": { description: Withdrawn or declined. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -793,9 +789,9 @@ paths:
       tags: [profiles]
       summary: >-
         The adult offered to accepts: the profile joins their own household,
-        and the offer goes. Only they accept (403); an offer they do not list
-        is 404. A link no longer holding on this TV is 403; a profile no
-        longer to be had, as one revoked, is 409.
+        and the offer goes. An offer the active adult received and lists is
+        the only one they accept (404); a profile no longer to be had, as
+        one revoked or in their household already, is 409. Kids get 403.
       responses:
         "204": { description: In their household. }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -1180,8 +1176,8 @@ paths:
       description: >-
         The server keeps a copy and refreshes it daily. Not found for a
         kid, for an adult without a Gravatar, and while the gravatar
-        setting is off. Any profile of the device household, or an adult
-        linked with the active profile; it answers while the device is
+        setting is off. Any profile of the device household, or one the
+        active profile sees; it answers while the device is
         locked, for Who's watching.
       x-while-locked: true
       responses:
@@ -3432,108 +3428,6 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
-  /adult-links:
-    get:
-      operationId: listAdultLinks
-      tags: [admin]
-      summary: Links between adults of different households, newest first.
-      security:
-        - device: [admin]
-      parameters:
-        - $ref: "#/components/parameters/Limit"
-        - $ref: "#/components/parameters/Offset"
-      responses:
-        "200":
-          description: Links.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AdultLinkPage" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      operationId: createAdultLink
-      tags: [admin]
-      summary: >-
-        Links two joined, unrevoked adults whose own households differ, so
-        each sees the other: among the people they share with and watch
-        together with, and as an adult to offer their household's profiles
-        to. A pair linked already, or adults of one household, answer 409.
-      security:
-        - device: [admin]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AdultLinkInput" }
-      responses:
-        "201":
-          description: Linked.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AdultLink" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-
-  /adult-links/{accountId}/{otherAccountId}:
-    parameters:
-      - $ref: "#/components/parameters/AccountId"
-      - name: otherAccountId
-        in: path
-        required: true
-        description: The other adult; the two ids name the link in either order.
-        schema: { $ref: "#/components/schemas/Id" }
-    get:
-      operationId: getAdultLink
-      tags: [admin]
-      security:
-        - device: [admin]
-      responses:
-        "200":
-          description: Link.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AdultLink" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    put:
-      operationId: replaceAdultLink
-      tags: [admin]
-      summary: Sets whether the link holds on TVs too.
-      security:
-        - device: [admin]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/AdultLinkUpdate" }
-      responses:
-        "200":
-          description: Updated.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/AdultLink" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-    delete:
-      operationId: deleteAdultLink
-      tags: [admin]
-      summary: >-
-        Unlinks two adults and deletes the pending profile offers between
-        them. Profiles already shared stay where they are.
-      security:
-        - device: [admin]
-      responses:
-        "204": { description: Unlinked. }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-
   /devices:
     get:
       operationId: listDevices
@@ -5099,8 +4993,7 @@ paths:
       description: |
         The people the adult sees on the calling device: whoever has
         joined, and is not revoked, of every household the adult is in,
-        their kids included, and the adults an admin linked with them; on
-        a TV only the links set for TVs. A kid's profile, or any while a
+        their kids included, and, off a TV, their friends. A kid's profile, or any while a
         kid is active, answers 403.
       parameters:
         - $ref: "#/components/parameters/Limit"
@@ -5235,8 +5128,7 @@ paths:
       summary: Open Watch togethers the active profile finds, newest first, for Join on a details screen.
       description: |
         Those of the device household, and those opened by someone the
-        active profile sees (an adult an admin linked them with, on a TV
-        only by a link set for TVs; a member of another household of a
+        active profile sees (off a TV, a friend; a member of another household of a
         shared kid), that are still waiting or that the active profile is
         in, and have not ended. Others answer 404 throughout Watch
         together. Only titles the active profile may see count: a kid is
@@ -6161,7 +6053,7 @@ paths:
         than the deletions the server keeps (90 days) or newer than the
         server's version, as after a restore; when a change after
         `since` altered which rows the household's replica holds, such as a
-        membership, adult link, share, profile offer, a station made,
+        membership, friendship, share, profile offer, a station made,
         deleted or changing visibility, owner or playlist, or a device moving
         household, or when the server was upgraded; and, on a
         first page, when more rows changed since `since` than half the
@@ -7171,12 +7063,41 @@ components:
         name: { type: string, minLength: 1, maxLength: 100 }
         adultId: { $ref: "#/components/schemas/Id" }
 
-    ProfileOffer:
+    ProfileOfferInput:
+      type: object
+      required: [profileId, email]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+          description: >-
+            The new offer's id, a UUIDv7 the client chose; absent, the
+            server chooses one. An id already in use answers 409.
+        profileId: { $ref: "#/components/schemas/Id" }
+        email: { type: string, format: email }
+
+    OutgoingProfileOffer:
       type: object
       description: >-
-        An adult's offer of a profile of their household to an adult linked
-        with them. It names what neither side may otherwise read.
-      required: [id, profileId, profileName, profileKind, householdId, householdName, fromProfileId, fromName, toProfileId, toName, createdAt, modifiedAt]
+        An offer of a profile of the device household, as it was sent. It
+        reads the same whoever holds the email, so it says nothing of them.
+      required: [id, profileId, profileName, profileKind, fromProfileId, fromName, email, createdAt, expiresAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        profileId: { $ref: "#/components/schemas/Id" }
+        profileName: { type: string }
+        profileKind: { $ref: "#/components/schemas/AccountKind" }
+        fromProfileId: { $ref: "#/components/schemas/Id", description: The adult who offered. }
+        fromName: { type: string }
+        email: { type: string, description: "As the sender wrote it, less surrounding space." }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+
+    IncomingProfileOffer:
+      type: object
+      description: >-
+        An offer to the active adult of a profile of another household. It
+        names what they may not otherwise read.
+      required: [id, profileId, profileName, profileKind, householdId, householdName, fromProfileId, fromName, fromColor, createdAt, expiresAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         profileId: { $ref: "#/components/schemas/Id" }
@@ -7186,24 +7107,9 @@ components:
         householdName: { type: string }
         fromProfileId: { $ref: "#/components/schemas/Id", description: The adult who offered. }
         fromName: { type: string }
-        toProfileId: { $ref: "#/components/schemas/Id", description: The adult offered to. }
-        toName: { type: string }
+        fromColor: { $ref: "#/components/schemas/ProfileColor" }
         createdAt: { type: string, format: date-time }
-        modifiedAt: { type: string, format: date-time }
-        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, or when that profile is gone." }
-        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone." }
-
-    ProfileOfferInput:
-      type: object
-      required: [profileId, toProfileId]
-      properties:
-        id:
-          $ref: "#/components/schemas/Id"
-          description: >-
-            On createProfileOffer: the new offer's id, a UUIDv7 the client chose; absent, the
-            server chooses one. An id already in use answers 409.
-        profileId: { $ref: "#/components/schemas/Id" }
-        toProfileId: { $ref: "#/components/schemas/Id", description: A linked adult. }
+        expiresAt: { type: string, format: date-time }
 
     ProfileOfferList:
       type: object
@@ -7211,12 +7117,12 @@ components:
       properties:
         incoming:
           type: array
-          description: Made to the active adult.
-          items: { $ref: "#/components/schemas/ProfileOffer" }
+          description: To the active adult, those they declined left out.
+          items: { $ref: "#/components/schemas/IncomingProfileOffer" }
         outgoing:
           type: array
           description: Of the device household's profiles; empty for an adult only present there.
-          items: { $ref: "#/components/schemas/ProfileOffer" }
+          items: { $ref: "#/components/schemas/OutgoingProfileOffer" }
 
     FriendRequestInput:
       type: object
@@ -7265,39 +7171,6 @@ components:
           type: array
           description: From the active adult.
           items: { $ref: "#/components/schemas/OutgoingFriendRequest" }
-
-    AdultLink:
-      type: object
-      description: Two adults of different households who see each other.
-      required: [accountId, otherAccountId, tv, createdAt]
-      properties:
-        accountId: { $ref: "#/components/schemas/Id", description: The lower id of the two. }
-        otherAccountId: { $ref: "#/components/schemas/Id" }
-        tv: { type: boolean, description: Whether they see each other on TVs too; off TVs they always do. }
-        createdAt: { type: string, format: date-time }
-
-    AdultLinkInput:
-      type: object
-      required: [accountId, otherAccountId]
-      properties:
-        accountId: { $ref: "#/components/schemas/Id" }
-        otherAccountId: { $ref: "#/components/schemas/Id" }
-        tv: { type: boolean, default: false }
-
-    AdultLinkUpdate:
-      type: object
-      required: [tv]
-      properties:
-        tv: { type: boolean }
-
-    AdultLinkPage:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/AdultLink" }
-        nextOffset: { type: integer }
 
     HouseholdPage:
       type: object

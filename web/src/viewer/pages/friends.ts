@@ -7,9 +7,10 @@ import { avatar, formEnd, menu, opt } from "../ui";
 
 type Account = Schemas["Account"];
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+export const day = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 /** p, with a 404 taken as done: the request or friendship is already gone. */
-const gone = (p: Promise<unknown>) =>
+export const gone = (p: Promise<unknown>) =>
   p.catch((e) => {
     if (!(e instanceof ApiError && e.status === 404)) throw e;
   });

@@ -272,24 +272,23 @@ func TestWatchTogetherWhoMayTakePart(t *testing.T) {
 }
 
 // A Watch together reaches beyond the household those who see its opener:
-// an adult an admin linked them with, on a TV only by a link set for TVs,
-// and a shared kid on a device of their other household.
+// a friend, off TVs, and a shared kid on a device of their other household.
 func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
 	p := newPair(t)
 	e := p.e
 	admin := e.admin.token
 	tv, _ := e.secondDevice(e.admin, "TV", "roku")
-	e.expect(201, "POST", "/adult-links", admin, map[string]any{"accountId": e.plain.account.ID, "otherAccountId": e.admin.account.ID}, nil)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	c := e.cursor(admin)
 	w := p.open(p.helga, p.movie)
 	if evs := e.heard(admin, &c); !slices.ContainsFunc(evs, func(ev api.Event) bool { return is(ev, api.EventKindWatchTogether, "opened") }) {
-		t.Fatalf("a linked adult does not hear of it: %+v", evs)
+		t.Fatalf("a friend does not hear of it: %+v", evs)
 	}
 	if l := p.list(admin); len(l) != 1 || l[0].Id != w.Id {
-		t.Fatalf("a linked adult lists %+v", l)
+		t.Fatalf("a friend lists %+v", l)
 	}
 	if l := p.list(tv); len(l) != 0 {
-		t.Fatalf("a link off TVs lists on a TV: %+v", l)
+		t.Fatalf("a friendship lists on a TV: %+v", l)
 	}
 	e.expect(404, "POST", togetherPath(w)+"/join", tv, nil, nil)
 	third := e.adult("third@example.test", false)
@@ -297,9 +296,9 @@ func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
 
 	e.expect(200, "POST", togetherPath(w)+"/join", admin, nil, nil)
 	if got := p.state(200, admin, w, true, 0); !got.Playing {
-		t.Fatalf("the linked guest plays it: %+v", got)
+		t.Fatalf("the friend plays it: %+v", got)
 	}
-	e.expect(204, "DELETE", "/adult-links/"+itoa(e.plain.account.ID)+"/"+itoa(e.admin.account.ID), admin, nil, nil)
+	e.expect(204, "DELETE", "/friends/"+itoa(e.plain.account.ID), admin, nil, nil)
 	if got := p.poll(admin, w); got.Status != api.Joined {
 		t.Fatalf("a member keeps it: %+v", got)
 	}

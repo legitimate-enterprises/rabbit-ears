@@ -55,7 +55,7 @@ func TestPlaylistSharesCRUD(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
 	tok, other := e.plain.token, e.admin.account.ID
-	e.link(e.plain.account.ID, other, false)
+	e.makeFriends(e.plain.account.ID, other)
 
 	var sh api.PlaylistShare
 	e.expect(201, "POST", s.sharesPath, tok, map[string]any{"profileId": other, "access": "read"}, &sh)
@@ -109,7 +109,7 @@ func TestSharedPlaylistReadOnly(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
 	reader := e.admin // another household
-	e.link(e.plain.account.ID, reader.account.ID, false)
+	e.makeFriends(e.plain.account.ID, reader.account.ID)
 	e.share(s, reader.account.ID, "read")
 	mine := s.under(reader.account.ID)
 	tok := reader.token
@@ -201,7 +201,7 @@ func TestSharedPlaylistReadWrite(t *testing.T) {
 func TestPlaylistNotSharedIsNotFound(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
-	e.link(e.plain.account.ID, e.admin.account.ID, false)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	e.share(s, e.admin.account.ID, "write")
 	stranger := e.adult("stranger@example.test", false)
 	mine, tok := s.under(stranger.account.ID), stranger.token
@@ -369,8 +369,8 @@ func TestShareCandidates(t *testing.T) {
 	if len(got) != 2 || got[k.Id].Kind != api.Kid || got[partner.Me.Account.Id].HouseholdName != e.plain.household.Name {
 		t.Fatalf("the household's joined members: %+v", got)
 	}
-	// An adult an admin linked, on a TV only when the link says so.
-	e.link(e.plain.account.ID, e.admin.account.ID, false)
+	// A friend, off a TV.
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	if got := candidates(e.plain.token); len(got) != 3 || got[e.admin.account.ID].HouseholdName != e.admin.household.Name {
 		t.Fatalf("linked: %+v", got)
 	}
@@ -410,7 +410,7 @@ func TestShareCandidates(t *testing.T) {
 func TestDeletingASharedPlaylist(t *testing.T) {
 	e := newEnv(t)
 	s := e.sharedSetup()
-	e.link(e.plain.account.ID, e.admin.account.ID, false)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	e.share(s, e.admin.account.ID, "read")
 	var theirs api.Station
 	e.expect(201, "POST", "/stations", e.admin.token, map[string]any{"name": "Borrowed", "playlistId": s.pl.Id}, &theirs)
@@ -426,14 +426,12 @@ func TestDeletingASharedPlaylist(t *testing.T) {
 	e.expect(404, "GET", s.under(e.admin.account.ID), e.admin.token, nil, nil)
 }
 
-// link is an admin letting two adults of different households see each
-// other, on TVs too when tv is set.
-func (e *env) link(a, b uid.ID, tv bool) {
+// makeFriends stores the friendship of two adults, who then see each other
+// off TVs.
+func (e *env) makeFriends(a, b uid.ID) {
 	e.t.Helper()
-	if a.Compare(b) > 0 {
-		a, b = b, a
-	}
-	_, err := e.db.Exec(`INSERT INTO adult_link (a_id, b_id, tv, created_at) VALUES (?,?,?,0)`, a, b, tv)
+	a, b = ordered(a, b)
+	_, err := e.db.Exec(`INSERT INTO friendship (a_id, b_id, created_at) VALUES (?,?,0)`, a, b)
 	must(e.t, err)
 }
 
@@ -444,7 +442,7 @@ func TestShareTargetsAreThoseTheOwnerSees(t *testing.T) {
 	tv, _ := e.secondDevice(e.plain, "TV", "tvos")
 	theirKid := e.kid(e.admin, "Neighbor kid")
 	e.expect(400, "POST", s.sharesPath, tok, map[string]any{"profileId": admin, "access": "read"}, nil)
-	e.link(e.plain.account.ID, admin, false)
+	e.makeFriends(e.plain.account.ID, admin)
 	e.expect(400, "POST", s.sharesPath, tv, map[string]any{"profileId": admin, "access": "read"}, nil)
 	var sh api.PlaylistShare
 	e.expect(201, "POST", s.sharesPath, tok, map[string]any{"profileId": admin, "access": "read"}, &sh)
@@ -462,7 +460,7 @@ func TestShareTargetsAreThoseTheOwnerSees(t *testing.T) {
 
 	// A share with someone the owner no longer sees stays, to change or
 	// remove, but is not made again.
-	_, err := e.db.Exec(`DELETE FROM adult_link`)
+	_, err := e.db.Exec(`DELETE FROM friendship`)
 	must(t, err)
 	_, err = e.db.Exec(`DELETE FROM household_member`)
 	must(t, err)

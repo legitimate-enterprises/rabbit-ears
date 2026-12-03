@@ -150,7 +150,7 @@ func TestGravatar(t *testing.T) {
 		t.Fatalf("each address is asked once: %d", calls)
 	}
 	e.expect(404, "GET", avatar, e.admin.token, nil, nil)
-	e.expect(201, "POST", "/adult-links", e.admin.token, map[string]any{"accountId": e.plain.account.ID, "otherAccountId": e.admin.account.ID}, nil)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	e.expect(200, "GET", avatar, e.admin.token, nil, nil)
 
 	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "gravatar": false}, nil)

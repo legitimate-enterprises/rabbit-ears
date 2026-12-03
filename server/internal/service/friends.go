@@ -34,16 +34,20 @@ type FriendService struct {
 	d    *sql.DB
 	repo *friend.Repo
 	// Now is the clock for expiry and the sending limit; tests replace it.
-	Now func() time.Time
-	// mu guards sent, by adult the sends within FriendRequestWindow, oldest
-	// first. In memory: a restart clears it.
+	Now  func() time.Time
+	sent sendLimit
+}
+
+// sendLimit holds, by adult, the sends within FriendRequestWindow, oldest
+// first. In memory: a restart clears it.
+type sendLimit struct {
 	mu   sync.Mutex
 	sent map[uid.ID][]time.Time
 }
 
 // NewFriendService returns a FriendService over d.
 func NewFriendService(d *sql.DB) *FriendService {
-	return &FriendService{d: d, repo: friend.New(d), Now: time.Now, sent: map[uid.ID][]time.Time{}}
+	return &FriendService{d: d, repo: friend.New(d), Now: time.Now}
 }
 
 // Repo exposes the repository.
@@ -51,10 +55,13 @@ func (s *FriendService) Repo() *friend.Repo { return s.repo }
 
 func (s *FriendService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
 
-// limit counts a send by an adult, or refuses it with *RateLimitedError.
-func (s *FriendService) limit(id uid.ID, now time.Time) error {
+// count counts a send by an adult, or refuses it with *RateLimitedError.
+func (s *sendLimit) count(id uid.ID, now time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.sent == nil {
+		s.sent = map[uid.ID][]time.Time{}
+	}
 	ts := slices.DeleteFunc(s.sent[id], func(t time.Time) bool { return now.Sub(t) >= FriendRequestWindow })
 	if len(ts) >= FriendRequestsPerDay {
 		s.sent[id] = ts
@@ -68,7 +75,7 @@ func (s *FriendService) limit(id uid.ID, now time.Time) error {
 // given, and returns the request as from may read it.
 func (s *FriendService) Send(from *account.Account, email string, id *uid.ID) (*friend.Request, error) {
 	now := s.now()
-	if err := s.limit(from.ID, now); err != nil {
+	if err := s.sent.count(from.ID, now); err != nil {
 		return nil, err
 	}
 	q := &friend.Request{FromID: from.ID, Email: strings.TrimSpace(email), ExpiresAt: now.Add(FriendRequestLife)}
