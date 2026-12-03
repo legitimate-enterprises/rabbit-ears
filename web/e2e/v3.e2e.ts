@@ -21,7 +21,7 @@ const mini = (page: Page) => page.getByRole("region", { name: "Music player" });
 
 async function openAlbum(page: Page) {
   await tab(page, "Music").click();
-  await page.getByRole("link", { name: /First Light/ }).click();
+  await page.getByRole("region", { name: "Albums" }).getByRole("link", { name: /First Light/ }).click();
   await expect(page.getByRole("heading", { name: "First Light" })).toBeVisible();
 }
 
