@@ -65,7 +65,7 @@ test("an unreadable file and a missing one need attention until they are dealt w
     const missing = page.getByRole("row", { name: /Gone Movie/ });
     await expect(missing.getByText("Attic")).toBeVisible();
     await missing.getByRole("button", { name: "Remove" }).click();
-    await missing.getByRole("button", { name: "Remove" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Yes" }).click();
     await expect(missing).toBeHidden();
     const left = await (
       await request.get(`${api}/media-files?problem=missing`, { headers })

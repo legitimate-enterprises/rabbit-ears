@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { browserFamily, createApi, knowVersion, type Schemas } from "./client";
+import { browserModel, createApi, knowVersion, type Schemas } from "./client";
 import { uid } from "./uid";
 
 function recorder(status: number, body: unknown) {
@@ -68,7 +68,7 @@ describe("generated API client", () => {
       const api = createApi({ token: "t", baseUrl: "http://server/api/v2", fetch });
       await api.GET("/me");
       expect(seen[0].headers.get("X-Client-Version")).toBeNull();
-      expect(seen[0].headers.get("X-Device-Model")).toBe("Safari");
+      expect(seen[0].headers.get("X-Device-Model")).toBe("Safari 18.1");
       knowVersion("0.29.0");
       await api.GET("/me");
       expect(seen[1].headers.get("X-Client-Version")).toBe("0.29.0");
@@ -101,7 +101,20 @@ describe("generated API client", () => {
       ],
       ["Mozilla/5.0 (darwin) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/26.0.0", undefined],
     ])("names the browser of %s", (ua, family) => {
-      expect(browserFamily(ua)).toBe(family);
+      expect(browserModel(ua)?.split(" ")[0]).toBe(family);
+    });
+
+    it("states the version, and Chromium's full one over its user agent's major", () => {
+      const ua =
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36";
+      expect(browserModel(ua)).toBe("Chrome 158");
+      const full = [
+        { brand: "Not A Brand", version: "99.0.0.0" },
+        { brand: "Chromium", version: "158.0.8127.1" },
+        { brand: "Google Chrome", version: "158.0.8127.108" },
+      ];
+      expect(browserModel(ua, full)).toBe("Chrome 158.0.8127.108");
+      expect(browserModel("Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Safari/604.1")).toBe("Safari");
     });
   });
 });

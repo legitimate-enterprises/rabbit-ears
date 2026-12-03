@@ -412,7 +412,7 @@ describe("needs attention actions", () => {
     button(missingRow, "Remove")!.click();
     expect(count(`DELETE /media-files/${uid(23)}`)).toBe(0);
     problems.missing = [];
-    button(missingRow, "Remove")!.click();
+    button(document.body, "Yes")!.click();
     await settle();
     expect(count(`DELETE /media-files/${uid(23)}`)).toBe(1);
     expect(cardOf("Missing")).toBeNull();
@@ -430,7 +430,7 @@ describe("needs attention actions", () => {
     )!;
     button(row, "Remove")!.click();
     conversions = [];
-    button(row, "Remove")!.click();
+    button(document.body, "Yes")!.click();
     await settle();
     expect(count(`DELETE /conversions/${uid(4)}`)).toBe(1);
     expect(cardOf("Failed")!.textContent).not.toContain("Dune");

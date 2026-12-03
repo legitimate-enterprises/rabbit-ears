@@ -54,7 +54,8 @@ test("first run, add a library, scan it, add an adult and see the join code", as
   await card.getByRole("button", { name: "Edit" }).click();
   const edit = page.getByRole("dialog", { name: "Edit library" });
   await edit.getByRole("button", { name: "Delete library" }).click();
-  await expect(edit.getByText("stay on disk")).toBeVisible();
-  await edit.getByRole("button", { name: "Delete library" }).last().click();
+  const sure = page.getByRole("dialog", { name: "Are you sure?" });
+  await expect(sure.getByText("stay on disk")).toBeVisible();
+  await sure.getByRole("button", { name: "Yes" }).click();
   await expect(page.getByText("No libraries yet.")).toBeVisible();
 });

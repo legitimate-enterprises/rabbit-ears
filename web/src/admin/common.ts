@@ -1,4 +1,5 @@
-import { errorLine, h, showError, sub } from "../shared/dom";
+import { dialog, errorLine, h, showError, sub } from "../shared/dom";
+import { ago, local } from "./format";
 
 export const header = (title: string, caption: string, ...actions: HTMLElement[]) =>
   h("div.head", h("h1", title), sub(caption), h("div.actions", ...actions));
@@ -29,6 +30,10 @@ export function table(cols: string[], rows: (Node | string | null)[][], empty: s
     ),
   );
 }
+
+/** "4d ago", with the full local time on hover. */
+export const when = (iso?: string) =>
+  h("time.sub", iso ? { dateTime: iso, title: local(iso) } : {}, ago(iso));
 
 export const copy = (text: string) => navigator.clipboard?.writeText(text);
 
@@ -85,35 +90,36 @@ export function saveSwitch(
 }
 
 /**
- * A destructive button that asks in the page before acting, never with
+ * A destructive button that asks in a dialog before acting, never with
  * window.confirm. run's message, if any, shows beside the button afterwards.
  */
 export function confirming(label: string, question: string, run: () => Promise<string | void>) {
-  const wrap = h("span.confirm");
+  const note = sub("");
   const err = errorLine();
-  function idle(note?: string) {
-    wrap.replaceChildren(
-      note ? sub(note) : "",
-      h("button.ib.danger", { type: "button", onclick: () => ask() }, label),
-      err,
-    );
-  }
-  function ask() {
+  const ask = () => {
     showError(err);
-    wrap.replaceChildren(
-      sub(question),
-      h("button.ib", { type: "button", onclick: () => idle() }, "Cancel"),
-      h("button.ib.danger", { type: "button", onclick: go }, label),
+    const yes = async () => {
+      close();
+      try {
+        note.textContent = (await run()) ?? "";
+      } catch (x) {
+        showError(err, (x as Error).message);
+      }
+    };
+    const { close } = dialog(
+      "Are you sure?",
+      h("p.sub", question),
+      h(
+        "div.end",
+        h("button.ib.p", { type: "button", onclick: () => close() }, "No"),
+        h("button.ib", { type: "button", onclick: yes }, "Yes"),
+      ),
     );
-  }
-  async function go() {
-    try {
-      idle((await run()) ?? undefined);
-    } catch (x) {
-      idle();
-      showError(err, (x as Error).message);
-    }
-  }
-  idle();
-  return wrap;
+  };
+  return h(
+    "span.confirm",
+    note,
+    h("button.ib.danger", { type: "button", onclick: ask }, label),
+    err,
+  );
 }

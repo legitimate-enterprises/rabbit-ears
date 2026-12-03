@@ -1,5 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { age, timeLeft } from "./format";
+import { age, ago, timeLeft } from "./format";
+import { modelName, simulated } from "./deviceModels";
+
+describe("ago", () => {
+  it("is compact, with no space before the unit", () => {
+    const now = Date.parse("2026-01-10T12:00:00Z");
+    expect(ago(undefined, now)).toBe("Never");
+    expect(ago("2026-01-10T11:59:30Z", now)).toBe("Just now");
+    expect(ago("2026-01-10T11:23:00Z", now)).toBe("37m ago");
+    expect(ago("2026-01-10T02:00:00Z", now)).toBe("10h ago");
+    expect(ago("2026-01-06T11:00:00Z", now)).toBe("4d ago");
+  });
+});
+
+describe("device models", () => {
+  it("names Apple hardware and leaves any other model as reported", () => {
+    expect(modelName("Mac14,6")).toBe("MacBook Pro (16-inch, 2023)");
+    expect(modelName("Google Pixel 9")).toBe("Google Pixel 9");
+    expect(modelName("constructor")).toBe("constructor");
+  });
+
+  it("tells a simulator from hardware", () => {
+    expect(simulated("Google sdk_gphone64_arm64")).toBe(true);
+    expect(simulated("arm64")).toBe(true);
+    expect(simulated("iPhone16,1")).toBe(false);
+    expect(simulated("Google Pixel 9")).toBe(false);
+  });
+});
 
 describe("age", () => {
   it("counts whole years by the calendar, so the birthday itself is the new age", () => {

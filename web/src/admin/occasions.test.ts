@@ -38,6 +38,13 @@ const settle = async () => {
   for (let i = 0; i < 16; i++) await new Promise((r) => setTimeout(r, 0));
 };
 const click = (el: Element | null | undefined) => (el as HTMLElement).click();
+/** The open "Are you sure?" dialog: its text, and its Yes or No. */
+const asked = () => [...document.querySelectorAll(".dialog")].at(-1)?.textContent;
+const answer = (t: "Yes" | "No") =>
+  (
+    [...document.querySelectorAll(".dialog button")].filter((b) => b.textContent === t).at(-1) as
+      HTMLElement | undefined
+  )?.click();
 const byText = (sel: string, text: string) =>
   [...document.querySelectorAll(sel)].find((e) => e.textContent?.trim() === text) as
     HTMLElement | undefined;
@@ -858,13 +865,9 @@ describe("edit occasion", () => {
     extra[`DELETE /occasions/${uid(1)}`] = () => null;
     await open(`#/admin/occasions/${uid(1)}`);
     click(byText("button", "Delete occasion"));
-    expect(root.textContent).toContain("Delete Christmas?");
+    expect(asked()).toContain("Delete Christmas?");
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}`)).toBe(false);
-    click(
-      [...document.querySelectorAll("button")]
-        .filter((b) => b.textContent === "Delete occasion")
-        .at(-1),
-    );
+    answer("Yes");
     await settle();
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}`)).toBe(true);
     expect(location.hash).toBe("#/admin/occasions");

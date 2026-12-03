@@ -48,6 +48,13 @@ const settle = async () => {
   for (let i = 0; i < 8; i++) await flush();
 };
 const click = (el: Element | null | undefined) => (el as HTMLElement).click();
+/** The open "Are you sure?" dialog: its text, and its Yes or No. */
+const asked = () => [...document.querySelectorAll(".dialog")].at(-1)?.textContent;
+const answer = (t: "Yes" | "No") =>
+  (
+    [...document.querySelectorAll(".dialog button")].filter((b) => b.textContent === t).at(-1) as
+      HTMLElement | undefined
+  )?.click();
 const byText = (sel: string, text: string) =>
   [...document.querySelectorAll(sel)].find((e) => e.textContent?.trim() === text);
 const type = (label: string, value: string) => {
@@ -784,8 +791,8 @@ describe("libraries", () => {
     expect(
       calls.find((c) => c.key === `DELETE /libraries/${uid(5)}/folders/${uid(1)}`),
     ).toBeUndefined();
-    expect(document.querySelector(".dialog")!.textContent).toContain("marks its files missing");
-    click(inDialog("Remove").at(-1));
+    expect(asked()).toContain("marks its files missing");
+    answer("Yes");
     await settle();
     expect(
       calls.find((c) => c.key === `DELETE /libraries/${uid(5)}/folders/${uid(1)}`),
@@ -809,11 +816,11 @@ describe("libraries", () => {
     const btn = (t: string) =>
       [...document.querySelectorAll(".dialog button")].filter((b) => b.textContent === t);
     click(btn("Delete library")[0]);
-    const text = document.querySelector(".dialog")!.textContent;
+    const text = asked();
     expect(text).toContain("watch state");
     expect(text).toContain("stay on disk");
     expect(calls.find((c) => c.key === `DELETE /libraries/${uid(5)}`)).toBeUndefined();
-    click(btn("Delete library").at(-1));
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `DELETE /libraries/${uid(5)}`)).toBeTruthy();
     expect(document.querySelector(".dialog")).toBeNull();
@@ -957,7 +964,6 @@ describe("users", () => {
     "GET /households": page([{ id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" }]),
     "GET /accounts": page([adult]),
     "GET /devices": page([device, { ...device, id: uid(10), name: "Living room" }]),
-    "GET /adult-links": page([]),
   };
 
   it.each([
@@ -1093,11 +1099,7 @@ describe("users", () => {
   it("Reset password in the Edit sheet sets and shows a temporary password", async () => {
     await edit("Ada", { [`PUT /accounts/${uid(1)}/password`]: noContent });
     click(byText("button", "Reset password"));
-    click(
-      [...document.querySelectorAll("button")]
-        .filter((b) => b.textContent === "Reset password")
-        .at(-1),
-    );
+    answer("Yes");
     await settle();
     const sent = calls.find((c) => c.key === `PUT /accounts/${uid(1)}/password`)?.body as {
       password: string;
@@ -1108,11 +1110,11 @@ describe("users", () => {
 
   it("Remove in the Edit sheet asks in the page, then deletes the account", async () => {
     const confirm = vi.spyOn(window, "confirm");
-    const sheet = await edit("Mary", { [`DELETE /accounts/${uid(2)}`]: noContent });
+    await edit("Mary", { [`DELETE /accounts/${uid(2)}`]: noContent });
     click(byText("button", "Remove"));
     expect(calls.find((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBeUndefined();
-    expect(sheet.textContent).toContain("Remove Mary and their watch history?");
-    click([...sheet.querySelectorAll("button")].filter((b) => b.textContent === "Remove").at(-1));
+    expect(asked()).toContain("Remove Mary and their watch history?");
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
@@ -1134,8 +1136,8 @@ describe("users", () => {
     )!;
     click(row.querySelector("button"));
     expect(calls.find((c) => c.key === `PUT /devices/${uid(10)}`)).toBeUndefined();
-    expect(row.textContent).toContain("Revoke Living room?");
-    click([...row.querySelectorAll("button")].at(-1));
+    expect(asked()).toContain("Revoke Living room?");
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `PUT /devices/${uid(10)}`)?.body).toEqual({
       name: "Living room",
@@ -1153,6 +1155,7 @@ describe("users", () => {
       platform: "roku",
       model: '50" HiSense',
       appVersion: "0.9.2",
+      lastSeenAt: new Date(Date.now() - 4 * 86400e3 - 5000).toISOString(),
     };
     const sent: Request[] = [];
     const fetch = signedIn({ ...users, "GET /devices": page([device, roku]) });
@@ -1173,6 +1176,9 @@ describe("users", () => {
     const [web, tv] = table.querySelectorAll("tbody tr");
     expect(cells(web)).toEqual(["Admin webThis browser", "-", "Web"]);
     expect(cells(tv)).toEqual(["Family Room", '50" HiSense', "Roku 0.9.2"]);
+    const seen = tv.querySelector("time")!;
+    expect(seen.textContent).toBe("4d ago");
+    expect(seen.title).toBe(new Date(roku.lastSeenAt).toLocaleString());
     // The admin reports the version it learned from /health on what it asks next.
     expect(sent.at(-1)?.headers.get("X-Client-Version")).toBe("1.2.3");
   });
@@ -1204,7 +1210,7 @@ describe("users", () => {
       r.textContent?.includes("Living room"),
     )!;
     click(row.querySelector("button"));
-    click([...row.querySelectorAll("button")].at(-1));
+    answer("Yes");
     await settle();
     expect(row.querySelector("[role=alert]")?.textContent).toBe("database is locked");
   });
@@ -1226,11 +1232,7 @@ describe("users", () => {
     await settle();
     expect(root.textContent).toContain("Attic TV");
     click(byText("button", "Sign out everywhere"));
-    click(
-      [...root.querySelectorAll("button")]
-        .filter((b) => b.textContent === "Sign out everywhere")
-        .at(-1),
-    );
+    answer("Yes");
     await settle();
     expect(calls.filter((c) => c.key.startsWith("PUT /devices/")).map((c) => c.key)).toEqual([
       `PUT /devices/${uid(11)}`,
@@ -1256,11 +1258,7 @@ describe("users", () => {
     });
     await settle();
     click(byText("button", "Sign out everywhere"));
-    click(
-      [...root.querySelectorAll("button")]
-        .filter((b) => b.textContent === "Sign out everywhere")
-        .at(-1),
-    );
+    answer("Yes");
     await settle();
     expect(calls.some((c) => c.key === `PUT /devices/${uid(10)}`)).toBe(true);
     expect(calls.some((c) => c.key === `PUT /devices/${uid(9)}`)).toBe(false);
@@ -1279,7 +1277,7 @@ describe("users", () => {
     await settle();
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Admin web"))!;
     click(row.querySelector("button"));
-    click([...row.querySelectorAll("button")].at(-1));
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `PUT /devices/${uid(9)}`)?.body).toEqual({
       name: "Admin web",
@@ -1288,7 +1286,7 @@ describe("users", () => {
     expect(localStorage.length).toBe(0);
   });
 
-  describe("shared profiles and connected adults", () => {
+  describe("shared profiles", () => {
     const hhs = page([
       { id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" },
       { id: uid(2), name: "Mark", adultId: uid(3), createdAt: "" },
@@ -1304,7 +1302,6 @@ describe("users", () => {
       householdIds: [uid(2), uid(1)],
     };
     const ada = { ...adult, householdIds: [uid(1)] };
-    const link = { accountId: uid(1), otherAccountId: uid(3), tv: false, createdAt: "" };
     const open = async (extra: Record<string, Handler | unknown> = {}) => {
       location.hash = "#/admin/users";
       await boot(root, {
@@ -1312,7 +1309,6 @@ describe("users", () => {
           ...users,
           "GET /households": hhs,
           "GET /accounts": page([ada, joan, mark]),
-          "GET /adult-links": page([link]),
           ...extra,
         }),
       });
@@ -1349,8 +1345,8 @@ describe("users", () => {
       click(
         [...r.querySelectorAll("button")].find((b) => b.textContent === "Remove from household"),
       );
-      expect(r.textContent).toContain("Remove Joan from Ada's household?");
-      click([...r.querySelectorAll("button")].at(-1));
+      expect(asked()).toContain("Remove Joan from Ada's household?");
+      answer("Yes");
       await settle();
       expect(calls.some((c) => c.key === `DELETE /households/${uid(1)}/members/${uid(2)}`)).toBe(
         true,
@@ -1379,70 +1375,6 @@ describe("users", () => {
       dlg.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
       await settle();
       expect(calls.some((c) => c.key === `PUT /households/${uid(2)}/members/${uid(1)}`)).toBe(true);
-      expect(document.querySelector("[role=dialog]")).toBeNull();
-    });
-
-    it("lists connected adults with their households, and switches TVs and disconnects", async () => {
-      await open({
-        [`PUT /adult-links/${uid(1)}/${uid(3)}`]: (b: unknown) => ({ ...link, ...(b as object) }),
-        [`DELETE /adult-links/${uid(1)}/${uid(3)}`]: noContent,
-      });
-      const c = card("Connected adults");
-      const r = c.querySelector("tbody tr")!;
-      expect(cells(r).slice(0, 2)).toEqual(["AAdaAda's household", "MMarkMark's household"]);
-      const sw = r.querySelector<HTMLInputElement>(
-        "[role=switch][aria-label='Ada and Mark see each other on TVs']",
-      )!;
-      expect(sw.checked).toBe(false);
-      click(sw);
-      await settle();
-      expect(calls.find((c) => c.key === `PUT /adult-links/${uid(1)}/${uid(3)}`)?.body).toEqual({
-        tv: true,
-      });
-      click([...r.querySelectorAll("button")].find((b) => b.textContent === "Disconnect"));
-      click([...r.querySelectorAll("button")].at(-1));
-      await settle();
-      expect(calls.some((c) => c.key === `DELETE /adult-links/${uid(1)}/${uid(3)}`)).toBe(true);
-    });
-
-    it("puts the switch back when the server refuses it", async () => {
-      await open({
-        [`PUT /adult-links/${uid(1)}/${uid(3)}`]: () => err(500, "internal", "database is locked"),
-      });
-      const c = card("Connected adults");
-      const sw = c.querySelector<HTMLInputElement>("[role=switch]")!;
-      click(sw);
-      await settle();
-      expect(sw.checked).toBe(false);
-      expect(c.querySelector("[role=alert]")?.textContent).toBe("database is locked");
-    });
-
-    it("Connect adults links two joined adults of different households", async () => {
-      await open({ "GET /adult-links": page([]), "POST /adult-links": link });
-      const c = card("Connected adults");
-      expect(c.textContent).toContain("No adults connected yet.");
-      click([...c.querySelectorAll("button")].find((b) => b.textContent === "Connect adults"));
-      const dlg = document.querySelector<HTMLElement>("[role=dialog]")!;
-      const [one, other] = dlg.querySelectorAll("select");
-      expect([...one.options].map((o) => o.textContent)).toEqual(["Ada", "Mark"]);
-      one.value = uid(1);
-      other.value = uid(1);
-      const submit = () =>
-        dlg.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
-      submit();
-      await settle();
-      expect(dlg.querySelector("[role=alert]")?.textContent).toBe(
-        "Pick two adults of different households.",
-      );
-      expect(calls.some((c) => c.key === "POST /adult-links")).toBe(false);
-      other.value = uid(3);
-      submit();
-      await settle();
-      expect(calls.find((c) => c.key === "POST /adult-links")?.body).toEqual({
-        accountId: uid(1),
-        otherAccountId: uid(3),
-        tv: false,
-      });
       expect(document.querySelector("[role=dialog]")).toBeNull();
     });
   });
@@ -2220,14 +2152,15 @@ describe("settings", () => {
       [...zone.querySelectorAll("button")].filter((b) => b.textContent === t);
     click(btn("Clear cache")[0]);
     expect(calls.find((c) => c.key === "DELETE /transcode-cache")).toBeUndefined();
-    click(btn("Cancel")[0]);
-    expect(btn("Cancel")).toHaveLength(0);
+    answer("No");
+    expect(document.querySelector(".dialog")).toBeNull();
+    expect(calls.find((c) => c.key === "DELETE /transcode-cache")).toBeUndefined();
     click(btn("Clear cache")[0]);
-    click(btn("Clear cache").at(-1));
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === "DELETE /transcode-cache")).toBeTruthy();
     click(btn("Refresh all")[0]);
-    click(btn("Refresh all").at(-1));
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === "POST /metadata/refresh")).toBeTruthy();
     expect(zone.textContent).toContain("Queued");
@@ -2458,7 +2391,7 @@ describe("single sign-on", () => {
     expect(put).not.toHaveProperty("clientSecret");
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Attic"))!;
     click([...row.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
-    click([...row.querySelectorAll("button")].filter((b) => b.textContent === "Delete").at(-1));
+    answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `DELETE /admin/sso-providers/${uid(4)}`)).toBeTruthy();
   });
@@ -2470,7 +2403,6 @@ describe("single sign-on", () => {
         "GET /households": page([{ id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" }]),
         "GET /accounts": page([adult]),
         "GET /devices": page([device]),
-        "GET /adult-links": page([]),
         [`GET /accounts/${uid(1)}/identities`]: page([
           {
             id: uid(7),
@@ -2493,7 +2425,7 @@ describe("single sign-on", () => {
     expect(sheet.textContent).toContain("Keyhole");
     expect(sheet.textContent).toContain("ada@id.example.com");
     click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "Unlink"));
-    click([...sheet.querySelectorAll("button")].filter((b) => b.textContent === "Unlink").at(-1));
+    answer("Yes");
     await settle();
     expect(
       calls.find((c) => c.key === `DELETE /accounts/${uid(1)}/identities/${uid(7)}`),

@@ -1,8 +1,8 @@
 import type { Ctx } from "../app";
 import { ApiError, ok, paged } from "../../shared/api";
-import { bar, card, gauge, header, table } from "../common";
+import { bar, card, gauge, header, table, when } from "../common";
 import { h, sub, tag } from "../../shared/dom";
-import { ago, bytes, libraryStats, share, timeLeft } from "../format";
+import { bytes, libraryStats, share, timeLeft } from "../format";
 import { runNow, scanTasks } from "../scan";
 import type { Schemas } from "../../api/client";
 import { clock, VERDICT } from "../../viewer/format";
@@ -96,7 +96,6 @@ async function nowPlaying(ctx: Ctx, onStop: () => void, k: Known) {
   );
   return card(
     "Now playing",
-    tag(String(rows.length)),
     table(["Who", "Playing", "Device", "Stream", "Position", ""], rows, "Nothing playing."),
   );
 }
@@ -271,7 +270,7 @@ export async function dashboard(ctx: Ctx): Promise<HTMLElement[]> {
           libs.items.map((l) => [
             l.name,
             sub(libraryStats(l.kind, l.stats)),
-            sub(ago(l.lastScannedAt)),
+            when(l.lastScannedAt),
             scanBtn(l.id),
           ]),
           "No libraries yet.",
@@ -283,7 +282,7 @@ export async function dashboard(ctx: Ctx): Promise<HTMLElement[]> {
           ? recent.map(({ t, r }) =>
               h(
                 "div",
-                sub(ago(r.startedAt)),
+                when(r.startedAt),
                 " ",
                 h("b", t.name),
                 ` ${r.status}`,

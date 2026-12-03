@@ -1,8 +1,9 @@
 import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
-import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
+import { card, confirming, copy, formEnd, header, table, when } from "../common";
 import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { age, local } from "../format";
+import { modelName, simulated } from "../deviceModels";
 import { platformName } from "./logs";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
@@ -278,11 +279,10 @@ async function fill(ctx: Ctx, root: HTMLElement) {
   const { api } = ctx;
   const reload = () => void fill(ctx, root);
   const q = (offset: number) => ({ params: { query: { limit: 200, offset } } });
-  const [hhs, accts, devs, links] = await Promise.all([
+  const [hhs, accts, devs] = await Promise.all([
     paged((o) => ok(api.GET("/households", q(o)))),
     paged((o) => ok(api.GET("/accounts", q(o)))),
     paged((o) => ok(api.GET("/devices", q(o)))),
-    paged((o) => ok(api.GET("/adult-links", q(o)))),
   ]);
   const byId = new Map(accts.map((a) => [a.id, a]));
   const live = devs.filter((d) => !d.revokedAt);
@@ -323,7 +323,6 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       h(
         "h2",
         `${adultName(hh)}'s household`,
-        tag(`${members.length} profiles - ${hdevs.length} devices`),
         h(
           "span",
           { style: "margin-left:auto" },
@@ -409,9 +408,11 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         ["Name", "Model", "Client", "Last seen", ""],
         hdevs.map((d) => [
           h("span", h("b", d.name), d.id === ctx.me.device.id ? tag("This browser", "ok") : null),
-          d.model ?? "-",
+          d.model
+            ? h("span", modelName(d.model), simulated(d.model) ? tag("Simulator") : null)
+            : "-",
           [platformName(d.platform), d.appVersion].filter(Boolean).join(" "),
-          sub(local(d.lastSeenAt)),
+          when(d.lastSeenAt),
           confirming("Revoke", `Revoke ${d.name}? It must sign in again.`, () => signOut([d])),
         ]),
         "No devices.",
@@ -472,12 +473,10 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       h("button.ib.p", { onclick: () => addAdult(ctx, reload) }, "Add adult"),
     ),
     ...(cards.length ? cards : [h("p.sub", "No households yet. Add an adult to get started.")]),
-    connected(ctx, links, byId, named, joined, reload),
     ...(pendingRows.length
       ? [
           card(
             "Awaiting sign-in",
-            tag(String(pendingRows.length)),
             table(["Name", "Email", "Role", "Created", "Expires", ""], pendingRows, ""),
           ),
         ]
@@ -525,103 +524,6 @@ function addExisting(
       field("Profile", pick),
       err,
       formEnd(close, "Add"),
-    ),
-  );
-}
-
-/** The pairs of adults of different households who see each other, and Connect adults. */
-function connected(
-  ctx: Ctx,
-  links: Schemas["AdultLink"][],
-  byId: Map<string, Account>,
-  named: (householdId?: string) => string,
-  joined: Account[],
-  reload: () => void,
-) {
-  const err = errorLine();
-  const who = (id: string) => {
-    const a = byId.get(id);
-    return a ? h("span", avatar(a), h("b", a.name), sub(named(a.householdId))) : sub("-");
-  };
-  const path = (l: Schemas["AdultLink"]) => ({
-    params: { path: { accountId: l.accountId, otherAccountId: l.otherAccountId } },
-  });
-  const rows = links.map((l) => {
-    const pair = `${byId.get(l.accountId)?.name} and ${byId.get(l.otherAccountId)?.name}`;
-    const sw = saveSwitch(`${pair} see each other on TVs`, l.tv, err, (tv) =>
-      ok(ctx.api.PUT("/adult-links/{accountId}/{otherAccountId}", { ...path(l), body: { tv } })),
-    );
-    return [
-      who(l.accountId),
-      who(l.otherAccountId),
-      sw,
-      confirming("Disconnect", `Disconnect ${pair}?`, async () => {
-        await ok(ctx.api.DELETE("/adult-links/{accountId}/{otherAccountId}", path(l)));
-        reload();
-      }),
-    ];
-  });
-  return h(
-    "section.card",
-    { "aria-label": "Connected adults" },
-    h(
-      "h2",
-      "Connected adults",
-      h(
-        "span",
-        { style: "margin-left:auto" },
-        h(
-          "button.ib.p",
-          {
-            type: "button",
-            onclick: () =>
-              connect(
-                ctx,
-                joined.filter((a) => a.kind === "adult"),
-                reload,
-              ),
-          },
-          "Connect adults",
-        ),
-      ),
-    ),
-    err,
-    table(["Adult", "Adult", "On TVs", ""], rows, "No adults connected yet."),
-  );
-}
-
-function connect(ctx: Ctx, adults: Account[], reload: () => void) {
-  const opts = adults.map((a): [string, string] => [a.id, a.name]);
-  const one = select(opts[0]?.[0], ...opts);
-  const other = select(opts[1]?.[0], ...opts);
-  const err = errorLine();
-  const { box, close } = dialog("Connect adults");
-  box.append(
-    h(
-      "form",
-      {
-        onsubmit: async (e: Event) => {
-          e.preventDefault();
-          const [a, b] = [one, other].map((s) => adults.find((x) => x.id === s.value));
-          if (!a || !b || a.householdId === b.householdId)
-            return showError(err, "Pick two adults of different households.");
-          try {
-            await ok(
-              ctx.api.POST("/adult-links", {
-                body: { accountId: a.id, otherAccountId: b.id, tv: false },
-              }),
-            );
-            close();
-            reload();
-          } catch (x) {
-            showError(err, (x as Error).message);
-          }
-        },
-      },
-      field("Adult", one),
-      field("Other adult", other),
-      err,
-      formEnd(close, "Connect"),
     ),
   );
 }

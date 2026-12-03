@@ -1,6 +1,6 @@
 import type { Ctx } from "../app";
 import { ok } from "../../shared/api";
-import { bar, card, header, table } from "../common";
+import { bar, card, header, table, when } from "../common";
 import { h, sub, tag } from "../../shared/dom";
 import { every, local, timeLeft } from "../format";
 import { runNow } from "../scan";
@@ -73,7 +73,6 @@ async function fill(ctx: Ctx, root: HTMLElement) {
       : []),
     card(
       "Running",
-      tag(String(running.length)),
       ...(running.length
         ? running.map((t) => {
             const left = timeLeft(t.lastRun!.secondsLeft);
@@ -94,7 +93,12 @@ async function fill(ctx: Ctx, root: HTMLElement) {
           sub(every(t.intervalSeconds)),
           h(
             "div",
-            h("span", status(t), " ", sub(local(t.lastRun?.startedAt))),
+            h(
+              "span",
+              status(t),
+              t.lastRun ? " " : null,
+              t.lastRun ? when(t.lastRun.startedAt) : null,
+            ),
             t.lastRun?.summary ? h("div.sub", t.lastRun.summary) : null,
           ),
           sub(t.runRequestedAt ? "Queued" : t.enabled ? local(t.nextRunAt) : "Disabled"),
@@ -113,7 +117,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         ? runs.map(({ t, r }) =>
             h(
               "div",
-              sub(local(r.startedAt)),
+              when(r.startedAt),
               " ",
               h("b", t.name),
               ` - ${r.status}${r.error ? ` - ${r.error}` : ""}`,
