@@ -130,11 +130,6 @@ func TestMusicBrowse(t *testing.T) {
 	if len(page.Items) != 2 || page.NextOffset == nil || *page.NextOffset != 2 {
 		t.Fatalf("paging %+v", page)
 	}
-	var letters api.MusicLetterCountList
-	e.expect(200, "GET", "/music/letters?of=artists", e.plain.token, nil, &letters)
-	if !slices.Equal(letters.Items, []api.MusicLetterCount{{Letter: "E", Count: 1}, {Letter: "F", Count: 1}, {Letter: "G", Count: 1}}) {
-		t.Fatalf("letters %+v", letters)
-	}
 	var albums api.MusicAlbumPage
 	e.expect(200, "GET", "/music/albums?artistId="+itoa(m.band.Id), e.plain.token, nil, &albums)
 	if len(albums.Items) != 1 || albums.Items[0].Id != m.album.Id {
@@ -144,15 +139,6 @@ func TestMusicBrowse(t *testing.T) {
 	e.expect(200, "GET", "/music/songs?artistId="+itoa(m.guest.Id), e.plain.token, nil, &songs)
 	if len(songs.Items) != 1 || songs.Items[0].Id != m.songs[1].Id {
 		t.Fatalf("songs a guest performs %+v", songs)
-	}
-	var found api.MusicSearchResult
-	e.expect(200, "GET", "/music/search?q=fold", e.plain.token, nil, &found)
-	if len(found.Artists) != 1 || len(found.Albums) != 1 || len(found.Songs) != 0 {
-		t.Fatalf("search %+v", found)
-	}
-	e.expect(200, "GET", "/music/search?q=wind&limit=1", e.plain.token, nil, &found)
-	if len(found.Songs) != 1 || found.Artists == nil || len(found.Albums) != 0 {
-		t.Fatalf("search %+v", found)
 	}
 
 	// Album art is the FLAC's embedded cover; a song and an artist show

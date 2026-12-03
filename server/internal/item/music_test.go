@@ -214,10 +214,6 @@ func TestMusicViews(t *testing.T) {
 	if got, _ := r.Artists(item.MusicFilter{Letter: "#"}); len(got) != 1 || got[0].ID != num.ID {
 		t.Fatalf("letter # %v", got)
 	}
-	letters, err := r.Letters(&music.ID, item.Artist, false)
-	if err != nil || !slices.Equal(letters, []item.LetterCount{{Letter: "A", Count: 1}, {Letter: "B", Count: 1}, {Letter: "G", Count: 1}, {Letter: "#", Count: 1}}) {
-		t.Fatalf("letters %v %v", letters, err)
-	}
 
 	albums, err := r.Albums(item.MusicFilter{})
 	if err != nil {

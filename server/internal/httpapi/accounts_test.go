@@ -36,8 +36,15 @@ func TestFirstRunCreatesTheOnlyAdmin(t *testing.T) {
 	e := bareEnv(t)
 	var h api.Health
 	e.expect(200, "GET", "/health", "", nil, &h)
-	if !h.SetupRequired || h.ServerName != nil {
+	if !h.SetupRequired || h.ServerName != nil || h.SetupFromHere == nil || !*h.SetupFromHere {
 		t.Fatalf("%+v", h)
+	}
+	// From beyond the server's own network, first run is refused and health says so.
+	if st := e.through(visitor, "GET", "/health", "", nil, &h); st != 200 || h.SetupFromHere == nil || *h.SetupFromHere {
+		t.Fatalf("%d %+v", st, h)
+	}
+	if st := e.through(visitor, "POST", "/setup", "", device("serverName", "Den", "name", "Eve", "email", "eve@example.test", "password", "longenough"), nil); st != 403 {
+		t.Fatalf("first run from the internet = %d", st)
 	}
 	e.expect(400, "POST", "/setup", "", device("serverName", "Den", "name", "Ada", "email", "ada@example.test", "password", "short"), nil)
 
@@ -47,8 +54,9 @@ func TestFirstRunCreatesTheOnlyAdmin(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	e.expect(200, "GET", "/accounts", res.Token, nil, nil)
+	h = api.Health{}
 	e.expect(200, "GET", "/health", "", nil, &h)
-	if h.SetupRequired || h.ServerName == nil || *h.ServerName != "Den" {
+	if h.SetupRequired || h.ServerName == nil || *h.ServerName != "Den" || h.SetupFromHere != nil {
 		t.Fatalf("%+v", h)
 	}
 	raw := e.expect(409, "POST", "/setup", "", device("serverName", "X", "name", "Eve", "email", "eve@example.test", "password", "longenough"), nil)

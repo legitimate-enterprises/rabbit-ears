@@ -46,6 +46,11 @@ func TestAFavoriteIsSetAndUnsetIdempotently(t *testing.T) {
 		!page.Items[0].CreatedAt.Equal(first) || page.NextOffset != nil {
 		t.Fatalf("after two stars %+v", page)
 	}
+	var one api.Favorite
+	e.expect(200, "GET", p, e.plain.token, nil, &one)
+	if one != page.Items[0] {
+		t.Fatalf("read one %+v, listed %+v", one, page.Items[0])
+	}
 	e.expect(204, "DELETE", p+at(first.Add(-time.Minute)), e.plain.token, nil, nil)
 	if got := favoriteIDs(e.favorites(e.plain, me, "")); !slices.Equal(got, []uid.ID{m}) {
 		t.Fatalf("an unstar older than the star removed it: %v", got)
@@ -55,6 +60,7 @@ func TestAFavoriteIsSetAndUnsetIdempotently(t *testing.T) {
 	if got := e.favorites(e.plain, me, ""); len(got.Items) != 0 {
 		t.Fatalf("after unstarring %+v", got)
 	}
+	e.expect(404, "GET", p, e.plain.token, nil, nil)
 	// A time ahead of the server's is now; absent is now.
 	before := time.Now().UTC().Truncate(time.Millisecond)
 	e.expect(204, "PUT", p+at(time.Now().Add(24*time.Hour)), e.plain.token, nil, nil)
@@ -141,7 +147,9 @@ func TestFavoritesFollowWhatTheProfileMaySee(t *testing.T) {
 	if got := favoriteIDs(e.favorites(e.plain, kid, "")); !slices.Equal(got, []uid.ID{c.kidEp}) {
 		t.Fatalf("a favorite rated above the kid's ceiling is listed: %v", got)
 	}
+	e.expect(404, "GET", favoritesOf(kid)+"/"+itoa(c.g), e.plain.token, nil, nil)
 	e.rate(c.g, "G")
+	e.expect(200, "GET", favoritesOf(kid)+"/"+itoa(c.g), e.plain.token, nil, nil)
 	if got := favoriteIDs(e.favorites(e.plain, kid, "?kind=movie")); !slices.Equal(got, []uid.ID{c.g}) {
 		t.Fatalf("a favorite seen again is not listed: %v", got)
 	}
@@ -161,6 +169,8 @@ func TestFavoritesFollowWhatTheProfileMaySee(t *testing.T) {
 
 	admin := e.admin.account.ID
 	e.expect(404, "GET", favoritesOf(admin), e.plain.token, nil, nil)
+	e.expect(204, "PUT", favoritesOf(admin)+"/"+itoa(c.g), e.admin.token, nil, nil)
+	e.expect(404, "GET", favoritesOf(admin)+"/"+itoa(c.g), e.plain.token, nil, nil)
 	e.expect(404, "PUT", favoritesOf(admin)+"/"+itoa(c.g), e.plain.token, nil, nil)
 	e.expect(404, "DELETE", favoritesOf(admin)+"/"+itoa(c.r), e.plain.token, nil, nil)
 }

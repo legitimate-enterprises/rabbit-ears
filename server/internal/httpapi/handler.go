@@ -56,13 +56,17 @@ func NewHandler(version string, svc *service.Services) (http.Handler, error) {
 
 // GetHealth reports liveness, the server version, and whether first run is
 // still to do.
-func (s *Server) GetHealth(context.Context, api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
+func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	admins, err := s.svc.Accounts.Repo().AdminCount()
 	if err != nil {
 		return nil, err
 	}
 	out := api.GetHealth200JSONResponse{Status: api.Ok, Version: s.version, SetupRequired: admins == 0, PublicUrl: optStr(s.svc.PublicURL),
 		TimeZone: optStr(sysinfo.TimeZone())}
+	if out.SetupRequired {
+		here := fromHomeNetwork(ctx)
+		out.SetupFromHere = &here
+	}
 	if info, err := s.svc.Server.Get(); err == nil {
 		out.ServerName = &info.Name
 	} else if !errors.Is(err, db.ErrNotFound) {

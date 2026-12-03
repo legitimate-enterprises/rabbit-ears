@@ -31,7 +31,13 @@ import type { Page as AdminPage } from "./admin/app";
 export interface BootOptions {
   fetch?: (req: Request) => Promise<Response>;
 }
-export type Page = (ctx: Ctx, args: string[], query: URLSearchParams) => Promise<HTMLElement[]>;
+/** changed: the kinds of live event a redraw in place answers; null or empty, everything. */
+export type Page = (
+  ctx: Ctx,
+  args: string[],
+  query: URLSearchParams,
+  changed?: ReadonlySet<Live> | null,
+) => Promise<HTMLElement[]>;
 type Admin = typeof import("./admin/app");
 type Live = LiveEvent["kind"];
 
@@ -54,7 +60,11 @@ interface Route {
 const WATCHED: Live[] = ["watch_state", "playback"];
 /** Every route by its hash's first segment; admin pages by "admin/<slug>", in nav order. */
 const ROUTES: Record<string, Route> = {
-  home: { page: home, live: [...WATCHED, "station", "library"] },
+  home: {
+    page: (c, _a, _q, changed) =>
+      home(c, !!changed?.size && [...changed].every((k) => WATCHED.includes(k))),
+    live: [...WATCHED, "station", "library"],
+  },
   tv: {
     page: (c, _a, q) => grid(c, "tv", q),
     live: [...WATCHED, "station", "playlist", "library"],
@@ -156,6 +166,20 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
         done: () => (history.replaceState(null, "", "/"), (location.hash = "#/who"), again()),
         brand,
       })
+    );
+  if (health.setupRequired && health.setupFromHere === false)
+    return (
+      surface("viewer"),
+      void root.replaceChildren(
+        h(
+          "main.solo",
+          brand(),
+          h(
+            "p",
+            "This server is not set up yet. First run must be opened from a device on the server's own network.",
+          ),
+        ),
+      )
     );
   if (health.setupRequired && atAdmin()) {
     const a = await import("./admin/app");
@@ -272,6 +296,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
   let gen = 0;
   // Set for the one render a live update asks for, which redraws in place.
   let quiet = false;
+  let changed: Set<Live> | null = new Set();
   let due: ReturnType<typeof setTimeout> | undefined;
   /** Whether redrawing now would take something from under the viewer's hands. */
   const busy = () =>
@@ -294,6 +319,8 @@ function mount(root: HTMLElement, ctx: Ctx) {
     if (!events.length || events.some((e) => e.kind === "household")) void preferences();
     const live = ROUTES[routeKey()]?.live;
     if (!live || (events.length && !events.some((e) => live.includes(e.kind)))) return;
+    if (!events.length) changed = null;
+    else for (const e of events) if (live.includes(e.kind)) changed?.add(e.kind);
     // A burst of events is one redraw.
     clearTimeout(due);
     due = setTimeout(quietly, 250);
@@ -329,13 +356,15 @@ function mount(root: HTMLElement, ctx: Ctx) {
   const render = async () => {
     const mine = ++gen;
     const inPlace = quiet;
+    const kinds = changed;
     quiet = false;
+    changed = new Set();
     const [name, ...args] = location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
     const query = new URLSearchParams(location.hash.split("?")[1] ?? "");
     const key = name || "home";
     if (key === "admin") return ctx.reload();
     const route = ROUTES[key];
-    const page = route?.page ?? home;
+    const page: Page = route?.page ?? ((c) => home(c));
     // A section the server has no library for is Home.
     if (SECTION_KINDS.includes(key) && !shown.has(key)) return location.replace("#/");
     if (route?.moved) return location.replace(route.moved);
@@ -343,7 +372,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     if (key === "favorites") return location.replace("#/");
     if (inPlace) {
       try {
-        const kids = await page(ctx, args, query);
+        const kids = await page(ctx, args, query, kinds);
         if (mine !== gen) return;
         // The viewer may have opened a menu or dialog while the page was read.
         if (busy()) return void (due = setTimeout(quietly, 2000));

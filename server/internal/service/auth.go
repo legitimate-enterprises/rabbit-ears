@@ -53,8 +53,7 @@ func randomToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
-// touchEvery bounds last-seen writes: every request authenticates, and the
-// database has one connection.
+// touchEvery bounds last-seen writes: every request authenticates.
 const touchEvery = time.Minute
 
 // Authenticate resolves a bearer token to its device and adult, recording

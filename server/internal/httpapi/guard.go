@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -21,6 +22,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -60,6 +62,8 @@ type guard struct {
 	svc    *service.Services
 	doc    *openapi3.T
 	router routers.Router
+	// unnamed warns once of a proxy that forwarded without naming a visitor.
+	unnamed sync.Once
 }
 
 func newGuard(svc *service.Services) (*guard, error) {
@@ -71,7 +75,7 @@ func newGuard(svc *service.Services) (*guard, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &guard{svc, doc, r}, nil
+	return &guard{svc: svc, doc: doc, router: r}, nil
 }
 
 type principalKey struct{}
@@ -119,14 +123,16 @@ func fromProxy(r *http.Request) bool {
 
 // sourceAddr is the address a request came from. Behind a proxy the client
 // is the nearest address it forwarded for; anything left of that the client
-// could have written.
-func sourceAddr(r *http.Request) string {
+// could have written. A loopback peer that names no visitor is the host
+// itself, except once the server has a public address: then it is a proxy
+// that did not say, and the source is "", remote and unknown.
+func (g *guard) sourceAddr(r *http.Request) string {
 	if !fromProxy(r) {
 		return r.RemoteAddr
 	}
 	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {
-		ip := net.ParseIP(strings.TrimSpace(hops[i]))
+		ip := hopIP(hops[i])
 		if ip == nil {
 			break
 		}
@@ -134,7 +140,24 @@ func sourceAddr(r *http.Request) string {
 			return ip.String()
 		}
 	}
-	return r.RemoteAddr
+	if g.svc.PublicURL == "" {
+		return r.RemoteAddr
+	}
+	g.unnamed.Do(func() {
+		logstore.Log("http").Warn("The reverse proxy on this host sent a request without a usable X-Forwarded-For; " +
+			"its requests count as remote until it sends one")
+	})
+	return ""
+}
+
+// hopIP reads one X-Forwarded-For hop, which a proxy may write with a port
+// or an IPv6 address in brackets.
+func hopIP(hop string) net.IP {
+	hop = strings.TrimSpace(hop)
+	if host, _, err := net.SplitHostPort(hop); err == nil {
+		hop = host
+	}
+	return net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(hop, "["), "]"))
 }
 
 // clientIP is the request's source address, for the same-LAN rule.
@@ -200,7 +223,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 			if _, host, _ := strings.Cut(g.svc.PublicURL, "://"); host != "" && strings.EqualFold(host, r.Host) {
 				at = g.svc.PublicURL
 			}
-			ctx = context.WithValue(context.WithValue(ctx, remoteKey{}, sourceAddr(r)), originKey{}, at)
+			ctx = context.WithValue(context.WithValue(ctx, remoteKey{}, g.sourceAddr(r)), originKey{}, at)
 		}
 		if len(security) > 0 {
 			p, err := replay, error(nil)

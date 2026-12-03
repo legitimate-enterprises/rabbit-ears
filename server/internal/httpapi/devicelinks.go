@@ -9,7 +9,6 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/devicelink"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 )
 
@@ -34,9 +33,7 @@ func (s *Server) deviceLinkPage(fetch func(limit, offset int) ([]*devicelink.Lin
 
 // CreateDeviceLink opens a link for an unsigned device.
 func (s *Server) CreateDeviceLink(ctx context.Context, r api.CreateDeviceLinkRequestObject) (api.CreateDeviceLinkResponseObject, error) {
-	ip := clientIP(ctx)
-	l, token, err := s.svc.DeviceLinks.Create(r.Body.DeviceName, string(r.Body.Platform), service.SourceKey(ip),
-		playback.SameLAN(ip, playback.InterfaceSubnets(), true))
+	l, token, err := s.svc.DeviceLinks.Create(r.Body.DeviceName, string(r.Body.Platform), service.SourceKey(clientIP(ctx)), fromHomeNetwork(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +83,8 @@ func (s *Server) GetDeviceLinkByCode(ctx context.Context, r api.GetDeviceLinkByC
 	if err != nil {
 		return nil, err
 	}
-	return api.GetDeviceLinkByCode200JSONResponse{DeviceName: l.DeviceName, Platform: api.Platform(l.Platform), CreatedAt: l.CreatedAt, ExpiresAt: l.ExpiresAt}, nil
+	return api.GetDeviceLinkByCode200JSONResponse{DeviceName: l.DeviceName, Platform: api.Platform(l.Platform), FromHomeNetwork: l.FromHomeNetwork,
+		CreatedAt: l.CreatedAt, ModifiedAt: l.ModifiedAt, ExpiresAt: l.ExpiresAt}, nil
 }
 
 // ApproveDeviceLink lets the device in as the adult who signed in on the

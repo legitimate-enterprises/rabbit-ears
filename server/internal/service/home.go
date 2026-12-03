@@ -74,8 +74,10 @@ type HomeEntry struct {
 
 // Home is the viewer's Home on the calendar day, given at midnight UTC,
 // as the viewer's audience sees it: Continue watching, then the rows the
-// profile shows in its order. A row with no entries is left out.
-func (s *HomeService) Home(v station.Viewer, day time.Time) ([]HomeRow, error) {
+// profile shows in its order. A row with no entries is left out, and so is
+// a kind only does not name; a nil only names every kind.
+func (s *HomeService) Home(v station.Viewer, day time.Time, only []string) ([]HomeRow, error) {
+	wanted := func(kind string) bool { return only == nil || slices.Contains(only, kind) }
 	progress, err := s.watch.ShowProgress(v.ProfileID, v.Audience, -1, 0)
 	if err != nil {
 		return nil, err
@@ -91,18 +93,21 @@ func (s *HomeService) Home(v station.Viewer, day time.Time) ([]HomeRow, error) {
 		}
 		return err
 	}
-	es, err := s.resuming(v)
-	if err = add(HomeContinueWatching, nil, es, err); err != nil {
-		return nil, err
+	if wanted(HomeContinueWatching) {
+		es, err := s.resuming(v)
+		if err = add(HomeContinueWatching, nil, es, err); err != nil {
+			return nil, err
+		}
 	}
 	order, err := s.rows.List(v.ProfileID)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range order {
-		if !r.Enabled {
+		if !r.Enabled || !wanted(r.Kind) {
 			continue
 		}
+		var es []HomeEntry
 		switch r.Kind {
 		case HomeNextUp:
 			es, err = s.nextUp(v, progress)
@@ -112,7 +117,7 @@ func (s *HomeService) Home(v station.Viewer, day time.Time) ([]HomeRow, error) {
 			err = add(r.Kind, nil, es, err)
 		case HomeOccasion:
 			var active []ActiveOccasion
-			active, err = s.occasions.Active(day, v.Audience, nil)
+			active, err = s.occasions.Active(day, v.ProfileID, v.Audience, nil)
 			for i := 0; err == nil && i < len(active); i++ {
 				var ms []*item.Item
 				ms, err = s.items.List(item.Filter{OccasionID: &active[i].ID, Catalog: true, Daily: time.Now().UTC(), Audience: v.Audience, Limit: homeShelf})

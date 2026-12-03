@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,8 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -317,29 +320,116 @@ func TestSSOStateIsSingleUseBoundAndShortLived(t *testing.T) {
 	}
 }
 
-// A full table of sign-ins in flight drops the one closest to expiring, so
-// callers who never return cannot lock others out.
+// A source holding its share of the sign-ins in flight, or a full table of
+// them, answers 429 and drops none, so callers who never return cannot
+// send anyone else's sign-in back expired.
 func TestSSOPendingSignInsAreBounded(t *testing.T) {
 	e := newEnv(t)
 	p := newIDP(t)
 	prov := e.provider(p, nil)
-	e.svc.SSO.MaxPending = 2
-	var browsers []*browser
-	var callbacks []*url.URL
+	start := e.url + "/auth/sso/" + itoa(prov.Id) + "/start"
+	status := func(forwardedFor string) int {
+		t.Helper()
+		req, err := http.NewRequest("GET", start, nil)
+		must(t, err)
+		req.Header.Set("X-Forwarded-For", forwardedFor)
+		res, err := newBrowser(t).c.Do(req)
+		must(t, err)
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	first := newBrowser(t)
+	toIDP, _ := first.get(start)
+	callback, _ := first.get(toIDP.String())
+	for range service.SSOPendingPerSource - 1 {
+		if got := status(""); got != 302 {
+			t.Fatalf("a start within the source's share = %d", got)
+		}
+	}
+	if got := status(""); got != 429 {
+		t.Fatalf("a source past its share = %d", got)
+	}
+	e.svc.SSO.MaxPending = service.SSOPendingPerSource + 1
+	if got := status("203.0.113.5"); got != 302 {
+		t.Fatalf("another source = %d", got)
+	}
+	if got := status("203.0.113.6"); got != 429 {
+		t.Fatalf("a full table = %d", got)
+	}
+	if back, _ := first.get(callback.String()); fragment(t, back).Get("sso") == "" {
+		t.Fatalf("the oldest sign-in was dropped: %s", back)
+	}
+}
+
+// An unknown source is every visitor behind a proxy that names none, so it
+// has no share of its own to fill.
+func TestSSOUnknownSourceHasNoShare(t *testing.T) {
+	e := newEnv(t)
+	prov := e.provider(newIDP(t), nil)
+	id, err := uid.Parse(prov.Id.String())
+	must(t, err)
+	for range service.SSOPendingPerSource + 1 {
+		if _, _, err := e.svc.SSO.Start(t.Context(), id, "", "", e.url+"/cb"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A provider's discovery document is fetched once for many sign-ins, and
+// again once the copy has aged.
+func TestSSOCachesTheProvider(t *testing.T) {
+	e := newEnv(t)
+	p := newIDP(t)
+	prov := e.provider(p, nil)
+	before := p.discoveries.Load()
 	for range 3 {
-		b := newBrowser(t)
+		e.ssoCode(newBrowser(t), prov.Id)
+	}
+	if got := p.discoveries.Load() - before; got != 1 {
+		t.Fatalf("%d fetches for three sign-ins", got)
+	}
+	e.svc.SSO.Now = func() time.Time { return time.Now().Add(service.SSOProviderLife) }
+	newBrowser(t).get(e.url + "/auth/sso/" + itoa(prov.Id) + "/start")
+	if got := p.discoveries.Load() - before; got != 2 {
+		t.Fatalf("%d fetches once the copy aged", got)
+	}
+}
+
+// What anyone can send without a session before a sign-in holds a valid
+// state, an unknown or disabled provider or an unknown state, writes no
+// log rows, so it cannot push the audit lines out; a failure after does.
+func TestSSOFailuresBeforeAValidStateAreNotLogged(t *testing.T) {
+	e := newEnv(t)
+	p := newIDP(t)
+	prov := e.provider(p, nil)
+	off := e.provider(newIDP(t), map[string]any{"enabled": false})
+	failed := func(run func()) int64 {
+		t.Helper()
+		logs := logstore.NewWriter(e.svc.Logs)
+		defer slog.SetDefault(slog.Default())
+		slog.SetDefault(slog.New(logstore.NewHandler(slog.DiscardHandler, logs, slog.LevelInfo)))
+		before := e.count(`SELECT COUNT(*) FROM log_entry WHERE message LIKE 'Single sign-on failed%'`)
+		run()
+		logs.Close()
+		return e.count(`SELECT COUNT(*) FROM log_entry WHERE message LIKE 'Single sign-on failed%'`) - before
+	}
+	b := newBrowser(t)
+	if n := failed(func() {
+		b.get(e.url + "/auth/sso/" + itoa(uid.N(999)) + "/start")
+		b.get(e.url + "/auth/sso/" + itoa(off.Id) + "/start")
+		b.get(e.url + "/auth/sso/callback?state=forged&code=x")
+		toIDP, _ := newBrowser(t).get(e.url + "/auth/sso/" + itoa(prov.Id) + "/start")
+		callback, _ := newBrowser(t).get(toIDP.String())
+		b.get(callback.String())
+	}); n != 0 {
+		t.Fatalf("%d rows before a valid state", n)
+	}
+	if n := failed(func() {
 		toIDP, _ := b.get(e.url + "/auth/sso/" + itoa(prov.Id) + "/start")
-		callback, _ := b.get(toIDP.String())
-		browsers, callbacks = append(browsers, b), append(callbacks, callback)
-	}
-	if back, _ := browsers[2].get(callbacks[2].String()); fragment(t, back).Get("sso") == "" {
-		t.Fatalf("the newest sign-in: %s", back)
-	}
-	if back, _ := browsers[1].get(callbacks[1].String()); fragment(t, back).Get("sso") == "" {
-		t.Fatalf("the middle sign-in: %s", back)
-	}
-	if back, _ := browsers[0].get(callbacks[0].String()); fragment(t, back).Get("sso_error") != "expired" {
-		t.Fatalf("the oldest sign-in: %s", back)
+		q := toIDP.Query()
+		b.get(e.url + "/auth/sso/callback?error=access_denied&state=" + q.Get("state"))
+	}); n != 1 {
+		t.Fatalf("%d rows for a failure after a valid state", n)
 	}
 }
 

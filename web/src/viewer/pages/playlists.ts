@@ -127,18 +127,18 @@ function nameDialog(
   name.focus();
 }
 
+export const playlistTile = (p: Playlist) =>
+  h(
+    "a.poster",
+    { href: `#/playlist/${p.id}` },
+    cover(p, "sq"),
+    h("b", p.name),
+    h("span.sub", count(p)),
+    p.ownerName ? h("span.sub", sharedBy(p)) : null,
+  );
 /** The profile's playlists of one kind as tiles, and for an adult a New playlist button that opens the new one. */
 export async function playlistTiles(ctx: Ctx, kind: Kind) {
-  const tiles = (await list(ctx, kind)).map((p) =>
-    h(
-      "a.poster",
-      { href: `#/playlist/${p.id}` },
-      cover(p, "sq"),
-      h("b", p.name),
-      h("span.sub", count(p)),
-      p.ownerName ? h("span.sub", sharedBy(p)) : null,
-    ),
-  );
+  const tiles = (await list(ctx, kind)).map(playlistTile);
   if (ctx.profile.kind !== "adult") return { tiles, create: null };
   const smart = (name: string) =>
     rulesDialog({

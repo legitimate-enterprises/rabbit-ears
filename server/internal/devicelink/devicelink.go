@@ -36,6 +36,9 @@ type Link struct {
 	ExpiresAt     time.Time
 	CreatedAt     time.Time
 	ModifiedAt    time.Time
+
+	// FromHomeNetwork is a device that asked from the server's own network.
+	FromHomeNetwork bool
 }
 
 // StatusAt is the status a client sees at now: a pending link, or an
@@ -53,14 +56,14 @@ type Repo struct{ d db.DBTX }
 // New returns a repository over d.
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
-const cols = `id, code, poll_token_hash, device_name, platform, source, status, account_id, household_id, device_id,
+const cols = `id, code, poll_token_hash, device_name, platform, source, from_home_network, status, account_id, household_id, device_id,
 	decided_at, collected_at, expires_at, created_at, modified_at`
 
 func scan(s db.Scanner) (*Link, error) {
 	var l Link
 	var decided, collected sql.NullInt64
 	var exp, created, modified int64
-	if err := s.Scan(&l.ID, &l.Code, &l.PollTokenHash, &l.DeviceName, &l.Platform, &l.Source, &l.Status, &l.AccountID, &l.HouseholdID, &l.DeviceID,
+	if err := s.Scan(&l.ID, &l.Code, &l.PollTokenHash, &l.DeviceName, &l.Platform, &l.Source, &l.FromHomeNetwork, &l.Status, &l.AccountID, &l.HouseholdID, &l.DeviceID,
 		&decided, &collected, &exp, &created, &modified); err != nil {
 		return nil, db.Wrap(err)
 	}
@@ -82,8 +85,8 @@ func (r *Repo) Create(l *Link) error {
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	l.Status, l.CreatedAt, l.ModifiedAt = Pending, now, now
-	_, err := r.d.Exec(`INSERT INTO device_link (id, code, poll_token_hash, device_name, platform, source, expires_at, created_at, modified_at)
-		VALUES (?,?,?,?,?,?,?,?,?)`, l.ID, l.Code, l.PollTokenHash, l.DeviceName, l.Platform, l.Source, db.Ms(l.ExpiresAt), db.Ms(now), db.Ms(now))
+	_, err := r.d.Exec(`INSERT INTO device_link (id, code, poll_token_hash, device_name, platform, source, from_home_network, expires_at, created_at, modified_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`, l.ID, l.Code, l.PollTokenHash, l.DeviceName, l.Platform, l.Source, l.FromHomeNetwork, db.Ms(l.ExpiresAt), db.Ms(now), db.Ms(now))
 	return db.Wrap(err)
 }
 

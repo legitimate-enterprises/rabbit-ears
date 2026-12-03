@@ -7,7 +7,13 @@ import { audioDetails, clock, minutes, plural } from "../format";
 import type { Song } from "../queue";
 import { caption, programTitle } from "../stations";
 import { back, btn, empty, icon, logo, meta, viewTabs } from "../ui";
-import { addToPlaylist, addToStation, hasPlaylists, playlistTiles } from "./playlists";
+import {
+  addToPlaylist,
+  addToStation,
+  hasPlaylists,
+  playlistTile,
+  playlistTiles,
+} from "./playlists";
 import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { artOf } from "../artwork";
@@ -204,6 +210,7 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
   const pick = kind && ctx.profile.kind !== "kid" ? selection(ctx, kind, body) : undefined;
   if (pick) head.append(h("span.grow"), pick.toggle);
   let line: HTMLElement = filters;
+  let recent: HTMLElement | null = null;
   // A list's Favorites filter reads the favorites of its kind once, when first turned on.
   let starred: Set<string> | undefined;
   const stars = (s: State) =>
@@ -306,7 +313,34 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     line = c.line;
     await show(c.state);
   } else {
-    const list = await albumsOf(ctx, { sort: "added" });
+    // A failed read shows no row; the albums still show.
+    const [list, played] = await Promise.all([
+      albumsOf(ctx, { sort: "added" }),
+      ok(
+        ctx.api.GET("/profiles/{profileId}/music/recently-played", {
+          params: { path: { profileId: ctx.profile.id }, query: { limit: 20 } },
+        }),
+      ).then(
+        (p) => p.items,
+        () => [],
+      ),
+    ]);
+    if (played.length)
+      recent = h(
+        "section",
+        { "aria-label": "Recently played" },
+        h("h2.sec", "Recently played"),
+        h(
+          "div.strip.sq",
+          ...played.map((x) =>
+            x.album
+              ? albumTile(x.album, x.album.artistName)
+              : x.artist
+                ? artistTile(x.artist)
+                : playlistTile(x.playlist!),
+          ),
+        ),
+      );
     const draw = (s: State) => {
       const shown = list
         .filter((a) => isStarred(s, a.id) && (!s.pick || a.genres.some((g) => g.name === s.pick)))
@@ -340,6 +374,7 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
   return [
     head,
     line,
+    ...(recent ? [recent] : []),
     h("section", { "aria-label": VIEWS[view] ?? "Albums" }, body),
     ...(pick ? [pick.bar] : []),
   ];

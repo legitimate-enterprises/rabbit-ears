@@ -61,15 +61,18 @@ func TestSignInFailuresLimitTheSource(t *testing.T) {
 	if _, err := s.Auth.Setup("Den", "Owner", "o@example.test", "right-password", "Laptop", "web"); err != nil {
 		t.Fatal(err)
 	}
-	var wg sync.WaitGroup
-	for i := range service.SignInMaxFailures + 5 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			_, _ = s.Auth.SignIn("10.0.0.9", fmt.Sprintf("guess%d@example.test", i), "wrong", "Laptop", "web")
-		}()
+	// In waves as many as may check passwords at once.
+	for wave := 0; wave < service.SignInMaxFailures; wave += service.PasswordChecks {
+		var wg sync.WaitGroup
+		for i := range service.PasswordChecks {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, _ = s.Auth.SignIn("10.0.0.9", fmt.Sprintf("guess%d@example.test", wave+i), "wrong", "Laptop", "web")
+			}()
+		}
+		wg.Wait()
 	}
-	wg.Wait()
 	_, err := s.Auth.SignIn("10.0.0.9", "o@example.test", "right-password", "Laptop", "web")
 	var limited *service.RateLimitedError
 	if !errors.As(err, &limited) || limited.RetryAfter <= 0 || limited.RetryAfter > service.SignInWindow {
@@ -118,6 +121,66 @@ func TestSignInFailuresLimitTheEmail(t *testing.T) {
 	now = now.Add(service.SignInWindow)
 	if _, err := s.Auth.SignIn("10.0.9.9", "o@example.test", "right-password", "Laptop", "web"); err != nil {
 		t.Fatalf("the window passes: %v", err)
+	}
+}
+
+// While PasswordChecks passwords are being checked, sign-in, join and
+// Confirm answer *RateLimitedError at once and count nothing against the
+// source or the email.
+func TestPasswordChecksAreBounded(t *testing.T) {
+	s := service.New(dbtest.Open(t))
+	sg, err := s.Auth.Setup("Den", "Owner", "o@example.test", "right-password", "Laptop", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, j, err := s.Auth.InviteAdult(*sg.Adult.HouseholdID, "Bea", "bea@example.test", 7, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := s.Auth.Occupy()
+	var limited *service.RateLimitedError
+	for range service.SignInMaxFailures {
+		if _, err := s.Auth.SignIn("10.0.0.9", "o@example.test", "wrong", "Laptop", "web"); !errors.As(err, &limited) {
+			t.Fatalf("sign-in while every check is taken: %v", err)
+		}
+	}
+	if _, err := s.Auth.AcceptJoin("10.0.0.9", j.Code, "Bea", "right-password", "Phone", "ios"); !errors.As(err, &limited) {
+		t.Fatalf("join while every check is taken: %v", err)
+	}
+	if err := s.Auth.Confirm("10.0.0.9", sg.Adult, "right-password"); !errors.As(err, &limited) {
+		t.Fatalf("confirm while every check is taken: %v", err)
+	}
+	release()
+	if _, err := s.Auth.SignIn("10.0.0.9", "o@example.test", "right-password", "Laptop", "web"); err != nil {
+		t.Fatalf("refusals counted as failures: %v", err)
+	}
+}
+
+// An attempt trims only its own key's failures; Prune drops every key
+// whose failures have all left the window.
+func TestFailuresAreTrimmedPerKeyAndPruned(t *testing.T) {
+	s := service.New(dbtest.Open(t))
+	now := time.Now().UTC()
+	s.Auth.Now = func() time.Time { return now }
+	sg, err := s.Auth.Setup("Den", "Owner", "o@example.test", "right-password", "Laptop", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range []string{"10.0.0.1", "10.0.0.2"} {
+		if err := s.Auth.Confirm(source, sg.Adult, "wrong"); !errors.Is(err, service.ErrPasswordWrong) {
+			t.Fatal(err)
+		}
+	}
+	now = now.Add(service.SignInWindow)
+	if err := s.Auth.Confirm("10.0.0.1", sg.Adult, "right-password"); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Auth.Tracked(); n != 1 {
+		t.Fatalf("%d keys tracked after one key's attempt", n)
+	}
+	s.Auth.Prune()
+	if n := s.Auth.Tracked(); n != 0 {
+		t.Fatalf("%d keys tracked after pruning", n)
 	}
 }
 

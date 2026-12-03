@@ -2,8 +2,10 @@ package httpapi_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -89,26 +91,30 @@ func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 	e.expect(201, "POST", "/occasions", e.admin.token, occasionBody("name", "Advent", "month", 12, "day", 1, "daysAfter", 30,
 		"phrases", []string{"One", "Two", "Three"}, "colors", colors), &o)
 	e.expect(204, "PUT", "/occasions/"+itoa(o.Id)+"/members/"+itoa(c.r), e.admin.token, nil, nil)
-	picks := []int{2}
-	e.svc.Occasions.Pick = func(n int) int {
-		i := picks[0] % n
-		picks = picks[1:]
-		return i
-	}
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	e.svc.Occasions.Now = func() time.Time { return at }
 	season := "/profiles/" + itoa(e.plain.account.ID) + "/occasions?date=2026-12-20"
 	var active api.ActiveOccasionList
 	e.expect(200, "GET", season, e.plain.token, nil, &active)
 	if len(active.Items) != 2 || active.Items[0].Name != "Christmas" || active.Items[0].Headline != nil || active.Items[0].Colors != nil ||
-		active.Items[1].Headline == nil || *active.Items[1].Headline != "Three" || !reflect.DeepEqual(*active.Items[1].Colors, colors) {
+		active.Items[1].Headline == nil || !slices.Contains([]string{"One", "Two", "Three"}, *active.Items[1].Headline) ||
+		!reflect.DeepEqual(*active.Items[1].Colors, colors) {
 		t.Fatalf("a headline only from an occasion's phrases, colors only when it has them: %+v", active)
 	}
-	picks = []int{0}
+	first := *active.Items[1].Headline
+	at = at.Add(5*time.Hour + 59*time.Minute)
 	e.expect(200, "GET", season, e.plain.token, nil, &active)
-	if *active.Items[1].Headline != "One" {
-		t.Fatalf("picked afresh per request: %+v", active.Items[1])
+	if *active.Items[1].Headline != first {
+		t.Fatalf("another headline within the six hours: %+v", active.Items[1])
+	}
+	for i := 0; *active.Items[1].Headline == first; i++ {
+		if i == 40 {
+			t.Fatal("the same headline in 40 windows")
+		}
+		at = at.Add(6 * time.Hour)
+		e.expect(200, "GET", season, e.plain.token, nil, &active)
 	}
 
-	picks = []int{0, 0}
 	e.expect(200, "GET", season+"&itemId="+itoa(c.r), e.plain.token, nil, &active)
 	if len(active.Items) != 1 || active.Items[0].Name != "Advent" {
 		t.Fatalf("only occasions the item belongs to: %+v", active)

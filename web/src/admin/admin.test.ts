@@ -254,6 +254,18 @@ describe("auth guard", () => {
 });
 
 describe("first run", () => {
+  it("offers no form to a visitor beyond the server's own network, which setup refuses", async () => {
+    await boot(root, {
+      fetch: mockFetch({ "GET /health": { ...health(true), setupFromHere: false } }),
+    });
+    await settle();
+    expect(byText("button", "Create admin account")).toBeUndefined();
+    expect(root.textContent).toContain(
+      "First run must be opened from a device on the server's own network.",
+    );
+    expect(calls.map((c) => c.key)).toEqual(["GET /health"]);
+  });
+
   it("validates, creates the admin, names the server and adds a library", async () => {
     const fetch = mockFetch({
       "GET /health": health(true),

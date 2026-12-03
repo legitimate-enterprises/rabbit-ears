@@ -75,7 +75,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 
 	var pv api.DeviceLinkPreview
 	e.expect(200, "GET", "/link/"+c.Code, e.plain.token, nil, &pv)
-	if pv.DeviceName != "Living room TV" || pv.Platform != api.Roku || !pv.ExpiresAt.Equal(c.ExpiresAt) {
+	if pv.DeviceName != "Living room TV" || pv.Platform != api.Roku || !pv.ExpiresAt.Equal(c.ExpiresAt) || !pv.FromHomeNetwork {
 		t.Fatalf("%+v", pv)
 	}
 	var l api.DeviceLink
@@ -117,6 +117,21 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 	e.expect(204, "DELETE", "/household/device-links/"+itoa(c.Id), e.plain.token, nil, nil)
 	e.expect(200, "GET", "/me", token, nil, nil)
 	e.expect(404, "DELETE", "/device-links/"+itoa(c.Id), e.admin.token, nil, nil)
+}
+
+// The adult approving a link is told whether its device asked from the
+// server's own network.
+func TestDeviceLinkPreviewSaysWhereTheDeviceAsked(t *testing.T) {
+	e := newEnv(t)
+	var far api.DeviceLinkCreated
+	if st := e.through(visitor, "POST", "/device-links", "", tv, &far); st != 201 {
+		t.Fatalf("a link from the internet = %d", st)
+	}
+	var pv api.DeviceLinkPreview
+	e.expect(200, "GET", "/link/"+far.Code, e.plain.token, nil, &pv)
+	if pv.FromHomeNetwork || pv.ModifiedAt.IsZero() {
+		t.Fatalf("%+v", pv)
+	}
 }
 
 func TestDeviceLinkExpiresAndDenies(t *testing.T) {

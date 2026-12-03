@@ -99,6 +99,15 @@ export function link(root: HTMLElement, d: D) {
           icon("tv", 28),
           h("div", h("b", p.deviceName), h("span.sub", `Asked to sign in ${ago(p.createdAt)}`)),
         ),
+        ...(p.fromHomeNetwork
+          ? []
+          : [
+              h(
+                "p.warn",
+                { role: "alert" },
+                "This device asked from outside your home network. Link it only if it is a TV you are setting up yourself right now.",
+              ),
+            ]),
         h(
           "div.pair",
           h("button.btn.p", { type: "button", onclick: () => decide(true) }, "Link this TV"),

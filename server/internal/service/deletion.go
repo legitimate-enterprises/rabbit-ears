@@ -65,6 +65,11 @@ func (s *AccountService) DeleteOwn(a *account.Account, by *uid.ID) (*SignedOut, 
 // Confirm checks an adult's password again before an action it guards,
 // counting a wrong one against source as SignIn does.
 func (s *AuthService) Confirm(source string, a *account.Account, password string) error {
+	release, err := s.checking()
+	if err != nil {
+		return err
+	}
+	defer release()
 	settle, err := s.attempt(source)
 	if err != nil {
 		return err

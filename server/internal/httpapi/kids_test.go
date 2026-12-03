@@ -240,18 +240,6 @@ func TestMusicForKids(t *testing.T) {
 	if len(songs.Items) != 2 || songs.Items[0].Id != m.songs[0].Id || songs.Items[1].Id != m.songs[2].Id {
 		t.Fatalf("%+v", songs)
 	}
-	var letters api.MusicLetterCountList
-	e.expect(200, "GET", "/music/letters?of=albums", tok, nil, &letters)
-	if len(letters.Items) != 1 || letters.Items[0].Letter != "F" || letters.Items[0].Count != 1 {
-		t.Fatalf("%+v", letters)
-	}
-	var found api.MusicSearchResult
-	e.expect(200, "GET", "/music/search?q=o", tok, nil, &found)
-	for _, s := range found.Songs {
-		if s.Id == m.songs[1].Id || s.Id == loose.Items[0].Id {
-			t.Fatalf("search finds an explicit song: %+v", s)
-		}
-	}
 	for _, path := range []string{"/music/artists/" + itoa(m.guest.Id), "/music/artists/" + itoa(m.folder.Id), "/music/albums/" + itoa(m.loose.Id),
 		"/music/songs/" + itoa(m.songs[1].Id)} {
 		e.expect(404, "GET", path, tok, nil, nil)

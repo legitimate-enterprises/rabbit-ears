@@ -2698,6 +2698,7 @@ describe("link a TV", () => {
   const preview = (extra = {}) => ({
     deviceName: "Living room Roku",
     platform: "roku",
+    fromHomeNetwork: true,
     createdAt: new Date(Date.now() - 5000).toISOString(),
     expiresAt: new Date(Date.now() + 600_000).toISOString(),
     ...extra,
@@ -2728,6 +2729,26 @@ describe("link a TV", () => {
     await until(() => r.querySelector("h1")?.textContent === "TV linked");
     expect(r.textContent).toContain("Living room Roku");
     expect(document.activeElement).toBe(r.querySelector("h1"));
+  });
+
+  it("warns before linking a device that asked from outside the home network", async () => {
+    open();
+    const r = root();
+    await boot(r, { fetch: mockFetch(linkApi()) });
+    await until(() => button(r, "Link this TV"));
+    expect(r.querySelector(".found .warn")).toBeNull();
+    expect(r.querySelector(".found")!.textContent).not.toContain("null");
+
+    open();
+    await boot(r, {
+      fetch: mockFetch(
+        linkApi({ "GET /link/7KQ4-MNP2": () => preview({ fromHomeNetwork: false }) }),
+      ),
+    });
+    await until(() => button(r, "Link this TV"));
+    expect(r.querySelector(".found .warn")?.textContent).toBe(
+      "This device asked from outside your home network. Link it only if it is a TV you are setting up yourself right now.",
+    );
   });
 
   it("reads a code from the link the way it would be typed", async () => {

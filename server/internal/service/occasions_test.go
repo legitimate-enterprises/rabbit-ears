@@ -40,7 +40,7 @@ func TestActiveOccasions(t *testing.T) {
 	}
 	names := func(day time.Time, a item.Audience) []string {
 		t.Helper()
-		got, err := s.Occasions.Active(day, a, nil)
+		got, err := s.Occasions.Active(day, uid.N(7), a, nil)
 		must(t, err)
 		out := []string{}
 		for _, v := range got {
@@ -52,7 +52,7 @@ func TestActiveOccasions(t *testing.T) {
 	if got := names(thanksgiving.AddDate(0, 0, 1), item.Audience{}); len(got) != 3 || got[0] != "Feast" || got[1] != "Turkey" || got[2] != "Christmas" {
 		t.Fatalf("nearest first, ties by name, none without a member: %v", got)
 	}
-	got, err := s.Occasions.Active(thanksgiving, item.Audience{}, nil)
+	got, err := s.Occasions.Active(thanksgiving, uid.N(7), item.Audience{}, nil)
 	must(t, err)
 	if c := got[len(got)-1]; c.Name != "Christmas" || c.Distance != 29 || !c.Anchor.Equal(time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)) ||
 		!c.First.Equal(time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)) || !c.Last.Equal(time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)) {
@@ -83,6 +83,37 @@ func TestActiveOccasions(t *testing.T) {
 
 var thanksgivings = []time.Time{time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), time.Date(2027, 11, 25, 0, 0, 0, 0, time.UTC)}
 
+// An occasion's headline holds for a profile through each six-hour UTC
+// window from midnight, on every call, and is picked again for the next;
+// occasions and profiles pick their own.
+func TestOccasionHeadlineHoldsForSixHours(t *testing.T) {
+	phrases := []string{"A", "B", "C", "D", "E", "F", "G", "H"}
+	o, p := uid.N(1), uid.N(2)
+	start := time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)
+	h := service.Headline(o, p, phrases, start)
+	for _, at := range []time.Time{start.Add(3 * time.Hour), start.Add(6*time.Hour - time.Millisecond), start.In(time.FixedZone("", -5*3600))} {
+		if got := service.Headline(o, p, phrases, at); got != h {
+			t.Fatalf("at %v %q, at the window's start %q", at, got, h)
+		}
+	}
+	spread := func(pick func(i int) string) int {
+		seen := map[string]bool{}
+		for i := range 40 {
+			seen[pick(i)] = true
+		}
+		return len(seen)
+	}
+	if n := spread(func(i int) string { return service.Headline(o, p, phrases, start.Add(time.Duration(i)*6*time.Hour)) }); n < 3 {
+		t.Fatalf("%d headlines over 40 windows", n)
+	}
+	if n := spread(func(i int) string { return service.Headline(o, uid.N(100+i), phrases, start) }); n < 3 {
+		t.Fatalf("%d headlines over 40 profiles", n)
+	}
+	if n := spread(func(i int) string { return service.Headline(uid.N(100+i), p, phrases, start) }); n < 3 {
+		t.Fatalf("%d headlines over 40 occasions", n)
+	}
+}
+
 func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 	s := service.New(dbtest.OpenPreferLocal(t))
 	l := &library.Library{Name: "Films", Kind: library.Movies}
@@ -102,17 +133,16 @@ func TestActiveOccasionHeadlineAndItem(t *testing.T) {
 		must(t, repo.AddMember(o.ID, g))
 	}
 	must(t, repo.AddMember(feast.ID, r))
-	var asked []int
-	s.Occasions.Pick = func(n int) int { asked = append(asked, n); return 1 }
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
-	got, err := s.Occasions.Active(day, item.Audience{}, nil)
+	profile := uid.N(7)
+	got, err := s.Occasions.Active(day, profile, item.Audience{}, nil)
 	must(t, err)
-	if len(got) != 2 || got[0].Headline != "Stuffed" || got[1].Headline != "" || !slices.Equal(asked, []int{3}) {
-		t.Fatalf("one phrase picked per occasion with phrases, none without: %+v %v", got, asked)
+	if len(got) != 2 || got[0].Headline != service.Headline(feast.ID, profile, feast.Phrases, time.Now()) || got[1].Headline != "" {
+		t.Fatalf("one phrase picked per occasion with phrases, none without: %+v", got)
 	}
 	withItem := func(itemID uid.ID, a item.Audience) []string {
 		t.Helper()
-		got, err := s.Occasions.Active(day, a, &itemID)
+		got, err := s.Occasions.Active(day, profile, a, &itemID)
 		must(t, err)
 		out := []string{}
 		for _, v := range got {

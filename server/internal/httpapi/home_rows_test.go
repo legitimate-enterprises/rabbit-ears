@@ -113,6 +113,12 @@ func TestHomeFollowsTheProfilesRows(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("rows %v, want %v", got, want)
 	}
+	// Asking for a row the profile turned off does not bring it back.
+	var h api.Home
+	e.expect(200, "GET", "/profiles/"+itoa(e.plain.account.ID)+"/home?date="+inSeason+"&rows=next_up&rows=on_now", e.plain.token, nil, &h)
+	if got := homeKinds(h); !slices.Equal(got, []api.HomeRowKind{api.HomeRowKindOnNow}) {
+		t.Fatalf("rows %v", got)
+	}
 }
 
 // A client offline changes its Home rows in its replica and replays the

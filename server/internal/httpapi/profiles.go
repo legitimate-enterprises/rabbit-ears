@@ -826,8 +826,12 @@ func (s *Server) DismissWatchState(ctx context.Context, r api.DismissWatchStateR
 	return api.DismissWatchState204Response{}, nil
 }
 
-// Setup is first run.
-func (s *Server) Setup(_ context.Context, r api.SetupRequestObject) (api.SetupResponseObject, error) {
+// Setup is first run, taken only from the server's own network: until it is
+// done, whoever reaches the port could make themselves admin.
+func (s *Server) Setup(ctx context.Context, r api.SetupRequestObject) (api.SetupResponseObject, error) {
+	if !fromHomeNetwork(ctx) {
+		return nil, fail(http.StatusForbidden, api.ErrorCodeForbidden, "first run must be opened from a device on the server's own network")
+	}
 	b := r.Body
 	sg, err := s.svc.Auth.Setup(b.ServerName, b.Name, string(b.Email), b.Password, b.DeviceName, string(b.Platform))
 	if err != nil {

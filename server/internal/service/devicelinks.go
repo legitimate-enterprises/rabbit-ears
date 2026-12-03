@@ -104,7 +104,8 @@ func (s *DeviceLinkService) Create(name, platform, source string, local bool) (*
 	if err != nil {
 		return nil, "", err
 	}
-	l := &devicelink.Link{PollTokenHash: HashToken(token), DeviceName: name, Platform: platform, Source: source, ExpiresAt: now.Add(LinkLife)}
+	l := &devicelink.Link{PollTokenHash: HashToken(token), DeviceName: name, Platform: platform, Source: source, FromHomeNetwork: local,
+		ExpiresAt: now.Add(LinkLife)}
 	// Codes of old links stay taken, so a new code may collide once in a while.
 	for range 3 {
 		l.Code = newJoinCode()
