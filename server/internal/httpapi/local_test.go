@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -114,4 +115,48 @@ func TestConfirmedLocalCheckPlaysAsAtHome(t *testing.T) {
 		t.Fatalf("a device that says it is away is away: %+v", st)
 	}
 	e.expect(401, "POST", "/local-checks", "", nil, nil)
+}
+
+// A proxy on the server's host may write the visitor with a port or an IPv6
+// address in brackets. A loopback peer that names no visitor is the host
+// itself, unless the server has a public address: then it is a proxy that
+// did not say, and the visitor is remote and counted as one unknown source.
+func TestAProxyHopIsReadWithPortsAndBrackets(t *testing.T) {
+	e := newEnv(t)
+	const nonce = "0123456789abcdef"
+	confirm := func(forwardedFor string) int {
+		t.Helper()
+		var c api.LocalCheck
+		e.expect(201, "POST", "/local-checks", e.plain.token, nil, &c)
+		body := map[string]any{"nonce": nonce, "proof": proof(t, c.Key, "client", nonce)}
+		if forwardedFor == "" {
+			st, _ := e.do("POST", "/local-checks/"+c.Id+"/confirmation", "", body, nil)
+			return st
+		}
+		return e.through(forwardedFor, "POST", "/local-checks/"+c.Id+"/confirmation", "", body, nil)
+	}
+	for _, hop := range []string{"[2001:db8::1]", "203.0.113.9:4711", "[2001:db8::1]:4711"} {
+		if got := confirm(hop); got != 403 {
+			t.Errorf("X-Forwarded-For %q confirms as local: %d", hop, got)
+		}
+	}
+	if got := confirm(""); got != 200 {
+		t.Fatalf("the host itself without a public address = %d", got)
+	}
+	e.svc.PublicURL = publicURL
+	if got := confirm(""); got != 403 {
+		t.Fatalf("a proxy that names no visitor confirms as local: %d", got)
+	}
+
+	signIn := func(forwardedFor, email string) int {
+		return e.through(forwardedFor, "POST", "/auth/sign-in", "", device("email", email, "password", "wrongwrong"), nil)
+	}
+	for i := range 10 {
+		if got := signIn("203.0.113.9:4711", fmt.Sprintf("guess%d@example.test", i)); got != 401 {
+			t.Fatalf("a failure = %d", got)
+		}
+	}
+	if signIn("203.0.113.9", "admin@example.test") != 429 || signIn("[2001:db8::2]:1", "admin@example.test") != 401 {
+		t.Fatal("a hop with a port is not counted as its address")
+	}
 }

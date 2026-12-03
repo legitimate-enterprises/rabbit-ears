@@ -224,7 +224,7 @@ func (s *Server) ListActiveOccasions(ctx context.Context, r api.ListActiveOccasi
 		return nil, err
 	}
 	y, m, d := r.Params.Date.Date()
-	rows, err := s.svc.Occasions.Active(time.Date(y, m, d, 0, 0, 0, 0, time.UTC), service.BrowseAudienceFor(who), r.Params.ItemId)
+	rows, err := s.svc.Occasions.Active(time.Date(y, m, d, 0, 0, 0, 0, time.UTC), who.ID, service.BrowseAudienceFor(who), r.Params.ItemId)
 	if err != nil {
 		return nil, err
 	}

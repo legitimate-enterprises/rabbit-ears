@@ -11,8 +11,6 @@ import (
 func TestV3GuardRejectsBadInput(t *testing.T) {
 	e := newEnv(t)
 	e.expect(400, "GET", "/music/artists?letter=ab", e.plain.token, nil, nil)
-	e.expect(400, "GET", "/music/letters", e.plain.token, nil, nil)
-	e.expect(400, "GET", "/music/search", e.plain.token, nil, nil)
 	e.expect(400, "POST", "/profiles/"+itoa(e.plain.account.ID)+"/playlists", e.plain.token, map[string]any{"name": "X", "kind": "song"}, nil)
 	e.expect(400, "PUT", "/watch-together/"+itoa(uid.N(1))+"/state", e.plain.token, map[string]any{"playing": true, "positionMs": -1}, nil)
 	e.expect(400, "GET", "/items?resolution=hd", e.plain.token, nil, nil)

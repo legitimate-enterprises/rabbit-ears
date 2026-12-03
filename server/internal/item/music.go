@@ -3,7 +3,6 @@ package item
 import (
 	"database/sql"
 	"encoding/json"
-	"slices"
 	"strings"
 	"time"
 
@@ -284,34 +283,6 @@ func (r *Repo) Songs(f MusicFilter) ([]*SongView, error) {
 		v.Lossless = mediafile.Lossless(v.Codec)
 		return v, err
 	})
-}
-
-// LetterCount is how many artists or albums file under one letter.
-type LetterCount struct {
-	Letter string
-	Count  int
-}
-
-// Letters counts the artists or albums (kind) of a library, or of every
-// library for nil, under each letter of their sort name: A to Z, then #;
-// clean counts only what a kid hears.
-func (r *Repo) Letters(libraryID *uid.ID, kind string, clean bool) ([]LetterCount, error) {
-	rows, err := r.d.Query(`SELECT `+letterOf("i")+` AS letter, COUNT(*) FROM item i
-		WHERE i.kind = ?2 AND (?1 IS NULL OR i.library_id = ?1) AND (?3 = 0 OR `+CleanOf("i")+`) GROUP BY letter`, libraryID, kind, clean)
-	out, err := db.Collect(rows, err, func(s db.Scanner) (LetterCount, error) {
-		var c LetterCount
-		return c, db.Wrap(s.Scan(&c.Letter, &c.Count))
-	})
-	slices.SortFunc(out, func(a, b LetterCount) int {
-		if (a.Letter == "#") != (b.Letter == "#") {
-			if a.Letter == "#" {
-				return 1
-			}
-			return -1
-		}
-		return strings.Compare(a.Letter, b.Letter)
-	})
-	return out, err
 }
 
 // Recent is one recently played album, artist or music playlist.

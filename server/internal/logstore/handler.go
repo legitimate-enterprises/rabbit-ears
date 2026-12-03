@@ -203,7 +203,7 @@ func levelName(l slog.Level) string {
 }
 
 // Writer is a Sink that stores entries on its own goroutine, so logging
-// never waits on the database (whose single connection a caller may hold).
+// never waits on the database.
 // When the queue is full entries are dropped rather than blocking.
 type Writer struct {
 	repo       *Repo

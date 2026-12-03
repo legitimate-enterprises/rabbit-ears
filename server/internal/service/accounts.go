@@ -56,6 +56,11 @@ const (
 	SignInWindow      = 10 * time.Minute
 )
 
+// PasswordChecks is how many passwords sign-in, join and Confirm check at
+// once; past it they are refused, not queued, so callers without a session
+// cannot pin the CPU with bcrypt.
+const PasswordChecks = 4
+
 // AuthService runs first run, sign in, join, PINs and profile switching.
 type AuthService struct {
 	d *sql.DB
@@ -69,11 +74,48 @@ type AuthService struct {
 	// restart clears it.
 	failMu   sync.Mutex
 	failures map[string][]time.Time
+	// checks holds a slot per password being checked.
+	checks chan struct{}
 }
 
 // NewAuthService returns an AuthService over d.
 func NewAuthService(d *sql.DB) *AuthService {
-	return &AuthService{d: d, Now: time.Now, failures: map[string][]time.Time{}}
+	return &AuthService{d: d, Now: time.Now, failures: map[string][]time.Time{}, checks: make(chan struct{}, PasswordChecks)}
+}
+
+// checking takes a password check's slot until release, or refuses at once
+// when every slot is taken.
+func (s *AuthService) checking() (release func(), err error) {
+	select {
+	case s.checks <- struct{}{}:
+		return func() { <-s.checks }, nil
+	default:
+		return nil, &RateLimitedError{RetryAfter: time.Second}
+	}
+}
+
+// trim drops key's failures that have left the window; s.failMu is held.
+func (s *AuthService) trim(key string, now time.Time) {
+	ts := s.failures[key]
+	for len(ts) > 0 && now.Sub(ts[0]) >= SignInWindow {
+		ts = ts[1:]
+	}
+	if len(ts) == 0 {
+		delete(s.failures, key)
+	} else {
+		s.failures[key] = ts
+	}
+}
+
+// Prune forgets every source and email whose failures have all left the
+// window; attempt trims only the key it checks.
+func (s *AuthService) Prune() {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	now := s.Now()
+	for k := range s.failures {
+		s.trim(k, now)
+	}
 }
 
 // attempt counts a sign-in from source as failed until settle says
@@ -83,16 +125,7 @@ func (s *AuthService) attempt(source string) (settle func(failed bool), err erro
 	s.failMu.Lock()
 	defer s.failMu.Unlock()
 	now := s.Now()
-	for k, ts := range s.failures {
-		for len(ts) > 0 && now.Sub(ts[0]) >= SignInWindow {
-			ts = ts[1:]
-		}
-		if len(ts) == 0 {
-			delete(s.failures, k)
-		} else {
-			s.failures[k] = ts
-		}
-	}
+	s.trim(source, now)
 	ts := s.failures[source]
 	if len(ts) >= SignInMaxFailures {
 		return nil, &RateLimitedError{RetryAfter: ts[0].Add(SignInWindow).Sub(now)}
@@ -107,6 +140,9 @@ func (s *AuthService) attempt(source string) (settle func(failed bool), err erro
 		ts := s.failures[source]
 		if i := slices.Index(ts, now); i >= 0 {
 			s.failures[source] = slices.Delete(ts, i, i+1)
+		}
+		if len(s.failures[source]) == 0 {
+			delete(s.failures, source)
 		}
 	}, nil
 }
@@ -181,6 +217,11 @@ func signIn(d db.DBTX, a *account.Account, deviceName, platform string, out *Sig
 // count against source and against the email, known or not; a limited
 // source or email gets *RateLimitedError.
 func (s *AuthService) SignIn(source, email, password, deviceName, platform string) (*Signed, error) {
+	release, err := s.checking()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	settle, err := s.attempt(source)
 	if err != nil {
 		return nil, err
@@ -555,6 +596,11 @@ func (s *AuthService) previewJoin(code string) (*account.Account, *joincode.Join
 // code that is not usable answers db.ErrNotFound and counts against source
 // as a failed sign-in does.
 func (s *AuthService) AcceptJoin(source, code, name, password, deviceName, platform string) (*Signed, error) {
+	release, err := s.checking()
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	settle, err := s.attempt(source)
 	if err != nil {
 		return nil, err

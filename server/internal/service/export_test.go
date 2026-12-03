@@ -49,3 +49,25 @@ func (c *ChannelService) Listen(sessionID uid.ID, key string, convert bool) (uid
 func (c *ChannelService) Changed(s *session.Session, snap playback.Snapshot, sel playback.Selection) (bool, error) {
 	return c.changed(s, snap, sel)
 }
+
+// Occupy takes every password check until release is called.
+func (s *AuthService) Occupy() (release func()) {
+	for range PasswordChecks {
+		s.checks <- struct{}{}
+	}
+	return func() {
+		for range PasswordChecks {
+			<-s.checks
+		}
+	}
+}
+
+// Tracked is how many sources and emails have failures kept.
+func (s *AuthService) Tracked() int {
+	s.failMu.Lock()
+	defer s.failMu.Unlock()
+	return len(s.failures)
+}
+
+// Headline is headline.
+var Headline = headline

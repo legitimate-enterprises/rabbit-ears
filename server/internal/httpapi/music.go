@@ -176,49 +176,6 @@ func (s *Server) GetMusicSong(ctx context.Context, r api.GetMusicSongRequestObje
 	return api.GetMusicSong200JSONResponse(toSong(row)), nil
 }
 
-// ListMusicLetters counts artists or albums per letter.
-func (s *Server) ListMusicLetters(ctx context.Context, r api.ListMusicLettersRequestObject) (api.ListMusicLettersResponseObject, error) {
-	out := api.ListMusicLetters200JSONResponse{Items: []api.MusicLetterCount{}}
-	kind := item.Album
-	if r.Params.Of == api.Artists {
-		kind = item.Artist
-	}
-	rows, err := s.svc.Music.Repo().Letters(r.Params.LibraryId, kind, clean(ctx))
-	if err != nil {
-		return nil, err
-	}
-	out.Items = mapAll(rows, func(c item.LetterCount) api.MusicLetterCount {
-		return api.MusicLetterCount{Letter: c.Letter, Count: c.Count}
-	})
-	return out, nil
-}
-
-// SearchMusic finds artists, albums and songs, prefix matches first.
-func (s *Server) SearchMusic(ctx context.Context, r api.SearchMusicRequestObject) (api.SearchMusicResponseObject, error) {
-	out := api.SearchMusic200JSONResponse{Artists: []api.MusicArtist{}, Albums: []api.MusicAlbum{}, Songs: []api.MusicSong{}}
-	f := item.MusicFilter{LibraryID: r.Params.LibraryId, Q: r.Params.Q, AccountID: &caller(ctx).profile.ID, Clean: clean(ctx),
-		Limit: or(r.Params.Limit, 20)}
-	repo := s.svc.Music.Repo()
-	artists, err := repo.Artists(f)
-	if err != nil {
-		return nil, err
-	}
-	albums, err := repo.Albums(f)
-	if err != nil {
-		return nil, err
-	}
-	songs, err := repo.Songs(f)
-	if err != nil {
-		return nil, err
-	}
-	if out.Artists, err = s.musicArtists(artists); err != nil {
-		return nil, err
-	}
-	out.Albums, err = s.musicAlbums(albums)
-	out.Songs = mapAll(songs, toSong)
-	return out, err
-}
-
 // ListRecentlyPlayedMusic pages what the profile played last. A kid has no
 // playlists, so mixes only albums, and is shown nothing explicit: a row
 // whose album or artist the kid may not hear is left out.

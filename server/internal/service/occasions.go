@@ -2,8 +2,9 @@ package service
 
 import (
 	"cmp"
-	"math/rand/v2"
+	"hash/fnv"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -15,13 +16,26 @@ import (
 type OccasionService struct {
 	repo  *occasion.Repo
 	items *item.Repo
-	// Pick returns an index in [0, n) choosing an occasion's headline.
-	Pick func(n int) int
+	// Now is the clock that picks headlines; tests replace it.
+	Now func() time.Time
 }
 
 // NewOccasionService returns an OccasionService over its repositories.
 func NewOccasionService(repo *occasion.Repo, items *item.Repo) *OccasionService {
-	return &OccasionService{repo, items, rand.IntN}
+	return &OccasionService{repo, items, time.Now}
+}
+
+// headlineWindow is how long a profile sees the same headline of an
+// occasion.
+const headlineWindow = 6 * time.Hour
+
+// headline is the one of phrases the profile sees at at: the same through
+// each headlineWindow of UTC from midnight, on every device, and picked
+// again for the next, apart for each occasion and profile.
+func headline(occasionID, profileID uid.ID, phrases []string, at time.Time) string {
+	h := fnv.New64a()
+	_, _ = h.Write(strconv.AppendInt(append(occasionID[:], profileID[:]...), at.UTC().Truncate(headlineWindow).Unix(), 10)) // a hash.Hash never fails to write
+	return phrases[h.Sum64()%uint64(len(phrases))]
 }
 
 // Repo exposes the repository.
@@ -37,9 +51,9 @@ type ActiveOccasion struct {
 
 // Active lists the active occasions in season on the calendar day d, given at
 // midnight UTC, that have a member the audience sees, nearest their
-// anchor first, then by name. An itemID keeps those with that item among
-// the members the audience sees.
-func (s *OccasionService) Active(d time.Time, a item.Audience, itemID *uid.ID) ([]ActiveOccasion, error) {
+// anchor first, then by name, each with the headline profileID sees. An
+// itemID keeps those with that item among the members the audience sees.
+func (s *OccasionService) Active(d time.Time, profileID uid.ID, a item.Audience, itemID *uid.ID) ([]ActiveOccasion, error) {
 	all, err := s.repo.List(-1, 0, true)
 	if err != nil {
 		return nil, err
@@ -59,7 +73,7 @@ func (s *OccasionService) Active(d time.Time, a item.Audience, itemID *uid.ID) (
 		}
 		v := ActiveOccasion{o, w, ""}
 		if len(o.Phrases) > 0 {
-			v.Headline = o.Phrases[s.Pick(len(o.Phrases))]
+			v.Headline = headline(o.ID, profileID, o.Phrases, s.Now())
 		}
 		out = append(out, v)
 	}

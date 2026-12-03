@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -42,6 +43,8 @@ type idp struct {
 	grants map[string]grant
 	// redirects records every redirect_uri the authorize endpoint saw.
 	redirects []string
+	// discoveries counts the fetches of the discovery document.
+	discoveries atomic.Int32
 }
 
 type grant struct {
@@ -57,6 +60,7 @@ func newIDP(t *testing.T) *idp {
 		user: map[string]any{"sub": "user-1", "email": "plain@example.test", "email_verified": true}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		p.discoveries.Add(1)
 		writeJSON(w, map[string]any{"issuer": p.issuer, "authorization_endpoint": p.srv.URL + "/authorize",
 			"token_endpoint": p.srv.URL + "/token", "jwks_uri": p.srv.URL + "/jwks",
 			"id_token_signing_alg_values_supported": []string{"RS256"}, "response_types_supported": []string{"code"}})

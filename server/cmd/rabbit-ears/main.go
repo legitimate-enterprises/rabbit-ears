@@ -253,6 +253,21 @@ func expire(ctx context.Context, f *service.FriendService) {
 	}
 }
 
+// forget drops the sign-in limit's failures once they leave its window, so
+// sources that never return do not stay in memory.
+func forget(ctx context.Context, a *service.AuthService) {
+	t := time.NewTicker(service.SignInWindow)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			a.Prune()
+		}
+	}
+}
+
 const resetPasswordUsage = "rabbit-ears reset-password <email>"
 
 // resetPassword gives the adult with the email in args a temporary password
@@ -314,7 +329,8 @@ Environment:
   RABBIT_EARS_PORT      TCP port for HTTP and UDP port for discovery (default 8477)
   RABBIT_EARS_DB        Database file (default Rabbit Ears/rabbit-ears.db in the user config folder)
   RABBIT_EARS_DATA      Folder for caches, images, thumbnails and previews (default the database's folder)
-  RABBIT_EARS_URL       Address reached from outside the network, such as https://media.example.com (default none)
+  RABBIT_EARS_URL       Address reached from outside the network, such as https://media.example.com (default none).
+                        A reverse proxy on this host must set X-Forwarded-For to the visitor's address.
   RABBIT_EARS_TMDB_KEY  TMDB API key used while none is saved in Settings (default none)
 `
 
@@ -457,8 +473,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var bg sync.WaitGroup
-	bg.Add(5)
+	bg.Add(6)
 	go func() { defer bg.Done(); reap(ctx, svc.Playback) }()
+	go func() { defer bg.Done(); forget(ctx, svc.Auth) }()
 	go func() { defer bg.Done(); clean(ctx, svc.Downloads) }()
 	go func() { defer bg.Done(); expire(ctx, svc.Friends) }()
 	go func() { defer bg.Done(); air(ctx, svc.Stations) }()

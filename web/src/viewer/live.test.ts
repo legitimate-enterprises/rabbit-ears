@@ -301,6 +301,55 @@ describe("pages", () => {
     expect(count("GET /me")).toBe(1);
   });
 
+  it("Home reads only the rows watching changes for a watch event, keeping the rest as loaded", async () => {
+    const s = stream();
+    let states: unknown[] = [state(60_000)];
+    let added = movie;
+    await at("#/");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...home(s, () => states),
+        [`GET /profiles/${uid(1)}/home`]: (_b: unknown, url: URL) => {
+          const only = url.searchParams.getAll("rows");
+          const rows = [
+            ...homeOf(states).rows.filter((x) => x.kind === "continue_watching"),
+            { kind: "recently_added", entries: [{ item: added }] },
+          ];
+          return { rows: only.length ? rows.filter((x) => only.includes(x.kind)) : rows };
+        },
+      }),
+    });
+    await until(() => r.textContent!.includes("Continue watching"));
+    const asked = () =>
+      calls
+        .filter((c) => c.key === `GET /profiles/${uid(1)}/home`)
+        .map((c) => new URLSearchParams(c.query).getAll("rows").join());
+    const was = asked().length;
+    added = { ...movie, id: uid(11), parsedTitle: "Arrival" };
+
+    states = [];
+    await s.say([{ kind: "watch_state", itemId: uid(10) }, { kind: "playback" }]);
+    await until(() => !r.textContent!.includes("Continue watching"));
+    expect(asked().slice(was)).toEqual(["continue_watching,next_up,on_now"]);
+    expect(r.querySelector("main")!.textContent).toContain("Dune");
+    expect(r.querySelector("main")!.textContent).not.toContain("Arrival");
+
+    // A row that was not on Home has no place yet, so all of Home is read.
+    states = [state(60_000)];
+    await s.say([{ kind: "watch_state", itemId: uid(10) }]);
+    await until(() => r.textContent!.includes("Continue watching"));
+    expect(asked().slice(was + 1)).toEqual(["continue_watching,next_up,on_now", ""]);
+    expect(r.querySelector("main")!.textContent).toContain("Arrival");
+
+    await s.say([
+      { kind: "station", stationId: uid(4) },
+      { kind: "watch_state", itemId: uid(10) },
+    ]);
+    await until(() => asked().length === was + 4);
+    expect(asked().at(-1)).toBe("");
+  });
+
   it("reads the library again when a scan changes it or everything shown reloads", async () => {
     const s = stream();
     let added: unknown[] = [];

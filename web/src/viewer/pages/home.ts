@@ -29,13 +29,40 @@ type Card = {
   done?: number;
 };
 
+/** The rows watching changes. */
+const WATCHING: Schemas["HomeRowKind"][] = ["continue_watching", "next_up", "on_now"];
+/** Home as last read, for a profile on a day. */
+let last: { key: string; rows: Schemas["HomeRow"][] } | undefined;
+
+/**
+ * Home's rows. watching reads only those watching changes into Home as last read; a row that
+ * was not there has no known place, so then all of Home is read.
+ */
+async function rowsOf(ctx: Ctx, watching: boolean) {
+  const key = `${ctx.profile.id} ${today()}`;
+  const read = (only?: Schemas["HomeRowKind"][]) =>
+    ok(
+      ctx.api.GET("/profiles/{profileId}/home", {
+        params: { path: { profileId: ctx.profile.id }, query: { date: today(), rows: only } },
+      }),
+    ).then((x) => x.rows);
+  const was = last?.key === key ? last.rows : undefined;
+  let rows: Schemas["HomeRow"][] | undefined;
+  if (watching && was) {
+    const fresh = await read(WATCHING);
+    if (fresh.every((f) => was.some((r) => r.kind === f.kind)))
+      rows = was.flatMap((r) =>
+        WATCHING.includes(r.kind) ? fresh.filter((f) => f.kind === r.kind) : [r],
+      );
+  }
+  rows ??= await read();
+  last = { key, rows };
+  return rows;
+}
+
 /** Home as the server assembles it, one row after another in its order. */
-export async function home(ctx: Ctx): Promise<HTMLElement[]> {
-  const { rows } = await ok(
-    ctx.api.GET("/profiles/{profileId}/home", {
-      params: { path: { profileId: ctx.profile.id }, query: { date: today() } },
-    }),
-  );
+export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
+  const rows = await rowsOf(ctx, watching);
   const entries = (kind: Schemas["HomeRowKind"]) =>
     rows.find((r) => r.kind === kind)?.entries ?? [];
 

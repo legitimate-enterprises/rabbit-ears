@@ -24,6 +24,19 @@ func (s *Server) ListFavorites(ctx context.Context, r api.ListFavoritesRequestOb
 	return api.ListFavorites200JSONResponse{Items: mapAll(rows, toFavorite), NextOffset: next}, nil
 }
 
+// GetFavorite returns one favorite the profile browses.
+func (s *Server) GetFavorite(ctx context.Context, r api.GetFavoriteRequestObject) (api.GetFavoriteResponseObject, error) {
+	who, err := s.profile(ctx, r.ProfileId)
+	if err != nil {
+		return nil, err
+	}
+	f, err := s.svc.Favorites.Repo().Get(r.ProfileId, r.ItemId, service.BrowseAudienceFor(who))
+	if err != nil {
+		return nil, err
+	}
+	return api.GetFavorite200JSONResponse(toFavorite(f)), nil
+}
+
 // PutFavorite stars an item the profile may see.
 func (s *Server) PutFavorite(ctx context.Context, r api.PutFavoriteRequestObject) (api.PutFavoriteResponseObject, error) {
 	who, err := s.profile(ctx, r.ProfileId)

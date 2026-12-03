@@ -1,4 +1,5 @@
 @./README.md
+@./memory.md
 
 - `server/` and `web/` each own their ecosystem's tooling; the root
   `Makefile` fans the standard targets out to them. The other clients are

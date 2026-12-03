@@ -127,6 +127,8 @@ const base = (active = 1) => ({
     ),
   [`GET /music/albums/${uid(100)}`]: album(100, "In Rainbows"),
   "GET /music/songs": page(SONGS),
+  [`GET /profiles/${uid(1)}/music/recently-played`]: page([]),
+  [`GET /profiles/${uid(2)}/music/recently-played`]: page([]),
   "GET /music/artists": page([
     {
       id: uid(50),
@@ -318,6 +320,79 @@ describe("music section", () => {
     await until(() => r.querySelector(".tracks"));
     expect(r.querySelector("h1 + .sub")!.textContent).toBe("4 songs");
     expect(r.querySelector(".tracks .sub")!.textContent).toBe("Radiohead · In Rainbows");
+  });
+
+  it("shows what the profile recently played above Albums, and no row when there is none", async () => {
+    await at("#/music");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET /profiles/${uid(1)}/music/recently-played`]: page([
+          {
+            kind: "playlist",
+            playedAt: ts,
+            playlist: {
+              ...album(9, ""),
+              name: "Road trip",
+              kind: "music",
+              itemCount: 2,
+              access: "owner",
+              profileId: uid(1),
+              createdAt: ts,
+              modifiedAt: ts,
+            },
+          },
+          {
+            kind: "album",
+            playedAt: ts,
+            album: album(102, "Blue Train", { artistName: "John Coltrane" }),
+          },
+          {
+            kind: "artist",
+            playedAt: ts,
+            artist: {
+              id: uid(50),
+              libraryId: uid(3),
+              name: "Radiohead",
+              sortName: "Radiohead",
+              albumCount: 9,
+              songCount: 112,
+              genres: [],
+              addedAt: ts,
+            },
+          },
+        ]),
+      }),
+    });
+    await until(() => r.querySelector("[aria-label='Recently played'] .poster"));
+    const row = r.querySelector("[aria-label='Recently played']")!;
+    expect(row.querySelector("h2")!.textContent).toBe("Recently played");
+    expect([...row.querySelectorAll(".poster")].map((a) => a.getAttribute("href"))).toEqual([
+      `#/playlist/${uid(9)}`,
+      `#/album/${uid(102)}`,
+      `#/artist/${uid(50)}`,
+    ]);
+    expect(text(row.querySelectorAll(".poster b"))).toEqual([
+      "Road trip",
+      "Blue Train",
+      "Radiohead",
+    ]);
+    expect(row.compareDocumentPosition(r.querySelector("section[aria-label=Albums]")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      calls.find((c) => c.key === `GET /profiles/${uid(1)}/music/recently-played`)!.query,
+    ).toBe("?limit=20");
+  });
+
+  it("shows no Recently played row when nothing was played", async () => {
+    await at("#/music");
+    const r = root();
+    await boot(r, { fetch: mockFetch(base()) });
+    await until(() => r.querySelector("section[aria-label=Albums] .poster"));
+    expect(calls.some((c) => c.key === `GET /profiles/${uid(1)}/music/recently-played`)).toBe(true);
+    expect(r.querySelector("[aria-label='Recently played']")).toBeNull();
   });
 
   it("gives kids Music with its own player, and no Playlists view", async () => {

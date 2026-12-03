@@ -49,7 +49,7 @@ func (s *Server) ListSsoOptions(context.Context, api.ListSsoOptionsRequestObject
 // redirects is what guards against a forged Host.
 func (s *Server) StartSso(ctx context.Context, r api.StartSsoRequestObject) (api.StartSsoResponseObject, error) {
 	returnTo := string(or(r.Params.ReturnTo, api.Viewer))
-	to, state, err := s.svc.SSO.Start(ctx, r.ProviderId, returnTo, origin(ctx)+BasePath+"/auth/sso/callback")
+	to, state, err := s.svc.SSO.Start(ctx, r.ProviderId, service.SourceKey(clientIP(ctx)), returnTo, origin(ctx)+BasePath+"/auth/sso/callback")
 	var se *service.SSOError
 	if errors.As(err, &se) {
 		return api.StartSso302Response{Headers: api.StartSso302ResponseHeaders{Location: ssoPage(returnTo, "sso_error", se.Reason),

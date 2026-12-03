@@ -42,10 +42,14 @@ func (e *SSOError) Unwrap() error { return e.Err }
 var ErrIssuer = errors.New("no OpenID provider answers as this issuer")
 
 // A started sign-in must come back within SSOStateLife, and its one-time
-// code be exchanged within SSOCodeLife.
+// code be exchanged within SSOCodeLife. One source holds at most
+// SSOPendingPerSource sign-ins in flight. A provider's discovery document
+// is kept for SSOProviderLife.
 const (
-	SSOStateLife = 10 * time.Minute
-	SSOCodeLife  = time.Minute
+	SSOStateLife        = 10 * time.Minute
+	SSOCodeLife         = time.Minute
+	SSOPendingPerSource = 10
+	SSOProviderLife     = 5 * time.Minute
 	// ssoTimeout bounds the calls to a provider in one request.
 	ssoTimeout = 15 * time.Second
 )
@@ -59,19 +63,28 @@ type SSOService struct {
 	// Now is the clock for expiry; tests replace it.
 	Now func() time.Time
 	// MaxPending bounds the sign-ins started and not yet back, so callers
-	// who never return cannot grow memory without limit; past it the one
-	// closest to expiring is dropped, never the newest refused.
+	// who never return cannot grow memory without limit; past it a start is
+	// refused, so none in flight is dropped.
 	MaxPending int
 
 	mu      sync.Mutex
 	pending map[string]ssoPending // by state
 	codes   map[string]ssoCode
+	// opMu is held across a discovery fetch, so a flood of starts makes one
+	// call to a provider at a time.
+	opMu sync.Mutex
+	ops  map[string]ssoOP // by issuer
 }
 
 type ssoPending struct {
-	providerID                             uid.ID
-	verifier, nonce, returnTo, redirectURI string
-	expires                                time.Time
+	providerID                                     uid.ID
+	verifier, nonce, returnTo, redirectURI, source string
+	expires                                        time.Time
+}
+
+type ssoOP struct {
+	op      *oidc.Provider
+	expires time.Time
 }
 
 // ssoCode is a one-time code with the binding the browser that finished the
@@ -85,7 +98,7 @@ type ssoCode struct {
 // NewSSOService returns an SSOService over d.
 func NewSSOService(d *sql.DB) *SSOService {
 	return &SSOService{repo: sso.New(d), d: d, Now: time.Now, MaxPending: 1000,
-		pending: map[string]ssoPending{}, codes: map[string]ssoCode{}}
+		pending: map[string]ssoPending{}, codes: map[string]ssoCode{}, ops: map[string]ssoOP{}}
 }
 
 // Repo exposes the repository.
@@ -103,6 +116,27 @@ func (s *SSOService) CheckIssuer(ctx context.Context, issuer string) error {
 	return nil
 }
 
+// provider is issuer's discovery, kept for SSOProviderLife.
+func (s *SSOService) provider(ctx context.Context, issuer string) (*oidc.Provider, error) {
+	s.opMu.Lock()
+	c, ok := s.ops[issuer]
+	s.opMu.Unlock()
+	if ok && s.Now().Before(c.expires) {
+		return c.op, nil
+	}
+	// Fetched outside opMu, so one slow issuer does not hold up the others.
+	op, err := oidc.NewProvider(ctx, issuer)
+	if err != nil {
+		return nil, err
+	}
+	s.opMu.Lock()
+	s.ops[issuer] = ssoOP{op, s.Now().Add(SSOProviderLife)}
+	s.opMu.Unlock()
+	return op, nil
+}
+
+// ssoFailed logs a failure of a sign-in that held a valid state; one that
+// did not is anyone's to cause, so it is never logged.
 func ssoFailed(provider, reason string, err error) *SSOError {
 	logstore.Log("auth").Warn("Single sign-on failed", "provider", provider, "reason", reason, "err", err)
 	return &SSOError{reason, err}
@@ -127,33 +161,57 @@ func (s *SSOService) sweep(now time.Time) {
 	}
 }
 
-// dropSoonest drops the sign-in in flight closest to expiring; s.mu is held.
-func (s *SSOService) dropSoonest() {
-	var soonest string
-	for k, v := range s.pending {
-		if soonest == "" || v.expires.Before(s.pending[soonest].expires) {
-			soonest = k
+// full is a *RateLimitedError when source, or every source, holds as many
+// sign-ins in flight as it may, until the soonest of them expires; s.mu is
+// held.
+func (s *SSOService) full(source string, now time.Time) error {
+	var n int
+	var soonest, soonestOfSource time.Time
+	for _, v := range s.pending {
+		if soonest.IsZero() || v.expires.Before(soonest) {
+			soonest = v.expires
+		}
+		// An unknown source is every visitor behind a proxy that names none.
+		if source != "" && v.source == source {
+			n++
+			if soonestOfSource.IsZero() || v.expires.Before(soonestOfSource) {
+				soonestOfSource = v.expires
+			}
 		}
 	}
-	delete(s.pending, soonest)
+	switch {
+	case n >= SSOPendingPerSource:
+		return &RateLimitedError{soonestOfSource.Sub(now)}
+	case len(s.pending) >= max(s.MaxPending, 1):
+		return &RateLimitedError{soonest.Sub(now)}
+	}
+	return nil
 }
 
-// Start begins a sign-in at an enabled provider and returns the provider
-// URL to send the browser to, and the state the browser must bring back.
-// Failures are *SSOError.
-func (s *SSOService) Start(ctx context.Context, providerID uid.ID, returnTo, redirectURI string) (to, state string, err error) {
+// Start begins a sign-in from source at an enabled provider and returns the
+// provider URL to send the browser to, and the state the browser must bring
+// back. Failures are *SSOError, or *RateLimitedError when too many are in
+// flight.
+func (s *SSOService) Start(ctx context.Context, providerID uid.ID, source, returnTo, redirectURI string) (to, state string, err error) {
 	p, err := s.repo.Get(providerID)
 	if errors.Is(err, db.ErrNotFound) || err == nil && !p.Enabled {
-		return "", "", ssoFailed("", SSOProviderError, errors.New("no such enabled provider"))
+		return "", "", &SSOError{SSOProviderError, errors.New("no such enabled provider")}
 	}
+	if err != nil {
+		return "", "", err
+	}
+	s.mu.Lock()
+	s.sweep(s.Now())
+	err = s.full(source, s.Now())
+	s.mu.Unlock()
 	if err != nil {
 		return "", "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, ssoTimeout)
 	defer cancel()
-	op, err := oidc.NewProvider(ctx, p.Issuer)
+	op, err := s.provider(ctx, p.Issuer)
 	if err != nil {
-		return "", "", ssoFailed(p.Name, SSOProviderError, err)
+		return "", "", &SSOError{SSOProviderError, err}
 	}
 	if state, err = randomToken(); err != nil {
 		return "", "", err
@@ -165,12 +223,13 @@ func (s *SSOService) Start(ctx context.Context, providerID uid.ID, returnTo, red
 	verifier := oauth2.GenerateVerifier()
 	now := s.Now()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.sweep(now)
-	for len(s.pending) >= max(s.MaxPending, 1) {
-		s.dropSoonest()
+	// Checked again: others may have started while the provider answered.
+	if err := s.full(source, now); err != nil {
+		return "", "", err
 	}
-	s.pending[state] = ssoPending{p.ID, verifier, nonce, returnTo, redirectURI, now.Add(SSOStateLife)}
-	s.mu.Unlock()
+	s.pending[state] = ssoPending{p.ID, verifier, nonce, returnTo, redirectURI, source, now.Add(SSOStateLife)}
 	return oauthConfig(p, op, redirectURI).AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), state, nil
 }
 
@@ -187,7 +246,7 @@ func (s *SSOService) Finish(ctx context.Context, state, binding, code, providerE
 	s.sweep(now)
 	s.mu.Unlock()
 	if !ok || !now.Before(pd.expires) || subtle.ConstantTimeCompare([]byte(binding), []byte(state)) != 1 {
-		return pd.returnTo, "", ssoFailed("", SSOExpired, errors.New("unknown or expired state, or another browser's"))
+		return pd.returnTo, "", &SSOError{SSOExpired, errors.New("unknown or expired state, or another browser's")}
 	}
 	p, err := s.repo.Get(pd.providerID)
 	if errors.Is(err, db.ErrNotFound) || err == nil && !p.Enabled {
@@ -217,7 +276,7 @@ func (s *SSOService) Finish(ctx context.Context, state, binding, code, providerE
 func (s *SSOService) verify(ctx context.Context, p *sso.Provider, pd ssoPending, code string) (*account.Account, error) {
 	ctx, cancel := context.WithTimeout(ctx, ssoTimeout)
 	defer cancel()
-	op, err := oidc.NewProvider(ctx, p.Issuer)
+	op, err := s.provider(ctx, p.Issuer)
 	if err != nil {
 		return nil, ssoFailed(p.Name, SSOProviderError, err)
 	}

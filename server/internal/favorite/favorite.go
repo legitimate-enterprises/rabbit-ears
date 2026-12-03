@@ -55,11 +55,27 @@ func (r *Repo) Delete(accountID, itemID uid.ID, at *time.Time) error {
 // List pages an account's favorites the audience sees, of kind unless it
 // is empty, most recently starred first.
 func (r *Repo) List(accountID uid.ID, kind string, a item.Audience, limit, offset int) ([]*Favorite, error) {
+	return r.list(accountID, kind, nil, a, limit, offset)
+}
+
+// Get is the account's favorite of the item, listed as List lists it.
+func (r *Repo) Get(accountID, itemID uid.ID, a item.Audience) (*Favorite, error) {
+	fs, err := r.list(accountID, "", &itemID, a, 1, 0)
+	if err == nil && len(fs) == 0 {
+		err = db.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fs[0], nil
+}
+
+func (r *Repo) list(accountID uid.ID, kind string, itemID *uid.ID, a item.Audience, limit, offset int) ([]*Favorite, error) {
 	rows, err := r.d.Query(`SELECT f.account_id, f.item_id, item.kind, f.created_at
 		FROM favorite f JOIN item ON item.id = f.item_id
-		WHERE f.account_id = ?1 AND (?2 = '' OR item.kind = ?2) AND `+item.VisibleWhere+`
+		WHERE f.account_id = ?1 AND (?2 = '' OR item.kind = ?2) AND (?3 IS NULL OR f.item_id = ?3) AND `+item.VisibleWhere+`
 		ORDER BY f.created_at DESC, f.item_id LIMIT ?4 OFFSET ?5`,
-		append([]any{accountID, kind, nil, limit, offset}, a.Args()...)...)
+		append([]any{accountID, kind, itemID, limit, offset}, a.Args()...)...)
 	return db.Collect(rows, err, func(s db.Scanner) (*Favorite, error) {
 		var f Favorite
 		var at int64

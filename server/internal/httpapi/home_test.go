@@ -103,6 +103,26 @@ func TestHomeRowsInOrder(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("rows %v, want %v", got, want)
 	}
+
+	// rows names the kinds wanted, which come in Home's order whatever the
+	// order asked; occasion rows only when named.
+	only := func(query string) []api.HomeRowKind {
+		t.Helper()
+		var h api.Home
+		e.expect(200, "GET", "/profiles/"+itoa(e.plain.account.ID)+"/home?date="+inSeason+query, e.plain.token, nil, &h)
+		return homeKinds(h)
+	}
+	if got := only("&rows=on_now&rows=continue_watching&rows=next_up"); !slices.Equal(got,
+		[]api.HomeRowKind{api.HomeRowKindContinueWatching, api.HomeRowKindNextUp, api.HomeRowKindOnNow}) {
+		t.Fatalf("a watch-state refresh %v", got)
+	}
+	if got := only("&rows=occasion&rows=new_videos"); !slices.Equal(got, []api.HomeRowKind{api.HomeRowKindOccasion, api.HomeRowKindNewVideos}) {
+		t.Fatalf("%v", got)
+	}
+	if got := only("&rows=recently_added"); !slices.Equal(got, []api.HomeRowKind{api.HomeRowKindRecentlyAdded}) {
+		t.Fatalf("%v", got)
+	}
+	e.expect(400, "GET", "/profiles/"+itoa(e.plain.account.ID)+"/home?date="+inSeason+"&rows=everything", e.plain.token, nil, nil)
 }
 
 func (e *env) parentOf(id uid.ID) *uid.ID {

@@ -93,6 +93,9 @@ paths:
       operationId: setup
       tags: [auth]
       summary: First run. Creates the only admin, names the server, signs this device in.
+      description: >-
+        Only from the server's own network, as
+        Health.setupFromHere tells; from elsewhere 403.
       security: []
       requestBody:
         required: true
@@ -102,6 +105,7 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/SignedIn" }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
 
   /auth/sign-in:
@@ -166,8 +170,9 @@ paths:
         server's `publicUrl` has that address's scheme instead. The cookie
         binds the sign-in to this browser for 10 minutes. A provider that is
         unknown, disabled or does not answer sends the browser back to the
-        sign-in page with `#sso_error=provider_error`. When too many
-        sign-ins are in flight, the one closest to expiring is dropped.
+        sign-in page with `#sso_error=provider_error`. While 10 sign-ins
+        from the source address (an IPv6 source counts by its /64), or too
+        many from all, are in flight, it answers 429 and drops none.
       security: []
       parameters:
         - name: returnTo
@@ -184,6 +189,7 @@ paths:
               required: true
               schema: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /auth/sso/callback:
     get:
@@ -1317,6 +1323,18 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+    get:
+      operationId: getFavorite
+      tags: [profiles]
+      summary: One of the profile's favorites; not found when the item is no favorite or is one listFavorites leaves out.
+      responses:
+        "200":
+          description: Favorite.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Favorite" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /profiles/{profileId}/watch-state:
     parameters:
@@ -2418,8 +2436,9 @@ paths:
         An active occasion is listed when the day falls in its window for some
         year's anchor and at least one of its members is one the profile
         lists with listItems and occasionId. Ties in distance go by name.
-        Each response picks each occasion's headline afresh, at random from
-        its phrases.
+        Each occasion's headline is one of its phrases, the same for the
+        profile throughout each six-hour UTC window from midnight, and
+        picked again for the next.
       parameters:
         - name: date
           in: query
@@ -2488,6 +2507,18 @@ paths:
           required: true
           description: The calendar day where the client is, which decides the occasions.
           schema: { type: string, format: date }
+        - name: rows
+          in: query
+          description: >-
+            Only rows of these kinds, as `rows=next_up`; repeated for more than
+            one. Absent is every row. The rows named come in the same order
+            and by the same rules; occasion rows only when occasion is named.
+            A client refreshes continue_watching, next_up and on_now this way
+            after a watch-state change.
+          schema:
+            type: array
+            maxItems: 16
+            items: { $ref: "#/components/schemas/HomeRowKind" }
       responses:
         "200":
           description: Home.
@@ -4198,63 +4229,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicSong" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
-
-  /music/letters:
-    get:
-      operationId: listMusicLetters
-      tags: [music]
-      summary: How many albums or artists file under each letter, for CarPlay's index letters and letter rows.
-      description: |
-        Letters are A to Z by the first letter of the sort name (a leading
-        "The " ignored), then `#` for anything else; letters with nothing
-        under them are absent. The counts' sum is the whole list's length,
-        as the active profile sees it.
-      parameters:
-        - name: libraryId
-          in: query
-          description: One Music library; absent spans every Music library.
-          schema: { $ref: "#/components/schemas/Id" }
-        - name: of
-          in: query
-          required: true
-          schema: { $ref: "#/components/schemas/MusicLetterGroup" }
-      responses:
-        "200":
-          description: Letter counts, A to Z then #.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MusicLetterCountList" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
-
-  /music/search:
-    get:
-      operationId: searchMusic
-      tags: [music]
-      summary: Artists, albums and songs matching a query, for search results and Siri.
-      description: Each list holds at most `limit` matches, best first, as the music lists filter them for the active profile.
-      parameters:
-        - name: q
-          in: query
-          required: true
-          description: Case-insensitive substring of a name or title.
-          schema: { type: string, minLength: 1, maxLength: 200 }
-        - name: libraryId
-          in: query
-          schema: { $ref: "#/components/schemas/Id" }
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
-      responses:
-        "200":
-          description: Matches.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MusicSearchResult" }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/music/recently-played:
@@ -6581,7 +6555,9 @@ components:
     MusicLetter:
       name: letter
       in: query
-      description: Only those filed under this letter of `listMusicLetters`.
+      description: >-
+        Only those whose sort name, a leading "The " ignored, starts with this
+        letter, or with anything but A to Z for `#`.
       schema: { type: string, pattern: "^[A-Z#]$" }
 
   responses:
@@ -6711,6 +6687,12 @@ components:
         status: { type: string, enum: [ok] }
         version: { type: string, description: Server SemVer. }
         setupRequired: { type: boolean, description: True until first run has created the admin. }
+        setupFromHere:
+          type: boolean
+          description: >-
+            With setupRequired, whether this request came from the server's
+            own network, from which alone setup is taken;
+            absent once set up.
         serverName: { type: string, description: Set at first run. }
         publicUrl:
           type: string
@@ -7439,10 +7421,15 @@ components:
 
     DeviceLinkPreview:
       type: object
-      required: [deviceName, platform, createdAt, expiresAt, modifiedAt]
+      required: [deviceName, platform, fromHomeNetwork, createdAt, expiresAt, modifiedAt]
       properties:
         deviceName: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
+        fromHomeNetwork:
+          type: boolean
+          description: >-
+            The device asked from the server's own network. False is a device
+            on the internet, which clients warn of before approving.
         createdAt: { type: string, format: date-time, description: When the device asked. }
         modifiedAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
@@ -9292,25 +9279,6 @@ components:
         Without albumId the default is title.
       enum: [title, artist, album, added, popular]
 
-    MusicLetterGroup:
-      type: string
-      enum: [albums, artists]
-
-    MusicLetterCount:
-      type: object
-      required: [letter, count]
-      properties:
-        letter: { type: string, pattern: "^[A-Z#]$" }
-        count: { type: integer, minimum: 1 }
-
-    MusicLetterCountList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/MusicLetterCount" }
-
     SearchResult:
       type: object
       description: Each list holds at most limit matches, best first.
@@ -9343,20 +9311,6 @@ components:
         videos:
           type: array
           items: { $ref: "#/components/schemas/YouTubeVideo" }
-
-    MusicSearchResult:
-      type: object
-      required: [artists, albums, songs]
-      properties:
-        artists:
-          type: array
-          items: { $ref: "#/components/schemas/MusicArtist" }
-        albums:
-          type: array
-          items: { $ref: "#/components/schemas/MusicAlbum" }
-        songs:
-          type: array
-          items: { $ref: "#/components/schemas/MusicSong" }
 
     MusicRecentKind:
       type: string

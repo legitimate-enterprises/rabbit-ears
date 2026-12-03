@@ -19,8 +19,12 @@ func (s *Server) GetHome(ctx context.Context, r api.GetHomeRequestObject) (api.G
 	}
 	a := service.BrowseAudienceFor(who)
 	y, m, d := r.Params.Date.Date()
+	var only []string
+	if r.Params.Rows != nil {
+		only = mapAll(*r.Params.Rows, func(k api.HomeRowKind) string { return string(k) })
+	}
 	rows, err := s.svc.Home.Home(station.Viewer{ProfileID: who.ID, HouseholdID: caller(ctx).device.HouseholdID, Audience: a},
-		time.Date(y, m, d, 0, 0, 0, 0, time.UTC))
+		time.Date(y, m, d, 0, 0, 0, 0, time.UTC), only)
 	if err != nil {
 		return nil, err
 	}

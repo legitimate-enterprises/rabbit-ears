@@ -46,7 +46,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** First run. Creates the only admin, names the server, signs this device in. */
+        /**
+         * First run. Creates the only admin, names the server, signs this device in.
+         * @description Only from the server's own network, as Health.setupFromHere tells; from elsewhere 403.
+         */
         post: operations["setup"];
         delete?: never;
         options?: never;
@@ -116,7 +119,7 @@ export interface paths {
         };
         /**
          * Sends the browser to the provider to sign in with the authorization code flow and PKCE.
-         * @description The redirect URI sent to the provider is this server's `/api/v2/auth/sso/callback` at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent `X-Forwarded-Proto: https`. A request naming the host of the server's `publicUrl` has that address's scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with `#sso_error=provider_error`. When too many sign-ins are in flight, the one closest to expiring is dropped.
+         * @description The redirect URI sent to the provider is this server's `/api/v2/auth/sso/callback` at the host the request names, over https when the connection is TLS or a reverse proxy on this host sent `X-Forwarded-Proto: https`. A request naming the host of the server's `publicUrl` has that address's scheme instead. The cookie binds the sign-in to this browser for 10 minutes. A provider that is unknown, disabled or does not answer sends the browser back to the sign-in page with `#sso_error=provider_error`. While 10 sign-ins from the source address (an IPv6 source counts by its /64), or too many from all, are in flight, it answers 429 and drops none.
          */
         get: operations["startSso"];
         put?: never;
@@ -998,7 +1001,8 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /** One of the profile's favorites; not found when the item is no favorite or is one listFavorites leaves out. */
+        get: operations["getFavorite"];
         /** Favorite an item of a FavoriteKind the profile may see. */
         put: operations["putFavorite"];
         post?: never;
@@ -1646,7 +1650,7 @@ export interface paths {
         };
         /**
          * The active occasions in season on a day, nearest its anchor first.
-         * @description An active occasion is listed when the day falls in its window for some year's anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each response picks each occasion's headline afresh, at random from its phrases.
+         * @description An active occasion is listed when the day falls in its window for some year's anchor and at least one of its members is one the profile lists with listItems and occasionId. Ties in distance go by name. Each occasion's headline is one of its phrases, the same for the profile throughout each six-hour UTC window from midnight, and picked again for the next.
          */
         get: operations["listActiveOccasions"];
         put?: never;
@@ -2749,49 +2753,6 @@ export interface paths {
         };
         /** One song, for Now playing and the mini player. Not found while a kid is active when listMusicSongs leaves it out. */
         get: operations["getMusicSong"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/letters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * How many albums or artists file under each letter, for CarPlay's index letters and letter rows.
-         * @description Letters are A to Z by the first letter of the sort name (a leading
-         *     "The " ignored), then `#` for anything else; letters with nothing
-         *     under them are absent. The counts' sum is the whole list's length,
-         *     as the active profile sees it.
-         */
-        get: operations["listMusicLetters"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/music/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Artists, albums and songs matching a query, for search results and Siri.
-         * @description Each list holds at most `limit` matches, best first, as the music lists filter them for the active profile.
-         */
-        get: operations["searchMusic"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4338,6 +4299,8 @@ export interface components {
             version: string;
             /** @description True until first run has created the admin. */
             setupRequired: boolean;
+            /** @description With setupRequired, whether this request came from the server's own network, from which alone setup is taken; absent once set up. */
+            setupFromHere?: boolean;
             /** @description Set at first run. */
             serverName?: string;
             /**
@@ -4858,6 +4821,8 @@ export interface components {
         DeviceLinkPreview: {
             deviceName: string;
             platform: components["schemas"]["Platform"];
+            /** @description The device asked from the server's own network. False is a device on the internet, which clients warn of before approving. */
+            fromHomeNetwork: boolean;
             /**
              * Format: date-time
              * @description When the device asked.
@@ -6325,15 +6290,6 @@ export interface components {
          * @enum {string}
          */
         MusicSongSort: "title" | "artist" | "album" | "added" | "popular";
-        /** @enum {string} */
-        MusicLetterGroup: "albums" | "artists";
-        MusicLetterCount: {
-            letter: string;
-            count: number;
-        };
-        MusicLetterCountList: {
-            items: components["schemas"]["MusicLetterCount"][];
-        };
         /** @description Each list holds at most limit matches, best first. */
         SearchResult: {
             movies: components["schemas"]["Item"][];
@@ -6345,11 +6301,6 @@ export interface components {
             songs: components["schemas"]["MusicSong"][];
             channels: components["schemas"]["YouTubeChannel"][];
             videos: components["schemas"]["YouTubeVideo"][];
-        };
-        MusicSearchResult: {
-            artists: components["schemas"]["MusicArtist"][];
-            albums: components["schemas"]["MusicAlbum"][];
-            songs: components["schemas"]["MusicSong"][];
         };
         /** @enum {string} */
         MusicRecentKind: "album" | "artist" | "playlist";
@@ -7637,7 +7588,7 @@ export interface components {
         /** @description Read by nothing; imageUrl carries it, the image's id, so that a new image has a new address. */
         ImageVersion: string;
         SsoProviderId: components["schemas"]["Id"];
-        /** @description Only those filed under this letter of `listMusicLetters`. */
+        /** @description Only those whose sort name, a leading "The " ignored, starts with this letter, or with anything but A to Z for `#`. */
         MusicLetter: string;
     };
     requestBodies: never;
@@ -7701,6 +7652,7 @@ export interface operations {
         responses: {
             201: components["responses"]["SignedIn"];
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
         };
     };
@@ -7785,6 +7737,7 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     finishSso: {
@@ -9089,6 +9042,31 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Favorite. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Favorite"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
@@ -10571,6 +10549,8 @@ export interface operations {
             query: {
                 /** @description The calendar day where the client is, which decides the occasions. */
                 date: string;
+                /** @description Only rows of these kinds, as `rows=next_up`; repeated for more than one. Absent is every row. The rows named come in the same order and by the same rules; occasion rows only when occasion is named. A client refreshes continue_watching, next_up and on_now this way after a watch-state change. */
+                rows?: components["schemas"]["HomeRowKind"][];
             };
             header?: never;
             path: {
@@ -12556,7 +12536,7 @@ export interface operations {
                 /** @description One Music library; absent spans every Music library. */
                 libraryId?: components["schemas"]["Id"];
                 genreId?: components["schemas"]["Id"];
-                /** @description Only those filed under this letter of `listMusicLetters`. */
+                /** @description Only those whose sort name, a leading "The " ignored, starts with this letter, or with anything but A to Z for `#`. */
                 letter?: components["parameters"]["MusicLetter"];
                 /** @description Case-insensitive substring of the name. */
                 q?: string;
@@ -12616,7 +12596,7 @@ export interface operations {
                 /** @description Only albums whose album artist this is. */
                 artistId?: components["schemas"]["Id"];
                 genreId?: components["schemas"]["Id"];
-                /** @description Only those filed under this letter of `listMusicLetters`. */
+                /** @description Only those whose sort name, a leading "The " ignored, starts with this letter, or with anything but A to Z for `#`. */
                 letter?: components["parameters"]["MusicLetter"];
                 /** @description Case-insensitive substring of the title. */
                 q?: string;
@@ -12726,61 +12706,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    listMusicLetters: {
-        parameters: {
-            query: {
-                /** @description One Music library; absent spans every Music library. */
-                libraryId?: components["schemas"]["Id"];
-                of: components["schemas"]["MusicLetterGroup"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Letter counts, A to Z then */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MusicLetterCountList"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
-        };
-    };
-    searchMusic: {
-        parameters: {
-            query: {
-                /** @description Case-insensitive substring of a name or title. */
-                q: string;
-                libraryId?: components["schemas"]["Id"];
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Matches. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MusicSearchResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
             501: components["responses"]["NotImplemented"];
         };
     };
