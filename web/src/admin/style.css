@@ -41,9 +41,14 @@
     display: flex;
     min-height: 100vh;
   }
+  /* Pinned to the viewport, so its foot stays at the bottom of the screen while main scrolls. */
   .side {
     width: 220px;
     flex: none;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow-y: auto;
     background: var(--side);
     border-right: 1px solid var(--line);
     padding: 16px 10px;
@@ -461,6 +466,8 @@
     }
     .side {
       width: auto;
+      position: static;
+      height: auto;
     }
     .cols,
     .libgrid {
