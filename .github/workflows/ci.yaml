@@ -14,6 +14,8 @@ jobs:
     with:
       stack: server
       tests: '["test-unit", "test-integration"]'
+      # Each system the server supports.
+      systems: '["ubuntu-latest", "macos-latest"]'
 
   web:
     uses: ./.github/workflows/stack.yaml
