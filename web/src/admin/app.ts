@@ -15,6 +15,7 @@ export { sso } from "./pages/sso";
 export { tasks } from "./pages/tasks";
 export { logs } from "./pages/logs";
 export { settings } from "./pages/settings";
+export { whatsNew } from "./pages/whatsNew";
 
 export type Ctx = {
   api: Api;

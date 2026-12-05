@@ -1290,6 +1290,14 @@
   .prefs .up {
     display: none;
   }
+  /* What's new: each day's changes under its date, the days before the latest dimmer. */
+  .log ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+  }
+  .log + .log ul {
+    color: var(--nav);
+  }
   @media (max-width: 700px) {
     .prefs > nav {
       max-width: none;

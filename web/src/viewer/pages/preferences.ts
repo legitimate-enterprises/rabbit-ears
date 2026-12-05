@@ -4,6 +4,7 @@ import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
 import { avatar, back, formEnd, icon, swatches } from "../ui";
 import { remember, remembered } from "../device";
+import { day, webChangelog } from "../../shared/changelog";
 import { deleteAccountButton } from "./deleteAccount";
 import { friendsPane } from "./friends";
 import { skipped, skipSelect } from "./who";
@@ -14,6 +15,7 @@ const SECTIONS = {
   "this-browser": "This browser",
   friends: "Friends",
   account: "Account",
+  "whats-new": "What's new",
 } as const;
 type Section = keyof typeof SECTIONS;
 type Sub = "password" | "pin";
@@ -203,6 +205,13 @@ function thisBrowser(ctx: Ctx): Node[] {
     ),
     skipRow,
   ];
+}
+
+function whatsNew(): Node[] {
+  if (!webChangelog.length) return [h("p.sub", "Nothing here yet.")];
+  return webChangelog.map((e) =>
+    h("div.log", h("span.sub", day(e.date)), h("ul", ...e.changes.map((c) => h("li", c)))),
+  );
 }
 
 /**
@@ -407,11 +416,13 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
           ? thisBrowser(ctx)
           : section === "friends"
             ? await friendsPane(ctx, heading, badge)
-            : sub === "password"
-              ? password(ctx)
-              : sub === "pin"
-                ? pin(ctx)
-                : account(ctx);
+            : section === "whats-new"
+              ? whatsNew()
+              : sub === "password"
+                ? password(ctx)
+                : sub === "pin"
+                  ? pin(ctx)
+                  : account(ctx);
   if (section !== "friends")
     ok(ctx.api.GET("/friend-requests")).then(
       (q) => badge(q.incoming.length),

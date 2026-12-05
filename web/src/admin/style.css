@@ -832,4 +832,8 @@
     flex-direction: column;
     align-items: flex-start;
   }
+  ul.changes {
+    margin: 0;
+    padding-left: 18px;
+  }
 }

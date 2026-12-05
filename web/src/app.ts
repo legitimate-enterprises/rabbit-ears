@@ -113,6 +113,7 @@ const ROUTES: Record<string, Route> = {
   "admin/tasks": { admin: ["Tasks", (a) => a.tasks] },
   "admin/logs": { admin: ["Logs", (a) => a.logs] },
   "admin/settings": { admin: ["Settings", (a) => a.settings] },
+  "admin/whats-new": { admin: ["What's new", (a) => a.whatsNew] },
 };
 const routeKey = () => location.hash.replace(/^#\/?/, "").split(/[?/]/)[0] || "home";
 const atAdmin = () => routeKey() === "admin";

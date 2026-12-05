@@ -4688,6 +4688,7 @@ describe("preferences sections", () => {
       ["This browser", "#/preferences/this-browser"],
       ["Friends", "#/preferences/friends"],
       ["Account", "#/preferences/account"],
+      ["What's new", "#/preferences/whats-new"],
     ]);
   });
 
@@ -4701,6 +4702,7 @@ describe("preferences sections", () => {
       ["#/preferences/account", "Account", "Account", true],
       ["#/preferences/account/password", "Account", "Change password", true],
       ["#/preferences/account/pin", "Account", "Change your PIN", true],
+      ["#/preferences/whats-new", "What's new", "What's new", true],
       ["#/preferences/nonsense", "Browsing", "Browsing", false],
     ];
     for (const [hash, section, title, chosen] of cases) {
