@@ -189,7 +189,6 @@ describe("music section", () => {
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.getAttribute("href")).toBe("#/music");
     expect(text(tags(r))).toEqual(["Favorites"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 albums");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["Blue Train", "In Rainbows"]);
     expect(r.querySelector(".grid .sub")!.textContent).toBe("John Coltrane");
     const sort = r.querySelector<HTMLElement>(".ctl .sortb")!;
@@ -209,7 +208,6 @@ describe("music section", () => {
     ]);
     choose(r, "pk", "Rock");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["In Rainbows"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 albums");
     choose(r, "pk", "Any genre");
     choose(r, "sortb", "Title");
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["Blue Train", "In Rainbows"]);
@@ -236,7 +234,6 @@ describe("music section", () => {
     tags(r)[0].click();
     await until(() => text(r.querySelectorAll(".grid b")).join() === "Blue Train");
     expect(favAsked().map((c) => c.query)).toEqual(["?kind=album&limit=200&offset=0"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 albums");
     expect(location.hash).toBe("#/music?favorites=1");
   });
 
@@ -255,18 +252,16 @@ describe("music section", () => {
     });
     await until(() => r.querySelector(".tracks"));
     expect(text(tags(r))).toEqual(["Favorites"]);
-    expect(text(r.querySelectorAll(".tracks .tr b")).map((t) => t!.split(/Radiohead/)[0])).toEqual([
-      "Bodysnatchers",
-      "Reckoner",
-    ]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 of 4 songs");
+    const names = () =>
+      text(r.querySelectorAll(".tracks .tr b")).map((t) => t!.split(/Radiohead/)[0]);
+    expect(names()).toEqual(["Bodysnatchers", "Reckoner"]);
     const songs = () => calls.filter((c) => c.key === "GET /music/songs");
     expect(new URLSearchParams(songs()[0].query).get("sort")).toBe("title");
     choose(r, "sortb", "Popular");
     await until(() => songs().some((c) => c.query.includes("sort=popular")));
     expect(localStorage.getItem(`rabbit-ears.sort.${uid(1)}.songs`)).toBe("popular");
     choose(r, "pk", "Rock");
-    await until(() => r.querySelector("h1 + .sub")!.textContent === "1 of 4 songs");
+    await until(() => names().join() === "Reckoner");
     expect(new URLSearchParams(songs().at(-1)!.query).get("genreId")).toBe(uid(1));
     expect(location.hash).toBe(`#/music?view=songs&favorites=1&sort=popular&genre=${uid(1)}`);
   });
@@ -304,7 +299,6 @@ describe("music section", () => {
     await until(
       () => r.querySelector("section[aria-label=Artists]")!.textContent === "No artists match.",
     );
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 2 artists");
   });
 
   it("switches to Artists and Songs with the view tabs", async () => {
@@ -318,7 +312,7 @@ describe("music section", () => {
     expect(r.querySelector(".grid .sub")!.textContent).toBe("9 albums");
     button(r, "Songs").click();
     await until(() => r.querySelector(".tracks"));
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("4 songs");
+    expect(r.querySelectorAll(".tracks .tr")).toHaveLength(4);
     expect(r.querySelector(".tracks .sub")!.textContent).toBe("Radiohead · In Rainbows");
   });
 

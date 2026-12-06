@@ -10,7 +10,7 @@ import { color, resumeFraction, type Ctx } from "../data";
 import { minutes, plural, since } from "../format";
 import { allowedRows, back, empty, icon, menu, refresh, sel, viewTabs, withWatched } from "../ui";
 import { selection } from "../select";
-import { controls, counted, type State } from "../controls";
+import { controls, type State } from "../controls";
 import { favoriteIds } from "../favorites";
 
 type Video = Schemas["YouTubeVideo"];
@@ -147,7 +147,6 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
   const view = (VIEWS[query.get("view") as View] ? query.get("view") : "videos") as View;
   const videos = view === "videos";
   const channels = await allChannels(ctx);
-  const count = h("span.sub");
   const views = viewTabs(
     Object.entries(VIEWS).map(([v, label]) => [
       label,
@@ -155,16 +154,10 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
       v === view,
     ]),
   );
-  const head = h("div.titlerow", h("h1", "YouTube"), count, ...views);
-  if (!channels.length) {
-    count.textContent = plural(0, "channel");
-    return [head, empty(ctx)];
-  }
+  const head = h("div.titlerow", h("h1.hidden", "YouTube"), ...views);
+  if (!channels.length) return [head, empty(ctx)];
   const body = h("div");
   const pick = selection(ctx, videos ? "video" : "channel", body);
-  head.append(h("span.grow"), pick.toggle);
-  const sum = (list: Channel[], unwatched: boolean) =>
-    list.reduce((n, c) => n + (unwatched ? c.unwatchedCount : c.videoCount), 0);
   let fills = 0;
   // Only the first fill restores the rows a redraw was showing.
   let shown = Number(query.get("shown"));
@@ -172,12 +165,10 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
     const mine = ++fills;
     const unwatched = s.on.has("unwatched");
     let next: HTMLElement;
-    let text: string;
     if (!videos) {
       const list = (s.sort === "title" ? channels : await allChannels(ctx, "latest")).filter(
         (c) => !unwatched || c.unwatchedCount > 0,
       );
-      text = counted(s, list.length, channels.length, "channel");
       next = list.length
         ? h("div.grid.sq", ...list.map(channelTile))
         : h("p.sub", "No channels match.");
@@ -188,9 +179,8 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
         inProgress: s.on.has("inProgress") || undefined,
         sort: s.sort as Sort,
       };
-      const total = sum(channels, false);
       if (s.on.has("favorites") || q.inProgress) {
-        // Few videos are in progress or favorites, so all of them load and are counted.
+        // Few videos are in progress or favorites, so all of them load.
         const [all, starred] = await Promise.all([
           paged((offset) =>
             ok(ctx.api.GET("/youtube/videos", { params: { query: { ...q, limit: 200, offset } } })),
@@ -198,7 +188,6 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
           s.on.has("favorites") ? favoriteIds(ctx, "video") : undefined,
         ]);
         const list = all.filter((v) => !starred || starred.has(v.id));
-        text = counted(s, list.length, total, "video");
         next = h(
           "div",
           list.length
@@ -206,19 +195,11 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
             : h("p.sub", "No videos match."),
         );
       } else {
-        // The channels' counts say how many match without reading every page.
-        text = counted(
-          s,
-          sum(s.pick ? channels.filter((c) => c.id === s.pick) : channels, unwatched),
-          total,
-          "video",
-        );
         next = await videoGrid(ctx, q, true, shown);
       }
     }
     shown = 0;
     if (mine !== fills) return;
-    count.textContent = text;
     body.replaceChildren(next);
   };
   const { state, line } = controls(
@@ -254,7 +235,7 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
     fill,
   );
   await fill(state);
-  return [head, line, body, pick.bar];
+  return [head, line, body, pick.bar, pick.toggle];
 }
 
 export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) {

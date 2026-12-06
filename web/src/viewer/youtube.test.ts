@@ -96,12 +96,12 @@ beforeEach(async () => {
 });
 
 describe("YouTube section", () => {
-  it("counts the channels' videos in the header and lists newest videos with the unwatched dot", async () => {
+  it("heads the page with its view tabs alone and lists newest videos with the unwatched dot", async () => {
     await at("#/youtube");
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
     await until(() => r.querySelector(".grid.vids a"));
-    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTube428 videosVideosChannelsSelect");
+    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTubeVideosChannels");
     const tile = r.querySelector(".grid.vids a")!;
     expect(tile.getAttribute("href")).toBe(`#/video/${uid(60)}`);
     expect(tile.textContent).toBe("The dishwasher videoWorkbench Weekly · 42m · today");
@@ -131,13 +131,11 @@ describe("YouTube section", () => {
     expect(r.querySelector(".ctl .pk")!.textContent).toBe("Channel: Clockwork Corner");
     expect(r.querySelector(".sortb")!.getAttribute("aria-label")).toBe("Sort: Length");
     expect(tags(r).map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("12 of 428 videos");
     calls.length = 0;
     tag(r, "Unwatched").click();
     expect(location.hash).toBe(`#/youtube?channel=${uid(41)}&sort=length`);
     await until(() => calls.some((c) => c.key === "GET /youtube/videos"));
     expect(calls.find((c) => c.key === "GET /youtube/videos")!.query).not.toContain("unwatched");
-    await until(() => r.querySelector("h1 + .sub")!.textContent === "214 of 428 videos");
   });
 
   it("picks a channel by id, so channels of one title, or titled Any, are all reachable", async () => {
@@ -232,7 +230,6 @@ describe("YouTube section", () => {
     await until(() => r.querySelector(".grid.sq a"));
     expect(r.querySelectorAll(".grid.sq a").length).toBe(1);
     expect(r.querySelector(".grid.sq a")!.textContent).toBe("Workbench Weekly214 videos · 12 new");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 channels");
     expect(tags(r).map((t) => t.textContent)).toEqual(["Unwatched"]);
     expect(r.querySelector(".ctl .pk")).toBeNull();
   });
@@ -280,7 +277,6 @@ describe("YouTube section", () => {
     });
     await until(() => r.querySelector(".grid.vids a"));
     expect([...r.querySelectorAll(".grid.vids b")].map((b) => b.textContent)).toEqual(["Second"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 428 videos");
     const asked = calls.filter((c) => c.key === "GET /youtube/videos");
     expect(asked.map((c) => new URLSearchParams(c.query).get("inProgress"))).toEqual([
       "true",
@@ -683,12 +679,12 @@ describe("Home and kids", () => {
 });
 
 describe("Movies views and filters", () => {
-  it("lists the views as tabs beside the title, then the filters on the line below", async () => {
+  it("lists the views as tabs under a hidden title, then the filters on the line below", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
     await until(() => r.querySelector(".ctl"));
-    expect(r.querySelector(".titlerow > h1 + .sub + nav.vt")).not.toBeNull();
+    expect(r.querySelector(".titlerow > h1.hidden + nav.vt")).not.toBeNull();
     expect(r.querySelector(".titlerow + .ctl")).not.toBeNull();
     expect([...r.querySelectorAll(".vt a")].map((c) => c.textContent)).toEqual([
       "Movies",

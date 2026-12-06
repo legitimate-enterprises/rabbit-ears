@@ -18,7 +18,7 @@ import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { artOf } from "../artwork";
 import { favoriteIds, star } from "../favorites";
-import { controls, counted, type State } from "../controls";
+import { controls, type State } from "../controls";
 
 type Album = Schemas["MusicAlbum"];
 type Artist = Schemas["MusicArtist"];
@@ -200,15 +200,13 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
         : [label, `#/music${v === "albums" ? "" : `?view=${v}`}`, v === view],
     ),
   );
-  const count = h("span.sub");
-  const head = h("div.titlerow", h("h1", "Music"), count, ...views);
+  const head = h("div.titlerow", h("h1.hidden", "Music"), ...views);
   const filters = h("div.filters", h("span.grow"));
   const body = h("div");
   const kind = ({ artists: "artist", songs: "song", albums: "album" } as const)[
     view as "artists" | "songs" | "albums"
   ];
   const pick = kind && ctx.profile.kind !== "kid" ? selection(ctx, kind, body) : undefined;
-  if (pick) head.append(h("span.grow"), pick.toggle);
   let line: HTMLElement = filters;
   let recent: HTMLElement | null = null;
   // A list's Favorites filter reads the favorites of its kind once, when first turned on.
@@ -223,14 +221,12 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
   if (view === "playlists") {
     const { tiles, create } = await playlistTiles(ctx, "music");
     if (create) filters.append(create);
-    count.textContent = plural(tiles.length, "playlist");
     body.replaceChildren(
       tiles.length ? h("div.grid.sq", ...tiles) : h("p.sub", "No playlists yet."),
     );
   } else if (view === "stations") {
-    const { count: n, grid, create } = await stationTiles(ctx, "music");
+    const { grid, create } = await stationTiles(ctx, "music");
     if (create) filters.append(create);
-    count.textContent = n;
     body.replaceChildren(grid);
   } else if (view === "artists") {
     const artistsOf = (genreId?: string) =>
@@ -244,7 +240,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
       const shown = list.filter(
         (a) => isStarred(s, a.id) && (!s.pick || !!inGenre.get(s.pick)?.has(a.id)),
       );
-      count.textContent = counted(s, shown.length, list.length, "artist");
       body.replaceChildren(
         !list.length
           ? empty(ctx)
@@ -276,7 +271,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     let total: number | undefined;
     const draw = (s: State) => {
       const list = got.get(keyOf(s))!.filter((x) => isStarred(s, x.id));
-      count.textContent = counted(s, list.length, total!, "song");
       const ol = h(
         "ol.tracks",
         ...list.map((x, i) =>
@@ -345,7 +339,6 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
       const shown = list
         .filter((a) => isStarred(s, a.id) && (!s.pick || a.genres.some((g) => g.name === s.pick)))
         .sort(SORTS[s.sort]);
-      count.textContent = counted(s, shown.length, list.length, "album");
       body.replaceChildren(
         !list.length
           ? empty(ctx)
@@ -376,7 +369,7 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
     line,
     ...(recent ? [recent] : []),
     h("section", { "aria-label": VIEWS[view] ?? "Albums" }, body),
-    ...(pick ? [pick.bar] : []),
+    ...(pick ? [pick.bar, pick.toggle] : []),
   ];
 }
 

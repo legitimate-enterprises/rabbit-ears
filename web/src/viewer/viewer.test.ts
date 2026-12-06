@@ -1120,7 +1120,6 @@ describe("grids", () => {
     await until(() => r.querySelector(".grid a"));
     expect(r.querySelector(".badge")!.textContent).toBe("2 new");
     expect(r.querySelector(".grid .sub")!.textContent).toBe("1h - 1 season");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 show");
   });
 
   it("names season 0 Specials on an episode, as the season page does", async () => {
@@ -1334,7 +1333,6 @@ describe("grids", () => {
     expect(r.querySelector("[aria-label=Unwatched]")).toBeNull();
     tag(r, "Unwatched").click();
     expect(r.querySelector(".grid")!.textContent).toBe("No movies match.");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 1 movie");
   });
 
   // A server's answers for an adult who does or does not hide kids' content.
@@ -1380,7 +1378,7 @@ describe("grids", () => {
     expect(calls.some((c) => c.query.includes("kidsContent"))).toBe(false);
   });
 
-  it("shows kids' titles under the Kids filter when Hide is on, counted and kept out of the other views", async () => {
+  it("shows kids' titles under the Kids filter when Hide is on, and keeps them out of the other views", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
@@ -1389,11 +1387,9 @@ describe("grids", () => {
     tag(r, "Kids").click();
     await until(() => shown(r).includes("Cars"));
     expect(shown(r)).toEqual(["Cars", "Marked"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 of 2 movies");
     tag(r, "Kids").click();
     await until(() => shown(r).includes("Family PG"));
     expect(shown(r)).toEqual(["Family PG", "Not for kids"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("2 movies");
   });
 
   it("does not ask for kids' titles when Hide is on and the Kids filter is off", async () => {
@@ -3155,7 +3151,6 @@ describe("genres and people", () => {
     await until(() => r.querySelectorAll(".grid a").length === 1);
     expect(r.querySelector(".grid b")!.textContent).toBe("T30");
     expect(genre.textContent).toBe("Genre: Comedy");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 movies");
     expect(location.hash).toBe(`#/movies?genre=${uid(3)}`);
   });
 

@@ -13,7 +13,7 @@ test("a poster's checkbox starts selecting, modifier clicks pick while selecting
     .click();
   const posters = page.locator(".grid a.poster");
   await expect(posters.nth(1)).toBeVisible();
-  const select = page.locator(".titlerow").getByRole("button", { name: "Select" });
+  const select = page.locator("header.top").getByRole("button", { name: "Select" });
   const bar = page.getByRole("toolbar", { name: "Selection" });
   const picked = (i: number) => expect(posters.nth(i)).toHaveAttribute("aria-selected", "true");
   const unpicked = (i: number) => expect(posters.nth(i)).toHaveAttribute("aria-selected", "false");

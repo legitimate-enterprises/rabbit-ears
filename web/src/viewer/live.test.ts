@@ -551,7 +551,7 @@ describe("pages", () => {
     await until(() => pick.querySelector("img")?.getAttribute("src") === pick.dataset.art);
   });
 
-  it("keeps the Movies filter and sort across a redraw", async () => {
+  it("keeps the Movies filter and sort, and one Select in the top bar, across a redraw", async () => {
     const s = stream();
     const movies = [
       { ...movie, addedAt: "2026-01-01T00:00:00Z" },
@@ -584,9 +584,14 @@ describe("pages", () => {
     expect(history.length).toBe(entries);
     expect(count("GET /items")).toBe(asked);
 
+    const select = () => r.querySelectorAll("header.top [aria-label=Select]");
+    const was = select()[0];
+
     watched = [seen(10), seen(12)];
     await s.say([{ kind: "watch_state", itemId: uid(12) }]);
     await until(() => titles().join() === "Arrival");
+    expect(select().length).toBe(1);
+    expect(select()[0]).not.toBe(was);
     expect(r.querySelector(".tag[aria-pressed=true]")!.textContent).toBe("Unwatched");
     expect(r.querySelector(".sortb .sv")!.textContent).toBe("Title");
     expect(location.hash).toBe("#/movies?unwatched=1&sort=Title");

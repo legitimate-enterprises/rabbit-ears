@@ -133,12 +133,11 @@ describe("the Favorites filter", () => {
     expect(text(tags(r))).toEqual(["Unwatched", "In progress", "Favorites", "Kids"]);
     expect(calls.some((c) => c.key === `GET ${FAVS}`)).toBe(false);
     tag(r, "Favorites").click();
-    await until(() => r.querySelector("h1 + .sub")!.textContent === "2 of 2 movies");
+    await until(() => calls.some((c) => c.key === `GET ${FAVS}`));
     expect(text(r.querySelectorAll(".grid b"))).toEqual(["Heat", "Dune"]);
     expect(calls.find((c) => c.key === `GET ${FAVS}`)!.query).toContain("kind=movie");
     tag(r, "Unwatched").click();
-    expect(text(r.querySelectorAll(".grid b"))).toEqual(["Heat"]);
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("1 of 2 movies");
+    await until(() => text(r.querySelectorAll(".grid b")).join() === "Heat");
     expect(location.hash).toBe("#/movies?favorites=1&unwatched=1");
   });
 
@@ -157,7 +156,6 @@ describe("the Favorites filter", () => {
     });
     await until(() => r.querySelector("section[aria-label=Shows] p.sub"));
     expect(r.querySelector("section[aria-label=Shows]")!.textContent).toBe("No shows match.");
-    expect(r.querySelector("h1 + .sub")!.textContent).toBe("0 of 1 show");
   });
 });
 

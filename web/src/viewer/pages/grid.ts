@@ -20,7 +20,7 @@ import { hasPlaylists, playlistTiles } from "./playlists";
 import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { favoriteIds } from "../favorites";
-import { controls, counted } from "../controls";
+import { controls } from "../controls";
 
 const SORTS = ["Recently added", "Title", "Released", "Last watched"];
 
@@ -41,23 +41,16 @@ export async function grid(
     shown && ["Playlists", `#/${kind}?view=playlists`, playlists],
     ["Stations", `#/${kind}?view=stations`, stations],
   ]);
+  // The top bar's section navigation names the page; the heading is for assistive technology.
+  const head = h("div.titlerow", h("h1.hidden", kind === "tv" ? "TV" : "Movies"), ...views);
   if (stations) {
-    const { count, grid, create } = await stationTiles(ctx, kind);
-    return [
-      h("div.titlerow", h("h1", kind === "tv" ? "TV" : "Movies"), h("span.sub", count), ...views),
-      h("div.filters", h("span.grow"), create),
-      section("Stations", grid),
-    ];
+    const { grid, create } = await stationTiles(ctx, kind);
+    return [head, h("div.filters", h("span.grow"), create), section("Stations", grid)];
   }
   if (collections) {
     const tiles = await collectionTiles(ctx);
     return [
-      h(
-        "div.titlerow",
-        h("h1", "Movies"),
-        h("span.sub", plural(tiles.length, "collection")),
-        ...views,
-      ),
+      head,
       section(
         "Collections",
         tiles.length ? h("div.grid", ...tiles) : h("p.sub", "No collections yet."),
@@ -67,12 +60,7 @@ export async function grid(
   if (playlists) {
     const { tiles, create } = await playlistTiles(ctx, kind);
     return [
-      h(
-        "div.titlerow",
-        h("h1", kind === "tv" ? "TV" : "Movies"),
-        h("span.sub", plural(tiles.length, "playlist")),
-        ...views,
-      ),
+      head,
       h("div.filters", h("span.grow"), create),
       section(
         "Playlists",
@@ -126,7 +114,6 @@ export async function grid(
   const played = (i: Item) => stats.get(i.id)!.played;
 
   const out = h("div.grid");
-  const count = h("span.sub");
   const pick = selection(ctx, itemKind, out);
   const { state: s, line } = controls(
     ctx,
@@ -203,7 +190,6 @@ export async function grid(
         if (s.sort === "Last watched") return played(b) - played(a);
         return b.addedAt.localeCompare(a.addedAt);
       });
-    count.textContent = counted(s, list.length, base.length, kind === "tv" ? "show" : "movie");
     out.replaceChildren(
       ...(list.length
         ? list.map((i) => {
@@ -244,17 +230,5 @@ export async function grid(
     );
   };
   draw();
-  return [
-    h(
-      "div.titlerow",
-      h("h1", kind === "tv" ? "TV" : "Movies"),
-      count,
-      ...views,
-      h("span.grow"),
-      pick.toggle,
-    ),
-    line,
-    section(kind === "tv" ? "Shows" : "Movies", out),
-    pick.bar,
-  ];
+  return [head, line, section(kind === "tv" ? "Shows" : "Movies", out), pick.bar, pick.toggle];
 }

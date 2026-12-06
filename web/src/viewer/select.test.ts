@@ -67,8 +67,11 @@ beforeEach(async () => {
   setToken("tok");
 });
 
+/** A button by its accessible name: its aria-label, else its text. */
 const button = (r: HTMLElement, label: string) =>
-  [...r.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label);
+  [...r.querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => (b.getAttribute("aria-label") ?? b.textContent) === label,
+  );
 const tile = (r: HTMLElement, id: number) =>
   r.querySelector<HTMLElement>(`[data-id="${uid(id)}"]`)!;
 const click = (el: Element, init: MouseEventInit = {}) =>
@@ -140,13 +143,15 @@ describe("selection mode", () => {
     expect(picked(r)).toEqual([]);
   });
 
-  it("puts Select at the end of the title row, hides it while selecting, and leaves by the bar's Done", async () => {
+  it("puts Select in the top bar before search as an icon, hides it while selecting, and leaves by the bar's Done", async () => {
     const r = await movies();
     const select = button(r, "Select")!;
-    expect(select.parentElement!.matches(".titlerow")).toBe(true);
-    expect(select.previousElementSibling!.matches(".grow")).toBe(true);
-    expect(select.nextElementSibling).toBeNull();
-    expect(r.querySelector(".ctl")!.textContent).not.toContain("Select");
+    expect(select.closest("header.top")).not.toBeNull();
+    expect(select.parentElement!.nextElementSibling!.matches("form.search")).toBe(true);
+    expect(select.title).toBe("Select");
+    expect(select.textContent).toBe("");
+    expect(select.querySelector("svg")).not.toBeNull();
+    expect(r.querySelector("main")!.textContent).not.toContain("Select");
     select.click();
     expect(select.hidden).toBe(true);
     expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(false);
@@ -156,6 +161,33 @@ describe("selection mode", () => {
     expect(select.hidden).toBe(false);
     expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(true);
     expect(document.activeElement).toBe(select);
+  });
+
+  it("names the page by a visually hidden heading and shows no count beside the view tabs", async () => {
+    const r = await movies();
+    const headings = r.querySelectorAll("h1");
+    expect(headings.length).toBe(1);
+    expect(headings[0].textContent).toBe("Movies");
+    expect(headings[0].matches(".hidden")).toBe(true);
+    expect(r.querySelector(".titlerow")!.textContent).toBe(
+      "MoviesMoviesCollectionsPlaylistsStations",
+    );
+  });
+
+  it("keeps one Select in the top bar across a redraw and none on a page without one", async () => {
+    await at("#/movies");
+    const r = root();
+    const lists = ["movies", "shows", "episodes", "people", "artists", "albums", "songs"];
+    const found = Object.fromEntries([...lists, "channels", "videos"].map((k) => [k, []]));
+    await boot(r, { fetch: mockFetch({ ...base(), "GET /search": found }) });
+    await until(() => tile(r, 1));
+    const old = button(r, "Select")!;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await until(() => button(r, "Select") !== old && button(r, "Select"));
+    expect(r.querySelectorAll("header.top [aria-label=Select]").length).toBe(1);
+    location.hash = "#/search?q=zzz";
+    await until(() => r.textContent!.includes("Nothing matches"));
+    expect(button(r, "Select")).toBeUndefined();
   });
 
   it("starts selecting with a tile picked from the checkbox beside its link", async () => {

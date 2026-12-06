@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   back: "M15 5l-7 7 7 7",
   ahead: "M9 5l7 7-7 7",
   check: "M5 12l5 5 9-10",
+  select: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM8 12.5l2.8 2.8L16 9.5",
   back10: "M12 5a7 7 0 1 1-7 7M12 1v8L8 5z",
   fwd10: "M12 5a7 7 0 1 0 7 7M12 1v8l4-4z",
   mute: "M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6",

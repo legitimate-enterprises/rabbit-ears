@@ -5,7 +5,7 @@
 import { h } from "../shared/dom";
 import { ok } from "../shared/api";
 import type { Ctx } from "./data";
-import { guard, refresh } from "./ui";
+import { guard, ib, refresh } from "./ui";
 import { addAllToPlaylist, addAllToStation } from "./pages/playlists";
 
 export type SelectKind = "movie" | "show" | "channel" | "video" | "album" | "artist" | "song";
@@ -53,8 +53,8 @@ export function clickPick(
 
 /**
  * Selection over the [data-id] elements inside root, whatever root redraws to; each poster tile
- * gains a checkbox beside its link. Returns the Select button for the title row and the action bar
- * to place after root.
+ * gains a checkbox beside its link. Returns the Select button, which the page lists for the top bar,
+ * and the action bar to place after root.
  */
 export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
   const adult = ctx.profile.kind === "adult";
@@ -172,7 +172,8 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     paint();
     if (fromBar) toggle.focus();
   }
-  const toggle = h("button.clr", { type: "button", onclick: () => enter() }, "Select");
+  const toggle = ib("Select", "select", () => enter(), 22);
+  toggle.classList.add("inbar");
 
   const act = (label: string, run: (itemIds: string[]) => Promise<unknown>) =>
     h(

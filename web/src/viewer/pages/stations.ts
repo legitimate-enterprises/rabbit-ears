@@ -8,7 +8,7 @@ import { music as engine } from "../audio";
 import { imageButtons } from "../coverImage";
 import { color, type Ctx } from "../data";
 import { deviceSnapshot } from "../device";
-import { KIND, minutes, plural, TIMING, VIS } from "../format";
+import { KIND, minutes, TIMING, VIS } from "../format";
 import {
   stationKey,
   caption,
@@ -109,7 +109,6 @@ const list = (ctx: Ctx, kind?: Kind) =>
 export async function stationTiles(ctx: Ctx, kind: Kind) {
   const all = await list(ctx, kind);
   return {
-    count: plural(all.length, "station"),
     grid: all.length
       ? h(kind === "music" ? "div.grid.sq" : "div.grid.st", ...all.map((s) => stationTile(s)))
       : h("p.sub", "No stations yet."),
@@ -125,7 +124,8 @@ export async function stations(ctx: Ctx) {
   const all = await list(ctx);
   const kinds = (Object.keys(KIND) as Kind[]).filter((k) => all.some((s) => s.kind === k));
   return [
-    h("div.titlerow", h("h1", "Stations"), h("span.sub", plural(all.length, "station"))),
+    // The top bar's section navigation names the page; the heading is for assistive technology.
+    h("h1.hidden", "Stations"),
     ...(kinds.length
       ? kinds.map((k) =>
           section(

@@ -5,7 +5,6 @@
 // redraws its list from the state on every change.
 import { h } from "../shared/dom";
 import type { Ctx } from "./data";
-import { plural } from "./format";
 import { toast } from "./handoff";
 import { icon, menu, opt, rule } from "./ui";
 
@@ -25,10 +24,6 @@ export interface State {
 }
 
 export const filtered = (s: State) => s.on.size > 0 || s.pick !== undefined;
-
-/** "38 of 412 movies" while a filter is on, else "412 movies". */
-export const counted = (s: State, n: number, total: number, noun: string) =>
-  filtered(s) ? `${n.toLocaleString()} of ${plural(total, noun)}` : plural(total, noun);
 
 export function controls(
   ctx: Ctx,

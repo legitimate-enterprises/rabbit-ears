@@ -1,7 +1,7 @@
 // A list's control line on its own: check tags, the single-value pick, Clear,
 // the Filter menu and Sort, against the hash and this browser's storage.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { controls, counted, type Spec } from "./controls";
+import { controls, type Spec } from "./controls";
 import type { Ctx } from "./data";
 
 const ctx = (id = "p1") => ({ profile: { id } }) as unknown as Ctx;
@@ -213,14 +213,5 @@ describe("Sort", () => {
     button(r, "sortb").click();
     row(menuOf(button(r, "sortb")), "Title").click();
     expect(location.hash).toBe("#/movies?sort=Title");
-  });
-});
-
-describe("the count", () => {
-  it("reads N of total while a filter is on, else the total", () => {
-    const on = { on: new Set(["unwatched"]), sort: "" };
-    expect(counted(on, 38, 412, "movie")).toBe("38 of 412 movies");
-    expect(counted({ ...on, on: new Set() }, 412, 412, "movie")).toBe("412 movies");
-    expect(counted({ on: new Set(), pick: "g1", sort: "" }, 0, 1, "movie")).toBe("0 of 1 movie");
   });
 });

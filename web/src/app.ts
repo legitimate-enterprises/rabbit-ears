@@ -389,7 +389,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
         if (mine !== gen) return;
         // The viewer may have opened a menu or dialog while the page was read.
         if (busy()) return void (due = setTimeout(quietly, 2000));
-        swap(main, kids);
+        swap(main, dock(root, kids));
       } catch (e) {
         // What is shown stays; only a device signed out leaves.
         if (e instanceof ApiError && e.status === 401) ctx.signOut();
@@ -403,6 +403,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     if (key === "search" && bar?.contains(document.activeElement)) {
       for (const c of [...root.children]) if (c !== bar) c.remove();
       bar.querySelectorAll("a.nav[aria-current]").forEach((a) => a.removeAttribute("aria-current"));
+      bar.querySelector(".acts")!.replaceChildren();
       root.append(main);
     } else {
       root.replaceChildren(...(bare ? [main] : [topbar(ctx, key, query.get("q") ?? ""), main]));
@@ -416,7 +417,7 @@ function mount(root: HTMLElement, ctx: Ctx) {
     main.replaceChildren(h("p.sub", "Loading"));
     try {
       const kids = await page(ctx, args, query);
-      if (mine === gen) main.replaceChildren(...kids);
+      if (mine === gen) main.replaceChildren(...dock(root, kids));
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return ctx.signOut();
       // Another tab of this browser showed Who's watching, which locks the device they share.
@@ -433,6 +434,13 @@ function mount(root: HTMLElement, ctx: Ctx) {
   window.onhashchange = render;
   window.onkeydown = (e) => shortcut(e, root);
   void render();
+}
+
+/** Moves a page's top-level .inbar controls, as Select, to the top bar beside search; returns the rest. */
+function dock(root: HTMLElement, kids: HTMLElement[]) {
+  const inbar = (k: HTMLElement) => k.matches(".inbar");
+  root.querySelector("header.top .acts")?.replaceChildren(...kids.filter(inbar));
+  return kids.filter((k) => !inbar(k));
 }
 
 /** Puts kids in place of main's with every scroll position kept. */
@@ -517,6 +525,7 @@ function topbar(ctx: Ctx, current: string, q: string) {
     ),
     sectionMenu,
     h("span.grow"),
+    h("span.acts"),
     h(
       "form.search",
       {
