@@ -5917,6 +5917,10 @@ export interface components {
             deviceAccountId: components["schemas"]["Id"];
             deviceName: string;
             platform: components["schemas"]["Platform"];
+            /** @description The device's hardware (Device.model), as it last reported it; absent when never reported. */
+            deviceModel?: string;
+            /** @description The device's app version (Device.appVersion), as it last reported it; absent when never reported. */
+            appVersion?: string;
             /** @description The profile playing. */
             accountId: components["schemas"]["Id"];
             /** @description What plays: on a station, the program on air. */

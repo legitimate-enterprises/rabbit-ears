@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -316,5 +317,20 @@ func TestSessionEventsFollowEverySession(t *testing.T) {
 		if ev.Kind != api.EventKindPlayback {
 			t.Fatalf("a profile hears a session event: %+v", ev)
 		}
+	}
+}
+
+// A session names the hardware and app version its device reports, absent
+// until the device reports them.
+func TestAdminSessionsNameTheDevicesModelAndAppVersion(t *testing.T) {
+	e := newEnv(t)
+	m, _ := e.playable()
+	st := e.startOn(e.plain.token, e.plain.account.ID, m)
+	if s := e.adminSession(st.SessionId); s.DeviceModel != nil || s.AppVersion != nil {
+		t.Fatalf("a device that reported neither: %+v", s)
+	}
+	must(t, e.svc.Devices.Repo().Touch(e.plain.deviceID, time.Now().UTC(), "iPhone17,1", "0.37.0"))
+	if s := e.adminSession(st.SessionId); s.DeviceModel == nil || *s.DeviceModel != "iPhone17,1" || s.AppVersion == nil || *s.AppVersion != "0.37.0" {
+		t.Fatalf("%+v", s)
 	}
 }

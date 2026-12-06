@@ -8871,6 +8871,8 @@ components:
           description: The adult signed in on the device (Device.accountId); accountId is the profile playing, which may be another.
         deviceName: { type: string }
         platform: { $ref: "#/components/schemas/Platform" }
+        deviceModel: { type: string, description: "The device's hardware (Device.model), as it last reported it; absent when never reported." }
+        appVersion: { type: string, description: "The device's app version (Device.appVersion), as it last reported it; absent when never reported." }
         accountId: { $ref: "#/components/schemas/Id", description: The profile playing. }
         itemId: { $ref: "#/components/schemas/Id", description: "What plays: on a station, the program on air." }
         mediaFileId: { $ref: "#/components/schemas/Id" }
