@@ -67,7 +67,7 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 	p := newPair(t)
 	e := p.e
 	w := p.open(p.helga, p.movie)
-	if w.Status != api.Waiting || w.ItemId != p.movie || len(w.Members) != 1 || w.Members[0].Role != api.Host ||
+	if w.Status != api.WatchTogetherStatusWaiting || w.ItemId != p.movie || len(w.Members) != 1 || w.Members[0].Role != api.Host ||
 		w.Members[0].AccountId != e.plain.account.ID || w.Members[0].DeviceName != "Laptop" || w.Members[0].Platform != api.Web ||
 		!w.Members[0].Present || w.JoinMsLeft != 300_000 || w.Playing || w.PositionMs != 0 || w.Version != 1 ||
 		!w.JoinBy.Equal(w.OpenedAt.Add(5*time.Minute)) || w.EndedAt != nil {
@@ -90,7 +90,7 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 
 	var joined api.WatchTogether
 	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, &joined)
-	if joined.Status != api.Joined || len(joined.Members) != 2 || joined.Members[1].Role != api.Guest || joined.Members[1].Name != "Joan" ||
+	if joined.Status != api.WatchTogetherStatusJoined || len(joined.Members) != 2 || joined.Members[1].Role != api.Guest || joined.Members[1].Name != "Joan" ||
 		joined.Version != 2 || joined.JoinMsLeft != 0 {
 		t.Fatalf("joined %+v", joined)
 	}
@@ -128,7 +128,7 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 
 	e.expect(204, "DELETE", togetherPath(w), p.helga, nil, nil)
 	s = p.poll(p.joan, w)
-	if s.Status != api.Ended || s.EndedAt == nil || s.Version != 7 || s.PositionMs != 90_000 {
+	if s.Status != api.WatchTogetherStatusEnded || s.EndedAt == nil || s.Version != 7 || s.PositionMs != 90_000 {
 		t.Fatalf("Leave ends it for both: %+v", s)
 	}
 	p.state(409, p.joan, w, false, 90_000)
@@ -158,7 +158,7 @@ func TestWatchTogetherPushesEachChange(t *testing.T) {
 	host := wait(p.helga, w.Version)
 	time.Sleep(50 * time.Millisecond)
 	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
-	if s := <-host; s.Status != api.Joined || s.Version != 2 {
+	if s := <-host; s.Status != api.WatchTogetherStatusJoined || s.Version != 2 {
 		t.Fatalf("the host hears the join: %+v", s)
 	}
 
@@ -193,7 +193,7 @@ func TestWatchTogetherWindowAndQuiet(t *testing.T) {
 		p.poll(p.helga, w)
 	}
 	p.move(50 * time.Second)
-	if s := p.poll(p.helga, w); s.Status != api.Ended || !s.EndedAt.Equal(s.JoinBy) || s.JoinMsLeft != 0 {
+	if s := p.poll(p.helga, w); s.Status != api.WatchTogetherStatusEnded || !s.EndedAt.Equal(s.JoinBy) || s.JoinMsLeft != 0 {
 		t.Fatalf("the window passed unjoined: %+v", s)
 	}
 	e.expect(409, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
@@ -202,24 +202,24 @@ func TestWatchTogetherWindowAndQuiet(t *testing.T) {
 	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
 	for range 10 {
 		p.move(30 * time.Second)
-		if s := p.poll(p.helga, w); s.Status != api.Joined {
+		if s := p.poll(p.helga, w); s.Status != api.WatchTogetherStatusJoined {
 			t.Fatalf("one side polling keeps it: %+v", s)
 		}
 	}
 	p.move(time.Minute)
-	if s := p.poll(p.joan, w); s.Status != api.Ended {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("no poll for 60 s ends it: %+v", s)
 	}
 
 	w = p.open(p.helga, p.movie)
 	p.move(30 * time.Second)
 	next := p.open(p.helga, p.movie)
-	if s := p.poll(p.helga, w); s.Status != api.Ended {
+	if s := p.poll(p.helga, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("opening another ends the previous: %+v", s)
 	}
 	mine := p.open(p.joan, e.movie(p.lib, "Ran"))
 	e.expect(200, "POST", togetherPath(next)+"/join", p.joan, nil, nil)
-	if s := p.poll(p.joan, mine); s.Status != api.Ended {
+	if s := p.poll(p.joan, mine); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("joining ends the one the guest hosted: %+v", s)
 	}
 }
@@ -254,7 +254,7 @@ func TestWatchTogetherWhoMayTakePart(t *testing.T) {
 	if s := p.poll(bea, w); s.Version != 2 {
 		t.Fatalf("an outsider's poll changes nothing: %+v", s)
 	}
-	if s := p.poll(p.helga, video); s.Status != api.Ended {
+	if s := p.poll(p.helga, video); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("one open per adult: %+v", s)
 	}
 
@@ -299,7 +299,7 @@ func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
 		t.Fatalf("the friend plays it: %+v", got)
 	}
 	e.expect(204, "DELETE", "/friends/"+itoa(e.plain.account.ID), admin, nil, nil)
-	if got := p.poll(admin, w); got.Status != api.Joined {
+	if got := p.poll(admin, w); got.Status != api.WatchTogetherStatusJoined {
 		t.Fatalf("a member keeps it: %+v", got)
 	}
 
@@ -350,7 +350,7 @@ func TestWatchTogetherWithKids(t *testing.T) {
 		join(404, token, w)
 		p.state(404, token, w, true, 0)
 		e.expect(404, "DELETE", togetherPath(w), token, nil, nil)
-		if s := p.poll(p.joan, w); s.Status != api.Waiting || s.Version != w.Version || len(s.Members) != 1 {
+		if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusWaiting || s.Version != w.Version || len(s.Members) != 1 {
 			t.Fatalf("it stands as it was: %+v", s)
 		}
 	}
@@ -379,10 +379,10 @@ func TestWatchTogetherWithKids(t *testing.T) {
 	if l := p.list(rae); len(l) != 2 || l[0].Id != w.Id || l[0].Members[0].Name != e.plain.account.Name {
 		t.Fatalf("a kid sees it waiting, above their own: %+v", l)
 	}
-	if s := p.poll(rae, w); s.Status != api.Waiting {
+	if s := p.poll(rae, w); s.Status != api.WatchTogetherStatusWaiting {
 		t.Fatalf("a kid reads it before joining: %+v", s)
 	}
-	if s := join(200, rae, w); s.Status != api.Joined || s.Members[1].AccountId != rated.Id {
+	if s := join(200, rae, w); s.Status != api.WatchTogetherStatusJoined || s.Members[1].AccountId != rated.Id {
 		t.Fatalf("the kid joined: %+v", s)
 	}
 	p.state(200, rae, w, true, 0)
@@ -423,7 +423,7 @@ func TestWatchTogetherWithKids(t *testing.T) {
 	join(200, p.helga, w)
 	e.rate(c.pg, "R")
 	e.expect(404, "GET", togetherPath(w), rae, nil, nil)
-	if s := p.poll(p.helga, w); s.Status != api.Ended {
+	if s := p.poll(p.helga, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("it ended for the adult left: %+v", s)
 	}
 
@@ -431,7 +431,7 @@ func TestWatchTogetherWithKids(t *testing.T) {
 	w = p.open(lee, c.pg)
 	join(200, p.helga, w)
 	e.expect(204, "DELETE", "/profiles/"+itoa(listed.Id), p.helga, nil, nil)
-	if s := p.poll(p.helga, w); s.Status != api.Ended {
+	if s := p.poll(p.helga, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("a deleted kid leaves it: %+v", s)
 	}
 }
@@ -496,7 +496,7 @@ func TestWatchTogetherRaces(t *testing.T) {
 		},
 		func() int { c, _ := e.do("DELETE", togetherPath(w), p.helga, nil, nil); return c })
 	s = p.poll(guest, w)
-	if outcome[1] != 204 || s.Status != api.Ended {
+	if outcome[1] != 204 || s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("leave mid-seek: %v %+v", outcome, s)
 	}
 	switch outcome[0] {
@@ -532,18 +532,18 @@ func TestWatchTogetherBesidePlayback(t *testing.T) {
 	e.expect(200, "POST", togetherPath(w)+"/join", p.helga, nil, nil)
 	p.state(200, p.helga, w, true, 0)
 	e.start(m, snapshot())
-	if s := p.poll(p.joan, w); s.Status != api.Joined {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusJoined {
 		t.Fatalf("playing the title keeps it: %+v", s)
 	}
 	e.start(other, snapshot())
-	if s := p.poll(p.joan, w); s.Status != api.Ended {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("playing another title leaves it: %+v", s)
 	}
 
 	w = p.open(p.joan, m)
 	e.expect(200, "POST", togetherPath(w)+"/join", p.helga, nil, nil)
 	e.expect(204, "POST", "/auth/sign-out", p.helga, nil, nil)
-	if s := p.poll(p.joan, w); s.Status != api.Ended {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("signing out leaves it: %+v", s)
 	}
 
@@ -552,13 +552,13 @@ func TestWatchTogetherBesidePlayback(t *testing.T) {
 	e.expect(200, "POST", togetherPath(w)+"/join", bea.Token, nil, nil)
 	e.expect(200, "PUT", "/accounts/"+itoa(bea.Me.Account.Id), e.admin.token, map[string]any{"kind": "adult", "name": "Bea",
 		"email": "bea@example.test", "revoked": true}, nil)
-	if s := p.poll(p.joan, w); s.Status != api.Ended {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("a revoked account leaves it: %+v", s)
 	}
 	w = p.open(p.joan, m)
 	e.expect(200, "POST", togetherPath(w)+"/join", dan.Token, nil, nil)
 	e.expect(204, "DELETE", "/accounts/"+itoa(dan.Me.Account.Id), e.admin.token, nil, nil)
-	if s := p.poll(p.joan, w); s.Status != api.Ended {
+	if s := p.poll(p.joan, w); s.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("a deleted account leaves it: %+v", s)
 	}
 }
@@ -580,11 +580,11 @@ func TestWatchTogetherOutlastsASong(t *testing.T) {
 	e.expect(201, "POST", "/stations", p.helga, map[string]any{"name": "Radio", "playlistId": songs.Id}, &st)
 	w := p.open(p.helga, p.movie)
 	e.start(song, snapshot())
-	if s := p.poll(p.helga, w); s.Status == api.Ended {
+	if s := p.poll(p.helga, w); s.Status == api.WatchTogetherStatusEnded {
 		t.Fatalf("a song starting leaves no Watch together: %+v", s)
 	}
 	e.expect(201, "POST", "/stations/"+itoa(st.Id)+"/playback", p.helga, map[string]any{"snapshot": snapshot()}, nil)
-	if s := p.poll(p.helga, w); s.Status == api.Ended {
+	if s := p.poll(p.helga, w); s.Status == api.WatchTogetherStatusEnded {
 		t.Fatalf("a music station's song leaves no Watch together: %+v", s)
 	}
 	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)

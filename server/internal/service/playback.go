@@ -231,7 +231,13 @@ func (p *PlaybackService) open(s *session.Session, plan []*session.PlanEntry, sn
 	p.live[s.ID] = &liveSession{snap: snap, sel: sel}
 	p.mu.Unlock()
 	p.logDecision(s, "started", snap, sel, plan[0])
+	p.Signal(s.ID, live.Started)
 	return nil
+}
+
+// Signal tells admins following every session of a change to one.
+func (p *PlaybackService) Signal(id uid.ID, change string) {
+	p.Events.Publish(live.Event{Kind: live.Session, Change: change, SessionID: ref(id)})
 }
 
 // PlayingWithin is how recently a session must have reported to count as
@@ -267,6 +273,7 @@ func (p *PlaybackService) ended(id uid.ID, change string, err error) error {
 	if err != nil {
 		return err
 	}
+	p.Signal(id, change)
 	if s, err := p.sessions.Get(id); err == nil {
 		p.announce(s, change)
 	}
@@ -506,6 +513,7 @@ func (p *PlaybackService) Stop(id uid.ID, message string) error {
 	if err != nil {
 		return err
 	}
+	p.Signal(id, live.Ended)
 	if s, err := p.sessions.Get(id); err == nil {
 		p.tell(s, live.Ended)
 	}
@@ -524,6 +532,13 @@ func (p *PlaybackService) EndDevice(deviceID uid.ID) error {
 		}
 	}
 	return nil
+}
+
+// Closed frees a session whose row another service ended, as Forget does,
+// and tells admins following every session.
+func (p *PlaybackService) Closed(id uid.ID) {
+	p.Forget(id)
+	p.Signal(id, live.Ended)
 }
 
 // Forget frees a session's encoder, slot and live state without touching

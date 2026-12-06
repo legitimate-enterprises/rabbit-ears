@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -252,5 +253,68 @@ func TestDeletingADeviceKeepsItsSessions(t *testing.T) {
 	e.expect(200, "GET", "/sessions", e.admin.token, nil, &sessions)
 	if len(sessions.Items) != 1 {
 		t.Fatalf("%+v", sessions)
+	}
+}
+
+// sessionEvents polls the admin stream once from *cursor as token, moves it
+// on and returns each event as its change.
+func (e *env) sessionEvents(token string, cursor *string) []string {
+	e.t.Helper()
+	var p api.SessionEventPage
+	e.expect(200, "GET", "/session-events?after="+*cursor, token, nil, &p)
+	if p.Resync {
+		e.t.Fatalf("resync from %q", *cursor)
+	}
+	*cursor = p.Cursor
+	var out []string
+	for _, ev := range p.Events {
+		out = append(out, string(ev.Change)+" "+itoa(ev.SessionId))
+	}
+	return out
+}
+
+// An admin or an integration follows every session's start, pause, stall
+// and end, a song's too; no profile hears of them.
+func TestSessionEventsFollowEverySession(t *testing.T) {
+	e := newEnv(t)
+	e.quiet()
+	key := e.key("admin", nil).Secret
+	var first api.SessionEventPage
+	e.expect(200, "GET", "/session-events", key, nil, &first)
+	at, profile := first.Cursor, e.cursor(e.plain.token)
+	e.expect(403, "GET", "/session-events", e.plain.token, nil, nil)
+	e.expect(400, "GET", "/events?after="+profile+"&kinds=session", e.plain.token, nil, nil)
+
+	m, _ := e.playable()
+	st := e.startOn(e.plain.token, e.plain.account.ID, m)
+	sid, id := "/playback/sessions/"+itoa(st.SessionId), itoa(st.SessionId)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 1000, "paused": true}, nil)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 1000, "paused": true}, nil)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 2000}, nil)
+	e.expect(200, "POST", sid+"/events", e.plain.token, map[string]any{"kind": "stall", "positionMs": 2000}, nil)
+	e.expect(204, "DELETE", sid, e.plain.token, nil, nil)
+	want := []string{"started " + id, "paused " + id, "resumed " + id, "stalled " + id, "ended " + id}
+	if got := e.sessionEvents(key, &at); !slices.Equal(got, want) {
+		t.Fatalf("%v\nwant %v", got, want)
+	}
+
+	song := e.start(e.music().songs[0].Id, songSnapshot(true, false))
+	e.expect(204, "DELETE", "/sessions/"+itoa(song.SessionId), e.admin.token, nil, nil)
+	want = []string{"started " + itoa(song.SessionId), "ended " + itoa(song.SessionId)}
+	if got := e.sessionEvents(e.admin.token, &at); !slices.Equal(got, want) {
+		t.Fatalf("%v\nwant %v", got, want)
+	}
+
+	// A device signed out ends what it played.
+	again := e.startOn(e.plain.token, e.plain.account.ID, m)
+	e.expect(204, "DELETE", "/devices/"+itoa(e.plain.deviceID), e.admin.token, nil, nil)
+	want = []string{"started " + itoa(again.SessionId), "ended " + itoa(again.SessionId)}
+	if got := e.sessionEvents(key, &at); !slices.Equal(got, want) {
+		t.Fatalf("%v\nwant %v", got, want)
+	}
+	for _, ev := range e.heard(e.admin.token, &profile) {
+		if ev.Kind != api.EventKindPlayback {
+			t.Fatalf("a profile hears a session event: %+v", ev)
+		}
 	}
 }

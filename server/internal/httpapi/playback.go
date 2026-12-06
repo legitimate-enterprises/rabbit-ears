@@ -11,6 +11,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
@@ -450,6 +451,9 @@ func (s *Server) ReportPlaybackEvent(ctx context.Context, r api.ReportPlaybackEv
 	}
 	v.PositionMs = r.Body.PositionMs
 	action := api.Continue
+	if r.Body.Kind == api.Stall {
+		s.svc.Playback.Signal(v.ID, live.Stalled)
+	}
 	if r.Body.Kind == api.ClientFailure {
 		err := s.svc.Playback.ClientFailed(v, or(r.Body.Reason, "client failure"))
 		if errors.Is(err, db.ErrNotFound) {
@@ -474,7 +478,11 @@ func (s *Server) ReportPlaybackPosition(ctx context.Context, r api.ReportPlaybac
 	if err := s.recordPosition(v, r.Body.PositionMs); err != nil {
 		return nil, err
 	}
-	_, err = s.svc.Sessions.Repo().SetPaused(v.ID, or(r.Body.Paused, false), time.Now().UTC())
+	paused := or(r.Body.Paused, false)
+	changed, err := s.svc.Sessions.Repo().SetPaused(v.ID, paused, time.Now().UTC())
+	if changed {
+		s.svc.Playback.Signal(v.ID, map[bool]string{true: live.Paused, false: live.Resumed}[paused])
+	}
 	return api.ReportPlaybackPosition204Response{}, err
 }
 

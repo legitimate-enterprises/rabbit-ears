@@ -23,6 +23,9 @@ const (
 	Playlist      = "playlist"
 	Library       = "library"
 	Household     = "household"
+	// Session is any playback session's change, for admins following every
+	// session; no profile hears it.
+	Session = "session"
 )
 
 // What happened, for the kinds that say.
@@ -32,6 +35,9 @@ const (
 	Ended   = "ended"
 	Opened  = "opened"
 	Joined  = "joined"
+	Paused  = "paused"
+	Resumed = "resumed"
+	Stalled = "stalled"
 )
 
 // Event is one change. HouseholdID and AccountIDs say who hears it: nil is

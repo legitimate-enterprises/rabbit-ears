@@ -354,7 +354,7 @@ func (s *Server) signedOut(out *service.SignedOut, err error) error {
 		return err
 	}
 	for _, id := range out.Sessions {
-		s.svc.Playback.Forget(id)
+		s.svc.Playback.Closed(id)
 	}
 	for _, id := range out.Devices {
 		s.svc.Local.Forget(id)

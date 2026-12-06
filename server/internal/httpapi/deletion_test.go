@@ -278,7 +278,7 @@ func TestDeletedAccountIsSignedOutEverywhere(t *testing.T) {
 		t.Fatalf("the Gravatar copy is kept: %v", err)
 	}
 	e.expect(200, "GET", togetherPath(w), e.plain.token, nil, &w)
-	if w.Status != api.Ended {
+	if w.Status != api.WatchTogetherStatusEnded {
 		t.Fatalf("%+v", w)
 	}
 	e.expect(200, "GET", "/me", e.plain.token, nil, nil)

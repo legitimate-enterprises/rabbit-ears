@@ -372,7 +372,7 @@ func TestFriendsShareAndWatchTogether(t *testing.T) {
 	if len(e.friends(e.plain.token))+len(e.friends(r.token)) != 0 {
 		t.Fatal("a friendship ended stays")
 	}
-	if got := p.poll(r.token, w); got.Status != api.Joined {
+	if got := p.poll(r.token, w); got.Status != api.WatchTogetherStatusJoined {
 		t.Fatalf("a member keeps it: %+v", got)
 	}
 	e.expect(200, "GET", "/profiles/"+itoa(r.account.ID)+"/playlists/"+itoa(pl.Id), r.token, nil, nil)

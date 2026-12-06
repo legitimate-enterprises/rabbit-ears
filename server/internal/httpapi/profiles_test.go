@@ -126,7 +126,7 @@ func TestDeletingAKidSignsOutDevicesActingAsThem(t *testing.T) {
 				return
 			}
 			e.expect(200, "GET", togetherPath(w), e.plain.token, nil, &w)
-			if w.Status != api.Ended {
+			if w.Status != api.WatchTogetherStatusEnded {
 				t.Fatalf("the device is still in its Watch together: %+v", w)
 			}
 		})

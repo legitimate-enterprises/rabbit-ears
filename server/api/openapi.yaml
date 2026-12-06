@@ -3852,6 +3852,34 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /session-events:
+    get:
+      operationId: listSessionEvents
+      tags: [admin]
+      summary: Live updates of every playback session, held until one changes.
+      description: |
+        Long polling as listEvents does, over every session of the server:
+        started, paused, resumed, stalled, moved and ended, a song's and a
+        station's too. An event names its session only; the caller reads
+        it with getSession. The cursor and `resync` work as listEvents',
+        whose events this stream shares the last 512 of.
+      security:
+        - device: [admin]
+      parameters:
+        - name: after
+          in: query
+          description: The `cursor` of the last answer; opaque.
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: Events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionEventPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /client-errors:
     post:
       operationId: reportClientErrors
@@ -8895,6 +8923,30 @@ components:
         endedAt: { type: string, format: date-time }
         endReason: { $ref: "#/components/schemas/SessionEndReason" }
         endMessage: { type: string, description: What the admin who ended it said to its viewer. }
+
+    SessionEvent:
+      type: object
+      required: [sessionId, change]
+      properties:
+        sessionId: { $ref: "#/components/schemas/Id" }
+        change:
+          type: string
+          enum: [started, paused, resumed, stalled, moved, ended]
+          description: >-
+            paused and resumed follow the device's position reports;
+            stalled, a stall it reported; moved, Move here took the title
+            to another device; ended, every other end, an admin's stop
+            included.
+
+    SessionEventPage:
+      type: object
+      required: [cursor, resync, events]
+      properties:
+        cursor: { type: string, description: Where the next poll continues from. }
+        resync: { type: boolean, description: "`after` could not be continued; reload the sessions." }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/SessionEvent" }
 
     SessionEndReason:
       type: string

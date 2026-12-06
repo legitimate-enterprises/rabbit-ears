@@ -57,54 +57,82 @@ func toEvent(e live.Event) api.Event {
 // ListEvents answers what the active profile is to hear since a cursor,
 // held until there is something or the hold runs out.
 func (s *Server) ListEvents(ctx context.Context, r api.ListEventsRequestObject) (api.ListEventsResponseObject, error) {
-	hub := s.svc.Events
-	out := api.ListEvents200JSONResponse{Cursor: hub.Cursor(), Events: []api.Event{}}
-	if r.Params.After == nil {
-		return out, nil
-	}
-	after := *r.Params.After
 	// Kinds a released client may not decode reach only a client that names them.
 	follows := map[string]bool{live.WatchState: true, live.Playback: true, live.Station: true, live.WatchTogether: true, live.Playlist: true}
 	for _, k := range or(r.Params.Kinds, nil) {
 		follows[string(k)] = true
 	}
+	events, cursor, resync, err := s.follow(ctx, r.Params.After, func(e live.Event) (bool, error) { return follows[e.Kind] && e.Kind != live.Session, nil },
+		func(e live.Event) (bool, error) { return s.hears(ctx, e) })
+	return api.ListEvents200JSONResponse{Cursor: cursor, Resync: resync, Events: mapAll(events, toEvent)}, err
+}
+
+// ListSessionEvents answers every session's changes since a cursor, held as
+// ListEvents is.
+func (s *Server) ListSessionEvents(ctx context.Context, r api.ListSessionEventsRequestObject) (api.ListSessionEventsResponseObject, error) {
+	events, cursor, resync, err := s.follow(ctx, r.Params.After, func(e live.Event) (bool, error) { return e.Kind == live.Session, nil }, nil)
+	return api.ListSessionEvents200JSONResponse{Cursor: cursor, Resync: resync, Events: mapAll(events, func(e live.Event) api.SessionEvent {
+		return api.SessionEvent{SessionId: *e.SessionID, Change: api.SessionEventChange(e.Change)}
+	})}, err
+}
+
+// follow answers the events since after that kind and then hears keep, the
+// cursor past them and whether after could not be continued; held until
+// there is one or the hold runs out. Without after it answers the cursor
+// to start from.
+func (s *Server) follow(ctx context.Context, after *string, kind, hears func(live.Event) (bool, error)) ([]live.Event, string, bool, error) {
+	hub := s.svc.Events
+	if after == nil {
+		return nil, hub.Cursor(), false, nil
+	}
+	from := *after
 	timeout := time.NewTimer(s.svc.EventHold)
 	defer timeout.Stop()
 	for {
-		events, next, wait, ok := hub.Since(after)
-		out.Cursor, out.Resync = next, !ok
+		events, next, wait, ok := hub.Since(from)
+		var out []live.Event
 		for _, e := range events {
-			if !follows[e.Kind] {
-				continue
+			keep, err := kind(e)
+			if keep && hears != nil {
+				keep, err = hears(e)
 			}
-			if told, err := s.hears(ctx, e); err != nil {
-				return nil, err
-			} else if told {
-				out.Events = append(out.Events, toEvent(e))
+			if err != nil {
+				return nil, "", false, err
+			}
+			if keep {
+				out = append(out, e)
 			}
 		}
-		if !ok || len(out.Events) > 0 {
-			return out, nil
+		if !ok || len(out) > 0 {
+			return out, next, !ok, nil
 		}
-		// What was not for this profile is not looked at again.
-		after = next
+		// What was not for this caller is not looked at again.
+		from = next
 		select {
 		case <-wait:
 			if err := s.stillSignedIn(ctx); err != nil {
-				return nil, err
+				return nil, "", false, err
 			}
 		case <-timeout.C:
-			return out, nil
+			return nil, next, false, nil
 		case <-ctx.Done():
 			// The client has gone; nobody reads this.
-			return out, nil
+			return nil, next, false, nil
 		}
 	}
 }
 
-// stillSignedIn refuses a held poll whose device was signed out while it
-// waited, as by its account's deletion, so the device learns at once.
+// stillSignedIn refuses a held poll whose device was signed out, or whose
+// key was deleted, rotated or expired, while it waited, as by its account's
+// deletion, so the caller learns at once.
 func (s *Server) stillSignedIn(ctx context.Context) error {
+	if k := caller(ctx).key; k != nil {
+		now, err := s.svc.APIKeys.Repo().Get(k.ID)
+		if errors.Is(err, db.ErrNotFound) || err == nil && (now.TokenHash != k.TokenHash || now.Expired(time.Now())) {
+			return service.ErrUnauthenticated
+		}
+		return err
+	}
 	d, err := s.svc.Devices.Repo().Get(caller(ctx).device.ID)
 	if errors.Is(err, db.ErrNotFound) || err == nil && d.RevokedAt != nil {
 		return service.ErrUnauthenticated

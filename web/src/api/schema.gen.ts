@@ -2503,6 +2503,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live updates of every playback session, held until one changes.
+         * @description Long polling as listEvents does, over every session of the server:
+         *     started, paused, resumed, stalled, moved and ended, a song's and a
+         *     station's too. An event names its session only; the caller reads
+         *     it with getSession. The cursor and `resync` work as listEvents',
+         *     whose events this stream shares the last 512 of.
+         */
+        get: operations["listSessionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client-errors": {
         parameters: {
             query?: never;
@@ -5975,6 +5999,21 @@ export interface components {
             endReason?: components["schemas"]["SessionEndReason"];
             /** @description What the admin who ended it said to its viewer. */
             endMessage?: string;
+        };
+        SessionEvent: {
+            sessionId: components["schemas"]["Id"];
+            /**
+             * @description paused and resumed follow the device's position reports; stalled, a stall it reported; moved, Move here took the title to another device; ended, every other end, an admin's stop included.
+             * @enum {string}
+             */
+            change: "started" | "paused" | "resumed" | "stalled" | "moved" | "ended";
+        };
+        SessionEventPage: {
+            /** @description Where the next poll continues from. */
+            cursor: string;
+            /** @description `after` could not be continued; reload the sessions. */
+            resync: boolean;
+            events: components["schemas"]["SessionEvent"][];
         };
         /**
          * @description Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end.
@@ -12448,6 +12487,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listSessionEvents: {
+        parameters: {
+            query?: {
+                /** @description The `cursor` of the last answer; opaque. */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEventPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     reportClientErrors: {

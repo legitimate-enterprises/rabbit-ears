@@ -146,7 +146,7 @@ func TestWatchTogetherFromAnotherDevice(t *testing.T) {
 
 	var w api.WatchTogether
 	e.expect(201, "POST", "/watch-together", e.plain.token, map[string]any{"itemId": m, "fromSessionId": st.SessionId}, &w)
-	if w.Status != api.Waiting || w.PositionMs != 2_472_000 || len(w.Members) != 1 || w.Members[0].ThisDevice == nil || !*w.Members[0].ThisDevice {
+	if w.Status != api.WatchTogetherStatusWaiting || w.PositionMs != 2_472_000 || len(w.Members) != 1 || w.Members[0].ThisDevice == nil || !*w.Members[0].ThisDevice {
 		t.Fatalf("opened where the TV is: %+v", w)
 	}
 	got := e.heard(tv, &at)
@@ -157,7 +157,7 @@ func TestWatchTogetherFromAnotherDevice(t *testing.T) {
 
 	e.expect(409, "POST", togetherPath(w)+"/join", e.plain.token, nil, nil)
 	e.expect(200, "POST", togetherPath(w)+"/join", tv, nil, &w)
-	if w.Status != api.Joined || len(w.Members) != 2 || w.Members[0].AccountId != me || w.Members[1].AccountId != me ||
+	if w.Status != api.WatchTogetherStatusJoined || len(w.Members) != 2 || w.Members[0].AccountId != me || w.Members[1].AccountId != me ||
 		*w.Members[0].ThisDevice || !*w.Members[1].ThisDevice || w.Members[0].DeviceName != "Laptop" || w.Members[1].DeviceName != "Living Room" {
 		t.Fatalf("one profile, two devices: %+v", w)
 	}
@@ -172,7 +172,7 @@ func TestWatchTogetherFromAnotherDevice(t *testing.T) {
 	// Starting the title here keeps the TV's session and the Watch together.
 	e.startOn(e.plain.token, me, m)
 	e.expect(200, "GET", togetherPath(w), tv, nil, &w)
-	if got := e.playing(e.plain.token, m); w.Status != api.Joined || len(got) != 2 {
+	if got := e.playing(e.plain.token, m); w.Status != api.WatchTogetherStatusJoined || len(got) != 2 {
 		t.Fatalf("both play: %+v %+v", w, got)
 	}
 }
@@ -201,7 +201,7 @@ func TestAKidsWatchTogetherFromAnotherDeviceFollowsTheirFilter(t *testing.T) {
 		t.Fatalf("the kid's other device is asked: %+v", got)
 	}
 	e.expect(200, "POST", togetherPath(w)+"/join", tv, nil, &w)
-	if w.Status != api.Joined || w.Members[1].AccountId != kid.Id {
+	if w.Status != api.WatchTogetherStatusJoined || w.Members[1].AccountId != kid.Id {
 		t.Fatalf("one kid, two devices: %+v", w)
 	}
 	e.heard(tv, &at)
