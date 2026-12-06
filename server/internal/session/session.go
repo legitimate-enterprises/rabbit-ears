@@ -55,6 +55,18 @@ type Session struct {
 	EndedAt    *time.Time
 	// MovedTo is the device Move here took the session to, which ended it.
 	MovedTo *uid.ID
+	// StationID is the station a station session is tuned in to; nil when
+	// that station is gone.
+	StationID *uid.ID
+	// ClientIP is the address the device last reached the server from, and
+	// Local whether the session's network path is the server's own; nil
+	// and "" for a session recorded before either was.
+	ClientIP string
+	Local    *bool
+	// Paused is what the device's last position report said, and
+	// PausedChangedAt when a report last changed it.
+	Paused          bool
+	PausedChangedAt *time.Time
 }
 
 // PlanEntry is one rung of the ordered fallback plan.
@@ -116,22 +128,27 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at, modified_at, ended_at, stream_key, station,
-	moved_to_device_id, created_at`
+	moved_to_device_id, created_at, station_id, client_ip, local, paused, paused_changed_at`
 
 const scols = `s.id, s.device_id, s.account_id, s.item_id, s.media_file_id, s.position_ms, s.current_entry, s.started_at, s.modified_at,
-	s.ended_at, s.stream_key, s.station, s.moved_to_device_id, s.created_at`
+	s.ended_at, s.stream_key, s.station, s.moved_to_device_id, s.created_at, s.station_id, s.client_ip, s.local, s.paused, s.paused_changed_at`
 
 func scan(s db.Scanner) (*Session, error) {
 	var v Session
 	var started, modified, created int64
-	var ended sql.NullInt64
-	var key sql.NullString
+	var ended, pausedAt sql.NullInt64
+	var key, ip sql.NullString
+	var local, paused sql.NullBool
 	if err := s.Scan(&v.ID, &v.DeviceID, &v.AccountID, &v.ItemID, &v.MediaFileID, &v.PositionMs, &v.CurrentEntry, &started, &modified, &ended, &key, &v.Station,
-		&v.MovedTo, &created); err != nil {
+		&v.MovedTo, &created, &v.StationID, &ip, &local, &paused, &pausedAt); err != nil {
 		return nil, db.Wrap(err)
 	}
-	v.StreamKey = key.String
+	v.StreamKey, v.ClientIP, v.Paused = key.String, ip.String, paused.Bool
+	if local.Valid {
+		v.Local = &local.Bool
+	}
 	v.StartedAt, v.ModifiedAt, v.EndedAt, v.CreatedAt = db.FromMs(started), db.FromMs(modified), db.FromNullMs(ended), db.FromMs(created)
+	v.PausedChangedAt = db.FromNullMs(pausedAt)
 	return &v, nil
 }
 
@@ -159,8 +176,9 @@ func (r *Repo) Create(s *Session, plan []*PlanEntry) error {
 	s.StartedAt, s.CreatedAt, s.ModifiedAt = now, now, now
 	return db.InTx(r.d, func(d db.DBTX) error {
 		_, err := d.Exec(`INSERT INTO playback_session (id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at,
-			created_at, modified_at, stream_key, station) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, s.ID, s.DeviceID, s.AccountID, s.ItemID, s.MediaFileID,
-			s.PositionMs, s.CurrentEntry, db.Ms(now), db.Ms(now), db.Ms(now), db.NullStr(s.StreamKey), s.Station)
+			created_at, modified_at, stream_key, station, station_id, client_ip, local) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, s.ID, s.DeviceID,
+			s.AccountID, s.ItemID, s.MediaFileID, s.PositionMs, s.CurrentEntry, db.Ms(now), db.Ms(now), db.Ms(now), db.NullStr(s.StreamKey), s.Station,
+			s.StationID, db.NullStr(s.ClientIP), s.Local)
 		if err != nil {
 			return db.Wrap(err)
 		}
@@ -220,6 +238,28 @@ func (r *Repo) List(limit, offset int) ([]*Session, error) {
 		limit = 100
 	}
 	return r.list(`SELECT `+cols+` FROM playback_session ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`, limit, offset)
+}
+
+// SetClientIP records the address the device now reaches the server from.
+func (r *Repo) SetClientIP(id uid.ID, ip string) error {
+	return db.ExecOne(r.d, `UPDATE playback_session SET client_ip = ? WHERE id = ?`, db.NullStr(ip), id)
+}
+
+// SetLocal records whether the session's network path is the server's own.
+func (r *Repo) SetLocal(id uid.ID, local bool) error {
+	return db.ExecOne(r.d, `UPDATE playback_session SET local = ? WHERE id = ?`, local, id)
+}
+
+// SetPaused records a reported paused state and reports whether it changed
+// the session's; a first report that it plays changes nothing.
+func (r *Repo) SetPaused(id uid.ID, paused bool, at time.Time) (bool, error) {
+	res, err := r.d.Exec(`UPDATE playback_session SET paused = ?1, paused_changed_at = ?2 WHERE id = ?3 AND COALESCE(paused, 0) <> ?1`,
+		paused, db.Ms(at), id)
+	if err != nil {
+		return false, db.Wrap(err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, db.Wrap(err)
 }
 
 // SetPosition records playback progress.

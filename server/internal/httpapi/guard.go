@@ -178,6 +178,14 @@ func clientIP(ctx context.Context) net.IP {
 	return net.ParseIP(host)
 }
 
+// clientAddr is clientIP as text, "" when the source is no address.
+func clientAddr(ctx context.Context) string {
+	if ip := clientIP(ctx); ip != nil {
+		return ip.String()
+	}
+	return ""
+}
+
 type originKey struct{}
 
 // origin is the scheme and host the client reached the server at, for a

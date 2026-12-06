@@ -222,6 +222,8 @@ func (p *PlaybackService) open(s *session.Session, plan []*session.PlanEntry, sn
 	if s.StreamKey, err = newKey(); err != nil {
 		return err
 	}
+	local := snap.Network.Local
+	s.Local = &local
 	if err := p.sessions.Create(s, plan); err != nil {
 		return err
 	}

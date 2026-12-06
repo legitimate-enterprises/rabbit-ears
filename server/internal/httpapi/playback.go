@@ -109,7 +109,8 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 			pos = w.PositionMs
 		}
 	}
-	sess := &session.Session{DeviceID: caller(ctx).device.ID, AccountID: in.ProfileId, ItemID: it.ID, MediaFileID: file.ID, PositionMs: pos}
+	sess := &session.Session{DeviceID: caller(ctx).device.ID, AccountID: in.ProfileId, ItemID: it.ID, MediaFileID: file.ID, PositionMs: pos,
+		ClientIP: clientAddr(ctx)}
 	if err := s.svc.Playback.Start(sess, snap, sel); err != nil {
 		return nil, err
 	}
@@ -259,6 +260,12 @@ func (s *Server) owned(ctx context.Context, id uid.ID) (*session.Session, error)
 	if v.DeviceID != p.device.ID || v.EndedAt != nil || p.asKid() && v.AccountID != p.profile.ID {
 		return nil, errNotFound
 	}
+	if ip := clientAddr(ctx); ip != "" && ip != v.ClientIP {
+		if err := s.svc.Sessions.Repo().SetClientIP(v.ID, ip); err != nil {
+			return nil, err
+		}
+		v.ClientIP = ip
+	}
 	return v, nil
 }
 
@@ -391,6 +398,9 @@ func (s *Server) UpdatePlaybackNetwork(ctx context.Context, r api.UpdatePlayback
 	}
 	n := toNetwork(ctx, *r.Body, s.home(ctx))
 	u, err := s.update(ctx, r.SessionId, func(sn *playback.Snapshot, _ *playback.Selection) { sn.Network = n })
+	if err == nil {
+		err = s.svc.Sessions.Repo().SetLocal(r.SessionId, n.Local)
+	}
 	return api.UpdatePlaybackNetwork200JSONResponse{PlaybackUpdatedJSONResponse: api.PlaybackUpdatedJSONResponse(u)}, err
 }
 
@@ -461,7 +471,11 @@ func (s *Server) ReportPlaybackPosition(ctx context.Context, r api.ReportPlaybac
 	if err != nil {
 		return nil, err
 	}
-	return api.ReportPlaybackPosition204Response{}, s.recordPosition(v, r.Body.PositionMs)
+	if err := s.recordPosition(v, r.Body.PositionMs); err != nil {
+		return nil, err
+	}
+	_, err = s.svc.Sessions.Repo().SetPaused(v.ID, or(r.Body.Paused, false), time.Now().UTC())
+	return api.ReportPlaybackPosition204Response{}, err
 }
 
 // recordPosition sets the session's position, which keeps it live, and

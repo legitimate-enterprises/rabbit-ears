@@ -5848,14 +5848,81 @@ export interface components {
             items: components["schemas"]["TaskRun"][];
             nextOffset?: number;
         };
+        /**
+         * @description A playback session as admins see it. The facts a device reports
+         *     (clientIp, paused, the telemetry fields) are its latest report; the
+         *     telemetry fields are absent once the session has ended. The stream
+         *     fields describe the plan entry in use and are absent when none is
+         *     left.
+         */
         Session: {
             id: components["schemas"]["Id"];
             deviceId: components["schemas"]["Id"];
+            /** @description The adult signed in on the device (Device.accountId); accountId is the profile playing, which may be another. */
+            deviceAccountId: components["schemas"]["Id"];
+            deviceName: string;
+            platform: components["schemas"]["Platform"];
+            /** @description The profile playing. */
             accountId: components["schemas"]["Id"];
+            /** @description What plays: on a station, the program on air. */
             itemId: components["schemas"]["Id"];
             mediaFileId: components["schemas"]["Id"];
+            playing: components["schemas"]["SessionPlaying"];
             /** Format: int64 */
             positionMs: number;
+            /**
+             * Format: int64
+             * @description The file's length; absent when unknown.
+             */
+            durationMs?: number;
+            /** @description The address the device last reached the server from, as the same-network rule reads it: behind a reverse proxy on the server's host, the address the proxy forwarded for. Absent for a session started before the server recorded it. */
+            clientIp?: string;
+            /** @description The server treats the device as on its own network, as decided when the session started or its network path last changed. Absent for a session started before the server recorded it. */
+            local?: boolean;
+            /** @description As the device's last position report said; false until one says paused. */
+            paused: boolean;
+            /**
+             * Format: date-time
+             * @description When a position report last changed paused; absent while it never has.
+             */
+            pauseChangedAt?: string;
+            /**
+             * Format: int64
+             * @description Telemetry: the throughput the player measured, bits per second.
+             */
+            measuredBitrateBps?: number;
+            /**
+             * Format: int64
+             * @description Telemetry: how far ahead the player holds.
+             */
+            bufferMs?: number;
+            /** @description Telemetry: the stalls the player counted in this session. */
+            stallCount?: number;
+            /** @description Telemetry: the height of the variant the player is on. */
+            rungHeight?: number;
+            /**
+             * Format: int64
+             * @description Telemetry: that variant's bits per second.
+             */
+            rungBitrateBps?: number;
+            /**
+             * Format: date-time
+             * @description When the latest telemetry arrived.
+             */
+            telemetryAt?: string;
+            /** @description The best rung of the entry in use; absent for audio. */
+            videoWidth?: number;
+            /** @description The best rung of the entry in use; absent for audio. */
+            videoHeight?: number;
+            /** @description ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio. */
+            videoCodec?: string;
+            /** @description ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio. */
+            audioCodec?: string;
+            /**
+             * Format: int64
+             * @description The best rung's bits per second, as planned; absent when unknown.
+             */
+            bitrateBps?: number;
             /** @description Position of the plan entry in use. */
             currentEntry: number;
             plan: components["schemas"]["PlanEntry"][];
@@ -5874,6 +5941,30 @@ export interface components {
             modifiedAt: string;
             /** Format: date-time */
             endedAt?: string;
+        };
+        /** @description What a session plays, named as the server shows it. The ids are of the item's show, album, artist or channel, and of the station tuned in to; each is absent where it does not apply. */
+        SessionPlaying: {
+            /**
+             * @description video is a YouTube video; station, any program on a station.
+             * @enum {string}
+             */
+            kind: "movie" | "episode" | "song" | "video" | "station";
+            /** @description The item's title: on a station, the program's. */
+            title: string;
+            year?: number;
+            showId?: components["schemas"]["Id"];
+            showTitle?: string;
+            /** @description 0 for specials. */
+            seasonNumber?: number;
+            episodeNumber?: number;
+            albumId?: components["schemas"]["Id"];
+            albumTitle?: string;
+            artistId?: components["schemas"]["Id"];
+            artistName?: string;
+            channelId?: components["schemas"]["Id"];
+            channelTitle?: string;
+            stationId?: components["schemas"]["Id"];
+            stationName?: string;
         };
         /**
          * @description Server settings. Only serverName, tasksPaused, gravatar, the

@@ -338,6 +338,10 @@ func TestTuneIn(t *testing.T) {
 	if sess.ItemId != lantern || sess.AccountId != e.plain.account.ID {
 		t.Fatalf("an ordinary session: %+v", sess)
 	}
+	if p := sess.Playing; p.Kind != api.SessionPlayingKindStation || p.Title != "Lantern" || p.Year == nil || *p.Year != 2001 ||
+		p.StationId == nil || *p.StationId != st.Id || p.StationName == nil || *p.StationName != "Nights" {
+		t.Fatalf("admins see the station and the program on it: %+v", p)
+	}
 }
 
 func TestMusicStationCountsAsNoPlay(t *testing.T) {

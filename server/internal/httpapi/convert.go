@@ -224,10 +224,12 @@ func toPlanEntry(p *session.PlanEntry) api.PlanEntry {
 		Bad: p.Bad, BadReason: optStr(p.BadReason)}
 }
 
-func toSession(s *session.Session, plan []*session.PlanEntry) api.Session {
+func toSession(s *session.Session, plan []*session.PlanEntry, d *device.Device) api.Session {
 	out := api.Session{Id: s.ID, DeviceId: s.DeviceID, AccountId: s.AccountID, ItemId: s.ItemID, MediaFileId: s.MediaFileID,
 		PositionMs: s.PositionMs, CurrentEntry: s.CurrentEntry, Plan: mapAll(plan, toPlanEntry), Encoder: api.SessionEncoderNone,
-		StartedAt: s.StartedAt, CreatedAt: s.CreatedAt, ModifiedAt: s.ModifiedAt, EndedAt: s.EndedAt}
+		StartedAt: s.StartedAt, CreatedAt: s.CreatedAt, ModifiedAt: s.ModifiedAt, EndedAt: s.EndedAt, DeviceAccountId: d.AccountID,
+		DeviceName: d.Name, Platform: api.Platform(d.Platform), ClientIp: optStr(s.ClientIP), Local: s.Local, Paused: s.Paused,
+		PauseChangedAt: s.PausedChangedAt}
 	if s.CurrentEntry < len(plan) && plan[s.CurrentEntry].VideoAction == session.ActionConvert {
 		out.Encoder = api.SessionEncoderSoftware
 		if plan[s.CurrentEntry].Encoder == session.EncoderHardware {

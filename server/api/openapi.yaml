@@ -8793,14 +8793,56 @@ components:
 
     Session:
       type: object
-      required: [id, deviceId, accountId, itemId, mediaFileId, positionMs, currentEntry, plan, encoder, startedAt, modifiedAt, createdAt]
+      description: |
+        A playback session as admins see it. The facts a device reports
+        (clientIp, paused, the telemetry fields) are its latest report; the
+        telemetry fields are absent once the session has ended. The stream
+        fields describe the plan entry in use and are absent when none is
+        left.
+      required: [id, deviceId, deviceAccountId, deviceName, platform, accountId, itemId, mediaFileId, positionMs, paused, playing, currentEntry, plan, encoder, startedAt, modifiedAt, createdAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         deviceId: { $ref: "#/components/schemas/Id" }
-        accountId: { $ref: "#/components/schemas/Id" }
-        itemId: { $ref: "#/components/schemas/Id" }
+        deviceAccountId:
+          $ref: "#/components/schemas/Id"
+          description: The adult signed in on the device (Device.accountId); accountId is the profile playing, which may be another.
+        deviceName: { type: string }
+        platform: { $ref: "#/components/schemas/Platform" }
+        accountId: { $ref: "#/components/schemas/Id", description: The profile playing. }
+        itemId: { $ref: "#/components/schemas/Id", description: "What plays: on a station, the program on air." }
         mediaFileId: { $ref: "#/components/schemas/Id" }
+        playing: { $ref: "#/components/schemas/SessionPlaying" }
         positionMs: { type: integer, format: int64 }
+        durationMs: { type: integer, format: int64, description: The file's length; absent when unknown. }
+        clientIp:
+          type: string
+          description: >-
+            The address the device last reached the server from, as the
+            same-network rule reads it: behind a reverse proxy on the
+            server's host, the address the proxy forwarded for. Absent for
+            a session started before the server recorded it.
+        local:
+          type: boolean
+          description: >-
+            The server treats the device as on its own network, as decided
+            when the session started or its network path last changed.
+            Absent for a session started before the server recorded it.
+        paused: { type: boolean, description: "As the device's last position report said; false until one says paused." }
+        pauseChangedAt:
+          type: string
+          format: date-time
+          description: When a position report last changed paused; absent while it never has.
+        measuredBitrateBps: { type: integer, format: int64, description: "Telemetry: the throughput the player measured, bits per second." }
+        bufferMs: { type: integer, format: int64, description: "Telemetry: how far ahead the player holds." }
+        stallCount: { type: integer, description: "Telemetry: the stalls the player counted in this session." }
+        rungHeight: { type: integer, description: "Telemetry: the height of the variant the player is on." }
+        rungBitrateBps: { type: integer, format: int64, description: "Telemetry: that variant's bits per second." }
+        telemetryAt: { type: string, format: date-time, description: When the latest telemetry arrived. }
+        videoWidth: { type: integer, description: The best rung of the entry in use; absent for audio. }
+        videoHeight: { type: integer, description: The best rung of the entry in use; absent for audio. }
+        videoCodec: { type: string, description: "ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio." }
+        audioCodec: { type: string, description: "ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio." }
+        bitrateBps: { type: integer, format: int64, description: "The best rung's bits per second, as planned; absent when unknown." }
         currentEntry: { type: integer, description: Position of the plan entry in use. }
         plan:
           type: array
@@ -8816,6 +8858,30 @@ components:
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
         endedAt: { type: string, format: date-time }
+
+    SessionPlaying:
+      type: object
+      description: >-
+        What a session plays, named as the server shows it. The ids are of
+        the item's show, album, artist or channel, and of the station tuned
+        in to; each is absent where it does not apply.
+      required: [kind, title]
+      properties:
+        kind: { type: string, enum: [movie, episode, song, video, station], description: "video is a YouTube video; station, any program on a station." }
+        title: { type: string, description: "The item's title: on a station, the program's." }
+        year: { type: integer }
+        showId: { $ref: "#/components/schemas/Id" }
+        showTitle: { type: string }
+        seasonNumber: { type: integer, description: 0 for specials. }
+        episodeNumber: { type: integer }
+        albumId: { $ref: "#/components/schemas/Id" }
+        albumTitle: { type: string }
+        artistId: { $ref: "#/components/schemas/Id" }
+        artistName: { type: string }
+        channelId: { $ref: "#/components/schemas/Id" }
+        channelTitle: { type: string }
+        stationId: { $ref: "#/components/schemas/Id" }
+        stationName: { type: string }
 
     Settings:
       type: object
