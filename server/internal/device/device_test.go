@@ -88,7 +88,27 @@ func TestDevice(t *testing.T) {
 	if err := r.Revoke(uid.N(999), seen); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
+	if _, err := d.Exec(`INSERT INTO sync_action (device_id, uuid, result, processed_at) VALUES (?, ?, 'accepted', 0)`, w.ID,
+		"00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Delete(w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if g, err := r.Get(w.ID); err != nil || g.DeletedAt == nil || g.RevokedAt == nil {
+		t.Fatalf("a deleted device stays, revoked: %+v %v", g, err)
+	}
+	if l, _ := r.List(); len(l) != 1 || l[0].ID != v.ID {
+		t.Fatalf("lists leave a deleted device out: %+v", l)
+	}
+	if l, _ := r.ByAccount(acc2); len(l) != 0 {
+		t.Fatalf("%+v", l)
+	}
+	var n int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM sync_action WHERE device_id = ?`, w.ID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("what would have cascaded goes: %d %v", n, err)
+	}
+	if err := r.Delete(w.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
 }

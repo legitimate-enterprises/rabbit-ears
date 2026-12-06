@@ -109,7 +109,10 @@ func TestPlaybackSession(t *testing.T) {
 		t.Fatalf("%+v", all)
 	}
 	e.expect(204, "DELETE", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, nil)
-	e.expect(404, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, nil)
+	e.expect(200, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, &sess)
+	if sess.EndReason != nil {
+		t.Fatalf("stopping a session already over changes nothing: %+v", sess)
+	}
 }
 
 func TestStartPlaybackRefusals(t *testing.T) {

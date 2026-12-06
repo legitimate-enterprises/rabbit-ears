@@ -681,13 +681,13 @@ func (e *env) firstSegment(st api.PlaybackStream) []byte {
 	return seg
 }
 
-// A session removed with its device leaves no id for the next session to
-// take; that session plays its own file, not the removed one's segments.
+// A session removed, as with its account, leaves no id for the next session
+// to take; that session plays its own file, not the removed one's segments.
 func TestReusedSessionIDServesItsOwnFile(t *testing.T) {
 	e := newEnv(t)
 	first := e.start(e.probed("hdr10-main10.mkv", ""), sdrWeb())
 	gone := e.firstSegment(first)
-	must(t, e.svc.Devices.Repo().Delete(e.plain.deviceID))
+	must(t, e.svc.Sessions.Repo().Delete(first.SessionId))
 	var st api.PlaybackStream
 	e.expect(201, "POST", "/playback/sessions", e.admin.token, map[string]any{"profileId": e.admin.account.ID, "itemId": e.probed("chapters.mkv", ""), "snapshot": sdrWeb()}, &st)
 	if st.SessionId == first.SessionId {

@@ -27,6 +27,9 @@ type Device struct {
 	LockedAt    *time.Time // at Who's watching; nil once a profile is unlocked
 	Model       string     // as its client last reported it; empty when never reported
 	AppVersion  string     // as its client last reported it; empty when never reported
+	// DeletedAt marks a device an admin deleted, revoked too, kept so the
+	// sessions it played keep it; lists leave it out.
+	DeletedAt *time.Time
 }
 
 // TV reports whether a platform is a shared screen, not a personal device.
@@ -39,20 +42,20 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, token_hash, name, platform, account_id, household_id, profile_id, last_seen_at, revoked_at, created_at, linked, locked_at,
-	modified_at, model, app_version`
+	modified_at, model, app_version, deleted_at`
 
 func scan(s db.Scanner) (*Device, error) {
 	var v Device
-	var seen, revoked, locked sql.NullInt64
+	var seen, revoked, locked, deleted sql.NullInt64
 	var created, modified int64
 	var model, version sql.NullString
 	if err := s.Scan(&v.ID, &v.TokenHash, &v.Name, &v.Platform, &v.AccountID, &v.HouseholdID, &v.ProfileID, &seen, &revoked, &created, &v.Linked, &locked,
-		&modified, &model, &version); err != nil {
+		&modified, &model, &version, &deleted); err != nil {
 		return nil, db.Wrap(err)
 	}
 	v.Model, v.AppVersion = model.String, version.String
 	v.LastSeenAt, v.RevokedAt, v.CreatedAt, v.LockedAt = db.FromNullMs(seen), db.FromNullMs(revoked), db.FromMs(created), db.FromNullMs(locked)
-	v.ModifiedAt = db.FromMs(modified)
+	v.ModifiedAt, v.DeletedAt = db.FromMs(modified), db.FromNullMs(deleted)
 	return &v, nil
 }
 
@@ -69,7 +72,7 @@ func (r *Repo) Create(v *Device) error {
 	return db.Wrap(err)
 }
 
-// Get returns one device or db.ErrNotFound.
+// Get returns one device, a deleted one too, or db.ErrNotFound.
 func (r *Repo) Get(id uid.ID) (*Device, error) {
 	return scan(r.d.QueryRow(`SELECT `+cols+` FROM device WHERE id = ?`, id))
 }
@@ -85,14 +88,14 @@ func (r *Repo) list(q string, args ...any) ([]*Device, error) {
 	return db.Collect(rows, err, scan)
 }
 
-// List returns all devices, most recently seen first.
+// List returns all devices not deleted, most recently seen first.
 func (r *Repo) List() ([]*Device, error) {
-	return r.list(`SELECT ` + cols + ` FROM device ORDER BY COALESCE(last_seen_at, created_at) DESC, id`)
+	return r.list(`SELECT ` + cols + ` FROM device WHERE deleted_at IS NULL ORDER BY COALESCE(last_seen_at, created_at) DESC, id`)
 }
 
-// ByAccount lists the devices an adult has signed in on.
+// ByAccount lists the devices not deleted that an adult has signed in on.
 func (r *Repo) ByAccount(accountID uid.ID) ([]*Device, error) {
-	return r.list(`SELECT `+cols+` FROM device WHERE account_id = ? ORDER BY id`, accountID)
+	return r.list(`SELECT `+cols+` FROM device WHERE account_id = ? AND deleted_at IS NULL ORDER BY id`, accountID)
 }
 
 // Update writes the mutable fields.
@@ -154,5 +157,23 @@ func (r *Repo) Revoke(id uid.ID, at time.Time) error {
 	return db.ExecOne(r.d, `UPDATE device SET revoked_at = ?1, modified_at = ?1 WHERE id = ?2`, db.Ms(at), id)
 }
 
-// Delete removes a device; its sessions cascade.
-func (r *Repo) Delete(id uid.ID) error { return db.ExecOne(r.d, `DELETE FROM device WHERE id = ?`, id) }
+// Delete marks a device deleted and revoked and removes what removing its
+// row would cascade to, but its sessions, which keep it; deleting it twice
+// returns db.ErrNotFound.
+func (r *Repo) Delete(id uid.ID) error {
+	return db.InTx(r.d, func(d db.DBTX) error {
+		now := db.Ms(time.Now())
+		if err := db.ExecOne(d, `UPDATE device SET deleted_at = ?1, revoked_at = COALESCE(revoked_at, ?1), modified_at = ?1 WHERE id = ?2 AND deleted_at IS NULL`,
+			now, id); err != nil {
+			return err
+		}
+		for _, q := range []string{`DELETE FROM download WHERE device_id = ?`, `DELETE FROM sync_action WHERE device_id = ?`,
+			`DELETE FROM watch_together_member WHERE device_id = ?`, `UPDATE device_link SET device_id = NULL WHERE device_id = ?`,
+			`UPDATE client_log_entry SET device_id = NULL WHERE device_id = ?`} {
+			if _, err := d.Exec(q, id); err != nil {
+				return db.Wrap(err)
+			}
+		}
+		return nil
+	})
+}

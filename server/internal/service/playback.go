@@ -253,6 +253,10 @@ func (p *PlaybackService) announce(s *session.Session, change string) {
 	if _, m, err := p.Media(s.MediaFileID); err == nil && playback.Song(m) {
 		return
 	}
+	p.tell(s, change)
+}
+
+func (p *PlaybackService) tell(s *session.Session, change string) {
 	p.Events.Publish(live.Event{Kind: live.Playback, Change: change, AccountIDs: []uid.ID{s.AccountID}, ItemID: ref(s.ItemID), SessionID: ref(s.ID),
 		DeviceID: ref(s.DeviceID)})
 }
@@ -492,6 +496,20 @@ func (p *PlaybackService) floorDue(s *session.Session) (bool, error) {
 // a segment request in between cannot start an encoder for it.
 func (p *PlaybackService) End(id uid.ID) error {
 	return p.ended(id, live.Ended, p.sessions.End(id, time.Now().UTC()))
+}
+
+// Stop is End by an admin, with message for the viewer. The profile's
+// devices hear of it whatever the session plays, so its own device stops.
+func (p *PlaybackService) Stop(id uid.ID, message string) error {
+	err := p.sessions.Stop(id, message, time.Now().UTC())
+	p.Forget(id)
+	if err != nil {
+		return err
+	}
+	if s, err := p.sessions.Get(id); err == nil {
+		p.tell(s, live.Ended)
+	}
+	return nil
 }
 
 // EndDevice ends every open session of a device.

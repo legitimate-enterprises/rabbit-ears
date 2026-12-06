@@ -2337,6 +2337,7 @@ export interface paths {
         /** Renames, revokes or restores a device. Devices are created by signing in or by a device link. */
         put: operations["replaceDevice"];
         post?: never;
+        /** Signs a device out and removes it; the sessions it played stay in listSessions. */
         delete: operations["deleteDevice"];
         options?: never;
         head?: never;
@@ -2466,7 +2467,37 @@ export interface paths {
         get: operations["getSession"];
         put?: never;
         post?: never;
+        /**
+         * Stops a session as endSession does, without a message; the record is kept.
+         * @description An ended session is left as it is.
+         */
         delete: operations["deleteSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stops a session, optionally saying why to its viewer.
+         * @description The session ends with endReason admin and the message, its encoder
+         *     stops and its stream URLs stop working. Its device hears a
+         *     `playback` event with change `ended`, whatever the session plays,
+         *     and reads endReason and endMessage through getPlaybackSession. The
+         *     record is kept. A session already over answers 409.
+         */
+        post: operations["endSession"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5941,6 +5972,18 @@ export interface components {
             modifiedAt: string;
             /** Format: date-time */
             endedAt?: string;
+            endReason?: components["schemas"]["SessionEndReason"];
+            /** @description What the admin who ended it said to its viewer. */
+            endMessage?: string;
+        };
+        /**
+         * @description Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end.
+         * @enum {string}
+         */
+        SessionEndReason: "admin";
+        SessionEnd: {
+            /** @description Shown to the viewer, as Stopped by the server's admin: <message>. */
+            message?: string;
         };
         /** @description What a session plays, named as the server shows it. The ids are of the item's show, album, artist or channel, and of the station tuned in to; each is absent where it does not apply. */
         SessionPlaying: {
@@ -7327,7 +7370,8 @@ export interface components {
          * @description watch_state: the profile's position or watched mark on `itemId`
          *     changed, by hand, by a video's first position report, seek or end.
          *     playback: a video session of the profile `started`, `ended` or was
-         *     `moved` to another device. station: `stationId`'s settings,
+         *     `moved` to another device; any session of it an admin stopped
+         *     `ended`. station: `stationId`'s settings,
          *     schedule or program on air changed; without `stationId`, the
          *     stations the profile sees. watch_together: one it finds was
          *     `opened`, `joined` or `ended`. playlist: `playlistId` or its
@@ -7481,6 +7525,9 @@ export interface components {
             modifiedAt: string;
             /** Format: date-time */
             endedAt?: string;
+            endReason?: components["schemas"]["SessionEndReason"];
+            /** @description What the admin who ended it said to its viewer. */
+            endMessage?: string;
             /** @description The device Move here took it to, as Moved to Kitchen iPad; set only on a session ended that way. */
             movedToDeviceName?: string;
         };
@@ -12360,7 +12407,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted. */
+            /** @description Ended, or already over. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -12370,6 +12417,37 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionEnd"];
+            };
+        };
+        responses: {
+            /** @description Ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     reportClientErrors: {

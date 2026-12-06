@@ -32,7 +32,7 @@ func ssoCookieFor(ctx context.Context, state string, life time.Duration) string 
 // the fragment, which never reaches a server or a Referer.
 func ssoPage(returnTo, key, value string) string {
 	page := "/"
-	if returnTo == string(api.Admin) {
+	if returnTo == string(api.SsoReturnToAdmin) {
 		page = "/admin/"
 	}
 	return page + "#" + key + "=" + url.QueryEscape(value)
@@ -48,7 +48,7 @@ func (s *Server) ListSsoOptions(context.Context, api.ListSsoOptionsRequestObject
 // server as the request reached it; the provider's own list of allowed
 // redirects is what guards against a forged Host.
 func (s *Server) StartSso(ctx context.Context, r api.StartSsoRequestObject) (api.StartSsoResponseObject, error) {
-	returnTo := string(or(r.Params.ReturnTo, api.Viewer))
+	returnTo := string(or(r.Params.ReturnTo, api.SsoReturnToViewer))
 	to, state, err := s.svc.SSO.Start(ctx, r.ProviderId, service.SourceKey(clientIP(ctx)), returnTo, origin(ctx)+BasePath+"/auth/sso/callback")
 	var se *service.SSOError
 	if errors.As(err, &se) {

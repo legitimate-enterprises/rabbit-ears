@@ -78,14 +78,15 @@ func TestReapEndsAbandonedSessionsAndFreesSlots(t *testing.T) {
 	}
 }
 
-// A session whose row went with its device frees its slot at the next reap.
+// A session whose row went, as with its account, frees its slot at the
+// next reap.
 func TestReapFreesSessionsWhoseRowIsGone(t *testing.T) {
 	p := newPlayed(t, 1)
 	sess := p.sess()
 	if err := p.s.Playback.Start(sess, p.snap, playback.Selection{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.s.Devices.Repo().Delete(sess.DeviceID); err != nil {
+	if err := p.s.Sessions.Repo().Delete(sess.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.s.Playback.Reap(time.Now().Add(-time.Hour)); err != nil {
@@ -117,7 +118,7 @@ func TestReapFreesAnEncoderOfASessionFromBeforeARestart(t *testing.T) {
 	if _, err := os.Stat(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.s.Devices.Repo().Delete(sess.DeviceID); err != nil {
+	if err := p.s.Sessions.Repo().Delete(sess.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.s.Playback.Reap(time.Now().Add(-time.Hour)); err != nil {

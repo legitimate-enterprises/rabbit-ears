@@ -11,6 +11,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
@@ -373,9 +374,18 @@ func (s *Server) ListDevices(_ context.Context, r api.ListDevicesRequestObject) 
 	return api.ListDevices200JSONResponse{Items: mapAll(rows, toDevice), NextOffset: next}, nil
 }
 
+// device is a device not deleted.
+func (s *Server) device(id uid.ID) (*device.Device, error) {
+	d, err := s.svc.Devices.Repo().Get(id)
+	if err == nil && d.DeletedAt != nil {
+		err = errNotFound
+	}
+	return d, err
+}
+
 // GetDevice returns one device.
 func (s *Server) GetDevice(_ context.Context, r api.GetDeviceRequestObject) (api.GetDeviceResponseObject, error) {
-	d, err := s.svc.Devices.Repo().Get(r.DeviceId)
+	d, err := s.device(r.DeviceId)
 	if err != nil {
 		return nil, err
 	}
@@ -384,7 +394,7 @@ func (s *Server) GetDevice(_ context.Context, r api.GetDeviceRequestObject) (api
 
 // ReplaceDevice renames, revokes or restores a device.
 func (s *Server) ReplaceDevice(ctx context.Context, r api.ReplaceDeviceRequestObject) (api.ReplaceDeviceResponseObject, error) {
-	d, err := s.svc.Devices.Repo().Get(r.DeviceId)
+	d, err := s.device(r.DeviceId)
 	if err != nil {
 		return nil, err
 	}
@@ -415,8 +425,11 @@ func (s *Server) ReplaceDevice(ctx context.Context, r api.ReplaceDeviceRequestOb
 
 // DeleteDevice signs a device out, as sign-out does, and removes it; its
 // token stops working. The sign-out comes first so the device leaves Watch
-// together before the delete cascades its membership away.
+// together before the delete removes its membership.
 func (s *Server) DeleteDevice(ctx context.Context, r api.DeleteDeviceRequestObject) (api.DeleteDeviceResponseObject, error) {
+	if _, err := s.device(r.DeviceId); err != nil {
+		return nil, err
+	}
 	if err := s.signedOut(s.svc.Accounts.SignOutDevice(r.DeviceId)); err != nil {
 		return nil, err
 	}
@@ -747,10 +760,43 @@ func (s *Server) GetSession(_ context.Context, r api.GetSessionRequestObject) (a
 	return api.GetSession200JSONResponse(a), err
 }
 
-// DeleteSession removes a session record and stops its encoder.
-func (s *Server) DeleteSession(_ context.Context, r api.DeleteSessionRequestObject) (api.DeleteSessionResponseObject, error) {
-	s.svc.Playback.Forget(r.SessionId)
-	return api.DeleteSession204Response{}, s.svc.Sessions.Repo().Delete(r.SessionId)
+// DeleteSession stops a session without a message; one over is left as it
+// is.
+func (s *Server) DeleteSession(ctx context.Context, r api.DeleteSessionRequestObject) (api.DeleteSessionResponseObject, error) {
+	if _, err := s.stop(ctx, r.SessionId, ""); err != nil && !errors.Is(err, errSessionOver) {
+		return nil, err
+	}
+	return api.DeleteSession204Response{}, nil
+}
+
+// EndSession stops a session with an optional message to its viewer.
+func (s *Server) EndSession(ctx context.Context, r api.EndSessionRequestObject) (api.EndSessionResponseObject, error) {
+	v, err := s.stop(ctx, r.SessionId, or(r.Body.Message, ""))
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.session(v)
+	return api.EndSession200JSONResponse(out), err
+}
+
+var errSessionOver = fail(http.StatusConflict, api.ErrorCodeConflict, "the session is already over")
+
+// stop ends a session as an admin and returns it ended.
+func (s *Server) stop(ctx context.Context, id uid.ID, message string) (*session.Session, error) {
+	v, err := s.svc.Sessions.Repo().Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if v.EndedAt != nil {
+		return nil, errSessionOver
+	}
+	if err := s.svc.Playback.Stop(id, message); errors.Is(err, db.ErrNotFound) {
+		return nil, errSessionOver
+	} else if err != nil {
+		return nil, err
+	}
+	audit(ctx, "Stopped session "+id.String())
+	return s.svc.Sessions.Repo().Get(id)
 }
 
 // SetAccountPassword replaces an adult's password and signs out their

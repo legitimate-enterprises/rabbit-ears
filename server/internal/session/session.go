@@ -28,6 +28,9 @@ const (
 	EncoderSoftware = "software"
 )
 
+// StoppedByAdmin is the end reason of a session an admin stopped.
+const StoppedByAdmin = "admin"
+
 // ServerFailure prefixes the bad reason of an entry the server failed, such
 // as an ffmpeg error or a full engine. Only client refusals are kept out of
 // the plan a session re-decides.
@@ -67,6 +70,10 @@ type Session struct {
 	// PausedChangedAt when a report last changed it.
 	Paused          bool
 	PausedChangedAt *time.Time
+	// EndReason is StoppedByAdmin for a session an admin stopped, with
+	// what they told its viewer; "" for every other end.
+	EndReason  string
+	EndMessage string
 }
 
 // PlanEntry is one rung of the ordered fallback plan.
@@ -128,22 +135,23 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at, modified_at, ended_at, stream_key, station,
-	moved_to_device_id, created_at, station_id, client_ip, local, paused, paused_changed_at`
+	moved_to_device_id, created_at, station_id, client_ip, local, paused, paused_changed_at, end_reason, end_message`
 
 const scols = `s.id, s.device_id, s.account_id, s.item_id, s.media_file_id, s.position_ms, s.current_entry, s.started_at, s.modified_at,
-	s.ended_at, s.stream_key, s.station, s.moved_to_device_id, s.created_at, s.station_id, s.client_ip, s.local, s.paused, s.paused_changed_at`
+	s.ended_at, s.stream_key, s.station, s.moved_to_device_id, s.created_at, s.station_id, s.client_ip, s.local, s.paused, s.paused_changed_at,
+	s.end_reason, s.end_message`
 
 func scan(s db.Scanner) (*Session, error) {
 	var v Session
 	var started, modified, created int64
 	var ended, pausedAt sql.NullInt64
-	var key, ip sql.NullString
+	var key, ip, reason, message sql.NullString
 	var local, paused sql.NullBool
 	if err := s.Scan(&v.ID, &v.DeviceID, &v.AccountID, &v.ItemID, &v.MediaFileID, &v.PositionMs, &v.CurrentEntry, &started, &modified, &ended, &key, &v.Station,
-		&v.MovedTo, &created, &v.StationID, &ip, &local, &paused, &pausedAt); err != nil {
+		&v.MovedTo, &created, &v.StationID, &ip, &local, &paused, &pausedAt, &reason, &message); err != nil {
 		return nil, db.Wrap(err)
 	}
-	v.StreamKey, v.ClientIP, v.Paused = key.String, ip.String, paused.Bool
+	v.StreamKey, v.ClientIP, v.Paused, v.EndReason, v.EndMessage = key.String, ip.String, paused.Bool, reason.String, message.String
 	if local.Valid {
 		v.Local = &local.Bool
 	}
@@ -269,15 +277,23 @@ func (r *Repo) SetPosition(id uid.ID, positionMs int64, at time.Time) error {
 
 // End closes a session and drops its telemetry, which only the live slow
 // loop reads; ending twice returns db.ErrNotFound.
-func (r *Repo) End(id uid.ID, at time.Time) error { return r.end(id, nil, at) }
+func (r *Repo) End(id uid.ID, at time.Time) error { return r.end(id, nil, "", "", at) }
 
 // Move is End for a session another device took over.
-func (r *Repo) Move(id, toDeviceID uid.ID, at time.Time) error { return r.end(id, &toDeviceID, at) }
+func (r *Repo) Move(id, toDeviceID uid.ID, at time.Time) error {
+	return r.end(id, &toDeviceID, "", "", at)
+}
 
-func (r *Repo) end(id uid.ID, movedTo *uid.ID, at time.Time) error {
+// Stop is End for a session an admin stopped, with what they told its
+// viewer.
+func (r *Repo) Stop(id uid.ID, message string, at time.Time) error {
+	return r.end(id, nil, StoppedByAdmin, message, at)
+}
+
+func (r *Repo) end(id uid.ID, movedTo *uid.ID, reason, message string, at time.Time) error {
 	return db.InTx(r.d, func(d db.DBTX) error {
-		if err := db.ExecOne(d, `UPDATE playback_session SET ended_at = ?1, modified_at = ?1, moved_to_device_id = ?2 WHERE id = ?3 AND ended_at IS NULL`,
-			db.Ms(at), movedTo, id); err != nil {
+		if err := db.ExecOne(d, `UPDATE playback_session SET ended_at = ?1, modified_at = ?1, moved_to_device_id = ?2, end_reason = ?3, end_message = ?4
+			WHERE id = ?5 AND ended_at IS NULL`, db.Ms(at), movedTo, db.NullStr(reason), db.NullStr(message), id); err != nil {
 			return err
 		}
 		_, err := d.Exec(`DELETE FROM throughput_sample WHERE session_id = ?`, id)

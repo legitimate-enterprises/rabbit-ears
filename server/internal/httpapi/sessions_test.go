@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -162,5 +163,94 @@ func TestAdminSessionsNameWhatPlays(t *testing.T) {
 	}
 	if s.VideoCodec != nil || s.AudioCodec == nil || *s.AudioCodec != "flac" || s.DurationMs == nil {
 		t.Fatalf("a song at home is its own FLAC: %+v", s)
+	}
+}
+
+// An admin's stop ends a session, its stream and its encoder and tells its
+// device why, and the record stays for history.
+func TestStoppingASessionKeepsItsHistory(t *testing.T) {
+	e := newEnv(t)
+	e.quiet()
+	m, _ := e.playable()
+	at := e.cursor(e.plain.token)
+	st := e.startOn(e.plain.token, e.plain.account.ID, m)
+	e.expect(204, "DELETE", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, nil)
+	e.signedOutOf(st)
+	s := e.adminSession(st.SessionId)
+	if s.EndedAt == nil || s.EndReason == nil || *s.EndReason != api.SessionEndReasonAdmin || s.EndMessage != nil {
+		t.Fatalf("%+v", s)
+	}
+	e.expect(204, "DELETE", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, nil)
+	e.expect(409, "POST", "/sessions/"+itoa(st.SessionId)+"/end", e.admin.token, map[string]any{}, nil)
+	e.expect(404, "DELETE", "/sessions/"+itoa(uid.N(999)), e.admin.token, nil, nil)
+	e.expect(404, "POST", "/sessions/"+itoa(uid.N(999))+"/end", e.admin.token, map[string]any{}, nil)
+
+	again := e.startOn(e.plain.token, e.plain.account.ID, m)
+	e.expect(400, "POST", "/sessions/"+itoa(again.SessionId)+"/end", e.admin.token, map[string]any{"message": strings.Repeat("x", 201)}, nil)
+	e.expect(403, "POST", "/sessions/"+itoa(again.SessionId)+"/end", e.plain.token, map[string]any{"message": "Bedtime"}, nil)
+	e.expect(200, "POST", "/sessions/"+itoa(again.SessionId)+"/end", e.admin.token, map[string]any{"message": "Bedtime"}, &s)
+	if s.EndedAt == nil || *s.EndReason != api.SessionEndReasonAdmin || *s.EndMessage != "Bedtime" {
+		t.Fatalf("%+v", s)
+	}
+	e.signedOutOf(again)
+	var mine api.PlaybackSession
+	e.expect(200, "GET", "/playback/sessions/"+itoa(again.SessionId), e.plain.token, nil, &mine)
+	if mine.EndReason == nil || *mine.EndReason != api.SessionEndReasonAdmin || *mine.EndMessage != "Bedtime" {
+		t.Fatalf("the viewer reads why: %+v", mine)
+	}
+	ended := 0
+	for _, ev := range e.heard(e.plain.token, &at) {
+		if is(ev, api.EventKindPlayback, "ended") {
+			ended++
+		}
+	}
+	if ended != 2 {
+		t.Fatalf("the device hears each stop once: %d", ended)
+	}
+	e.expect(404, "PUT", "/playback/sessions/"+itoa(again.SessionId)+"/position", e.plain.token, map[string]any{"positionMs": 1}, nil)
+}
+
+// A song's device, which hears nothing of its own sessions otherwise,
+// hears an admin stop it.
+func TestStoppingASongTellsItsDevice(t *testing.T) {
+	e := newEnv(t)
+	e.quiet()
+	m := e.music()
+	at := e.cursor(e.plain.token)
+	st := e.start(m.songs[0].Id, songSnapshot(true, false))
+	if evs := e.heard(e.plain.token, &at); len(evs) != 0 {
+		t.Fatalf("a song's start is not told: %+v", evs)
+	}
+	e.expect(204, "DELETE", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, nil)
+	if evs := e.heard(e.plain.token, &at); len(evs) != 1 || !is(evs[0], api.EventKindPlayback, "ended") || *evs[0].SessionId != st.SessionId {
+		t.Fatalf("%+v", evs)
+	}
+}
+
+// Deleting a device removes it from the admin's lists and keeps what it
+// played.
+func TestDeletingADeviceKeepsItsSessions(t *testing.T) {
+	e := newEnv(t)
+	m, _ := e.playable()
+	tv, id := e.secondDevice(e.plain, "Den TV", "roku")
+	st := e.startOn(tv, e.plain.account.ID, m)
+	e.expect(204, "DELETE", "/devices/"+itoa(id), e.admin.token, nil, nil)
+	e.signedOutOf(st)
+	e.expect(404, "GET", "/devices/"+itoa(id), e.admin.token, nil, nil)
+	e.expect(404, "PUT", "/devices/"+itoa(id), e.admin.token, map[string]any{"name": "Back", "revoked": false}, nil)
+	e.expect(404, "DELETE", "/devices/"+itoa(id), e.admin.token, nil, nil)
+	e.expect(401, "GET", "/me", tv, nil, nil)
+	var page api.DevicePage
+	e.expect(200, "GET", "/devices?accountId="+itoa(e.plain.account.ID), e.admin.token, nil, &page)
+	if len(page.Items) != 1 || page.Items[0].Id != e.plain.deviceID {
+		t.Fatalf("%+v", page)
+	}
+	if s := e.adminSession(st.SessionId); s.EndedAt == nil || s.DeviceName != "Den TV" || s.Platform != api.Roku || s.DeviceAccountId != e.plain.account.ID {
+		t.Fatalf("the session keeps its device's name: %+v", s)
+	}
+	var sessions api.SessionPage
+	e.expect(200, "GET", "/sessions", e.admin.token, nil, &sessions)
+	if len(sessions.Items) != 1 {
+		t.Fatalf("%+v", sessions)
 	}
 }

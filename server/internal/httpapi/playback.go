@@ -534,7 +534,8 @@ func (s *Server) toPlaybackSession(ctx context.Context, v *session.Session) (api
 		return api.PlaybackSession{}, err
 	}
 	out := api.PlaybackSession{Id: v.ID, ItemId: v.ItemID, DeviceId: d.ID, DeviceName: d.Name, Platform: api.Platform(d.Platform),
-		ThisDevice: d.ID == caller(ctx).device.ID, PositionMs: v.PositionMs, CreatedAt: v.CreatedAt, ModifiedAt: v.ModifiedAt, EndedAt: v.EndedAt}
+		ThisDevice: d.ID == caller(ctx).device.ID, PositionMs: v.PositionMs, CreatedAt: v.CreatedAt, ModifiedAt: v.ModifiedAt, EndedAt: v.EndedAt,
+		EndReason: optEnum[api.SessionEndReason](v.EndReason), EndMessage: optStr(v.EndMessage)}
 	if v.MovedTo != nil {
 		to, err := devices.Get(*v.MovedTo)
 		if err != nil {
