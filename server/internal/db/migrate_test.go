@@ -134,7 +134,7 @@ var (
 		"server_info", "station", "station_day", "station_loop", "station_program", "station_time", "track",
 		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
-	unkeyedIDs = []string{"log_entry.session_id", "log_entry.item_id", "station_loop.entry_id",
+	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "station_loop.entry_id",
 		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
 	notIDBlobs = []string{"cover.jpeg", "sync_tombstone.k1", "sync_tombstone.k2", "sync_tombstone.k3"}
 	// Columns named like ids that hold something else.

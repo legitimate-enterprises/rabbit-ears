@@ -28,6 +28,10 @@ func TestHealthIsPublic(t *testing.T) {
 	if _, there := now.In(zone).Zone(); err != nil || there != here {
 		t.Fatalf("timeZone %q is not local time: %v", *h.TimeZone, err)
 	}
+	var again api.Health
+	if e.expect(200, "GET", "/health", "", nil, &again); h.ServerId == nil || again.ServerId == nil || *again.ServerId != *h.ServerId {
+		t.Fatalf("the server's id is stable: %+v then %+v", h, again)
+	}
 	e.expect(405, "POST", "/health", "", nil, nil)
 	e.expect(404, "GET", "/nope", "", nil, nil)
 }

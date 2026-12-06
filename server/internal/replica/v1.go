@@ -295,7 +295,7 @@ var V1 = Schema{
 		"station_program": {"created_at", "modified_at"},
 		"server_info": {"created_at", "modified_at", "tasks_paused", "tmdb_key", "gravatar", "read_ahead_seconds", "max_transcodes",
 			"transcode_cache_cap_bytes", "email_enabled", "smtp_host", "smtp_port", "smtp_encryption", "smtp_username", "smtp_password",
-			"email_from"},
+			"email_from", "server_id"},
 		"account":          {"pin_failures", "pin_locked_until"},
 		"household_member": {"created_at"},
 		// A station's time range and a cover show no audit field in a

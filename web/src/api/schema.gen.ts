@@ -4437,6 +4437,8 @@ export interface components {
              * @example America/New_York
              */
             timeZone?: string;
+            /** @description This server, the same across restarts, upgrades, renames and address changes; absent before first run. */
+            serverId?: components["schemas"]["Id"];
         };
         Attribution: {
             /** @example TMDB */

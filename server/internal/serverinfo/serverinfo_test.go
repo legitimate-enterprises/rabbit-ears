@@ -241,3 +241,25 @@ func TestEmailInvalid(t *testing.T) {
 		}
 	}
 }
+
+// A server's id is made once, the first time it is asked for after first
+// run, and kept through renames.
+func TestServerIDIsMadeOnceAndKept(t *testing.T) {
+	r := serverinfo.New(dbtest.Open(t))
+	if _, err := r.ID(); !errors.Is(err, db.ErrNotFound) {
+		t.Fatal(err)
+	}
+	if err := r.Save("Den"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := r.ID()
+	if err != nil || id.IsZero() {
+		t.Fatal(id, err)
+	}
+	if err := r.Save("Attic"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := r.ID(); err != nil || again != id {
+		t.Fatalf("%v, was %v: %v", again, id, err)
+	}
+}

@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 // Info is the single server row.
@@ -58,6 +59,23 @@ func (r *Repo) Get() (*Info, error) {
 	}
 	i.CreatedAt, i.ModifiedAt = db.FromMs(created), db.FromMs(modified)
 	return &i, nil
+}
+
+// ID returns the server's id, made and kept the first time it is asked
+// for; db.ErrNotFound before first run.
+func (r *Repo) ID() (uid.ID, error) {
+	var id *uid.ID
+	if err := r.d.QueryRow(`SELECT server_id FROM server_info WHERE id = 1`).Scan(&id); err != nil {
+		return uid.ID{}, db.Wrap(err)
+	}
+	if id != nil {
+		return *id, nil
+	}
+	// A concurrent first ask keeps whichever id was written first.
+	if _, err := r.d.Exec(`UPDATE server_info SET server_id = ? WHERE id = 1 AND server_id IS NULL`, uid.New()); err != nil {
+		return uid.ID{}, db.Wrap(err)
+	}
+	return r.ID()
 }
 
 // Save creates or renames the server row.

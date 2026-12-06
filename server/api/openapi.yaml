@@ -6893,6 +6893,11 @@ components:
             those, from the API or its replica, in this zone rather than
             the device's. Absent when the server's zone has no name, as
             when /etc/localtime is a copy rather than a link.
+        serverId:
+          $ref: "#/components/schemas/Id"
+          description: >-
+            This server, the same across restarts, upgrades, renames and
+            address changes; absent before first run.
 
     Attribution:
       type: object

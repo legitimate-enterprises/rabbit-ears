@@ -76,6 +76,11 @@ func (s *Server) GetHealth(ctx context.Context, _ api.GetHealthRequestObject) (a
 	} else if !errors.Is(err, db.ErrNotFound) {
 		return nil, err
 	}
+	if id, err := s.svc.Server.ID(); err == nil {
+		out.ServerId = &id
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return nil, err
+	}
 	return out, nil
 }
 
