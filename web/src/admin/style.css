@@ -603,7 +603,7 @@
     border-radius: 0;
     overflow-y: auto;
   }
-  .sheet form {
+  .dialog form {
     display: flex;
     flex-direction: column;
     gap: 14px;
