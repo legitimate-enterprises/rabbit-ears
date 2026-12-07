@@ -4722,7 +4722,8 @@ describe("preferences sections", () => {
     expect(r.querySelector(".prefs h1")!.textContent).toBe("Preferences");
     expect(nav.querySelector(".avatar")!.textContent).toBe("H");
     expect(nav.querySelector(".ident b")!.textContent).toBe("Helga");
-    expect(nav.querySelector(".ident .sub")!.textContent).toBe("For Helga, on every device.");
+    expect(nav.querySelector(".ident .sub")).toBeNull();
+    expect(nav.textContent).not.toContain("on every device");
     expect(nav.querySelector("[role=radiogroup][aria-label=Color]")).not.toBeNull();
     expect(
       [...nav.querySelectorAll("a.cat")].map((a) => [a.textContent, a.getAttribute("href")]),

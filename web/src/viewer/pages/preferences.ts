@@ -439,15 +439,7 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
     "nav",
     { "aria-label": "Preferences sections" },
     h("h1", "Preferences"),
-    h(
-      "div.ident",
-      avatar(ctx.profile, 40),
-      h(
-        "span",
-        h("b", ctx.profile.name),
-        h("span.sub", `For ${ctx.profile.name}, on every device.`),
-      ),
-    ),
+    h("div.ident", avatar(ctx.profile, 40), h("b", ctx.profile.name)),
     swatches(ctx.profile.color, (color) => void saver(ctx, err)({ color })),
     ...cats,
   );

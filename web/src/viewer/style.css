@@ -1233,10 +1233,6 @@
     gap: 10px;
     padding: 0 10px 14px;
   }
-  .prefs .ident > span {
-    display: flex;
-    flex-direction: column;
-  }
   .prefs > nav .swatches {
     padding: 0 10px 16px;
   }
