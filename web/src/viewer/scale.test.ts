@@ -234,9 +234,9 @@ describe("a large library", () => {
       expect(page.episodes).toBe(0);
       expect(page.items).toBeLessThan(6_000);
     }
-    // Beside the shell's libraries, Home is one request, which the server assembles.
+    // Beside the shell's libraries and Watch together banner, Home is one request, which the server assembles.
     const home = (out.home as { paths: string[] }).paths;
-    expect(home.filter((p) => !p.startsWith("/libraries"))).toEqual([
+    expect(home.filter((p) => !p.startsWith("/libraries") && p !== "/watch-together")).toEqual([
       expect.stringMatching(/\/home\?date=/),
     ]);
     // A show or season reads its own episodes' states, not the profile's every one.

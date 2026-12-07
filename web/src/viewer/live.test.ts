@@ -766,6 +766,100 @@ describe("pages", () => {
     expect(r.querySelector<HTMLSelectElement>("select")!.value).toBe("Oldest");
     expect(location.hash).toBe(`#/channel/${uid(40)}?sort=oldest`);
   });
+  /** An open Watch together on the movie, its members by name, this device in none of them. */
+  const together = (id: number, ...names: string[]) => ({
+    id: uid(id),
+    itemId: uid(10),
+    kind: "movie",
+    title: "Dune",
+    status: names.length > 1 ? "joined" : "waiting",
+    started: false,
+    members: names.map((name, i) => ({
+      accountId: uid(20 + i),
+      name,
+      role: "guest",
+      deviceName: "Apple TV",
+      platform: "tvos",
+      present: true,
+      joinedAt: ts,
+      thisDevice: false,
+    })),
+    joinBy: ts,
+    joinMsLeft: 0,
+    playing: false,
+    positionMs: 0,
+    version: 1,
+    serverTime: ts,
+    openedAt: ts,
+    serverTimeMs: 0,
+    effectiveAtMs: 0,
+    effectivePositionMs: 0,
+  });
+  const banner = () => document.querySelector<HTMLElement>(".wtban");
+  const press = (label: string) =>
+    [...banner()!.querySelectorAll("button")].find((b) => b.textContent === label)!.click();
+
+  it("shows a banner above the top bar for one this device is not in, and Join opens its details", async () => {
+    const s = stream();
+    let open: unknown[] = [];
+    await at("#/");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...home(s, () => []),
+        "GET /watch-together": () => page(open),
+        [`POST /watch-together/${uid(3)}/join`]: () => json(together(3, "Helga"), 200),
+      }),
+    });
+    await until(() => r.querySelector("main")!.textContent!.includes("Recently added"));
+    expect(banner()!.hidden).toBe(true);
+
+    open = [together(3, "Helga", "Jason", "Wren")];
+    await s.say([{ kind: "watch_together", change: "opened", watchTogetherId: uid(3) }]);
+    await until(() => !banner()!.hidden);
+    expect(banner()!.getAttribute("role")).toBe("status");
+    expect(banner()!.nextElementSibling!.matches("header.top")).toBe(true);
+    expect(banner()!.querySelector("p")!.textContent).toBe(
+      "Helga started a Watch Together for Dune. Jason and Wren joined.",
+    );
+    expect([...banner()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Join",
+      "Dismiss",
+    ]);
+    press("Join");
+    await until(() => location.hash === `#/movie/${uid(10)}`);
+    expect(count(`POST /watch-together/${uid(3)}/join`)).toBe(1);
+  });
+
+  it("Dismiss hides that one for good, and another shows again; none shows over the player", async () => {
+    const s = stream();
+    let open: unknown[] = [together(3, "Helga")];
+    await at("#/");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({ ...home(s, () => []), "GET /watch-together": () => page(open) }),
+    });
+    await until(() => banner() && !banner()!.hidden);
+    expect(banner()!.querySelector("p")!.textContent).toBe(
+      "Helga started a Watch Together for Dune.",
+    );
+    press("Dismiss");
+    await until(() => banner()!.hidden);
+    await s.say([], true);
+    await s.say([{ kind: "watch_together", change: "joined", watchTogetherId: uid(3) }]);
+    await until(() => count("GET /watch-together") >= 3);
+    expect(banner()!.hidden).toBe(true);
+
+    open = [together(4, "Jason"), together(3, "Helga")];
+    await s.say([{ kind: "watch_together", change: "opened", watchTogetherId: uid(4) }]);
+    await until(() => !banner()!.hidden);
+    expect(banner()!.querySelector("p")!.textContent).toBe(
+      "Jason started a Watch Together for Dune.",
+    );
+
+    await at(`#/play/${uid(10)}`);
+    await until(() => !r.contains(banner()));
+  });
 });
 
 describe("player", () => {

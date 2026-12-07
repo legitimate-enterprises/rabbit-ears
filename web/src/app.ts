@@ -24,6 +24,7 @@ import { channel, youtube } from "./viewer/pages/youtube";
 import { mini, music as musicEngine, resetMusic } from "./viewer/audio";
 import { command, helpSheet, SECTIONS } from "./viewer/keys";
 import { follow, onLive, type LiveEvent } from "./viewer/live";
+import { joinBanner } from "./viewer/together";
 import { loadSections, rememberedSections, SECTION_KINDS } from "./viewer/sections";
 import { report, reporter } from "./viewer/report";
 import type { Page as AdminPage } from "./admin/app";
@@ -325,7 +326,10 @@ function mount(root: HTMLElement, ctx: Ctx) {
   };
   // A locked device is told nothing; the pick that unlocks it boots again.
   const stop = ctx.me.locked ? () => {} : follow(ctx.api, undefined, ctx.signOut);
+  const banner = joinBanner(ctx);
+  if (!ctx.me.locked) void banner.refresh();
   const off = onLive((events) => {
+    if (!events.length || events.some((e) => e.kind === "watch_together")) void banner.refresh();
     // A reload of everything shown may follow a scan whose event was missed.
     if (!events.length || events.some((e) => e.kind === "library")) ctx.cache.clear();
     if (events.some((e) => e.kind === "library")) void refresh();
@@ -401,12 +405,15 @@ function mount(root: HTMLElement, ctx: Ctx) {
     const bar = root.querySelector<HTMLElement>("header.top");
     // Typing searches on: the header holding the focused field stays in place, so it keeps focus.
     if (key === "search" && bar?.contains(document.activeElement)) {
-      for (const c of [...root.children]) if (c !== bar) c.remove();
+      for (const c of [...root.children]) if (c !== bar && c !== banner.el) c.remove();
       bar.querySelectorAll("a.nav[aria-current]").forEach((a) => a.removeAttribute("aria-current"));
       bar.querySelector(".acts")!.replaceChildren();
       root.append(main);
     } else {
-      root.replaceChildren(...(bare ? [main] : [topbar(ctx, key, query.get("q") ?? ""), main]));
+      // The Watch together banner rides above the bar, so never over the player.
+      root.replaceChildren(
+        ...(bare ? [main] : [banner.el, topbar(ctx, key, query.get("q") ?? ""), main]),
+      );
       if (key === "search") root.querySelector<HTMLInputElement>("input[type=search]")?.focus();
     }
     // Music plays on under every page but the full-screen video player.

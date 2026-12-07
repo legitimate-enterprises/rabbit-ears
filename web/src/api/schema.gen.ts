@@ -3532,26 +3532,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
-         * @description Those of the device household, and those opened by someone the
+         * Open Watch togethers the active profile finds, newest first, for the Join banner and a details screen.
+         * @description Those of the device household, and those whose earliest member the
          *     active profile sees (a friend; a member of another household of a
-         *     shared kid), that are still waiting or that the active profile is
-         *     in, and have not ended. Others answer 404 throughout Watch
-         *     together. Only titles the active profile may see count: a kid is
-         *     never told of one on a title their filters keep from them. A
-         *     details screen asks with its `itemId` when it opens and every 5
-         *     seconds while shown; a waiting one hosted by someone else shows
-         *     "Join <host name> · m:ss" from `joinMsLeft`.
+         *     shared kid), that have not ended, started or not. Others answer
+         *     404 throughout Watch together. Only titles the active profile may
+         *     see count: a kid is never told of one on a title their filters
+         *     keep from them. A client asks when it hears a watch_together
+         *     event, and shows a banner with Join and Dismiss on every screen
+         *     for each one this device is not a member of; Join opens the
+         *     title's details. A details screen asks with its `itemId` when it
+         *     opens.
          */
         get: operations["listWatchTogethers"];
         put?: never;
         /**
-         * Watch together. The active profile opens a 5-minute window on a movie, episode or YouTube video.
-         * @description Another profile of the device household, adult or kid, who may see
-         *     the title and opens it in the window sees Join and may join. The
-         *     opener is the host. Opening again ends any Watch together the
-         *     active profile is in. Another kind of item answers 400; one the
-         *     profile may not see, as a kid's filters decide, 404.
+         * Watch together. The active profile opens a lobby on a movie, episode or YouTube video.
+         * @description Every profile that finds it, as listWatchTogethers has it, hears a
+         *     watch_together event and may join, in any number and at any time
+         *     until it ends. Members have no roles. The lobby stays open until a
+         *     member plays, which starts it for every member; it ends when a
+         *     member ends it for all, its last member leaves, or no member has
+         *     polled for 60 seconds. Opening takes the active profile out of any
+         *     other Watch together it is in. Another kind of item answers 400;
+         *     one the profile may not see, as a kid's filters decide, 404.
          */
         post: operations["openWatchTogether"];
         delete?: never;
@@ -3579,7 +3583,7 @@ export interface paths {
          *     not present, and a Watch together none of whose members has polled
          *     for 60 seconds ends.
          *
-         *     Every play, pause and seek takes effect on both members at one
+         *     Every play, pause and seek takes effect on every member at one
          *     instant, `effectiveAtMs`, a lead after it was sent: from then the
          *     player is at `effectivePositionMs`, advancing while `playing`. The
          *     lead is what the slowest present member needs to hear of the change
@@ -3598,14 +3602,24 @@ export interface paths {
          *     the shared position seeks to it. A member who is not in the player
          *     opens it, and starts its own playback session at the shared
          *     position, when `playing` turns true. `version` rises with every
-         *     change. Only the household's profiles that may see its title see
-         *     it; others get 404. A member who may no longer see the title gets
-         *     404 too, and it ends for the other.
+         *     change, a member joining or leaving included. A member that reads
+         *     `ended` closes its player: someone ended it for all, as
+         *     `endedByName` says. Only the profiles that find it and may see its
+         *     title see it; others get 404. A member who may no longer see the
+         *     title gets 404 too, and has left it.
          */
         get: operations["getWatchTogether"];
         put?: never;
         post?: never;
-        /** Leave, or cancel while waiting. It ends for both; the other's next poll reads ended and plays on alone. */
+        /**
+         * Leave on this device, or end it for all.
+         * @description With `scope=self` the calling device leaves and the rest go on in
+         *     sync; the last member to leave ends it. With `scope=everyone`, the
+         *     default and all that a client written before lobbies knows, it
+         *     ends for every member, whose next poll reads ended. A player that
+         *     reaches the end of the title leaves with `scope=self`, as every
+         *     member's does.
+         */
         delete: operations["leaveWatchTogether"];
         options?: never;
         head?: never;
@@ -3624,11 +3638,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * The second profile joins on this device.
-         * @description Two profiles at most: one that is already joined, ended or past its
-         *     window answers 409, as does the host's device joining its own. The
-         *     host's profile on another device may join. One on a title the
-         *     active profile may not see answers 404.
+         * The active profile joins on this device.
+         * @description Any number may join, in the lobby or once it plays; a member who
+         *     joins one that plays opens its player at the shared position. One
+         *     that has ended answers 409, as does a device that is already a
+         *     member. A member's profile on another device may join. Joining
+         *     takes the active profile out of any other Watch together it is in.
+         *     One on a title the active profile may not see answers 404.
          */
         post: operations["joinWatchTogether"];
         delete?: never;
@@ -3648,12 +3664,13 @@ export interface paths {
         };
         get?: never;
         /**
-         * Play, pause or seek from either side; it applies to both.
+         * Play, pause or seek from any member; it applies to all.
          * @description A member sends this the moment its viewer plays, pauses or seeks,
          *     with its own position; the answer is the new shared state, which
          *     takes effect at its `effectiveAtMs`. Play together on details sends
-         *     a play at the shared position. Pausing records who paused. A member that is not joined, or one that has
-         *     ended, answers 409; a household profile that is not a member, 403.
+         *     a play at the shared position, and the first play starts it, with
+         *     one member or many. Pausing records who paused. One that has
+         *     ended answers 409; a profile that is not a member, 403.
          */
         put: operations["setWatchTogetherState"];
         post?: never;
@@ -7088,14 +7105,23 @@ export interface components {
             items: components["schemas"]["Item"][];
         };
         /**
-         * @description waiting until a second profile joins or the 5-minute window passes;
-         *     joined once one has; ended when either leaves, the window passes
-         *     unjoined, or no member has polled for 60 seconds.
+         * @description waiting with one member; joined with two or more; ended when a
+         *     member ends it for all, its last member leaves, or no member has
+         *     polled for 60 seconds. Whether it plays yet is `started`.
          * @enum {string}
          */
         WatchTogetherStatus: "waiting" | "joined" | "ended";
-        /** @enum {string} */
+        /**
+         * @deprecated
+         * @description Members have no roles. host is the earliest member and guest every other, for clients written before lobbies.
+         * @enum {string}
+         */
         WatchTogetherRole: "host" | "guest";
+        /**
+         * @description What the title is, for opening its details.
+         * @enum {string}
+         */
+        WatchTogetherKind: "movie" | "episode" | "video";
         WatchTogetherMember: {
             accountId: components["schemas"]["Id"];
             /** @description As Helga in In sync with Helga. */
@@ -7108,23 +7134,30 @@ export interface components {
             present: boolean;
             /** Format: date-time */
             joinedAt: string;
-            /** @description The member is on the calling device. One profile may be both members, on two devices; the other is then named by its `deviceName`. */
+            /** @description The member is on the calling device. One profile may be a member on several devices; its others are then named by their `deviceName`. */
             thisDevice?: boolean;
         };
         WatchTogether: {
             id: components["schemas"]["Id"];
             itemId: components["schemas"]["Id"];
+            kind: components["schemas"]["WatchTogetherKind"];
+            /** @description The title's name, as Dune in Helga started a Watch Together for Dune. */
+            title: string;
             status: components["schemas"]["WatchTogetherStatus"];
-            /** @description The host, then the guest once joined. */
+            /** @description A member has played. Until then it is a lobby. */
+            started: boolean;
+            /** @description Every member, the earliest to join first. */
             members: components["schemas"]["WatchTogetherMember"][];
             /**
              * Format: date-time
-             * @description The end of the 5-minute window to join.
+             * @deprecated
+             * @description Five minutes after it opened. Nothing ends then; kept for clients written before lobbies.
              */
             joinBy: string;
             /**
              * Format: int64
-             * @description Milliseconds of the window left at serverTime, for the m:ss countdown without trusting the client's clock.
+             * @deprecated
+             * @description Milliseconds to joinBy at serverTime while waiting, else 0.
              */
             joinMsLeft: number;
             playing: boolean;
@@ -7136,7 +7169,7 @@ export interface components {
             /** @description Who paused last, while paused, as Helga paused. */
             pausedById?: components["schemas"]["Id"];
             pausedByName?: string;
-            /** @description Rises on every join, play, pause, seek and end. */
+            /** @description Rises on every join, leave, play, pause, seek and end. */
             version: number;
             /**
              * Format: date-time
@@ -7147,6 +7180,9 @@ export interface components {
             openedAt: string;
             /** Format: date-time */
             endedAt?: string;
+            /** @description The member who ended it for all, as Helga ended Watch Together. */
+            endedById?: components["schemas"]["Id"];
+            endedByName?: string;
             /**
              * Format: int64
              * @description serverTime in Unix milliseconds, for estimating the offset from the server's clock.
@@ -7430,7 +7466,7 @@ export interface components {
         EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household";
         Event: {
             kind: components["schemas"]["EventKind"];
-            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined or ended. */
+            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. */
             change?: string;
             itemId?: components["schemas"]["Id"];
             /** @description The playback session of a playback event. On a watch_together `opened`, the session it was opened from: the device playing that session joins at once and plays, as Watch together in "Playing on" asks. */
@@ -14380,7 +14416,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Waiting for someone to join. */
+            /** @description The lobby, with the opener in it. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -14431,7 +14467,9 @@ export interface operations {
     };
     leaveWatchTogether: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "self" | "everyone";
+            };
             header?: never;
             path: {
                 watchTogetherId: components["parameters"]["WatchTogetherId"];
@@ -14440,7 +14478,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Ended. */
+            /** @description Left, or ended. */
             204: {
                 headers: {
                     [name: string]: unknown;
