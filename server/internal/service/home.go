@@ -195,12 +195,13 @@ func (s *HomeService) resuming(v station.Viewer) ([]HomeEntry, error) {
 // nextUp is each played show at the episode ShowProgress names next, latest
 // played first: one with every file missing gives way to the first
 // unwatched one after it with a file on disk, and a show at an episode in
-// progress is left out.
+// progress is left out. A show with nothing watched is not played: episodes
+// set back to unwatched keep when they last played.
 func (s *HomeService) nextUp(v station.Viewer, progress []*watchstate.ShowProgress) ([]HomeEntry, error) {
 	var played []*watchstate.ShowProgress
 	var ids []uid.ID
 	for _, p := range progress {
-		if p.LastPlayedAt != nil && p.NextEpisodeID != nil {
+		if p.LastPlayedAt != nil && p.NextEpisodeID != nil && p.Unwatched < p.Episodes {
 			played = append(played, p)
 			ids = append(ids, *p.NextEpisodeID)
 		}
