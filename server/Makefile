@@ -42,7 +42,7 @@ dist: build ## Release archives into build/dist/ (CODESIGN_IDENTITY signs the ma
 	rm -rf build/dist build/stage
 	mkdir -p build/dist
 	@set -e; for p in $(DIST_PLATFORMS); do \
-		os=$${p%/*}; arch=$${p#*/}; name=rabbit-ears-$(VERSION)-$$os-$$arch; \
+		os=$${p%/*}; arch=$${p#*/}; name=rabbit-ears-server-v$(VERSION)-$$os-$$arch; \
 		mkdir -p build/stage/$$name; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -o build/stage/$$name/rabbit-ears ./cmd/rabbit-ears; \
 		if [ $$os = darwin ] && [ -n "$$CODESIGN_IDENTITY" ]; then \

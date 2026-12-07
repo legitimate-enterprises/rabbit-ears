@@ -8,7 +8,8 @@
       "Names and labels are trimmed, and one of only spaces is refused.",
       "Friends see each other's email and when they became friends.",
       "Any adult of a household can rename it.",
-      "Admin dialogs keep space between their fields and buttons."
+      "Admin dialogs keep space between their fields and buttons.",
+      "Release downloads are named rabbit-ears-server-v<version>-<platform>."
     ]
   },
   {
