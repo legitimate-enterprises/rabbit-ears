@@ -69,7 +69,7 @@ test("an adult asks two emails alike, is accepted by one, and removes them", asy
   ).toBe(204);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   const friends = page.getByRole("region", { name: "Friends" });
-  await expect(friends.getByText("Wren")).toBeVisible();
+  await expect(friends.getByText("Wren", { exact: true })).toBeVisible();
   await expect(page.getByText("Sent (1)")).toBeVisible();
 
   await friends.getByRole("button", { name: "More for Wren" }).click();
