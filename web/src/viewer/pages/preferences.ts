@@ -7,6 +7,7 @@ import { remember, remembered } from "../device";
 import { day, webChangelog } from "../../shared/changelog";
 import { deleteAccountButton } from "./deleteAccount";
 import { friendsPane } from "./friends";
+import { householdPane, type HouseholdPage } from "./household";
 import { skipped, skipSelect } from "./who";
 
 const SECTIONS = {
@@ -14,23 +15,34 @@ const SECTIONS = {
   playback: "Playback",
   "this-browser": "This browser",
   friends: "Friends",
+  household: "Household",
   account: "Account",
   "whats-new": "What's new",
 } as const;
 type Section = keyof typeof SECTIONS;
-type Sub = "password" | "pin";
+type Sub = "password" | "pin" | HouseholdPage;
+const PAGES: Partial<Record<Section, readonly Sub[]>> = {
+  account: ["password", "pin"],
+  household: ["add-kid", "add-adult", "kid"],
+};
 
 /**
- * The section and Account page a #/preferences/<section>[/<page>] route names. One named is
- * picked; none, or one unknown, is Browsing unpicked, which a phone-width window shows as the
- * list of sections alone.
+ * The section, its page and that page's id a #/preferences/<section>[/<page>[/<id>]] route
+ * names. One named is picked; none, or one unknown, is Browsing unpicked, which a phone-width
+ * window shows as the list of sections alone.
  */
-export function prefsRoute(args: string[]): { section: Section; sub?: Sub; picked: boolean } {
-  const [s, page] = args;
+export function prefsRoute(args: string[]): {
+  section: Section;
+  sub?: Sub;
+  id?: string;
+  picked: boolean;
+} {
+  const [s, page, id] = args;
   if (!(s in SECTIONS)) return { section: "browsing", picked: false };
   const section = s as Section;
-  const sub = section === "account" && (page === "password" || page === "pin") ? page : undefined;
-  return { section, sub, picked: true };
+  // A kid's page names the kid.
+  const sub = PAGES[section]?.find((p) => p === page && (p !== "kid" || !!id));
+  return { section, sub, id: sub === "kid" ? id : undefined, picked: true };
 }
 
 /** Each change saves the active adult's preferences at once and boots again, as /me changed. */
@@ -375,9 +387,9 @@ function pin(ctx: Ctx): Node[] {
  * a section is picked, then that section alone.
  */
 export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement[]> {
-  const { section, picked, ...r } = prefsRoute(args);
-  // A visiting adult has no PIN here; its address shows Account.
-  const sub = r.sub === "pin" && ctx.profile.present ? undefined : r.sub;
+  const { section, picked, id, ...r } = prefsRoute(args);
+  // A visiting adult has no PIN here and manages nothing; such an address shows its section.
+  const sub = ctx.profile.present && r.sub !== "password" ? undefined : r.sub;
   const err = errorLine();
   const count = h("span.n", { "aria-hidden": "true", hidden: true });
   const cats = Object.entries(SECTIONS).map(([key, label]) =>
@@ -416,13 +428,15 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
           ? thisBrowser(ctx)
           : section === "friends"
             ? await friendsPane(ctx, heading, badge)
-            : section === "whats-new"
-              ? whatsNew()
-              : sub === "password"
-                ? password(ctx)
-                : sub === "pin"
-                  ? pin(ctx)
-                  : account(ctx);
+            : section === "household"
+              ? await householdPane(ctx, heading, sub as HouseholdPage | undefined, id)
+              : section === "whats-new"
+                ? whatsNew()
+                : sub === "password"
+                  ? password(ctx)
+                  : sub === "pin"
+                    ? pin(ctx)
+                    : account(ctx);
   if (section !== "friends")
     ok(ctx.api.GET("/friend-requests")).then(
       (q) => badge(q.incoming.length),
@@ -430,7 +444,7 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
     );
   const pane = h(
     "section.pane",
-    sub ? back("Account", "#/preferences/account") : null,
+    sub ? back(SECTIONS[section], `#/preferences/${section}`) : null,
     section === "friends" ? null : heading,
     ...body,
     err,

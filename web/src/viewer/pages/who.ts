@@ -135,16 +135,14 @@ function pinDialog(ctx: Ctx, p: Schemas["Account"], to?: string) {
 
 export const addKid = (ctx: Ctx) => kidForm(ctx);
 
-export async function editKid(ctx: Ctx, profileId: string): Promise<HTMLElement[]> {
-  return kidForm(
-    ctx,
-    await ok(ctx.api.GET("/profiles/{profileId}", { params: { path: { profileId } } })),
-  );
+export async function editKid(ctx: Ctx, profileId: string) {
+  const kid = await ok(ctx.api.GET("/profiles/{profileId}", { params: { path: { profileId } } }));
+  return { name: kid.name, form: kidForm(ctx, kid) };
 }
 
-/** Add a kid, or edit one when given; either returns to the household page. */
+/** Add a kid, or edit one when given; either returns to Preferences' Household. */
 function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
-  const back = "#/household";
+  const back = "#/preferences/household";
   const name = input("text", { required: true, maxLength: 40, id: "kn", value: kid?.name ?? "" });
   const birthday = input("date", {
     required: true,
@@ -231,7 +229,7 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
     }
   });
   const form = h(
-    "form.card.kid",
+    "form",
     {
       onsubmit: async (e: Event) => {
         e.preventDefault();
@@ -274,7 +272,7 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
             );
           else if (!needPin.checked && kid?.hasPin)
             await ok(ctx.api.DELETE("/profiles/{profileId}/pin", { params: { path } }));
-          // Who's watching and the household page read the household from /me.
+          // Who's watching and Household read the household from /me.
           location.hash = back;
           ctx.reload();
         } catch (x) {
@@ -282,7 +280,6 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
         }
       },
     },
-    h("h1", kid ? `Edit ${kid.name}` : "Add a kid"),
     kid ? null : h("p.sub", "They will appear next to you on every device in your household."),
     h("div.field", h("label", { htmlFor: "kn" }, "Name"), name),
     h("div.field", h("label", { htmlFor: "kb" }, "Birthday"), birthday, help),
@@ -341,7 +338,7 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
     err,
     h("div.end", h("a.btn.s", { href: back }, "Cancel"), submit),
   );
-  return [h("header.top", brand(false)), h("div.whopage", form)];
+  return [form];
 }
 
 /** The titles a kid on an allow list may see, with a title search to add more. */
@@ -438,13 +435,13 @@ export const skipSelect = (label: string, seconds = 10, onchange?: () => void) =
 
 export const skipped = (s: HTMLSelectElement) => SKIP_SECONDS[s.selectedIndex];
 
-export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
+export function addAdult(ctx: Ctx): HTMLElement[] {
   const name = input("text", { required: true, id: "an", maxLength: 100 });
   const email = input("email", { required: true, id: "ae", autocomplete: "off" });
   const err = errorLine();
-  const page = h("div.whopage");
+  const page = h("div.household");
   const form = h(
-    "form.card.kid",
+    "form",
     {
       onsubmit: async (e: Event) => {
         e.preventDefault();
@@ -465,7 +462,6 @@ export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
         }
       },
     },
-    h("h1", "Add an adult"),
     h(
       "p.sub",
       "They get their own sign-in to this household and can look after the kids. Only you can add or remove adults.",
@@ -475,24 +471,24 @@ export async function addAdult(ctx: Ctx): Promise<HTMLElement[]> {
     err,
     h(
       "div.end",
-      h("a.btn.s", { href: "#/household" }, "Cancel"),
+      h("a.btn.s", { href: "#/preferences/household" }, "Cancel"),
       h("button.btn.p", { type: "submit" }, "Add"),
     ),
   );
   page.append(form);
-  return [h("header.top", brand(false)), page];
+  return [page];
 }
 
 export function invite(
   ctx: Ctx,
   name: string,
   jc: Schemas["JoinCode"],
-  done: HTMLElement = h("a.btn.p", { href: "#/household" }, "Done"),
+  done: HTMLElement = h("a.btn.p", { href: "#/preferences/household" }, "Done"),
 ) {
   const url = new URL(jc.link, ctx.health.publicUrl ?? location.origin).href;
   return h(
-    "div.card.kid",
-    h("h1", `Invite ${name}`),
+    "div.invite",
+    h("h3.sec", `Invite ${name}`),
     h("p.sub", "Give them this link or code. They pick a password when they open it."),
     input("text", { readOnly: true, value: url, "aria-label": "Join link" }),
     h("p", h("b.code", jc.code)),

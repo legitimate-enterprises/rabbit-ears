@@ -619,7 +619,7 @@ describe("who's watching", () => {
             : new Response(null, { status: 204 }),
       }),
     });
-    await until(() => r.querySelector(".pane form"));
+    await until(() => r.querySelector<HTMLFormElement>(".pane form"));
     expect(location.hash).toBe("#/preferences/account/password");
     expect(r.querySelector(".pane h2")!.textContent).toBe("Change password");
     expect(r.querySelector(".pane a.back")!.getAttribute("href")).toBe("#/preferences/account");
@@ -657,7 +657,7 @@ describe("who's watching", () => {
     ["the address in the browser", undefined, location.origin],
     ["the server's public address", "https://media.example.com", "https://media.example.com"],
   ])("adds an adult to the household, with a join link at %s", async (_, publicUrl, base) => {
-    await at("#/add-adult");
+    await at("#/preferences/household/add-adult");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -680,10 +680,10 @@ describe("who's watching", () => {
           ),
       }),
     });
-    await until(() => r.querySelector("form"));
+    await until(() => r.querySelector<HTMLFormElement>(".pane form"));
     r.querySelector<HTMLInputElement>("#an")!.value = "Bea";
     r.querySelector<HTMLInputElement>("#ae")!.value = "bea@example.test";
-    r.querySelector("form")!.requestSubmit();
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
     await until(() => r.textContent!.includes("7KQ4-MNP2"));
     expect(calls.find((c) => c.key === "POST /household/adults")!.body).toEqual({
       name: "Bea",
@@ -693,22 +693,28 @@ describe("who's watching", () => {
     expect(r.querySelector<HTMLInputElement>("[aria-label='Join link']")!.value).toBe(
       `${base}/join/7KQ4-MNP2`,
     );
-    expect(r.querySelector("a.btn.p")!.getAttribute("href")).toBe("#/household");
+    expect(r.querySelector(".pane h2")!.textContent).toBe("Add an adult");
+    expect(r.querySelector(".pane .invite h3")!.textContent).toBe("Invite Bea");
+    expect(r.querySelector(".pane a.btn.p")!.getAttribute("href")).toBe("#/preferences/household");
   });
 
-  it("returns to Manage household from Add a kid and Add an adult", async () => {
-    for (const hash of ["#/add-kid", "#/add-adult"]) {
+  it("returns to Household from Add a kid and Add an adult, and back links there", async () => {
+    for (const hash of ["#/preferences/household/add-kid", "#/preferences/household/add-adult"]) {
       document.body.replaceChildren();
+      window.onhashchange = null;
       await at(hash);
       const r = root();
       await boot(r, { fetch: mockFetch({ "GET /health": health, "GET /me": me(1) }) });
-      await until(() => r.querySelector("form"));
-      expect(r.querySelector(".end a")!.getAttribute("href")).toBe("#/household");
+      await until(() => r.querySelector<HTMLFormElement>(".pane form"));
+      expect(r.querySelector(".pane form .end a")!.getAttribute("href")).toBe(
+        "#/preferences/household",
+      );
+      expect(r.querySelector(".pane a.back")!.getAttribute("href")).toBe("#/preferences/household");
     }
   });
 
   it("shows the household once a kid is added", async () => {
-    await at("#/add-kid");
+    await at("#/preferences/household/add-kid");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -720,13 +726,13 @@ describe("who's watching", () => {
     await until(() => r.querySelector("#kb"));
     r.querySelector<HTMLInputElement>("#kn")!.value = "Joan";
     r.querySelector<HTMLInputElement>("#kb")!.value = "2017-08-19";
-    r.querySelector("form")!.requestSubmit();
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
     await until(() => calls.some((c) => c.key === "POST /profiles"));
-    await until(() => location.hash === "#/household");
+    await until(() => location.hash === "#/preferences/household");
   });
 
   it("suggests ceilings from the birthday on Add a kid", async () => {
-    await at("#/add-kid");
+    await at("#/preferences/household/add-kid");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -745,7 +751,7 @@ describe("who's watching", () => {
   });
 
   it("asks for the PIN before adding a kid who needs one, and adds the kid once when the PIN fails", async () => {
-    await at("#/add-kid");
+    await at("#/preferences/household/add-kid");
     const r = root();
     let pins = 0;
     await boot(r, {
@@ -766,7 +772,7 @@ describe("who's watching", () => {
     const need = r.querySelector<HTMLInputElement>("[aria-label='Require a PIN']")!;
     need.checked = true;
     need.dispatchEvent(new Event("change"));
-    const form = r.querySelector("form")!;
+    const form = r.querySelector<HTMLFormElement>(".pane form")!;
     form.requestSubmit();
     await new Promise((x) => setTimeout(x, 20));
     expect(calls.some((c) => c.key === "POST /profiles")).toBe(false);
@@ -784,7 +790,7 @@ describe("who's watching", () => {
   });
 
   it("forgets a half-typed PIN when Require a PIN is unticked, so the form can submit", async () => {
-    await at("#/add-kid");
+    await at("#/preferences/household/add-kid");
     const r = root();
     await boot(r, {
       fetch: mockFetch({ "GET /health": health, "GET /me": me(1) }),
@@ -800,7 +806,7 @@ describe("who's watching", () => {
     tick(true);
     r.querySelector<HTMLInputElement>("[aria-label=PIN]")!.value = "12";
     tick(false);
-    expect(r.querySelector("form")!.checkValidity()).toBe(true);
+    expect(r.querySelector<HTMLFormElement>(".pane form")!.checkValidity()).toBe(true);
   });
 });
 
@@ -832,7 +838,7 @@ describe("device lock", () => {
   });
 
   it("boots a locked device to Who's watching whatever the hash, and returns there after a pick", async () => {
-    await at("#/household");
+    await at("#/search");
     const r = root();
     let locked = true;
     await boot(r, {
@@ -853,7 +859,7 @@ describe("device lock", () => {
     [...r.querySelectorAll<HTMLElement>(".who")]
       .find((a) => a.lastChild!.textContent === "Jason")!
       .click();
-    await until(() => location.hash === "#/household");
+    await until(() => location.hash === "#/search");
   });
 
   it("sends a page the server refuses as locked to Who's watching without an error", async () => {
@@ -3266,6 +3272,7 @@ describe("genres and people", () => {
 
 describe("household", () => {
   beforeEach(() => setToken("tok"));
+  const H = "#/preferences/household";
   const later = "2026-01-08T00:00:00Z";
   const members = [
     acct(1, "Helga", "adult", { hasPin: true }),
@@ -3298,9 +3305,11 @@ describe("household", () => {
       const r = root();
       await boot(r, { fetch: mockFetch({ "GET /health": health, "GET /me": m }) });
       await until(() => r.querySelector(".profiles"));
-      return ["#/add-kid", "#/add-adult", "#/household"].filter((href) =>
-        r.querySelector(`a[href='${href}']`),
-      );
+      return [
+        "#/preferences/household/add-kid",
+        "#/preferences/household/add-adult",
+        "#/preferences/household",
+      ].filter((href) => r.querySelector(`a[href='${href}']`));
     };
     expect(await links(noPin)).toEqual([]);
     expect(await links(me(1))).toEqual([]);
@@ -3308,7 +3317,17 @@ describe("household", () => {
   });
 
   it("sends a kid who types an adult's form to Home", async () => {
-    for (const hash of ["#/password", "#/add-kid", "#/add-adult", `#/kid/${uid(2)}`]) {
+    for (const hash of [
+      "#/password",
+      "#/add-kid",
+      "#/add-adult",
+      `#/kid/${uid(2)}`,
+      "#/household",
+      "#/preferences/household",
+      "#/preferences/household/add-kid",
+      `#/preferences/household/kid/${uid(2)}`,
+    ]) {
+      window.onhashchange = null;
       document.body.replaceChildren();
       await at(hash);
       const r = root();
@@ -3328,7 +3347,7 @@ describe("household", () => {
   });
 
   it("gives the owner every action on others and only sharing on themselves, then resends a code", async () => {
-    await at("#/household");
+    await at("#/preferences/household");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -3346,18 +3365,26 @@ describe("household", () => {
       Cy: ["Resend code", "Remove"],
       Jason: ["Edit", "Share with another household…", "Change to adult", "Remove"],
     });
+    expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids"]);
+    expect(texts(r, "[aria-label=Adults] li b")).toEqual(["Helga", "Bea", "Cy"]);
+    expect(texts(r, "[aria-label=Kids] li b")).toEqual(["Jason"]);
     expect(texts(r, ".members li .sub")).toEqual([
       "Owner · PIN",
       "Adult",
-      `Awaiting sign-in · Code expires ${new Date(later).toLocaleDateString()}`,
+      `Invited · Code expires ${new Date(later).toLocaleDateString()}`,
       "Kid · Movies up to PG, TV up to TV-PG",
     ]);
+    expect(texts(r, ".household .end a")).toEqual(["Add adult", "Add kid"]);
+    expect(r.querySelector("a[href='#/preferences/household/add-adult']")).not.toBeNull();
+    expect(
+      r.querySelector(`[aria-label=Kids] a[href='#/preferences/household/kid/${uid(2)}']`),
+    ).not.toBeNull();
     button(r.querySelectorAll(".members li")[2], "Resend code").click();
     await until(() => r.textContent!.includes("7KQ4-MNP2"));
   });
 
   it("lets another adult edit and remove kids only", async () => {
-    await at("#/household");
+    await at("#/preferences/household");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -3375,6 +3402,7 @@ describe("household", () => {
       Bea: [share],
       Jason: ["Edit", share, "Remove"],
     });
+    expect(texts(r, ".household .end a")).toEqual(["Add kid"]);
     button(r, "Remove").click();
     const dlg = document.querySelector("[role=dialog]")!;
     expect(dlg.textContent).toContain("Remove Jason?");
@@ -3387,7 +3415,7 @@ describe("household", () => {
     ["the owner", 1],
     ["another adult", 3],
   ])("lets %s rename the household, then shows the new name", async (_, active) => {
-    await at("#/household");
+    await at("#/preferences/household");
     const r = root();
     let name = "Helga";
     const hh = () => ({ ...me(1).household, name });
@@ -3414,18 +3442,33 @@ describe("household", () => {
     expect(document.querySelector("[role=dialog]")).toBeNull();
   });
 
-  it("offers a kid no household to rename", async () => {
-    await at("#/household");
+  it("returns a deep link to Household after Who's watching and a profile choice", async () => {
+    await at(H);
     const r = root();
+    let locked = true;
     await boot(r, {
-      fetch: mockFetch({ "GET /health": health, "GET /me": me(2) }),
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": () => ({ ...me(3, true, [members[1]]), locked }),
+        "POST /me/lock": () => new Response(null, { status: 204 }),
+        [`POST /profiles/${uid(3)}/unlock`]: () => (
+          (locked = false),
+          new Response(null, { status: 204 })
+        ),
+        "GET /profiles": page(members),
+        "GET /household/offers": noOffers,
+      }),
     });
-    await until(() => r.textContent!.includes("Only adults manage the household."));
-    expect(button(r, "Rename")).toBeUndefined();
+    // A locked device unlocks its active profile through Who's watching, here without a PIN.
+    await until(() => r.querySelector(".pane .household"));
+    expect(calls.map((c) => c.key)).toContain("POST /me/lock");
+    expect(calls.map((c) => c.key)).toContain(`POST /profiles/${uid(3)}/unlock`);
+    expect(location.hash).toBe(H);
+    expect(texts(r, ".prefs nav a[aria-current=page]")).toEqual(["Household"]);
   });
 
   it("changes a kid to an adult with an email", async () => {
-    await at("#/household");
+    await at("#/preferences/household");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -3449,7 +3492,7 @@ describe("household", () => {
   });
 
   it("edits a kid: name, PIN cleared, and titles added to and removed from the allow list", async () => {
-    await at(`#/kid/${uid(2)}`);
+    await at(`#/preferences/household/kid/${uid(2)}`);
     const r = root();
     const kid = acct(2, "Jason", "kid", {
       hasPin: true,
@@ -3481,20 +3524,21 @@ describe("household", () => {
         "GET /profiles": page(members),
       }),
     });
-    await until(() => r.querySelector("form"));
-    expect(r.querySelector("h1")!.textContent).toBe("Edit Jason");
+    await until(() => r.querySelector<HTMLFormElement>(".pane form"));
+    expect(r.querySelector(".pane h2")!.textContent).toBe("Edit Jason");
+    expect(r.querySelector(".pane a.back")!.getAttribute("href")).toBe(H);
     expect(r.querySelector<HTMLInputElement>("#kb")!.value).toBe("2017-08-19");
     expect(r.querySelector<HTMLSelectElement>("#mc")!.value).toBe("PG");
     const pin = r.querySelector<HTMLInputElement>("[role=switch]")!;
     expect(pin.checked).toBe(true);
     expect(r.querySelector<HTMLInputElement>("input[aria-label=PIN]")!.hidden).toBe(false);
 
-    expect(r.querySelector<HTMLInputElement>("input[aria-label=Indigo]")!.checked).toBe(true);
-    r.querySelector<HTMLInputElement>("input[aria-label=Rust]")!.click();
+    expect(r.querySelector<HTMLInputElement>(".pane input[aria-label=Indigo]")!.checked).toBe(true);
+    r.querySelector<HTMLInputElement>(".pane input[aria-label=Rust]")!.click();
     r.querySelector<HTMLInputElement>("input[name=filter]:not(:checked)")!.click();
     await until(() => r.textContent!.includes("Toy Reviews"));
     expect(r.textContent).toContain("Toy Story");
-    const find = r.querySelector<HTMLInputElement>("input[type=search]")!;
+    const find = r.querySelector<HTMLInputElement>(".allow input[type=search]")!;
     find.value = "mat";
     find.dispatchEvent(new Event("input"));
     await until(() => r.textContent!.includes("Matrix"));
@@ -3512,7 +3556,7 @@ describe("household", () => {
 
     r.querySelector<HTMLInputElement>("#kn")!.value = "Jason";
     pin.click();
-    r.querySelector("form")!.requestSubmit();
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
     await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(2)}/pin`));
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(2)}`)!.body).toEqual({
       name: "Jason",
@@ -3520,11 +3564,11 @@ describe("household", () => {
       filterMode: "allow_list",
       color: "#6B3A2E",
     });
-    await until(() => location.hash === "#/household");
+    await until(() => location.hash === "#/preferences/household");
   });
 
   it("shows a kid's skip amounts on Edit and saves them with the form", async () => {
-    await at(`#/kid/${uid(2)}`);
+    await at(`#/preferences/household/kid/${uid(2)}`);
     const r = root();
     const kid = acct(2, "Jason", "kid", { birthday: "2017-08-19", skipForwardSeconds: 30 });
     await boot(r, {
@@ -3549,8 +3593,8 @@ describe("household", () => {
     expect([forward.value, back.value]).toEqual(["30", "10"]);
     back.value = "60";
     expect(calls.some((c) => c.key.endsWith("/preferences"))).toBe(false);
-    r.querySelector("form")!.requestSubmit();
-    await until(() => location.hash === "#/household");
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
+    await until(() => location.hash === "#/preferences/household");
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(2)}/preferences`)!.body).toEqual({
       skipForwardSeconds: 30,
       skipBackSeconds: 60,
@@ -3558,7 +3602,7 @@ describe("household", () => {
   });
 
   it("saves the skip amounts chosen on Add a kid to the new kid", async () => {
-    await at("#/add-kid");
+    await at("#/preferences/household/add-kid");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -3573,8 +3617,8 @@ describe("household", () => {
     r.querySelector<HTMLInputElement>("#kn")!.value = "Joan";
     r.querySelector<HTMLInputElement>("#kb")!.value = "2017-08-19";
     r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!.value = "20";
-    r.querySelector("form")!.requestSubmit();
-    await until(() => location.hash === "#/household");
+    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
+    await until(() => location.hash === "#/preferences/household");
     expect(calls.filter((c) => /^(POST|PUT) \/profiles/.test(c.key)).map((c) => c.key)).toEqual([
       "POST /profiles",
       `PUT /profiles/${uid(9)}/preferences`,
@@ -3586,7 +3630,7 @@ describe("household", () => {
   });
 
   it("keeps the allow list on screen through an add and a remove, without asking for any title again", async () => {
-    await at(`#/kid/${uid(2)}`);
+    await at(`#/preferences/household/kid/${uid(2)}`);
     const r = root();
     const kid = acct(2, "Jason", "kid", { birthday: "2017-08-19", filterMode: "allow_list" });
     await boot(r, {
@@ -3614,7 +3658,7 @@ describe("household", () => {
       [...r.querySelectorAll(".allow ul:first-of-type b")].map((b) => b.textContent);
     await until(() => titles().length === 2);
     expect(titles()).toEqual(["Toy Story", "Untitled"]);
-    const find = r.querySelector<HTMLInputElement>("input[type=search]")!;
+    const find = r.querySelector<HTMLInputElement>(".allow input[type=search]")!;
     find.value = "mat";
     find.dispatchEvent(new Event("input"));
     await until(() => r.textContent!.includes("Matrix"));
@@ -3655,7 +3699,7 @@ describe("household", () => {
     });
     const jo = acct(6, "Jo", "adult", { households: 2, present: true });
     const open = async (extra: Record<string, unknown>, m: unknown = me(1, true, [jo])) => {
-      await at("#/household");
+      await at("#/preferences/household");
       const r = root();
       await boot(r, {
         fetch: mockFetch({
@@ -3682,8 +3726,8 @@ describe("household", () => {
         [`DELETE /household/offers/${uid(11)}`]: () => new Response(null, { status: 204 }),
         [`DELETE /household/offers/${uid(12)}`]: () => new Response(null, { status: 204 }),
       });
-      expect(texts(r, "h2")).toEqual(["Offers", "Profiles"]);
-      const [mia, ty] = r.querySelectorAll("[aria-label=Offers] li");
+      expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids", "Pending offers"]);
+      const [mia, ty, jason] = r.querySelectorAll("[aria-label='Pending offers'] li");
       expect(mia.querySelector(".sub")!.textContent).toBe(
         "Kid · Mark offers to share Mia with your household",
       );
@@ -3691,9 +3735,6 @@ describe("household", () => {
       expect(ty.querySelector(".sub")!.textContent).toBe(
         "Adult · Mark offers to share Ty with your household",
       );
-      const sent = r.querySelector("details")!;
-      expect(sent.querySelector("summary")!.textContent).toBe("Sent (1)");
-      const jason = sent.querySelector("li")!;
       const day = new Date(ts).toLocaleDateString(undefined, { dateStyle: "medium" });
       expect(jason.querySelector("b")!.textContent).toBe("mark@example.com");
       expect(jason.querySelector(".sub")!.textContent).toBe(`Jason · Sent ${day} · Expires ${day}`);
@@ -3710,9 +3751,9 @@ describe("household", () => {
       await until(() => calls.filter((c) => c.key === "GET /me").length > 1);
     });
 
-    it("shows no Offers section without offers", async () => {
+    it("shows no Pending offers section without offers", async () => {
       const r = await open({});
-      expect(texts(r, "h2")).toEqual([]);
+      expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids"]);
     });
 
     it("marks shared and visiting profiles, and removing a shared one only takes it out of here", async () => {
@@ -3721,8 +3762,8 @@ describe("household", () => {
       });
       expect(texts(r, ".members li .sub")).toEqual([
         "Owner · PIN",
-        "Kid · Movies up to PG, TV up to TV-PG · In 2 households",
         "Adult · Visiting from another household",
+        "Kid · Movies up to PG, TV up to TV-PG · In 2 households",
       ]);
       expect(r.querySelectorAll(".members li .sub svg")).toHaveLength(2);
       expect(rows(r)).toEqual({
@@ -3738,7 +3779,7 @@ describe("household", () => {
       expect(r.textContent).toContain(
         "A shared profile is the same in every household it is in: one watch history, one set of playlists and limits. Adults in each of its households can change a kid's settings.",
       );
-      button(r.querySelectorAll(".members li")[1], "Remove from this household…").click();
+      button(r.querySelectorAll(".members li")[2], "Remove from this household…").click();
       const dlg = document.querySelector("[role=dialog]")!;
       expect(dlg.querySelector("h1")!.textContent).toBe("Remove Jason from this household?");
       expect(dlg.textContent).toContain(
@@ -3756,7 +3797,7 @@ describe("household", () => {
 
     it("offers a profile by email from the Share sheet, saying nothing of who holds it", async () => {
       const r = await open({ "POST /household/offers": () => json(offer(13), 202) });
-      button(r.querySelectorAll(".members li")[1], "Share with another household…").click();
+      button(r.querySelectorAll(".members li")[2], "Share with another household…").click();
       const dlg = document.querySelector("[role=dialog]")!;
       expect(dlg.querySelector("h1")!.textContent).toBe("Share Jason");
       expect(dlg.textContent).toContain(
@@ -3791,7 +3832,7 @@ describe("household", () => {
       [409, "conflict", "not joined yet", "not joined yet"],
     ])("shows a refused offer (%i) in the Share sheet", async (status, code, message, shown) => {
       const r = await open({ "POST /household/offers": () => json({ code, message }, status) });
-      button(r.querySelectorAll(".members li")[1], "Share with another household…").click();
+      button(r.querySelectorAll(".members li")[2], "Share with another household…").click();
       const dlg = document.querySelector("[role=dialog]")!;
       const email = dlg.querySelector<HTMLInputElement>("input[type=email]")!;
       email.value = "marcus@example.com";
@@ -3803,9 +3844,13 @@ describe("household", () => {
 
     it("gives a visiting adult nothing to manage, leaving to Preferences", async () => {
       const visiting = { ...me(6, true, [jo]), account: jo };
-      const r = await open({}, visiting);
+      const r = await open(
+        { "GET /household/offers": { incoming: [offer(10)], outgoing: [] } },
+        visiting,
+      );
       expect(rows(r)).toEqual({ Helga: [], Jason: [], Jo: [] });
-      expect(texts(r, ".end a, .end button")).toEqual(["Done"]);
+      expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids"]);
+      expect(texts(r, ".household .end a, .household .end button")).toEqual([]);
       expect(texts(r, ".household > .row b")).toEqual(["Helga"]);
       expect(button(r, "Rename")).toBeUndefined();
       expect(calls.some((c) => c.key === "GET /household/offers")).toBe(false);
@@ -3822,8 +3867,27 @@ describe("household", () => {
         }),
       });
       await until(() => r.querySelector(".profiles"));
-      expect(r.querySelector("a[href='#/add-kid']")).toBeNull();
-      expect(r.querySelector("a[href='#/add-adult']")).toBeNull();
+      expect(r.querySelector("a[href='#/preferences/household/add-kid']")).toBeNull();
+      expect(r.querySelector("a[href='#/preferences/household/add-adult']")).toBeNull();
+    });
+
+    it("shows a visiting adult who types a Household page's address the section instead", async () => {
+      for (const hash of [`${H}/add-kid`, `${H}/add-adult`, `${H}/kid/${uid(2)}`]) {
+        document.body.replaceChildren();
+        window.onhashchange = null;
+        await at(hash);
+        const r = root();
+        await boot(r, {
+          fetch: mockFetch({
+            "GET /health": health,
+            "GET /me": { ...me(6, true, [jo]), account: jo },
+            "GET /profiles": page([members[0], shared, jo]),
+          }),
+        });
+        await until(() => r.querySelector(".pane .household"));
+        expect([hash, r.querySelector(".pane h2")!.textContent]).toEqual([hash, "Household"]);
+        expect(r.querySelector<HTMLFormElement>(".pane form")).toBeNull();
+      }
     });
   });
 });
@@ -4473,6 +4537,9 @@ describe("profile menu and preferences", () => {
       "Sign out",
     ]);
     expect(r.querySelector("header [role=menuitem][href='#/preferences']")).not.toBeNull();
+    expect(
+      r.querySelector("header [role=menuitem][href='#/preferences/household']")!.textContent,
+    ).toBe("Manage household");
     expect(r.querySelector("header nav")!.textContent).not.toContain("Admin");
     expect(r.querySelector("header [role=menuitem][href='#/admin']")!.textContent).toBe("Admin");
     expect(r.querySelector("header a[href='#/password']:not([role=menuitem])")).toBeNull();
@@ -4706,6 +4773,9 @@ describe("preferences sections", () => {
         "GET /genres": page([]),
         "GET /friend-requests": { incoming: [], outgoing: [] },
         "GET /friends": page([]),
+        "GET /profiles": page(me(1).profiles),
+        [`GET /profiles/${uid(2)}`]: acct(2, "Jason", "kid"),
+        "GET /household/offers": { incoming: [], outgoing: [] },
         ...extra,
       }),
     });
@@ -4732,6 +4802,7 @@ describe("preferences sections", () => {
       ["Playback", "#/preferences/playback"],
       ["This browser", "#/preferences/this-browser"],
       ["Friends", "#/preferences/friends"],
+      ["Household", "#/preferences/household"],
       ["Account", "#/preferences/account"],
       ["What's new", "#/preferences/whats-new"],
     ]);
@@ -4751,6 +4822,11 @@ describe("preferences sections", () => {
       ["#/preferences/playback", "Playback", "Playback", true],
       ["#/preferences/this-browser", "This browser", "This browser", true],
       ["#/preferences/friends", "Friends", "Friends", true],
+      ["#/preferences/household", "Household", "Household", true],
+      ["#/preferences/household/add-kid", "Household", "Add a kid", true],
+      ["#/preferences/household/add-adult", "Household", "Add an adult", true],
+      [`#/preferences/household/kid/${uid(2)}`, "Household", "Edit Jason", true],
+      ["#/preferences/household/kid", "Household", "Household", true],
       ["#/preferences/account", "Account", "Account", true],
       ["#/preferences/account/password", "Account", "Change password", true],
       ["#/preferences/account/pin", "Account", "Change your PIN", true],
@@ -4765,10 +4841,14 @@ describe("preferences sections", () => {
     }
   });
 
-  it("sends the old Password and Friends addresses to their new places", async () => {
+  it("sends the old Password, Friends and household addresses to their new places", async () => {
     for (const [from, to] of [
       ["#/password", "#/preferences/account/password"],
       ["#/friends", "#/preferences/friends"],
+      ["#/household", "#/preferences/household"],
+      ["#/add-kid", "#/preferences/household/add-kid"],
+      ["#/add-adult", "#/preferences/household/add-adult"],
+      [`#/kid/${uid(2)}`, `#/preferences/household/kid/${uid(2)}`],
     ]) {
       document.body.replaceChildren();
       window.onhashchange = null;

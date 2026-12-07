@@ -47,8 +47,11 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
   await expect(sheet.getByRole("button", { name: "Send Offer" })).toBeDisabled();
   await sheet.getByLabel("Email").fill("marcus@example.com");
   await sheet.getByRole("button", { name: "Send Offer" }).click();
-  await offering.getByText("Sent (1)").click();
-  await expect(offering.getByText("marcus@example.com")).toBeVisible();
+  const sent = offering
+    .getByRole("list", { name: "Pending offers" })
+    .getByRole("listitem")
+    .filter({ hasText: "marcus@example.com" });
+  await expect(sent).toBeVisible();
 
   const accepting = await (await browser.newContext()).newPage();
   await signIn(accepting, { email: "marcus@example.com", profile: "Marcus" });
@@ -60,5 +63,5 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
   await accepting.evaluate(() => (location.hash = "#/who"));
   await expect(accepting.getByRole("link", { name: "Pip" })).toBeVisible();
   // The offering household hears the offer go, with no reload.
-  await expect(offering.getByText("Sent (1)")).toBeHidden({ timeout: 20_000 });
+  await expect(sent).toBeHidden({ timeout: 20_000 });
 });

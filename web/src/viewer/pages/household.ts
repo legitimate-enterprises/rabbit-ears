@@ -3,15 +3,37 @@ import { dialog, errorLine, field, h, input, showError } from "../../shared/dom"
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
 import { toast } from "../handoff";
-import { avatar, brand, formEnd, icon } from "../ui";
+import { avatar, formEnd, icon } from "../ui";
 import { day, gone } from "./friends";
 import { nameDialog } from "./playlists";
-import { invite } from "./who";
+import { addAdult, addKid, editKid, invite } from "./who";
 
 type Account = Schemas["Account"];
 
 const KIND = { kid: "Kid", adult: "Adult" } as const;
 const shared = (p: Account) => (p.households ?? 1) > 1;
+
+export type HouseholdPage = "add-kid" | "add-adult" | "kid";
+
+/**
+ * Preferences' Household pane, or one of its pages, which titles the pane's heading itself.
+ * Visiting adults are kept from the pages by the route.
+ */
+export async function householdPane(
+  ctx: Ctx,
+  heading: HTMLElement,
+  sub?: HouseholdPage,
+  id?: string,
+): Promise<Node[]> {
+  if (sub === "add-kid") return ((heading.textContent = "Add a kid"), addKid(ctx));
+  if (sub === "add-adult") return ((heading.textContent = "Add an adult"), addAdult(ctx));
+  if (sub === "kid") {
+    const kid = await editKid(ctx, id!);
+    heading.textContent = `Edit ${kid.name}`;
+    return kid.form;
+  }
+  return household(ctx);
+}
 
 /**
  * Members of the device household with what the active adult may do to each:
@@ -20,10 +42,7 @@ const shared = (p: Account) => (p.households ?? 1) > 1;
  * and a visiting adult's leaving, are on Preferences' Account. The server
  * enforces the same rule.
  */
-export async function household(ctx: Ctx): Promise<HTMLElement[]> {
-  const top = h("header.top", brand(false));
-  if (ctx.profile.kind !== "adult")
-    return [top, h("div.whopage", h("p.sub", "Only adults manage the household."))];
+async function household(ctx: Ctx): Promise<Node[]> {
   const ownerId = ctx.me.household?.adultId;
   const isOwner = ctx.profile.id === ownerId;
   const visiting = !!ctx.profile.present;
@@ -31,7 +50,7 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
     ok(ctx.api.GET("/profiles")),
     visiting ? undefined : ok(ctx.api.GET("/household/offers")),
   ]);
-  const page = h("div.whopage");
+  const page = h("div.household");
   const err = errorLine();
   // Membership changed, so Who's watching needs /me again.
   const doneBtn = () => h("button.btn.p", { type: "button", onclick: ctx.reload }, "Done");
@@ -159,7 +178,7 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
     const owned = isOwner && p.id !== ownerId;
     if (p.kind === "kid")
       return [
-        h("a.btn.s", { href: `#/kid/${p.id}` }, "Edit"),
+        h("a.btn.s", { href: `#/preferences/household/kid/${p.id}` }, "Edit"),
         share(p),
         owned && act("Change to adult", () => toAdult(p)),
         removeAct(p),
@@ -169,13 +188,7 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
   };
   const label = (p: Account) =>
     [
-      p.id === ownerId
-        ? "Owner"
-        : p.pending
-          ? "Awaiting sign-in"
-          : p.kind === "kid"
-            ? "Kid"
-            : "Adult",
+      p.id === ownerId ? "Owner" : p.pending ? "Invited" : p.kind === "kid" ? "Kid" : "Adult",
       p.pending &&
         (p.inviteExpiresAt
           ? `Code expires ${new Date(p.inviteExpiresAt).toLocaleDateString()}`
@@ -207,8 +220,8 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
       h("span.grow"),
       ...buttons,
     );
-  // Offers read as friend requests do: those received under their own heading, those sent in a
-  // list that shows only what was sent, the same whoever holds the email.
+  // Offers received and sent share one list; one sent shows only what was sent, the same whoever
+  // holds the email.
   const offerPath = (id: string) => ({ params: { path: { offerId: id } } });
   const offerAct = (label: string, cls: string, on: () => Promise<unknown>) =>
     h(
@@ -241,72 +254,56 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
     );
     return li;
   });
-  const sent = offers?.outgoing ?? [];
-
-  page.append(
+  const sent = (offers?.outgoing ?? []).map((o) =>
     h(
-      "div.card.kid.household",
-      h("h1", "Household"),
-      hh && h("div.row", h("b", hh.name), !visiting && act("Rename", () => rename(hh.name))),
-      err,
-      ...(received.length
-        ? [
-            h(
-              "section",
-              { "aria-label": "Offers" },
-              h("h2", "Offers"),
-              h("ul.members", ...received),
-            ),
-            h("h2", "Profiles"),
-          ]
-        : []),
+      "li",
       h(
-        "ul.members",
-        ...members.map((p) => {
+        "span",
+        h("b", o.email),
+        h("span.sub", `${o.profileName} · Sent ${day(o.createdAt)} · Expires ${day(o.expiresAt)}`),
+      ),
+      h("span.grow"),
+      offerAct("Withdraw", "s", async () => {
+        await gone(ok(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o.id))));
+        ctx.reload();
+      }),
+    ),
+  );
+  const list = (title: string, kind: Account["kind"]) => [
+    h("h3.sec", title),
+    h(
+      "ul.members",
+      { "aria-label": title },
+      ...members
+        .filter((p) => p.kind === kind)
+        .map((p) => {
           const s = sharing(p);
           return row(p, [label(p), ...(s ? [" · ", icon("users", 13), s] : [])], actions(p));
         }),
-      ),
-      members.some(shared)
-        ? h(
-            "p.sub",
-            "A shared profile is the same in every household it is in: one watch history, one set of playlists and limits. Adults in each of its households can change a kid's settings.",
-          )
-        : null,
-      sent.length
-        ? h(
-            "details",
-            h("summary", `Sent (${sent.length})`),
-            h(
-              "ul.members",
-              ...sent.map((o) =>
-                h(
-                  "li",
-                  h(
-                    "span",
-                    h("b", o.email),
-                    h(
-                      "span.sub",
-                      `${o.profileName} · Sent ${day(o.createdAt)} · Expires ${day(o.expiresAt)}`,
-                    ),
-                  ),
-                  h("span.grow"),
-                  offerAct("Withdraw", "s", async () => {
-                    await gone(ok(ctx.api.DELETE("/household/offers/{offerId}", offerPath(o.id))));
-                    ctx.reload();
-                  }),
-                ),
-              ),
-            ),
-          )
-        : null,
-      h(
-        "div.end",
-        h("a.btn.s", { href: "#/" }, "Done"),
-        !visiting && isOwner ? h("a.btn.s", { href: "#/add-adult" }, "Add adult") : null,
-        visiting ? null : h("a.btn.p", { href: "#/add-kid" }, "Add kid"),
-      ),
     ),
-  );
-  return [top, page];
+  ];
+  const add = (show: boolean, href: string, text: string) =>
+    show ? h("div.end", h("a.btn.s", { href }, text)) : null;
+
+  const parts = [
+    hh && h("div.row", h("b", hh.name), !visiting && act("Rename", () => rename(hh.name))),
+    err,
+    ...list("Adults", "adult"),
+    add(!visiting && isOwner, "#/preferences/household/add-adult", "Add adult"),
+    ...list("Kids", "kid"),
+    add(!visiting, "#/preferences/household/add-kid", "Add kid"),
+    members.some(shared) &&
+      h(
+        "p.sub",
+        "A shared profile is the same in every household it is in: one watch history, one set of playlists and limits. Adults in each of its households can change a kid's settings.",
+      ),
+    ...(received.length || sent.length
+      ? [
+          h("h3.sec", "Pending offers"),
+          h("ul.members", { "aria-label": "Pending offers" }, ...received, ...sent),
+        ]
+      : []),
+  ];
+  for (const n of parts) if (n) page.append(n);
+  return [page];
 }

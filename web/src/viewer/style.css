@@ -540,10 +540,8 @@
     gap: 18px;
     margin: 40px 0;
   }
-  .card.kid {
-    width: min(520px, 92vw);
-  }
-  .card .code {
+  .card .code,
+  .invite .code {
     height: 56px;
     font-size: 24px;
     font-weight: 700;
@@ -1131,13 +1129,14 @@
     height: 72px;
     margin: 0;
   }
-  .household,
-  .allow {
-    text-align: left;
+  /* Preferences' Household: its parts sit in the pane as the pane's own. */
+  .household {
+    display: contents;
   }
-  .household h2 {
-    font-size: 13px;
-    color: var(--muted);
+  .invite {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   .allow {
     display: flex;

@@ -380,10 +380,10 @@ describe("pages", () => {
     await until(() => r.textContent!.includes("Sicario"));
   });
 
-  it("redraws Manage household when its profiles or offers change", async () => {
+  it("redraws Household when its profiles or offers change", async () => {
     const s = stream();
     let incoming: unknown[] = [];
-    await at("#/household");
+    await at("#/preferences/household");
     const r = root();
     await boot(r, {
       fetch: mockFetch({
@@ -411,6 +411,21 @@ describe("pages", () => {
     ];
     await s.say([{ kind: "household" }]);
     await until(() => r.textContent!.includes("Mark offers to share Mia with your household"));
+  });
+
+  it("leaves a Household form as it is when the household changes", async () => {
+    const s = stream();
+    await at("#/preferences/household/add-kid");
+    const r = root();
+    await boot(r, { fetch: mockFetch({ ...shell, "GET /events": s.route }) });
+    await until(() => r.querySelector("#kn"));
+    const name = r.querySelector<HTMLInputElement>("#kn")!;
+    name.value = "Joan";
+    await s.say([{ kind: "household" }]);
+    await until(() => count("GET /me") >= 2);
+    await new Promise((x) => setTimeout(x, 400));
+    expect(r.querySelector("#kn")).toBe(name);
+    expect(name.value).toBe("Joan");
   });
 
   describe("a profile's Hide kids' content changed on another device", () => {
