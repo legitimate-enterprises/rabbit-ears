@@ -51,8 +51,8 @@ func TestWatchTogether(t *testing.T) {
 
 	r := together.New(d)
 	now := time.Now().UTC().Truncate(time.Millisecond)
-	w := &together.Together{HouseholdID: h.ID, ItemID: movie.ID, PositionAt: now, OpenedAt: now, JoinBy: now.Add(together.JoinWindow)}
-	host := &together.Member{AccountID: people[0].account, DeviceID: people[0].device, Role: together.Host, JoinedAt: now, LastSeenAt: now}
+	w := &together.Together{HouseholdID: h.ID, ItemID: movie.ID, PositionAt: now, OpenedAt: now}
+	host := &together.Member{AccountID: people[0].account, DeviceID: people[0].device, JoinedAt: now, LastSeenAt: now}
 	if err := r.Create(w, host); err != nil || w.ID.IsZero() || w.Version != 1 {
 		t.Fatalf("%+v %v", w, err)
 	}
@@ -68,21 +68,21 @@ func TestWatchTogether(t *testing.T) {
 	if open, _ := r.Open(new(uid.N(999)), nil); len(open) != 0 {
 		t.Fatalf("another household: %v", open)
 	}
-	guest := &together.Member{WatchTogetherID: w.ID, AccountID: people[1].account, DeviceID: people[1].device, Role: together.Guest, JoinedAt: now, LastSeenAt: now}
+	guest := &together.Member{WatchTogetherID: w.ID, AccountID: people[1].account, DeviceID: people[1].device, JoinedAt: now.Add(time.Second), LastSeenAt: now}
 	if err := r.AddMember(guest); err != nil {
 		t.Fatal(err)
 	}
-	third := *guest
-	third.AccountID = people[0].account
-	if err := r.AddMember(&third); !errors.Is(err, db.ErrConflict) {
-		t.Fatalf("a second guest: %v", err)
+	again := *guest
+	again.AccountID = people[0].account
+	if err := r.AddMember(&again); !errors.Is(err, db.ErrConflict) {
+		t.Fatalf("a device twice: %v", err)
 	}
 	later := now.Add(3 * time.Second)
 	if err := r.Touch(w.ID, people[1].account, later); err != nil {
 		t.Fatal(err)
 	}
 	ms, err := r.Members(w.ID)
-	if err != nil || len(ms) != 2 || ms[0].Role != together.Host || !ms[1].LastSeenAt.Equal(later) {
+	if err != nil || len(ms) != 2 || ms[0].DeviceID != people[0].device || !ms[1].LastSeenAt.Equal(later) {
 		t.Fatalf("%+v %v", ms, err)
 	}
 	if mine, _ := r.ForAccount(people[1].account); len(mine) != 1 || mine[0].ID != w.ID {
@@ -108,9 +108,18 @@ func TestWatchTogether(t *testing.T) {
 	if got.SharedAt(later.Add(1500*time.Millisecond)) != 73_500 || got.SharedAt(later.Add(-time.Second)) != 72_000 {
 		t.Fatal("playing")
 	}
-	got.EndedAt = &later
+	got.StartedAt, got.EndedAt, got.EndedBy = &now, &later, &people[0].account
 	if err := r.Update(got); err != nil {
 		t.Fatal(err)
+	}
+	if got, err = r.Get(w.ID); err != nil || !got.StartedAt.Equal(now) || *got.EndedBy != people[0].account {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if err := r.RemoveMember(w.ID, people[1].device); err != nil {
+		t.Fatal(err)
+	}
+	if ms, _ := r.Members(w.ID); len(ms) != 1 || ms[0].DeviceID != people[0].device {
+		t.Fatalf("after one left: %+v", ms)
 	}
 	if open, _ := r.Open(&h.ID, &movie.ID); len(open) != 0 {
 		t.Fatalf("ended still open: %v", open)

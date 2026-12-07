@@ -1,5 +1,5 @@
-// Package together holds Watch together: two profiles of one household
-// playing one title in sync, and their repository.
+// Package together holds Watch together: profiles playing one title in
+// sync, and their repository.
 package together
 
 import (
@@ -9,15 +9,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
-
-// Member roles: the profile that opened it, and the one that joined.
-const (
-	Host  = "host"
-	Guest = "guest"
-)
-
-// JoinWindow is how long a second profile has to join after it opens.
-const JoinWindow = 5 * time.Minute
 
 // Together is one Watch together. The shared position is PositionMs as of
 // PositionAt, advancing from then while Playing. PositionAt may lie ahead:
@@ -33,8 +24,9 @@ type Together struct {
 	PausedBy    *uid.ID // the account that paused last
 	Version     int
 	OpenedAt    time.Time
-	JoinBy      time.Time
+	StartedAt   *time.Time // the first play
 	EndedAt     *time.Time
+	EndedBy     *uid.ID // the account that ended it for all
 	CreatedAt   time.Time
 	ModifiedAt  time.Time
 }
@@ -47,13 +39,12 @@ func (w *Together) SharedAt(t time.Time) int64 {
 	return w.PositionMs + t.Sub(w.PositionAt).Milliseconds()
 }
 
-// Member is a profile in a Watch together on one device; one profile on two
-// devices may be both members. LastSeenAt is the member's latest poll.
+// Member is a profile in a Watch together on one device; one profile may be
+// a member on several. LastSeenAt is the member's latest poll.
 type Member struct {
 	WatchTogetherID uid.ID
 	AccountID       uid.ID
 	DeviceID        uid.ID
-	Role            string
 	JoinedAt        time.Time
 	LastSeenAt      time.Time
 }
@@ -64,25 +55,25 @@ type Repo struct{ d db.DBTX }
 // New returns a repository over d.
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
-const cols = `w.id, w.household_id, w.item_id, w.playing, w.position_ms, w.position_at, w.paused_by, w.version, w.opened_at, w.join_by,
-	w.ended_at, w.created_at, w.modified_at`
+const cols = `w.id, w.household_id, w.item_id, w.playing, w.position_ms, w.position_at, w.paused_by, w.version, w.opened_at, w.started_at,
+	w.ended_at, w.ended_by, w.created_at, w.modified_at`
 
 func scan(s db.Scanner) (*Together, error) {
 	var w Together
-	var ended sql.NullInt64
-	var at, opened, joinBy, created, modified int64
-	if err := s.Scan(&w.ID, &w.HouseholdID, &w.ItemID, &w.Playing, &w.PositionMs, &at, &w.PausedBy, &w.Version, &opened, &joinBy,
-		&ended, &created, &modified); err != nil {
+	var started, ended sql.NullInt64
+	var at, opened, created, modified int64
+	if err := s.Scan(&w.ID, &w.HouseholdID, &w.ItemID, &w.Playing, &w.PositionMs, &at, &w.PausedBy, &w.Version, &opened, &started,
+		&ended, &w.EndedBy, &created, &modified); err != nil {
 		return nil, db.Wrap(err)
 	}
-	w.PositionAt, w.OpenedAt, w.JoinBy = db.FromMs(at), db.FromMs(opened), db.FromMs(joinBy)
+	w.PositionAt, w.OpenedAt, w.StartedAt = db.FromMs(at), db.FromMs(opened), db.FromNullMs(started)
 	w.EndedAt, w.CreatedAt, w.ModifiedAt = db.FromNullMs(ended), db.FromMs(created), db.FromMs(modified)
 	return &w, nil
 }
 
-// Create inserts w with its host, minting its ID unless set, and fills
+// Create inserts w with its first member, minting its ID unless set, and fills
 // Version and the audit fields.
-func (r *Repo) Create(w *Together, host *Member) error {
+func (r *Repo) Create(w *Together, first *Member) error {
 	if w.ID.IsZero() {
 		w.ID = uid.New()
 	}
@@ -90,13 +81,14 @@ func (r *Repo) Create(w *Together, host *Member) error {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		w.Version, w.CreatedAt, w.ModifiedAt = 1, now, now
 		_, err := d.Exec(`INSERT INTO watch_together (id, household_id, item_id, playing, position_ms, position_at, paused_by, version,
-			opened_at, join_by, ended_at, created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, w.ID, w.HouseholdID, w.ItemID, w.Playing,
-			w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.Ms(w.OpenedAt), db.Ms(w.JoinBy), db.NullMs(w.EndedAt), db.Ms(now), db.Ms(now))
+			opened_at, started_at, ended_at, ended_by, created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, w.ID, w.HouseholdID, w.ItemID,
+			w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.Ms(w.OpenedAt), db.NullMs(w.StartedAt), db.NullMs(w.EndedAt),
+			w.EndedBy, db.Ms(now), db.Ms(now))
 		if err != nil {
 			return db.Wrap(err)
 		}
-		host.WatchTogetherID = w.ID
-		return New(d).AddMember(host)
+		first.WatchTogetherID = w.ID
+		return New(d).AddMember(first)
 	})
 }
 
@@ -128,29 +120,34 @@ func (r *Repo) ForDevice(deviceID uid.ID) ([]*Together, error) {
 	return db.Collect(rows, err, scan)
 }
 
-// Update writes w's play state, version and end as given.
+// Update writes w's play state, version, start and end as given.
 func (r *Repo) Update(w *Together) error {
 	w.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
-	return db.ExecOne(r.d, `UPDATE watch_together SET playing=?, position_ms=?, position_at=?, paused_by=?, version=?, join_by=?, ended_at=?,
-		modified_at=? WHERE id=?`, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.Ms(w.JoinBy),
-		db.NullMs(w.EndedAt), db.Ms(w.ModifiedAt), w.ID)
+	return db.ExecOne(r.d, `UPDATE watch_together SET playing=?, position_ms=?, position_at=?, paused_by=?, version=?, started_at=?, ended_at=?,
+		ended_by=?, modified_at=? WHERE id=?`, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.NullMs(w.StartedAt),
+		db.NullMs(w.EndedAt), w.EndedBy, db.Ms(w.ModifiedAt), w.ID)
 }
 
-// AddMember inserts m; a second member in a role is db.ErrConflict.
+// AddMember inserts m; a device that is already a member is db.ErrConflict.
 func (r *Repo) AddMember(m *Member) error {
-	_, err := r.d.Exec(`INSERT INTO watch_together_member (watch_together_id, account_id, device_id, role, joined_at, last_seen_at)
-		VALUES (?,?,?,?,?,?)`, m.WatchTogetherID, m.AccountID, m.DeviceID, m.Role, db.Ms(m.JoinedAt), db.Ms(m.LastSeenAt))
+	_, err := r.d.Exec(`INSERT INTO watch_together_member (watch_together_id, account_id, device_id, joined_at, last_seen_at)
+		VALUES (?,?,?,?,?)`, m.WatchTogetherID, m.AccountID, m.DeviceID, db.Ms(m.JoinedAt), db.Ms(m.LastSeenAt))
 	return db.Wrap(err)
 }
 
-// Members lists a Watch together's members, host first.
+// RemoveMember deletes the member on a device.
+func (r *Repo) RemoveMember(id, deviceID uid.ID) error {
+	return db.ExecOne(r.d, `DELETE FROM watch_together_member WHERE watch_together_id = ? AND device_id = ?`, id, deviceID)
+}
+
+// Members lists a Watch together's members, the earliest to join first.
 func (r *Repo) Members(id uid.ID) ([]*Member, error) {
-	rows, err := r.d.Query(`SELECT watch_together_id, account_id, device_id, role, joined_at, last_seen_at FROM watch_together_member
-		WHERE watch_together_id = ? ORDER BY role = 'guest', joined_at`, id)
+	rows, err := r.d.Query(`SELECT watch_together_id, account_id, device_id, joined_at, last_seen_at FROM watch_together_member
+		WHERE watch_together_id = ? ORDER BY joined_at, rowid`, id)
 	return db.Collect(rows, err, func(s db.Scanner) (*Member, error) {
 		var m Member
 		var joined, seen int64
-		if err := s.Scan(&m.WatchTogetherID, &m.AccountID, &m.DeviceID, &m.Role, &joined, &seen); err != nil {
+		if err := s.Scan(&m.WatchTogetherID, &m.AccountID, &m.DeviceID, &joined, &seen); err != nil {
 			return nil, db.Wrap(err)
 		}
 		m.JoinedAt, m.LastSeenAt = db.FromMs(joined), db.FromMs(seen)

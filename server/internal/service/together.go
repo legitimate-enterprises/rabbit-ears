@@ -40,8 +40,8 @@ const (
 
 var (
 	// ErrTogetherConflict wraps every refusal answered as a conflict: joining
-	// one that is full, ended, past its window or one's own, and changing the
-	// play state of one that is not joined or has ended.
+	// one that has ended or that the device is already in, and changing the
+	// play state of one that has ended.
 	ErrTogetherConflict = errors.New("watch together")
 	// ErrNotMember refuses a household profile changing one they are not in.
 	ErrNotMember = errors.New("not in this watch together")
@@ -49,12 +49,12 @@ var (
 
 func conflict(why string) error { return fmt.Errorf("%w: %s", ErrTogetherConflict, why) }
 
-// WatchTogetherService runs Watch together: opening, joining and the shared
-// play state two profiles follow. Every change happens under one lock, so two
+// WatchTogetherService runs Watch together: opening, joining, leaving and
+// the shared play state its members follow. Every change happens under one lock, so two
 // members acting at once are applied one after the other. Every member may
 // see the title: to an audience that may not, a Watch together is not found.
 // Beyond its members, it is found by the profiles of its household and by
-// those who see its host, as account.Repo.Sees has it.
+// those who see its earliest member, as account.Repo.Sees has it.
 type WatchTogetherService struct {
 	repo     *together.Repo
 	items    *item.Repo
@@ -66,13 +66,13 @@ type WatchTogetherService struct {
 	// poll said it needs to hear of an action and act on it; a device with
 	// none is taken to need Lead.
 	needs map[uid.ID]map[uid.ID]time.Duration
-	// Now is the clock for the window, presence and the shared position;
+	// Now is the clock for quiet, presence and the shared position;
 	// tests replace it.
 	Now func() time.Time
 	// Hold is how long Wait waits; tests shorten it.
 	Hold time.Duration
-	// Events hears of each one opened, joined and ended; play, pause and
-	// seek are the held poll's to tell.
+	// Events hears of each one opened, joined, left and ended; play, pause
+	// and seek are the held poll's to tell.
 	Events *live.Hub
 }
 
@@ -171,35 +171,31 @@ func (s *WatchTogetherService) next(id uid.ID) <-chan struct{} {
 	return ch
 }
 
-// Shared is a Watch together as of At, with its members, host first.
+// Shared is a Watch together as of At, with its members, the earliest to
+// join first.
 type Shared struct {
 	W       *together.Together
 	Members []*together.Member
 	At      time.Time
 }
 
-// Status is waiting, joined or ended.
+// Status is ended, joined with two or more members, or waiting with one.
 func (v Shared) Status() string {
 	switch {
 	case v.W.EndedAt != nil:
 		return "ended"
-	case v.Guest() != nil:
+	case len(v.Members) > 1:
 		return "joined"
 	}
 	return "waiting"
 }
 
-// host is the account that opened it, nil if unknown.
+// host is the account of its earliest member, nil with none.
 func (v Shared) host() *uid.ID {
 	if len(v.Members) == 0 {
 		return nil
 	}
 	return ref(v.Members[0].AccountID)
-}
-
-// Guest is the profile that joined, if one has.
-func (v Shared) Guest() *together.Member {
-	return v.member(func(m *together.Member) bool { return m.Role == together.Guest })
 }
 
 // Member is the given profile's membership, if any.
@@ -224,23 +220,15 @@ func (v Shared) PositionMs() int64 {
 	return v.W.SharedAt(v.At)
 }
 
-// JoinLeft is what is left of the window to join while waiting.
-func (v Shared) JoinLeft() time.Duration {
-	if v.Status() != "waiting" || !v.At.Before(v.W.JoinBy) {
-		return 0
-	}
-	return v.W.JoinBy.Sub(v.At)
-}
-
 // Present reports a member polled within Present of At.
 func (v Shared) Present(m *together.Member) bool { return v.At.Sub(m.LastSeenAt) < Present }
 
 func (s *WatchTogetherService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
 
 // load reads one Watch together the profile finds on a device at where and
-// ends it if its window passed unjoined or its members went quiet; one it
-// does not find is not found, nor is one on a title the audience may not
-// see, which ends if that audience is a member of it.
+// ends it if its members went quiet; one it does not find is not found, nor
+// is one on a title the audience may not see, which that audience then
+// leaves if a member of it.
 func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Audience, now time.Time) (Shared, error) {
 	w, err := s.repo.Get(id)
 	if err != nil {
@@ -261,7 +249,7 @@ func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Au
 		return v, err
 	}
 	if a.AccountID != nil && v.Member(*a.AccountID) != nil && w.EndedAt == nil {
-		if err := s.end(v, now); err != nil {
+		if err := s.drop(&v, now, func(m *together.Member) bool { return m.AccountID == *a.AccountID }); err != nil {
 			return Shared{}, err
 		}
 	}
@@ -274,30 +262,23 @@ func (s *WatchTogetherService) settle(w *together.Together, now time.Time) (Shar
 	if err != nil || w.EndedAt != nil {
 		return v, err
 	}
-	var end time.Time
-	if v.Guest() == nil && !now.Before(w.JoinBy) {
-		end = w.JoinBy
-	}
 	last := w.OpenedAt
 	for _, m := range ms {
 		if m.LastSeenAt.After(last) {
 			last = m.LastSeenAt
 		}
 	}
-	if quiet := last.Add(QuietEnd); !now.Before(quiet) && (end.IsZero() || quiet.Before(end)) {
-		end = quiet
+	if quiet := last.Add(QuietEnd); !now.Before(quiet) {
+		return v, s.end(v, quiet, nil)
 	}
-	if end.IsZero() {
-		return v, nil
-	}
-	return v, s.end(v, end)
+	return v, nil
 }
 
-// end stops v at at; its play state stays as it was, so the member left
-// plays on alone.
-func (s *WatchTogetherService) end(v Shared, at time.Time) error {
+// end stops v for every member at at; by is the member who ended it, nil
+// when nobody did.
+func (s *WatchTogetherService) end(v Shared, at time.Time, by *uid.ID) error {
 	w := v.W
-	w.EndedAt = &at
+	w.EndedAt, w.EndedBy = &at, by
 	w.Version++
 	delete(s.needs, w.ID)
 	if err := s.save(w); err != nil {
@@ -307,8 +288,39 @@ func (s *WatchTogetherService) end(v Shared, at time.Time) error {
 	return nil
 }
 
-// leaveAll ends every open Watch together in list but keep.
-func (s *WatchTogetherService) leaveAll(list []*together.Together, err error, keep func(*together.Together) bool, now time.Time) error {
+// drop takes the members gone picks out of v. The rest go on in sync; with
+// none left it ends.
+func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*together.Member) bool) error {
+	was := *v
+	var rest []*together.Member
+	for _, m := range v.Members {
+		if !gone(m) {
+			rest = append(rest, m)
+			continue
+		}
+		if err := s.repo.RemoveMember(v.W.ID, m.DeviceID); err != nil {
+			return err
+		}
+		delete(s.needs[v.W.ID], m.DeviceID)
+	}
+	if len(rest) == len(v.Members) {
+		return nil
+	}
+	v.Members = rest
+	if len(rest) == 0 {
+		return s.end(was, now, nil)
+	}
+	v.W.Version++
+	if err := s.save(v.W); err != nil {
+		return err
+	}
+	s.announce(*v, live.Left, nil)
+	return nil
+}
+
+// leaveAll takes the members gone picks out of every open Watch together in
+// list but keep.
+func (s *WatchTogetherService) leaveAll(list []*together.Together, err error, keep func(*together.Together) bool, gone func(*together.Member) bool, now time.Time) error {
 	if err != nil {
 		return err
 	}
@@ -319,7 +331,7 @@ func (s *WatchTogetherService) leaveAll(list []*together.Together, err error, ke
 		if v, err := s.settle(w, now); err != nil {
 			return err
 		} else if v.W.EndedAt == nil {
-			if err := s.end(v, now); err != nil {
+			if err := s.drop(&v, now, gone); err != nil {
 				return err
 			}
 		}
@@ -327,20 +339,23 @@ func (s *WatchTogetherService) leaveAll(list []*together.Together, err error, ke
 	return nil
 }
 
-// Open starts a Watch together on an item with host as its host, paused at
-// positionMs, ending any other the host is in. fromSessionID, when not nil,
+func ofAccount(id uid.ID) func(*together.Member) bool {
+	return func(m *together.Member) bool { return m.AccountID == id }
+}
+
+// Open starts a Watch together on an item with host as its first member,
+// paused at positionMs; the profile leaves any other it is in. fromSessionID, when not nil,
 // is the playback session whose device is asked to join it at once.
 func (s *WatchTogetherService) Open(householdID, itemID uid.ID, host together.Member, positionMs int64, fromSessionID *uid.ID) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	list, err := s.repo.ForAccount(host.AccountID)
-	if err := s.leaveAll(list, err, func(*together.Together) bool { return false }, now); err != nil {
+	if err := s.leaveAll(list, err, func(*together.Together) bool { return false }, ofAccount(host.AccountID), now); err != nil {
 		return Shared{}, err
 	}
-	w := &together.Together{HouseholdID: householdID, ItemID: itemID, PositionMs: positionMs, PositionAt: now, OpenedAt: now,
-		JoinBy: now.Add(together.JoinWindow)}
-	host.Role, host.JoinedAt, host.LastSeenAt = together.Host, now, now
+	w := &together.Together{HouseholdID: householdID, ItemID: itemID, PositionMs: positionMs, PositionAt: now, OpenedAt: now}
+	host.JoinedAt, host.LastSeenAt = now, now
 	if err := s.repo.Create(w, &host); err != nil {
 		return Shared{}, err
 	}
@@ -350,8 +365,8 @@ func (s *WatchTogetherService) Open(householdID, itemID uid.ID, host together.Me
 }
 
 // List is the open Watch togethers the profile finds on a device at where,
-// on an item (nil for any), that are waiting or that the profile is in,
-// newest first, on the titles the audience may see.
+// on an item (nil for any), newest first, on the titles the audience may
+// see.
 func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.ID, a item.Audience) ([]Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -375,7 +390,7 @@ func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.I
 		if err != nil {
 			return nil, err
 		}
-		if v.Status() != "waiting" && (v.Status() != "joined" || v.Member(accountID) == nil) {
+		if v.Status() == "ended" {
 			continue
 		}
 		if ok, err := s.items.Visible(w.ItemID, a); err != nil {
@@ -428,7 +443,8 @@ func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID,
 	}
 }
 
-// Join makes guest the second member, ending any other the guest is in.
+// Join adds guest as a member on its device; the profile leaves any other
+// Watch together it is in.
 func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Member, a item.Audience) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -437,23 +453,21 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 	switch {
 	case err != nil:
 		return v, err
-	// The host's other devices may join: one profile on two is both members.
-	// shortcut: presence and who paused stay per profile, so such a pair shares them; key them by device if that shows.
+	// A member's other devices may join: one profile on two is two members.
+	// shortcut: presence and who paused stay per profile, so such members share them; key them by device if that shows.
 	case slices.ContainsFunc(v.Members, func(m *together.Member) bool { return m.DeviceID == guest.DeviceID }):
-		return v, conflict("the host cannot join their own")
+		return v, conflict("this device has already joined")
 	case v.Status() == "ended":
 		return v, conflict("it has ended")
-	case v.Status() == "joined":
-		return v, conflict("someone has already joined")
 	}
 	list, err := s.repo.ForAccount(guest.AccountID)
-	if err := s.leaveAll(list, err, func(w *together.Together) bool { return w.ID == id }, now); err != nil {
+	if err := s.leaveAll(list, err, func(w *together.Together) bool { return w.ID == id }, ofAccount(guest.AccountID), now); err != nil {
 		return v, err
 	}
-	guest.WatchTogetherID, guest.Role, guest.JoinedAt, guest.LastSeenAt = id, together.Guest, now, now
+	guest.WatchTogetherID, guest.JoinedAt, guest.LastSeenAt = id, now, now
 	if err := s.repo.AddMember(&guest); err != nil {
 		if errors.Is(err, db.ErrConflict) {
-			return v, conflict("someone has already joined")
+			return v, conflict("this device has already joined")
 		}
 		return v, err
 	}
@@ -466,10 +480,10 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 	return v, nil
 }
 
-// SetState applies a member's play, pause or seek to both at one instant, a
-// lead away. A seek while playing lands where the seeker will be by then; a
+// SetState applies a member's play, pause or seek to every member at one
+// instant, a lead away; the first play starts it. A seek while playing lands where the seeker will be by then; a
 // play or pause holds the sender's position. A change that matches the
-// shared state within Drift, as when both press pause, is the same state
+// shared state within Drift, as when two press pause, is the same state
 // and changes nothing, so the first pause keeps who paused.
 func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playing bool, positionMs int64, a item.Audience) (Shared, error) {
 	s.mu.Lock()
@@ -483,8 +497,6 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 		return v, ErrNotMember
 	case v.Status() == "ended":
 		return v, conflict("it has ended")
-	case v.Status() == "waiting":
-		return v, conflict("no one has joined yet")
 	}
 	v.Member(accountID).LastSeenAt = now
 	if err := s.repo.Touch(id, accountID, now); err != nil {
@@ -505,12 +517,17 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 		positionMs += at.Sub(now).Milliseconds()
 	}
 	w.Playing, w.PositionMs, w.PositionAt = playing, positionMs, at
+	if playing && w.StartedAt == nil {
+		w.StartedAt = &now
+	}
 	w.Version++
 	return v, s.save(w)
 }
 
-// Leave ends a Watch together for both; leaving one that has ended is done.
-func (s *WatchTogetherService) Leave(where Where, accountID, id uid.ID, a item.Audience) error {
+// Leave takes the profile's member on a device out of a Watch together,
+// which goes on for the rest, or with all ends it for every member; leaving
+// one that has ended is done.
+func (s *WatchTogetherService) Leave(where Where, accountID, deviceID, id uid.ID, all bool, a item.Audience) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -522,25 +539,28 @@ func (s *WatchTogetherService) Leave(where Where, accountID, id uid.ID, a item.A
 		return ErrNotMember
 	case v.W.EndedAt != nil:
 		return nil
+	case all:
+		return s.end(v, now, &accountID)
 	}
-	return s.end(v, now)
+	return s.drop(&v, now, func(m *together.Member) bool { return m.DeviceID == deviceID })
 }
 
-// LeaveDevice ends the open Watch togethers with a member on the device,
+// LeaveDevice takes the device out of the open Watch togethers it is in,
 // except those on keepItemID (nil keeps none): a device that plays another
 // title, or signs out, has left.
 func (s *WatchTogetherService) LeaveDevice(deviceID uid.ID, keepItemID *uid.ID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.repo.ForDevice(deviceID)
-	return s.leaveAll(list, err, func(w *together.Together) bool { return keepItemID != nil && w.ItemID == *keepItemID }, s.now())
+	return s.leaveAll(list, err, func(w *together.Together) bool { return keepItemID != nil && w.ItemID == *keepItemID },
+		func(m *together.Member) bool { return m.DeviceID == deviceID }, s.now())
 }
 
-// LeaveAccount ends the open Watch togethers a profile is in: a revoked or
-// deleted account has left on every device.
+// LeaveAccount takes a profile out of the open Watch togethers it is in: a
+// revoked or deleted account has left on every device.
 func (s *WatchTogetherService) LeaveAccount(accountID uid.ID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	list, err := s.repo.ForAccount(accountID)
-	return s.leaveAll(list, err, func(*together.Together) bool { return false }, s.now())
+	return s.leaveAll(list, err, func(*together.Together) bool { return false }, ofAccount(accountID), s.now())
 }
