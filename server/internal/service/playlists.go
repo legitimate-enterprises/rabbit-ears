@@ -97,12 +97,12 @@ func (s *PlaylistService) Check(p *playlist.Playlist, accountID uid.ID, need str
 }
 
 // shareable checks that the owner of p may give to access: to must be
-// one of the owner's People on the calling device, a TV or not.
-func (s *PlaylistService) shareable(p *playlist.Playlist, owner, to *account.Account, access string, tv bool) error {
+// one of the owner's People.
+func (s *PlaylistService) shareable(p *playlist.Playlist, owner, to *account.Account, access string) error {
 	if p.StationOwned {
 		return ErrStationPlaylist
 	}
-	sees, err := s.accounts.Sees(owner, to.ID, tv)
+	sees, err := s.accounts.Sees(owner, to.ID)
 	switch {
 	case err != nil:
 		return err
@@ -116,8 +116,8 @@ func (s *PlaylistService) shareable(p *playlist.Playlist, owner, to *account.Acc
 
 // Share shares p, owned by owner, with to, from a TV or not; a second
 // share with them is db.ErrConflict.
-func (s *PlaylistService) Share(p *playlist.Playlist, owner, to *account.Account, access string, tv bool) (*playlist.Share, error) {
-	if err := s.shareable(p, owner, to, access, tv); err != nil {
+func (s *PlaylistService) Share(p *playlist.Playlist, owner, to *account.Account, access string) (*playlist.Share, error) {
+	if err := s.shareable(p, owner, to, access); err != nil {
 		return nil, err
 	}
 	sh := &playlist.Share{PlaylistID: p.ID, AccountID: to.ID, Access: access}

@@ -332,18 +332,18 @@ func TestPeopleAreThoseOfTheHouseholds(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	people := func(a *account.Account, tv bool) string {
+	people := func(a *account.Account) string {
 		t.Helper()
-		got, err := ar.People(a, tv, 0, 0)
+		got, err := ar.People(a, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return names(got)
 	}
-	if got := people(dad, false); got != "kid " {
+	if got := people(dad); got != "kid " {
 		t.Fatalf("an adult sees only who has joined their household: %q", got)
 	}
-	if got := people(mom, false); got != "" {
+	if got := people(mom); got != "" {
 		t.Fatalf("another household is never seen: %q", got)
 	}
 
@@ -356,14 +356,14 @@ func TestPeopleAreThoseOfTheHouseholds(t *testing.T) {
 	if l, err := ar.Labels(mom, []uid.ID{kid.ID, dad.ID}); err != nil || len(l) != 2 || l[kid.ID].HouseholdID != hers.ID || l[dad.ID].HouseholdID != home.ID {
 		t.Fatalf("a shared kid is labeled with the viewer's household, anyone else with their own: %+v %v", l, err)
 	}
-	if got := people(kid, true); got != "dad mom " {
+	if got := people(kid); got != "dad mom " {
 		t.Fatalf("a shared kid sees both households: %q", got)
 	}
-	if got := people(mom, false); got != "kid " {
+	if got := people(mom); got != "kid " {
 		t.Fatalf("sharing a kid shows the kid, not the kid's other household: %q", got)
 	}
 
-	if ok, _ := ar.Sees(dad, mom.ID, false); ok {
+	if ok, _ := ar.Sees(dad, mom.ID); ok {
 		t.Fatal("an adult never sees their kid's other household")
 	}
 }
@@ -394,27 +394,24 @@ func TestFriendsAreSeenOffTVs(t *testing.T) {
 	if _, err := d.Exec(`INSERT INTO friendship (a_id, b_id, created_at) VALUES (?,?,0)`, lo, hi); err != nil {
 		t.Fatal(err)
 	}
-	people := func(a *account.Account, tv bool) string {
+	people := func(a *account.Account) string {
 		t.Helper()
-		got, err := ar.People(a, tv, 0, 0)
+		got, err := ar.People(a, 0, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return names(got)
 	}
-	if got := people(ann, false); got != "bob " {
+	if got := people(ann); got != "bob " {
 		t.Fatalf("a friend is seen, their kid is not: %q", got)
 	}
-	if got := people(bob, false); got != "ann kid " {
+	if got := people(bob); got != "ann kid " {
 		t.Fatalf("a friendship is seen from both ends: %q", got)
 	}
-	if got := people(ann, true); got != "" {
-		t.Fatalf("a friend is not seen on a TV: %q", got)
-	}
-	if got := people(kid, false); got != "bob " {
+	if got := people(kid); got != "bob " {
 		t.Fatalf("a kid gains nothing from an adult's friends: %q", got)
 	}
-	if ok, err := ar.Sees(ann, bob.ID, false); err != nil || !ok {
+	if ok, err := ar.Sees(ann, bob.ID); err != nil || !ok {
 		t.Fatalf("Sees must agree with People: %v %v", ok, err)
 	}
 	if got, err := ar.Friends(bob, 10, 0); err != nil || names(got) != "ann " {

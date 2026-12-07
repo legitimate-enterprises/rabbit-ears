@@ -243,11 +243,11 @@ func (r *Repo) Labels(viewer *Account, ids []uid.ID) (map[uid.ID]Label, error) {
 }
 
 // seen selects the profiles ?1 sees: who has joined any household it is in
-// and, off a TV (?2), its friends.
+// and its friends.
 const seen = ` FROM account WHERE id != ?1 AND revoked_at IS NULL AND (kind = 'kid' OR password_hash IS NOT NULL) AND (
 	EXISTS (SELECT 1 FROM membership mine JOIN membership theirs ON theirs.household_id = mine.household_id
 		WHERE mine.account_id = ?1 AND theirs.account_id = account.id)
-	OR NOT ?2 AND EXISTS (SELECT 1 FROM friendship f
+	OR EXISTS (SELECT 1 FROM friendship f
 		WHERE f.a_id = ?1 AND f.b_id = account.id OR f.b_id = ?1 AND f.a_id = account.id))`
 
 // Friends pages by name the joined, unrevoked adults a is friends with.
@@ -258,17 +258,17 @@ func (r *Repo) Friends(a *Account, limit, offset int) ([]*Account, error) {
 }
 
 // People pages by name the profiles a sees; a limit of 0 is all of them.
-func (r *Repo) People(a *Account, tv bool, limit, offset int) ([]*Account, error) {
+func (r *Repo) People(a *Account, limit, offset int) ([]*Account, error) {
 	if limit <= 0 {
 		limit = -1
 	}
-	return r.query(`SELECT `+cols+seen+` ORDER BY name COLLATE NOCASE, id LIMIT ?3 OFFSET ?4`, a.ID, tv, limit, offset)
+	return r.query(`SELECT `+cols+seen+` ORDER BY name COLLATE NOCASE, id LIMIT ?2 OFFSET ?3`, a.ID, limit, offset)
 }
 
 // Sees reports whether id is one of a's People.
-func (r *Repo) Sees(a *Account, id uid.ID, tv bool) (bool, error) {
+func (r *Repo) Sees(a *Account, id uid.ID) (bool, error) {
 	var n int
-	err := r.d.QueryRow(`SELECT COUNT(*)`+seen+` AND id = ?3`, a.ID, tv, id).Scan(&n)
+	err := r.d.QueryRow(`SELECT COUNT(*)`+seen+` AND id = ?2`, a.ID, id).Scan(&n)
 	return n > 0, db.Wrap(err)
 }
 

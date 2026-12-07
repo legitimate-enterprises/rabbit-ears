@@ -3420,9 +3420,9 @@ export interface paths {
         };
         /**
          * Who the adult may share a playlist with, by name.
-         * @description The people the adult sees on the calling device: whoever has
+         * @description The people the adult sees: whoever has
          *     joined, and is not revoked, of every household the adult is in,
-         *     their kids included, and, off a TV, their friends. A kid's profile, or any while a
+         *     their kids included, and their friends. A kid's profile, or any while a
          *     kid is active, answers 403.
          */
         get: operations["listShareCandidates"];
@@ -3534,7 +3534,7 @@ export interface paths {
         /**
          * Open Watch togethers the active profile finds, newest first, for Join on a details screen.
          * @description Those of the device household, and those opened by someone the
-         *     active profile sees (off a TV, a friend; a member of another household of a
+         *     active profile sees (a friend; a member of another household of a
          *     shared kid), that are still waiting or that the active profile is
          *     in, and have not ended. Others answer 404 throughout Watch
          *     together. Only titles the active profile may see count: a kid is

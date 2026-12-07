@@ -9,7 +9,6 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -27,7 +26,7 @@ func (s *Server) hears(ctx context.Context, e live.Event) (bool, error) {
 		if e.OpenerID == nil || *e.OpenerID == p.profile.ID {
 			return false, nil
 		}
-		if ok, err := s.svc.Accounts.Repo().Sees(p.profile, *e.OpenerID, device.TV(p.device.Platform)); err != nil || !ok {
+		if ok, err := s.svc.Accounts.Repo().Sees(p.profile, *e.OpenerID); err != nil || !ok {
 			return false, err
 		}
 	}

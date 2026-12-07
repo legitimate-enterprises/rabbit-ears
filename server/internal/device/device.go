@@ -32,9 +32,6 @@ type Device struct {
 	DeletedAt *time.Time
 }
 
-// TV reports whether a platform is a shared screen, not a personal device.
-func TV(platform string) bool { return platform == "tvos" || platform == "roku" }
-
 // Repo persists devices.
 type Repo struct{ d db.DBTX }
 

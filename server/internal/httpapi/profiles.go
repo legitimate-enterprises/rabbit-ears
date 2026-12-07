@@ -14,7 +14,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
@@ -189,7 +188,7 @@ func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarReq
 	p := caller(ctx)
 	a, err := s.svc.Accounts.Profile(p.device.HouseholdID, r.ProfileId)
 	if errors.Is(err, db.ErrNotFound) {
-		if ok, serr := s.svc.Accounts.Repo().Sees(p.profile, r.ProfileId, device.TV(p.device.Platform)); serr != nil || !ok {
+		if ok, serr := s.svc.Accounts.Repo().Sees(p.profile, r.ProfileId); serr != nil || !ok {
 			return nil, orNotFound(serr)
 		}
 		a, err = s.svc.Accounts.Repo().Get(r.ProfileId)

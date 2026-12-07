@@ -88,11 +88,9 @@ func NewWatchTogetherService(repo *together.Repo, items *item.Repo, accounts *ac
 		needs: map[uid.ID]map[uid.ID]time.Duration{}, Now: time.Now, Hold: Hold}
 }
 
-// Where is the device a profile acts on: its household, and whether it is
-// a TV, on which only links set for TVs hold.
+// Where is the device a profile acts on: its household.
 type Where struct {
 	HouseholdID uid.ID
-	TV          bool
 }
 
 // finds reports whether a profile on a device at where finds v.
@@ -104,7 +102,7 @@ func (s *WatchTogetherService) finds(where Where, accountID uid.ID, v Shared) (b
 	case host == nil:
 		return false, nil
 	}
-	return s.accounts.Sees(&account.Account{ID: accountID}, *host, where.TV)
+	return s.accounts.Sees(&account.Account{ID: accountID}, *host)
 }
 
 // save writes w and wakes everyone waiting on it. Callers hold mu.

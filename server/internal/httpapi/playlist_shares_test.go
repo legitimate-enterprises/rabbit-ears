@@ -369,13 +369,13 @@ func TestShareCandidates(t *testing.T) {
 	if len(got) != 2 || got[k.Id].Kind != api.Kid || got[partner.Me.Account.Id].HouseholdName != e.plain.household.Name {
 		t.Fatalf("the household's joined members: %+v", got)
 	}
-	// A friend, off a TV.
+	// A friend, on a TV too.
 	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
 	if got := candidates(e.plain.token); len(got) != 3 || got[e.admin.account.ID].HouseholdName != e.admin.household.Name {
 		t.Fatalf("linked: %+v", got)
 	}
-	if got := candidates(tv); len(got) != 2 {
-		t.Fatalf("linked, not for TVs: %+v", got)
+	if got := candidates(tv); len(got) != 3 {
+		t.Fatalf("linked, on a TV: %+v", got)
 	}
 	// Everyone in a household the owner was shared into.
 	e.joins(e.admin.household.ID, e.plain.account.ID)
@@ -443,9 +443,8 @@ func TestShareTargetsAreThoseTheOwnerSees(t *testing.T) {
 	theirKid := e.kid(e.admin, "Neighbor kid")
 	e.expect(400, "POST", s.sharesPath, tok, map[string]any{"profileId": admin, "access": "read"}, nil)
 	e.makeFriends(e.plain.account.ID, admin)
-	e.expect(400, "POST", s.sharesPath, tv, map[string]any{"profileId": admin, "access": "read"}, nil)
 	var sh api.PlaylistShare
-	e.expect(201, "POST", s.sharesPath, tok, map[string]any{"profileId": admin, "access": "read"}, &sh)
+	e.expect(201, "POST", s.sharesPath, tv, map[string]any{"profileId": admin, "access": "read"}, &sh)
 	e.labeled(admin, sh.HouseholdId, sh.Color, e.admin.household.ID)
 	e.expect(400, "POST", s.sharesPath, tok, map[string]any{"profileId": theirKid.Id, "access": "read"}, nil)
 	e.joins(e.admin.household.ID, e.plain.account.ID)

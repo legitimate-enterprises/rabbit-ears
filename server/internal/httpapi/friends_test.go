@@ -344,13 +344,15 @@ func TestFriendsShareAndWatchTogether(t *testing.T) {
 		t.Fatalf("share candidates from the other side %v", c)
 	}
 	tv, _ := e.secondDevice(e.plain, "TV", "roku")
-	if c := candidates(e.plain, tv); slices.Contains(c, r.account.ID) {
-		t.Fatalf("a friend is a share candidate on a TV: %v", c)
+	if c := candidates(e.plain, tv); !slices.Contains(c, r.account.ID) {
+		t.Fatalf("share candidates on a TV %v", c)
 	}
-	var profiles api.AccountPage
-	e.expect(200, "GET", "/profiles", e.plain.token, nil, &profiles)
-	if profileByID(profiles, r.account.ID) != nil {
-		t.Fatal("a friend is in the household's profiles")
+	for _, token := range []string{e.plain.token, tv} {
+		var profiles api.AccountPage
+		e.expect(200, "GET", "/profiles", token, nil, &profiles)
+		if profileByID(profiles, r.account.ID) != nil {
+			t.Fatal("a friend is in the household's profiles")
+		}
 	}
 	var pl api.Playlist
 	e.expect(201, "POST", "/profiles/"+itoa(e.plain.account.ID)+"/playlists", e.plain.token, map[string]any{"name": "Ours", "kind": "movies"}, &pl)

@@ -144,11 +144,3 @@ func TestReachingListsSignedInDevicesOfTheAccountOrActingAsIt(t *testing.T) {
 		t.Fatalf("the adult's: %+v %v", l, err)
 	}
 }
-
-func TestTVPlatforms(t *testing.T) {
-	for p, want := range map[string]bool{"tvos": true, "roku": true, "web": false, "macos": false, "ios": false, "android": false} {
-		if device.TV(p) != want {
-			t.Fatalf("%s: want %v", p, want)
-		}
-	}
-}

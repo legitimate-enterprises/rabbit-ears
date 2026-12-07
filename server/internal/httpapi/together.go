@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/together"
@@ -23,7 +22,7 @@ var togetherKinds = []string{item.Movie, item.Episode, item.Video}
 
 func togetherCaller(ctx context.Context) (service.Where, together.Member) {
 	p := caller(ctx)
-	return service.Where{HouseholdID: p.device.HouseholdID, TV: device.TV(p.device.Platform)},
+	return service.Where{HouseholdID: p.device.HouseholdID},
 		together.Member{AccountID: p.profile.ID, DeviceID: p.device.ID}
 }
 

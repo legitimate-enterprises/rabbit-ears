@@ -272,7 +272,7 @@ func TestWatchTogetherWhoMayTakePart(t *testing.T) {
 }
 
 // A Watch together reaches beyond the household those who see its opener:
-// a friend, off TVs, and a shared kid on a device of their other household.
+// a friend, on a TV too, and a shared kid on a device of their other household.
 func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
 	p := newPair(t)
 	e := p.e
@@ -287,10 +287,9 @@ func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
 	if l := p.list(admin); len(l) != 1 || l[0].Id != w.Id {
 		t.Fatalf("a friend lists %+v", l)
 	}
-	if l := p.list(tv); len(l) != 0 {
-		t.Fatalf("a friendship lists on a TV: %+v", l)
+	if l := p.list(tv); len(l) != 1 || l[0].Id != w.Id {
+		t.Fatalf("a friend lists on a TV %+v", l)
 	}
-	e.expect(404, "POST", togetherPath(w)+"/join", tv, nil, nil)
 	third := e.adult("third@example.test", false)
 	e.expect(404, "GET", togetherPath(w), third.token, nil, nil)
 

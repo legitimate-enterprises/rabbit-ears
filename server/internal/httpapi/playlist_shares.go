@@ -7,7 +7,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -136,7 +135,7 @@ func (s *Server) CreatePlaylistShare(ctx context.Context, r api.CreatePlaylistSh
 	} else if err != nil {
 		return nil, err
 	}
-	sh, err := s.svc.Playlists.Share(p, owner, to, string(r.Body.Access), device.TV(caller(ctx).device.Platform))
+	sh, err := s.svc.Playlists.Share(p, owner, to, string(r.Body.Access))
 	if err != nil {
 		return nil, playlistError(err)
 	}
@@ -272,14 +271,14 @@ func (s *Server) DeletePlaylistHouseholdShare(ctx context.Context, r api.DeleteP
 }
 
 // ListShareCandidates pages who the adult may share a playlist with: the
-// People they see on the calling device.
+// People they see.
 func (s *Server) ListShareCandidates(ctx context.Context, r api.ListShareCandidatesRequestObject) (api.ListShareCandidatesResponseObject, error) {
 	who, err := s.playlistProfile(ctx, r.ProfileId, service.Owner)
 	if err != nil {
 		return nil, err
 	}
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.Accounts.Repo().People(who, device.TV(caller(ctx).device.Platform), limit+1, offset)
+	rows, err := s.svc.Accounts.Repo().People(who, limit+1, offset)
 	if err != nil {
 		return nil, err
 	}
