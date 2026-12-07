@@ -1,1 +1,64 @@
-[]
+[
+  {
+    "date": "2026-12-07",
+    "changes": [
+      "Friends show their email and how long you have been friends.",
+      "Any adult of a household can rename it."
+    ]
+  },
+  {
+    "date": "2026-12-06",
+    "changes": [
+      "Watch Together is a lobby that anyone you watch with can join, before or after it starts.",
+      "A banner offers to join a Watch Together someone started.",
+      "Leaving the player while others watch asks whether to keep watching, leave, or end it for everyone.",
+      "The player's controls fade again after the other viewer resumes."
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "changes": [
+      "What's new is in Preferences.",
+      "The title band is gone; Select is an icon in the bar."
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "changes": [
+      "Offer a profile to another household by email.",
+      "Confirmations appear in a dialog, and devices have friendlier labels."
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "changes": [
+      "Preferences is its own page with sections.",
+      "Select sits beside the title, and tiles have checkboxes."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "changes": [
+      "Order and hide Home's rows in Preferences.",
+      "Every library list filters and sorts on one line, and remembers its sort per profile.",
+      "Favorites is a filter on each list, not a page."
+    ]
+  },
+  {
+    "date": "2026-11-28",
+    "changes": [
+      "Chapters are marked on the seek bar, with steps between them and a list.",
+      "Skip forward and back by amounts each profile chooses.",
+      "Smart playlists, collections and stations: a rule editor, with order, limit and play window."
+    ]
+  },
+  {
+    "date": "2026-11-27",
+    "changes": [
+      "A Friends page for requests and friends.",
+      "Star favorites.",
+      "Dismiss a title from in progress.",
+      "Shuffle a show, season or collection."
+    ]
+  }
+]

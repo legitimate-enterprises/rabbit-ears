@@ -1,1 +1,78 @@
-[]
+[
+  {
+    "date": "2026-12-07",
+    "changes": [
+      "The server stops advertising itself on the network when it stops, however it stops.",
+      "Names and labels are trimmed, and one of only spaces is refused.",
+      "Friends see each other's email and when they became friends.",
+      "Any adult of a household can rename it.",
+      "Admin dialogs keep space between their fields and buttons."
+    ]
+  },
+  {
+    "date": "2026-12-06",
+    "changes": [
+      "Sessions show each device's model, app version and client, whether it is paused and how it streams, and update live.",
+      "Session history is kept after a session stops or its device is deleted.",
+      "Watch Together is a lobby that any number of people can join and leave.",
+      "Next up leaves out a show with nothing watched."
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "changes": [
+      "What's new lists the server's changes.",
+      "The admin sidebar's foot stays at the bottom of the screen."
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "changes": [
+      "API keys with read, write or admin access.",
+      "The server sends email for invites, password resets, friend requests and profile offers.",
+      "Adults offer profiles to each other by email; connected adults are gone."
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "changes": [
+      "Transcoded audio no longer clicks between segments or clips when mixed down."
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "changes": [
+      "The admin pages are part of the web app, at #/admin.",
+      "Devices show their name, model and client separately.",
+      "Custom collections are now playlists.",
+      "--help and --version work, and unknown arguments are rejected."
+    ]
+  },
+  {
+    "date": "2026-11-28",
+    "changes": [
+      "Smart playlists and collections fill themselves by rules, and every profile gets five smart music playlists.",
+      "Occasions can be switched on and off, have editable dates and their own color wash; May the 4th and National Dog Day are added.",
+      "Logs show and filter the errors client apps report.",
+      "A running task shows the time it has left.",
+      "Invite links use the public address in RABBIT_EARS_URL.",
+      "A first play starts without waiting on a probe."
+    ]
+  },
+  {
+    "date": "2026-11-27",
+    "changes": [
+      "Adults can send each other friend requests.",
+      "Each profile has favorites.",
+      "Lookups and thumbnails run after a scan, not during it.",
+      "Movies and shows sort without a leading article.",
+      "The API moved to /api/v2 with new ids; older apps must update."
+    ]
+  },
+  {
+    "date": "2026-11-26",
+    "changes": [
+      "Apps keep a synced copy of the library and replay what was done offline."
+    ]
+  }
+]
