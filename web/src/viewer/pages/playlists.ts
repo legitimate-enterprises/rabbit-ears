@@ -86,7 +86,7 @@ const create = (ctx: Ctx, name: string, kind: Kind) =>
  * A dialog around one name field; submit runs act, errors stay in the dialog. Given smart, a
  * Smart switch, off at first, hands the name to smart instead, once this dialog is closed.
  */
-function nameDialog(
+export function nameDialog(
   heading: string,
   go: string,
   value: string,

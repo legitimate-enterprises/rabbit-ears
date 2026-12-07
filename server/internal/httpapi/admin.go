@@ -314,6 +314,24 @@ func (s *Server) ReplaceHousehold(ctx context.Context, r api.ReplaceHouseholdReq
 	return api.ReplaceHousehold200JSONResponse(toHousehold(h)), nil
 }
 
+// RenameHousehold renames the device household, as ReplaceHousehold does,
+// for an adult whose own household it is.
+func (s *Server) RenameHousehold(ctx context.Context, r api.RenameHouseholdRequestObject) (api.RenameHouseholdResponseObject, error) {
+	p := caller(ctx)
+	if !p.manages() {
+		return nil, errForbidden
+	}
+	h, err := s.svc.Households.Repo().Get(p.device.HouseholdID)
+	if err != nil {
+		return nil, err
+	}
+	h.Name = r.Body.Name
+	if err := s.svc.Households.Repo().Update(h, actor(ctx)); err != nil {
+		return nil, err
+	}
+	return api.RenameHousehold200JSONResponse(toHousehold(h)), nil
+}
+
 // DeleteHousehold removes a household with its other members and devices;
 // the owner stays.
 func (s *Server) DeleteHousehold(ctx context.Context, r api.DeleteHouseholdRequestObject) (api.DeleteHouseholdResponseObject, error) {

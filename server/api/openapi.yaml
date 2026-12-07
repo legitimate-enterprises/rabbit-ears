@@ -719,6 +719,28 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
 
+  /household:
+    put:
+      operationId: renameHousehold
+      tags: [profiles]
+      summary: >-
+        An adult of the device household, not only present there, renames
+        it. Kids get 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HouseholdNameInput" }
+      responses:
+        "200":
+          description: Renamed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Household" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /household/adults:
     post:
       operationId: addHouseholdAdult
@@ -1017,7 +1039,7 @@ paths:
         other than themselves, and makes a kid an adult. No adult is ever
         made a kid. A kid may do none of it, and neither may a present
         adult: every operation that changes another profile, the
-        household's adults and invites, its device links, its profile
+        household's name, adults and invites, its device links, its profile
         offers answers them 403, while their own
         PIN, preferences, watch state and playlists stay theirs.
       responses:
@@ -7390,6 +7412,12 @@ components:
             an id other than the path's answers 400.
         name: { type: string, minLength: 1, maxLength: 100 }
         adultId: { $ref: "#/components/schemas/Id" }
+
+    HouseholdNameInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
 
     ProfileOfferInput:
       type: object

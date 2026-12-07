@@ -3383,6 +3383,47 @@ describe("household", () => {
     expect(calls.some((c) => c.key === `DELETE /profiles/${uid(2)}`)).toBe(true);
   });
 
+  it.each([
+    ["the owner", 1],
+    ["another adult", 3],
+  ])("lets %s rename the household, then shows the new name", async (_, active) => {
+    await at("#/household");
+    const r = root();
+    let name = "Helga";
+    const hh = () => ({ ...me(1).household, name });
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": () => ({ ...me(active, true, [members[1]]), household: hh() }),
+        "GET /profiles": page([members[0], members[1], members[3]]),
+        "GET /household/offers": noOffers,
+        "PUT /household": (b: { name: string }) => ((name = b.name), hh()),
+      }),
+    });
+    await until(() => r.querySelector(".members li"));
+    expect(texts(r, ".household > .row b")).toEqual(["Helga"]);
+    button(r, "Rename").click();
+    const dlg = document.querySelector("[role=dialog]")!;
+    expect(dlg.querySelector("h1")!.textContent).toBe("Rename household");
+    const input = dlg.querySelector<HTMLInputElement>("input")!;
+    expect(input.value).toBe("Helga");
+    input.value = " The Burrow ";
+    dlg.querySelector("form")!.requestSubmit();
+    await until(() => r.querySelector(".household > .row b")?.textContent === "The Burrow");
+    expect(calls.find((c) => c.key === "PUT /household")!.body).toEqual({ name: "The Burrow" });
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  it("offers a kid no household to rename", async () => {
+    await at("#/household");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({ "GET /health": health, "GET /me": me(2) }),
+    });
+    await until(() => r.textContent!.includes("Only adults manage the household."));
+    expect(button(r, "Rename")).toBeUndefined();
+  });
+
   it("changes a kid to an adult with an email", async () => {
     await at("#/household");
     const r = root();
@@ -3765,6 +3806,8 @@ describe("household", () => {
       const r = await open({}, visiting);
       expect(rows(r)).toEqual({ Helga: [], Jason: [], Jo: [] });
       expect(texts(r, ".end a, .end button")).toEqual(["Done"]);
+      expect(texts(r, ".household > .row b")).toEqual(["Helga"]);
+      expect(button(r, "Rename")).toBeUndefined();
       expect(calls.some((c) => c.key === "GET /household/offers")).toBe(false);
     });
 

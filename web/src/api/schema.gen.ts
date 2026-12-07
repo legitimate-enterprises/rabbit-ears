@@ -540,6 +540,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** An adult of the device household, not only present there, renames it. Kids get 403. */
+        put: operations["renameHousehold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/household/adults": {
         parameters: {
             query?: never;
@@ -770,7 +787,7 @@ export interface paths {
          *     other than themselves, and makes a kid an adult. No adult is ever
          *     made a kid. A kid may do none of it, and neither may a present
          *     adult: every operation that changes another profile, the
-         *     household's adults and invites, its device links, its profile
+         *     household's name, adults and invites, its device links, its profile
          *     offers answers them 403, while their own
          *     PIN, preferences, watch state and playlists stay theirs.
          */
@@ -4770,6 +4787,9 @@ export interface components {
             name: string;
             adultId: components["schemas"]["Id"];
         };
+        HouseholdNameInput: {
+            name: string;
+        };
         ProfileOfferInput: {
             /** @description The new offer's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
             id?: components["schemas"]["Id"];
@@ -8670,6 +8690,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    renameHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdNameInput"];
+            };
+        };
+        responses: {
+            /** @description Renamed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Household"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     addHouseholdAdult: {

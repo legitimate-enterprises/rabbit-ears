@@ -5,6 +5,7 @@ import type { Ctx } from "../data";
 import { toast } from "../handoff";
 import { avatar, brand, formEnd, icon } from "../ui";
 import { day, gone } from "./friends";
+import { nameDialog } from "./playlists";
 import { invite } from "./who";
 
 type Account = Schemas["Account"];
@@ -141,6 +142,13 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
 
   const act = (label: string, on: () => unknown) =>
     h("button.btn.s", { type: "button", onclick: on }, label);
+  const hh = ctx.me.household;
+  // Any adult whose own household this is renames it; /me again carries the new name.
+  const rename = (name: string) =>
+    nameDialog("Rename household", "Save", name, async (n) => {
+      await ok(ctx.api.PUT("/household", { body: { name: n } }));
+      ctx.reload();
+    });
   const share = (p: Account) =>
     !p.pending && !p.revokedAt && act("Share with another household…", () => offer(p));
   const removeAct = (p: Account) =>
@@ -239,6 +247,7 @@ export async function household(ctx: Ctx): Promise<HTMLElement[]> {
     h(
       "div.card.kid.household",
       h("h1", "Household"),
+      hh && h("div.row", h("b", hh.name), !visiting && act("Rename", () => rename(hh.name))),
       err,
       ...(received.length
         ? [

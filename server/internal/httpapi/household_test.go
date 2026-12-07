@@ -1,6 +1,9 @@
 package httpapi_test
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,6 +132,46 @@ func TestOwnerMakesAKidAnAdult(t *testing.T) {
 	e.expect(200, "GET", ws, res.Token, nil, &w)
 	if w.PositionMs != 5000 {
 		t.Fatalf("watch state is kept: %+v", w)
+	}
+}
+
+// Any adult whose own household it is renames the device household, under
+// the name rules of replaceHousehold; its replicas catch up on the row.
+func TestAnAdultOfTheHouseholdRenamesIt(t *testing.T) {
+	e := synced(t)
+	_, v, _ := e.snapshot(e.plain.token)
+	cy := e.householdAdult(e.plain, "Cy", "cy@example.test")
+	k := e.kid(e.plain, "Kid")
+	e.expect(403, "PUT", "/household", e.kidDevice(e.plain, k.Id), map[string]any{"name": "Kid's"}, nil)
+	for _, body := range []map[string]any{{}, {"name": ""}, {"name": strings.Repeat("x", 101)}} {
+		e.expect(400, "PUT", "/household", cy.Token, body, nil)
+	}
+
+	var h api.Household
+	e.expect(200, "PUT", "/household", e.plain.token, map[string]any{"name": "Helga's"}, &h)
+	e.expect(200, "PUT", "/household", cy.Token, map[string]any{"name": "The Burrow"}, &h)
+	if h.Id != e.plain.household.ID || h.Name != "The Burrow" || h.AdultId != e.plain.account.ID ||
+		h.ModifiedBy == nil || *h.ModifiedBy != cy.Me.Account.Id {
+		t.Fatalf("%+v", h)
+	}
+	var me api.Me
+	e.expect(200, "GET", "/me", e.plain.token, nil, &me)
+	if me.Household == nil || me.Household.Name != "The Burrow" {
+		t.Fatalf("%+v", me.Household)
+	}
+	if other, err := e.svc.Households.Repo().Get(e.admin.household.ID); err != nil || other.Name == "The Burrow" {
+		t.Fatalf("another household changed: %+v %v", other, err)
+	}
+
+	var c api.SyncChanges
+	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&since=%d", v), e.plain.token, nil, &c)
+	i := slices.IndexFunc(*c.Tables, func(t api.SyncTable) bool { return t.Name == "household" })
+	if i < 0 {
+		t.Fatalf("no household rows: %+v", c)
+	}
+	row, cols := (*c.Tables)[i].Rows[0], (*c.Tables)[i].Columns
+	if row[slices.Index(cols, "name")] != "The Burrow" || row[slices.Index(cols, "modified_by")] != cy.Me.Account.Id.String() {
+		t.Fatalf("household row %v %v", cols, row)
 	}
 }
 

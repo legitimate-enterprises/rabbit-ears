@@ -143,6 +143,7 @@ func TestAPresentAdultManagesNothingThere(t *testing.T) {
 			{"PUT", kid + "/preferences", map[string]any{"autoplay": false}},
 			{"POST", kid + "/make-adult", map[string]any{"email": "ned@example.test"}},
 			{"POST", "/household/adults", map[string]any{"name": "Dee", "email": "dee@example.test"}},
+			{"PUT", "/household", map[string]any{"name": "Theirs"}},
 			{"GET", "/household/device-links", nil},
 			{"DELETE", "/household/device-links/" + itoa(uid.N(1)), nil},
 			{"GET", "/link/" + link.Code, nil},
