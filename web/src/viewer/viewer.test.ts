@@ -1753,6 +1753,12 @@ describe("player", () => {
       paused = true;
       video.dispatchEvent(new Event("pause"));
       expect(idle()).toBe(false);
+      // Its resume, however long after, fades them again.
+      vi.advanceTimersByTime(5000);
+      paused = false;
+      video.dispatchEvent(new Event("play"));
+      vi.advanceTimersByTime(3000);
+      expect(idle()).toBe(true);
     } finally {
       vi.useRealTimers();
     }

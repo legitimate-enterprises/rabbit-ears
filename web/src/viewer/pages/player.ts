@@ -880,8 +880,8 @@ export async function player(
     );
   };
   root.addEventListener("pointermove", wake);
-  // A pause that comes from elsewhere, as from the other viewer, shows its note.
-  video.addEventListener("pause", wake);
+  // A pause that comes from elsewhere, as from the other viewer, shows its note; its play fades it again.
+  for (const e of ["pause", "play"]) video.addEventListener(e, wake);
   const keys = (e: KeyboardEvent) => {
     wake();
     if ((e.target as HTMLElement).closest?.("[role=slider], input, select")) return;
