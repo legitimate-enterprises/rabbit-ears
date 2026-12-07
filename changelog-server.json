@@ -3,6 +3,8 @@
     "date": "2026-12-07",
     "changes": [
       "The server stops advertising itself on the network when it stops, however it stops.",
+      "Apps on the local network connect to the server encrypted, with no setup.",
+      "Apps find the server again when its address changes or the internet is down.",
       "Names and labels are trimmed, and one of only spaces is refused.",
       "Friends see each other's email and when they became friends.",
       "Any adult of a household can rename it.",
