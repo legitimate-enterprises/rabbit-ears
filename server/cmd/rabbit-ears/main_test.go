@@ -481,8 +481,8 @@ func TestServerTimeouts(t *testing.T) {
 	}
 }
 
-// The server registers _rabbit-ears._tcp with its HTTP port and name through
-// dns-sd, and stops it on shutdown.
+// The server registers _rabbit-ears._tcp with its HTTP port, name and id
+// through dns-sd, and stops it on shutdown.
 func TestBonjourAdvertisesThePortAndName(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls")
@@ -494,7 +494,7 @@ func TestBonjourAdvertisesThePortAndName(t *testing.T) {
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
-	startBonjour(ctx, &wg, ":9123", func() string { return "Den" })
+	startBonjour(ctx, &wg, ":9123", func() string { return "Den" }, func() string { return "abc" })
 	var got []byte
 	for range 200 {
 		if got, _ = os.ReadFile(log); len(got) > 0 { //nolint:gosec // test temp path
@@ -502,7 +502,7 @@ func TestBonjourAdvertisesThePortAndName(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if string(got) != "-R Den _rabbit-ears._tcp . 9123\n" {
+	if string(got) != "-R Den _rabbit-ears._tcp . 9123 id=abc\n" {
 		t.Fatalf("%q", got)
 	}
 	cancel()

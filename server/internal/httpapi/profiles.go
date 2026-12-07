@@ -265,6 +265,15 @@ func (s *Server) profileChanged(a *account.Account) error {
 func (s *Server) me(p principal) (api.Me, error) {
 	locked := p.device.LockedAt != nil
 	out := api.Me{Device: toDevice(p.device), Account: toAccount(p.account), ActiveProfileId: p.profile.ID, Locked: &locked}
+	id, err := s.svc.Server.ID()
+	if err != nil {
+		return out, err
+	}
+	k, err := s.svc.Server.Key()
+	if err != nil {
+		return out, err
+	}
+	out.ServerKey = &api.ServerKey{ServerId: id, SpkiSha256: k.SPKISHA256(), Certificate: k.PEM()}
 	h, err := s.svc.Households.Repo().Get(p.device.HouseholdID)
 	if err != nil {
 		return out, err

@@ -142,7 +142,7 @@ func TestNothingSecretIsProjected(t *testing.T) {
 		"item":        {"path"},
 		"media_file":  {"path", "probe_error"},
 		"chapter":     {"thumbnail_path"},
-		"server_info": {"tmdb_key"},
+		"server_info": {"tmdb_key", "tls_key", "tls_certificate"},
 		"cover":       {"jpeg"},
 	}
 	for _, tb := range replica.V1.Tables {

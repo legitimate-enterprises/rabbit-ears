@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +14,8 @@ import (
 )
 
 // Service is the Bonjour type the server advertises, with the HTTP port in
-// the record and the server name as the instance name.
+// the record, the server name as the instance name and the server id as the
+// TXT record id.
 const Service = "_rabbit-ears._tcp"
 
 // fallbackName stands in before first run, when the server has no name.
@@ -35,24 +37,48 @@ func instance(name string) string {
 	return name
 }
 
-// Advertise registers the server over Bonjour through the platform's
-// dns-sd tool until ctx ends. The registration lives as long as the tool
-// runs, so it is restarted when it exits and, every interval, when the
-// server name has changed. A missing tool is logged and leaves the UDP
-// responder and typed addresses.
-func Advertise(ctx context.Context, bin string, port int, name func() string, every time.Duration) {
-	path, err := exec.LookPath(bin)
-	if err != nil {
-		logstore.Log("discovery").Warn("Bonjour is off: dns-sd was not found", "err", err)
+// Tools are the Bonjour advertisers tried in order: dns-sd, as on macOS,
+// then Avahi's, as on Linux.
+var Tools = []string{"dns-sd", "avahi-publish-service"}
+
+// Advertise registers the server over Bonjour through the first of tools
+// found until ctx ends, with a TXT record id=<id> once id is not empty. The
+// registration lives as long as the tool runs, so it is restarted when it
+// exits and, every interval, when the server name or id has changed. With
+// no tool, discovery is left to the UDP responder and typed addresses.
+func Advertise(ctx context.Context, tools []string, port int, name, id func() string, every time.Duration) {
+	path := ""
+	for _, t := range tools {
+		if p, err := exec.LookPath(t); err == nil {
+			path = p
+			break
+		}
+	}
+	if path == "" {
+		logstore.Log("discovery").Warn("Bonjour LAN discovery is off: neither dns-sd nor avahi-publish-service was found; " +
+			"on Linux install avahi-utils and run avahi-daemon")
 		return
 	}
 	for ctx.Err() == nil {
-		register(ctx, path, port, instance(name()), name, every)
+		register(ctx, path, port, instance(name()), id(), name, id, every)
 		select {
 		case <-ctx.Done():
 		case <-time.After(every):
 		}
 	}
+}
+
+// args are the arguments that make the tool at path register instance n
+// on port, with id in a TXT record unless it is empty.
+func args(path, n string, port int, id string) []string {
+	out := []string{"-R", n, Service, ".", strconv.Itoa(port)}
+	if filepath.Base(path) == "avahi-publish-service" {
+		out = []string{n, Service, strconv.Itoa(port)}
+	}
+	if id != "" {
+		out = append(out, "id="+id)
+	}
+	return out
 }
 
 // leash runs its arguments as a command that is terminated once fd 3 reaches
@@ -65,10 +91,11 @@ watcher=$!
 wait "$pid"
 kill "$watcher"`
 
-// register runs one dns-sd registration of n until it exits, ctx ends or
-// the name changes. dns-sd runs on a leash held by this process, so it stops
-// however the server exits, and has stopped by the time register returns.
-func register(ctx context.Context, path string, port int, n string, name func() string, every time.Duration) {
+// register runs one registration of n and i until the tool exits, ctx ends
+// or the name or id changes. The tool runs on a leash held by this process,
+// so it stops however the server exits, and has stopped by the time
+// register returns.
+func register(ctx context.Context, path string, port int, n, i string, name, id func() string, every time.Duration) {
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	r, w, err := os.Pipe()
@@ -77,8 +104,8 @@ func register(ctx context.Context, path string, port int, n string, name func() 
 		return
 	}
 	defer func() { _ = w.Close() }()
-	//nolint:gosec // path is dns-sd and the arguments are a server name and a port
-	cmd := exec.CommandContext(rctx, "/bin/sh", "-c", leash, "sh", path, "-R", n, Service, ".", strconv.Itoa(port))
+	//nolint:gosec // path is a Bonjour tool and the arguments a server name, port and id
+	cmd := exec.CommandContext(rctx, "/bin/sh", append([]string{"-c", leash, "sh", path}, args(path, n, port, i)...)...)
 	cmd.ExtraFiles = []*os.File{r}
 	cmd.Cancel = w.Close
 	cmd.WaitDelay = 5 * time.Second
@@ -97,7 +124,7 @@ func register(ctx context.Context, path string, port int, n string, name func() 
 		case <-exited:
 			return
 		case <-t.C:
-			if instance(name()) != n {
+			if instance(name()) != n || id() != i {
 				cancel()
 				<-exited
 				return

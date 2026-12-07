@@ -4585,6 +4585,17 @@ export interface components {
             profiles: components["schemas"]["Account"][];
             /** @description Whether this device is locked at Who's watching, waiting for a profile to be unlocked. */
             locked?: boolean;
+            /** @description On every Me from 0.40.0. */
+            serverKey?: components["schemas"]["ServerKey"];
+        };
+        /** @description The server's identity and TLS key, the same for the server's lifetime. The server's one port takes TLS with this certificate as well as plain HTTP. A client keeps this at sign in, trusts only this key over TLS, and finds the server again on the local network by serverId: Bonjour's TXT record id, then Health.serverId over a connection with this key. */
+        ServerKey: {
+            /** @description Health.serverId. */
+            serverId: components["schemas"]["Id"];
+            /** @description Lowercase hex SHA-256 of the certificate's SubjectPublicKeyInfo DER, the pin. */
+            spkiSha256: string;
+            /** @description The self-signed certificate, PEM. It names no host or address and is its own certificate authority. */
+            certificate: string;
         };
         PinRequest: {
             pin: string;

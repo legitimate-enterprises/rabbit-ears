@@ -13,6 +13,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -189,9 +190,12 @@ func TestSnapshotHoldsTheHouseholdAndNoOther(t *testing.T) {
 // snapshot: by column name across every table and view, and by value.
 func TestSnapshotCarriesNoSecret(t *testing.T) {
 	d := twoHouseholds(t)
+	if _, err := serverinfo.New(d).Key(); err != nil {
+		t.Fatal(err)
+	}
 	r, _ := snapshotOf(t, syncOf(t, d), uid.N(201))
 	never := []string{"password_hash", "pin_hash", "pin_failures", "pin_locked_until", "token_hash", "poll_token_hash", "tmdb_key",
-		"client_secret", "secret", "code", "path", "thumbnail_path", "dir", "jpeg", "probe_error", "fingerprint", "sync_version"}
+		"tls_key", "tls_certificate", "client_secret", "secret", "code", "path", "thumbnail_path", "dir", "jpeg", "probe_error", "fingerprint", "sync_version"}
 	secrets := strs(t, d, `SELECT path FROM item WHERE path IS NOT NULL UNION SELECT path FROM media_file
 		UNION SELECT password_hash FROM account WHERE password_hash IS NOT NULL UNION SELECT pin_hash FROM account WHERE pin_hash IS NOT NULL
 		UNION SELECT token_hash FROM device`)

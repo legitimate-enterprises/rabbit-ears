@@ -136,7 +136,7 @@ var (
 	// Id columns without a foreign key, and BLOB columns that are not ids.
 	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "station_loop.entry_id",
 		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
-	notIDBlobs = []string{"cover.jpeg", "sync_tombstone.k1", "sync_tombstone.k2", "sync_tombstone.k3"}
+	notIDBlobs = []string{"cover.jpeg", "server_info.tls_key", "server_info.tls_certificate", "sync_tombstone.k1", "sync_tombstone.k2", "sync_tombstone.k3"}
 	// Columns named like ids that hold something else.
 	notIDs = map[string]string{"genre.tmdb_id": "INTEGER", "person.tmdb_id": "INTEGER",
 		"collection.tmdb_id": "INTEGER", "item_metadata.provider_id": "INTEGER",

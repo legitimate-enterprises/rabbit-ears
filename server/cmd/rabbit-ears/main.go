@@ -171,13 +171,14 @@ func startDiscovery(ctx context.Context, wg *sync.WaitGroup, addr string, name f
 	go func() { defer wg.Done(); discovery.Serve(ctx, conn, port, named, local) }()
 }
 
-// startBonjour advertises the HTTP port and server name as _rabbit-ears._tcp
-// until ctx ends, for clients that browse instead of broadcasting.
-func startBonjour(ctx context.Context, wg *sync.WaitGroup, addr string, name func() string) {
+// startBonjour advertises the HTTP port, server name and id as
+// _rabbit-ears._tcp until ctx ends, for clients that browse instead of
+// broadcasting.
+func startBonjour(ctx context.Context, wg *sync.WaitGroup, addr string, name, id func() string) {
 	_, p, _ := net.SplitHostPort(addr)
 	port, _ := strconv.Atoi(p)
 	wg.Add(1)
-	go func() { defer wg.Done(); discovery.Advertise(ctx, "dns-sd", port, name, 10*time.Second) }()
+	go func() { defer wg.Done(); discovery.Advertise(ctx, discovery.Tools, port, name, id, 10*time.Second) }()
 }
 
 // air tells the event stream, second by second, of the programs that came
@@ -333,7 +334,7 @@ const usage = `Usage:
   rabbit-ears --version, -V           Print the version
 
 Environment:
-  RABBIT_EARS_PORT      TCP port for HTTP and UDP port for discovery (default 8477)
+  RABBIT_EARS_PORT      TCP port for HTTP and HTTPS, and UDP port for discovery (default 8477)
   RABBIT_EARS_DB        Database file (default Rabbit Ears/rabbit-ears.db in the user config folder)
   RABBIT_EARS_DATA      Folder for caches, images, thumbnails and previews (default the database's folder)
   RABBIT_EARS_URL       Address reached from outside the network, such as https://media.example.com (default none).
@@ -457,6 +458,13 @@ func run() error {
 			return err
 		}
 	}
+	// A server set up before its identity existed gains it at this start.
+	if _, err := svc.Server.ID(); err != nil && !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
+	if _, err := svc.Server.Key(); err != nil && !errors.Is(err, db.ErrNotFound) {
+		return err
+	}
 	maxVideo, cacheCap, err := svc.Server.TranscodeLimits()
 	if err != nil {
 		return err
@@ -500,11 +508,18 @@ func run() error {
 		return info.Name
 	}
 	startDiscovery(ctx, &bg, listenAddr(), serverName)
-	startBonjour(ctx, &bg, listenAddr(), serverName)
+	serverID := func() string {
+		id, err := svc.Server.ID()
+		if err != nil {
+			return ""
+		}
+		return id.String()
+	}
+	startBonjour(ctx, &bg, listenAddr(), serverName, serverID)
 	srv := newServer(ctx, routes(h, webui.Site()))
 	log.Info("rabbit-ears "+version+" listening on "+srv.Addr, "database", path)
 	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
+	go func() { served <- serveBoth(srv, ln, tlsConfig(svc.Server.Key)) }()
 
 	select {
 	case err = <-served:
