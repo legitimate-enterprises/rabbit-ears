@@ -275,7 +275,7 @@ describe("movie details with editions", () => {
     expect(posts.map((c) => c.body)).toEqual([{ itemId: uid(30), editionId: uid(402) }]);
   });
 
-  it("hides the choice while opening or inside a Watch together", async () => {
+  it("hides the choice inside a Watch together", async () => {
     const host = {
       accountId: uid(1),
       name: "Helga",
@@ -314,7 +314,7 @@ describe("movie details with editions", () => {
     await until(() => edition(r));
     expect(edition(r)!.hidden).toBe(true);
     // The default edition plays in a Watch together, from the start when the position is another's.
-    expect(playLink(r).textContent).toBe("Play");
+    expect(playLink(r).textContent).toBe("Play together");
   });
 });
 

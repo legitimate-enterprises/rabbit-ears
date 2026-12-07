@@ -29,7 +29,7 @@ import {
 import { ib, icon, refresh } from "../ui";
 import { caption, progress, untilMs, type Station } from "../stations";
 import { playRows } from "./playlists";
-import { findTogether, otherName, Sync, type Together } from "../together";
+import { askLeave, findTogether, listed, others, Sync, type Together } from "../together";
 import { askHandoff, elsewhere, movedTo, moveHere, toast } from "../handoff";
 import { onLive } from "../live";
 import { runNext } from "../shuffle";
@@ -154,11 +154,7 @@ export async function player(
       itemId,
       // A Watch together always plays the default edition.
       editionId: tg ? undefined : (row?.editionId ?? (query.get("edition") || undefined)),
-      positionMs: query.has("pos")
-        ? Number(query.get("pos"))
-        : tg?.status === "joined"
-          ? tg.positionMs
-          : movedAt,
+      positionMs: query.has("pos") ? Number(query.get("pos")) : tg ? tg.positionMs : movedAt,
       audioTrackId,
       playlistId,
       snapshot: () => deviceSnapshot(pb.choice),
@@ -287,9 +283,9 @@ export async function player(
     paintPill(s);
     await sidecars(s);
     if (mine !== gen) return;
-    if (sync?.joined) sync.follow();
-    // A joined one waits for Sync, which starts it on the server's clock.
-    else if (sync || tg?.status !== "joined") void video.play().catch(() => {});
+    // A member waits for Sync, which starts it on the server's clock.
+    if (sync && !sync.stopped) sync.follow();
+    else void video.play().catch(() => {});
   }
 
   /** Replaces the subtitle tracks; a sidecar that fails to load is left out. */
@@ -598,36 +594,51 @@ export async function player(
   const chip = h("span.pill.sync.small", { hidden: true });
   const pnote = h("div.pnote", { role: "status", hidden: true });
   let chipFor = "";
-  let peer = tg ? otherName(tg, me) : "";
+  let names = tg ? others(tg, me) : [];
+  let noted = -1;
   const paintTogether = (wt: Together) => {
-    const joined = wt.status === "joined";
-    const name = otherName(wt, me);
-    if (name) peer = name;
-    chip.hidden = !joined;
-    if (joined && chipFor !== name) {
-      chipFor = name;
+    if (wt.status === "ended") {
+      chip.hidden = true;
+      goBack();
+      if (wt.endedByName && wt.endedById !== me) toast(`${wt.endedByName} ended Watch Together`);
+      return;
+    }
+    const now = others(wt, me);
+    const left = names.filter((n) => !now.includes(n));
+    names = now;
+    const text = now.length ? `In sync with ${listed(now)}` : "Watch Together";
+    chip.hidden = false;
+    if (chipFor !== text) {
+      chipFor = text;
       chip.replaceChildren(
         icon("users", 16),
-        `In sync with ${name}`,
-        h("button.leave", { type: "button", onclick: () => void leave() }, "Leave"),
+        text,
+        h("button.leave", { type: "button", onclick: leave }, "Leave"),
       );
     }
+    // The notes answer changes; an answer that repeats the version leaves them be.
+    if (wt.version === noted) return;
+    noted = wt.version;
     const by = wt.pausedById !== me ? wt.pausedByName : undefined;
-    const said = joined && !wt.playing && by ? `${by} paused` : "";
-    if (wt.status === "ended" && chipFor) {
-      chipFor = "";
-      pnote.replaceChildren(`${peer} left`);
-      pnote.hidden = false;
+    clearTimeout(leftTimer);
+    if (left.length) {
+      pnote.replaceChildren(`${listed(left)} left`);
       leftTimer = setTimeout(() => (pnote.hidden = true), 4000);
-    } else if (joined) {
-      pnote.replaceChildren(...(said ? [icon("pause", 14), said] : []));
-      pnote.hidden = !said;
-    }
+    } else pnote.replaceChildren(...(!wt.playing && by ? [icon("pause", 14), `${by} paused`] : []));
+    pnote.hidden = !pnote.childNodes.length;
   };
-  const leave = async () => {
+  /** The chip's Leave: this device leaves and plays on alone. */
+  const leave = () => {
     chip.hidden = true;
-    chipFor = "";
-    await sync?.leave().catch(() => {});
+    void sync?.leave("self").catch(() => {});
+  };
+  /** Back and Escape: a member asks first while others watch, and leaves as the player closes. */
+  const close = async () => {
+    const watching = sync && !sync.stopped ? others(sync.wt, me) : [];
+    const pick = watching.length ? await askLeave(watching, sync!.wt.title) : "self";
+    if (!pick || done) return;
+    if (pick === "everyone") void sync!.leave("everyone").catch(() => {});
+    goBack();
   };
   const subline = h(
     "span.sub",
@@ -646,7 +657,7 @@ export async function player(
       "div.overlay",
       h(
         "div.ph",
-        ib("Back", "back", goBack),
+        ib("Back", "back", () => void close()),
         h(
           "span",
           h(
@@ -756,7 +767,11 @@ export async function player(
       const wait = pb.stream.live ? (untilMs(onAir?.now?.endsAt) ?? 0) : 0;
       return void setTimeout(() => !done && refresh(), wait);
     }
-    if (!next) return goBack();
+    if (!next) {
+      // Every member's player reaches the end by itself.
+      if (sync && !sync.stopped) void sync.leave("self").catch(() => {});
+      return goBack();
+    }
     let n = 10;
     const go = () => ctx.go(next.href);
     const label = h("span", "");
@@ -884,6 +899,8 @@ export async function player(
   for (const e of ["pause", "play"]) video.addEventListener(e, wake);
   const keys = (e: KeyboardEvent) => {
     wake();
+    // A dialog over the player, as Leaving the player, has the keys; its Escape may already have closed it.
+    if (document.querySelector(".scrim") || (e.target as HTMLElement).closest?.(".scrim")) return;
     if ((e.target as HTMLElement).closest?.("[role=slider], input, select")) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -901,7 +918,7 @@ export async function player(
     else if (k === "c" && !live) nextSub();
     else if (k === "Escape") {
       if (open) toggle();
-      else goBack();
+      else void close();
     } else return;
     e.preventDefault();
   };
@@ -1023,7 +1040,8 @@ export async function player(
     clearInterval(upTimer);
     clearTimeout(idle);
     clearTimeout(leftTimer);
-    sync?.stop();
+    // A close the player did not handle, as the browser's Back, leaves on this device.
+    if (sync && !sync.stopped) void sync.leave("self").catch(() => {});
     unwatch();
     if (document.fullscreenElement) void document.exitFullscreen();
     const pos = ended ? dur() * 1000 : here();

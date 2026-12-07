@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi, setToken } from "../shared/api";
 import { boot } from "../app";
-import { findTogether, otherName, Sync, type Port, type Together } from "./together";
+import { findTogether, listed, others, Sync, type Port, type Together } from "./together";
 import { type Handler, at, calls, json, mockFetch, none, root } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
@@ -38,21 +38,27 @@ const me = (active: number) => ({
   profiles: [acct(1, "Bea"), acct(5, "Helga"), acct(2, "Jason", "kid")],
 });
 const page = (items: unknown[]) => ({ items });
-const member = (accountId: number, name: string, role: "host" | "guest") => ({
+const button = (r: HTMLElement, label: string) =>
+  [...r.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === label)!;
+const member = (accountId: number, name: string) => ({
   accountId: uid(accountId),
   name,
-  role,
+  role: "guest" as const,
   deviceName: "Apple TV",
   platform: "tvos" as const,
   present: true,
   joinedAt: ts,
 });
-const HELGA = member(5, "Helga", "host");
-const BEA = member(1, "Bea", "guest");
+const HELGA = member(5, "Helga");
+const BEA = { ...member(1, "Bea"), thisDevice: true };
+const JASON = member(2, "Jason");
 const wt = (extra: Partial<Together> = {}): Together => ({
   id: uid(3),
   itemId: uid(10),
+  kind: "movie",
+  title: "Dune",
   status: "joined",
+  started: false,
   members: [HELGA, BEA],
   joinBy: ts,
   joinMsLeft: 252_000,
@@ -92,12 +98,13 @@ const sync = (
 
 beforeEach(async () => {
   window.onhashchange = null;
-  calls.length = 0;
   document.body.replaceChildren();
   localStorage.clear();
   history.replaceState(null, "", "/");
   location.hash = "";
   await new Promise((r) => setTimeout(r, 0));
+  // After the hashchange, which ends the last test's player and its requests.
+  calls.length = 0;
   setToken("tok");
 });
 
@@ -260,29 +267,26 @@ describe("Sync", () => {
     expect(s.wt.version).toBe(5);
   });
 
-  it("follows the viewer when it already plays as the second adult joins", async () => {
-    const { s, port } = sync(waiting(), {
-      [`GET /watch-together/${uid(3)}`]: () => wt({ version: 2 }),
+  it("follows the shared state and sends the viewer's own play while alone in it", async () => {
+    const alone = waiting({ members: [BEA], positionMs: 4000 });
+    const { s, port } = sync(alone, {
+      [`GET /watch-together/${uid(3)}`]: () => ({ ...alone, version: 2 }),
       [`PUT /watch-together/${uid(3)}/state`]: () =>
-        wt({ version: 3, playing: true, positionMs: 4000 }),
+        waiting({ members: [BEA], version: 3, playing: true, started: true, positionMs: 4000 }),
     });
     port.isPaused = false;
     port.pos = 4000;
     await s.poll();
+    expect(port.isPaused).toBe(true);
+
+    port.isPaused = false;
+    s.local();
     await until(() => s.wt.version === 3);
     expect(calls.find((c) => c.key.startsWith("PUT"))!.body).toEqual({
       playing: true,
       positionMs: 4000,
     });
-  });
-
-  it("does nothing to the player while waiting", async () => {
-    const { s, port } = sync(waiting(), {
-      [`GET /watch-together/${uid(3)}`]: () => waiting({ version: 2 }),
-    });
-    port.isPaused = false;
-    await s.poll();
-    expect(port.isPaused).toBe(false);
+    await until(() => !port.isPaused);
   });
 
   it("ends and stops polling when the server no longer knows it", async () => {
@@ -299,17 +303,28 @@ describe("Sync", () => {
   });
 });
 
-describe("otherName", () => {
-  it("names the other adult, or the profile's own other device when it is both members", () => {
-    expect(otherName(wt(), uid(1))).toBe("Helga");
-    const here = { ...member(1, "Bea", "host"), deviceName: "Laptop", thisDevice: true };
-    const there = { ...member(1, "Bea", "guest"), deviceName: "Living Room", thisDevice: false };
-    expect(otherName(wt({ members: [here, there] }), uid(1))).toBe("Living Room");
-    expect(otherName(wt({ status: "waiting", members: [here] }), uid(1))).toBe("");
+describe("others", () => {
+  it("names the other members, the profile's own other device by its device name", () => {
+    expect(others(wt(), uid(1))).toEqual(["Helga"]);
+    const here = { ...BEA, deviceName: "Laptop", thisDevice: true };
+    const there = { ...BEA, deviceName: "Living Room", thisDevice: false };
+    expect(others(wt({ members: [HELGA, here, JASON, there] }), uid(1))).toEqual([
+      "Helga",
+      "Jason",
+      "Living Room",
+    ]);
+    expect(others(wt({ status: "waiting", members: [here] }), uid(1))).toEqual([]);
+  });
+
+  it("lists names as a sentence does", () => {
+    expect(listed([])).toBe("");
+    expect(listed(["Helga"])).toBe("Helga");
+    expect(listed(["Helga", "Jason"])).toBe("Helga and Jason");
+    expect(listed(["Helga", "Jason", "Wren"])).toBe("Helga, Jason and Wren");
   });
 
   it("is not in one that only the profile's other device is in", async () => {
-    const there = { ...member(1, "Bea", "host"), deviceName: "Living Room", thisDevice: false };
+    const there = { ...BEA, deviceName: "Living Room", thisDevice: false };
     const waits = wt({ status: "waiting", members: [there] });
     const api = createApi({ fetch: mockFetch({ "GET /watch-together": page([waits]) }) });
     expect(await findTogether(api, uid(10), uid(1))).toBeUndefined();
@@ -336,67 +351,73 @@ describe("details", () => {
   });
   const text = (r: HTMLElement) => r.querySelector(".actions")!.textContent;
 
-  it("opens one, shows the countdown and cancels", async () => {
+  const lobby = (r: HTMLElement) => r.querySelector(".lobby");
+
+  it("opens a lobby with the opener alone in it, and leaves it on this device", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
+    const mine = waiting({ members: [BEA] });
     await boot(r, {
       fetch: mockFetch(
         routes({
           "GET /watch-together": page([]),
-          "POST /watch-together": () =>
-            waiting({ joinMsLeft: 300_000, members: [member(1, "Bea", "host")] }),
-          [`GET /watch-together/${uid(3)}`]: () =>
-            waiting({ joinMsLeft: 300_000, members: [member(1, "Bea", "host")] }),
+          "POST /watch-together": () => mine,
+          [`GET /watch-together/${uid(3)}`]: () => mine,
           [`DELETE /watch-together/${uid(3)}`]: none,
         }),
       ),
     });
     await until(() => text(r)?.includes("Watch together"));
-    [...r.querySelectorAll<HTMLElement>("button")]
-      .find((b) => b.textContent === "Watch together")!
-      .click();
-    await until(() => r.querySelector(".pill.wait"));
-    expect(r.querySelector(".pill.wait")!.textContent).toBe("Waiting for someone to join · 5:00");
+    button(r, "Watch together").click();
+    await until(() => lobby(r));
     expect(calls.find((c) => c.key === "POST /watch-together")!.body).toEqual({ itemId: uid(10) });
-    expect(r.querySelector(".tgnote")!.textContent).toContain(
-      "Someone else who opens Dune and taps Watch together in the next 5 minutes",
+    expect(lobby(r)!.querySelector("h3")!.textContent).toBe("Watch Together · 1 here");
+    expect([...lobby(r)!.querySelectorAll(".ppl > span")].map((c) => c.textContent)).toEqual([
+      "BYou",
+    ]);
+    expect(lobby(r)!.querySelector(".hint")!.textContent).toBe(
+      "The lobby will stay open until someone presses play.",
     );
-    r.querySelector<HTMLElement>(".pill.wait button")!.click();
+    expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Play together");
+    expect(text(r) + lobby(r)!.textContent).not.toMatch(/\d:\d\d/);
+    button(r, "Leave").click();
     await until(() => calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`));
-    await until(() => !r.querySelector(".pill.wait"));
+    expect(calls.find((c) => c.key === `DELETE /watch-together/${uid(3)}`)!.query).toBe(
+      "?scope=self",
+    );
+    await until(() => !lobby(r));
+    expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Play");
     expect(text(r)).toContain("Watch together");
   });
 
-  it("offers the second adult Join with the host's name and time left, then shows In sync with Leave", async () => {
+  it("offers Join with the first member's name, then shows every member in the lobby", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
+    const joined = wt({ members: [HELGA, JASON, BEA], version: 3 });
     await boot(r, {
       fetch: mockFetch(
         routes({
-          "GET /watch-together": page([waiting({ joinMsLeft: 252_000 })]),
-          [`POST /watch-together/${uid(3)}/join`]: () => wt({ version: 2 }),
-          [`GET /watch-together/${uid(3)}`]: () => wt({ version: 2 }),
-          [`DELETE /watch-together/${uid(3)}`]: none,
+          "GET /watch-together": page([wt({ members: [HELGA, JASON], version: 2 })]),
+          [`POST /watch-together/${uid(3)}/join`]: () => joined,
+          [`GET /watch-together/${uid(3)}`]: () => joined,
         }),
       ),
     });
     await until(() => r.querySelector(".btn.join"));
-    expect(r.querySelector(".btn.join")!.textContent).toBe("Join Helga · 4:12");
-    expect(r.querySelector(".tgnote")!.textContent).toBe(
-      "Helga wants to watch this together. Join in the next 4:12 to play in sync.",
-    );
+    expect(r.querySelector(".btn.join")!.textContent).toBe("Join Helga");
+    expect(lobby(r)).toBeNull();
     r.querySelector<HTMLElement>(".btn.join")!.click();
-    await until(() => r.querySelector(".pill.sync"));
-    expect(r.querySelector(".pill.sync")!.textContent).toBe("In sync with HelgaLeave");
-    expect(r.querySelector(".btn.p")!.textContent).toBe("Play together");
-    expect(r.querySelector(".tgnote")!.textContent).toBe("Helga is on Apple TV.");
-    r.querySelector<HTMLElement>(".pill .leave")!.click();
-    await until(() => calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`));
-    await until(() => !r.querySelector(".pill.sync"));
-    expect(r.querySelector(".btn.p")!.textContent).toBe("Play");
+    await until(() => lobby(r));
+    expect(lobby(r)!.querySelector("h3")!.textContent).toBe("Watch Together · 3 here");
+    expect([...lobby(r)!.querySelectorAll(".ppl > span")].map((c) => c.textContent)).toEqual([
+      "HHelga",
+      "JJason",
+      "BYou",
+    ]);
+    expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Play together");
   });
 
-  it("opens the player when the other adult plays", async () => {
+  it("opens the player when another member plays", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
     let shared = wt();
@@ -408,13 +429,13 @@ describe("details", () => {
         }),
       ),
     });
-    await until(() => r.querySelector(".pill.sync"));
+    await until(() => lobby(r));
     expect(location.hash).toBe(`#/movie/${uid(10)}`);
-    shared = wt({ playing: true, positionMs: 5000, version: 2 });
+    shared = wt({ playing: true, started: true, positionMs: 5000, version: 2 });
     await until(() => location.hash === `#/play/${uid(10)}`);
   });
 
-  it("Play together plays for both at the shared position and opens the player", async () => {
+  it("Play together plays for every member at the shared position and opens the player", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
     let shared = wt({ positionMs: 42_000, version: 2 });
@@ -424,12 +445,12 @@ describe("details", () => {
           "GET /watch-together": () => page([shared]),
           [`GET /watch-together/${uid(3)}`]: () => shared,
           [`PUT /watch-together/${uid(3)}/state`]: () =>
-            (shared = wt({ playing: true, positionMs: 42_000, version: 3 })),
+            (shared = wt({ playing: true, started: true, positionMs: 42_000, version: 3 })),
         }),
       ),
     });
-    await until(() => r.querySelector(".btn.p")?.textContent === "Play together");
-    r.querySelector<HTMLElement>(".btn.p")!.click();
+    await until(() => r.querySelector(".actions .btn.p")?.textContent === "Play together");
+    r.querySelector<HTMLElement>(".actions .btn.p")!.click();
     await until(() => location.hash === `#/play/${uid(10)}`);
     expect(calls.find((c) => c.key === `PUT /watch-together/${uid(3)}/state`)!.body).toEqual({
       playing: true,
@@ -437,10 +458,10 @@ describe("details", () => {
     });
   });
 
-  it("does not open the player for a state that was already playing when the page opened", async () => {
+  it("takes a member into the player at once when it already plays, as after Join", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
-    const shared = wt({ playing: true, version: 4 });
+    const shared = wt({ playing: true, started: true, version: 4 });
     await boot(r, {
       fetch: mockFetch(
         routes({
@@ -449,9 +470,23 @@ describe("details", () => {
         }),
       ),
     });
-    await until(() => r.querySelector(".pill.sync"));
-    await new Promise((res) => setTimeout(res, 1300));
-    expect(location.hash).toBe(`#/movie/${uid(10)}`);
+    await until(() => location.hash === `#/play/${uid(10)}`);
+  });
+
+  it("drops the hint once it has started", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    const shared = wt({ started: true, version: 4 });
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": page([shared]),
+          [`GET /watch-together/${uid(3)}`]: shared,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    expect(lobby(r)!.querySelector(".hint")).toBeNull();
   });
 
   it("stops polling when the viewer leaves before the first answer", async () => {
@@ -459,7 +494,7 @@ describe("details", () => {
     const r = root();
     let release = () => {};
     const gate = new Promise<void>((res) => (release = res));
-    const mine = waiting({ members: [member(1, "Bea", "host")] });
+    const mine = waiting({ members: [BEA] });
     await boot(r, {
       fetch: mockFetch(
         routes({
@@ -473,16 +508,6 @@ describe("details", () => {
     release();
     await new Promise((res) => setTimeout(res, 1500));
     expect(calls.some((c) => c.key === `GET /watch-together/${uid(3)}`)).toBe(false);
-  });
-
-  it("counts the join window down every second", async () => {
-    await at(`#/movie/${uid(10)}`);
-    const r = root();
-    await boot(r, {
-      fetch: mockFetch(routes({ "GET /watch-together": page([waiting({ joinMsLeft: 252_000 })]) })),
-    });
-    await until(() => r.querySelector(".btn.join"));
-    await until(() => r.querySelector(".btn.join")!.textContent === "Join Helga · 4:10", 3500);
   });
 
   it("still shows the page when the server cannot do it", async () => {
@@ -549,7 +574,7 @@ describe("details", () => {
     const invited = root();
     await boot(invited, { fetch: mockFetch(tv(2, [waiting({ itemId: uid(22) })])) });
     await until(() => invited.querySelector(".btn.join"));
-    expect(invited.querySelector(".btn.join")!.textContent).toBe("Join Helga · 4:12");
+    expect(invited.querySelector(".btn.join")!.textContent).toBe("Join Helga");
   });
 });
 
@@ -602,59 +627,154 @@ describe("player", () => {
     ...extra,
   });
 
-  it("starts at the shared position, shows who it is in sync with and who paused, and leaves", async () => {
+  const chip = (r: HTMLElement) => r.querySelector<HTMLElement>(".pill.sync")!;
+  const note = (r: HTMLElement) => r.querySelector<HTMLElement>(".pnote")!;
+  const deletes = () => calls.filter((c) => c.key === `DELETE /watch-together/${uid(3)}`);
+  const key = (k: string) =>
+    (document.activeElement ?? document.body).dispatchEvent(
+      new KeyboardEvent("keydown", { key: k, bubbles: true }),
+    );
+  const prompt = () => document.querySelector<HTMLElement>(".dialog");
+  /** The player on #/play, opened from the movie's details, in the given shared state. */
+  const open = async (state: () => Together, extra: Record<string, Handler | unknown> = {}) => {
+    await at(`#/movie/${uid(10)}`);
     await at(`#/play/${uid(10)}`);
     const r = root();
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": () => page([state()]),
+          [`GET /watch-together/${uid(3)}`]: state,
+          [`DELETE /watch-together/${uid(3)}`]: none,
+          ...extra,
+        }),
+      ),
+    });
+    await until(() => r.querySelector(".pill.sync:not([hidden])"));
+    return r;
+  };
+
+  it("starts at the shared position, names every other member and who paused, and Leave plays on alone", async () => {
     const shared = wt({
+      members: [HELGA, BEA, JASON],
       positionMs: 72_000,
       pausedById: uid(5),
       pausedByName: "Helga",
       version: 3,
     });
-    await boot(r, {
-      fetch: mockFetch(
-        routes({
-          "GET /watch-together": page([shared]),
-          [`GET /watch-together/${uid(3)}`]: shared,
-          [`DELETE /watch-together/${uid(3)}`]: none,
-        }),
-      ),
-    });
-    await until(() => r.querySelector(".pill.sync:not([hidden])"));
+    const r = await open(() => shared);
     expect(calls.find((c) => c.key === "POST /playback/sessions")!.body).toMatchObject({
       positionMs: 72_000,
     });
-    expect(r.querySelector(".pill.sync")!.textContent).toBe("In sync with HelgaLeave");
-    expect(r.querySelector(".pnote")!.textContent).toBe("Helga paused");
-    expect((r.querySelector(".pnote") as HTMLElement).hidden).toBe(false);
+    expect(chip(r).textContent).toBe("In sync with Helga and JasonLeave");
+    expect(note(r).textContent).toBe("Helga paused");
+    expect(note(r).hidden).toBe(false);
     r.querySelector<HTMLElement>(".pill .leave")!.click();
-    await until(() => calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`));
-    expect((r.querySelector(".pill.sync") as HTMLElement).hidden).toBe(true);
+    await until(() => deletes().length === 1);
+    expect(deletes()[0].query).toBe("?scope=self");
+    expect(chip(r).hidden).toBe(true);
+    expect(location.hash).toBe(`#/play/${uid(10)}`);
+    // Alone and out of it, Back asks nothing and leaves nothing more.
+    r.querySelector<HTMLElement>("[aria-label=Back]")!.click();
+    await until(() => !location.hash.startsWith("#/play"));
+    expect(prompt()).toBeNull();
+    expect(deletes().length).toBe(1);
   });
 
-  it("says nothing of its own pause, and tells when the other side leaves", async () => {
-    await at(`#/play/${uid(10)}`);
-    const r = root();
-    let shared = wt({ pausedById: uid(1), pausedByName: "Bea", version: 3 });
-    await boot(r, {
-      fetch: mockFetch(
-        routes({
-          "GET /watch-together": () => page([shared]),
-          [`GET /watch-together/${uid(3)}`]: () => shared,
-        }),
-      ),
+  it("reads Watch Together alone, and Back leaves it on this device with no question", async () => {
+    const r = await open(() => wt({ status: "waiting", members: [BEA] }));
+    expect(chip(r).textContent).toBe("Watch TogetherLeave");
+    r.querySelector<HTMLElement>("[aria-label=Back]")!.click();
+    await until(() => !location.hash.startsWith("#/play"));
+    expect(prompt()).toBeNull();
+    await until(() => deletes().length === 1);
+    expect(deletes()[0]).toMatchObject({ query: "?scope=self", keepalive: true });
+  });
+
+  it("says nothing of its own pause, and tells who left while it plays on with the rest", async () => {
+    let shared = wt({ members: [HELGA, BEA, JASON], pausedById: uid(1), pausedByName: "Bea" });
+    const r = await open(() => shared);
+    expect(note(r).hidden).toBe(true);
+    shared = wt({ members: [HELGA, BEA], version: 4 });
+    await until(() => note(r).textContent === "Jason left");
+    expect(chip(r).textContent).toBe("In sync with HelgaLeave");
+    expect(chip(r).hidden).toBe(false);
+    expect(location.hash).toBe(`#/play/${uid(10)}`);
+  });
+
+  it("closes when another member ends it for all, and says who did", async () => {
+    let shared = wt();
+    await open(() => shared);
+    shared = wt({ status: "ended", endedById: uid(5), endedByName: "Helga", version: 4 });
+    await until(() => !location.hash.startsWith("#/play"));
+    await until(() => document.querySelector(".toast"));
+    expect(document.querySelector(".toast")!.textContent).toBe("Helga ended Watch Together");
+    expect(deletes().length).toBe(0);
+  });
+
+  it("closes without a word when the server no longer knows it", async () => {
+    let gone = false;
+    await open(() => wt(), {
+      [`GET /watch-together/${uid(3)}`]: () =>
+        gone ? json({ code: "not_found", message: "gone" }, 404) : wt(),
     });
-    await until(() => r.querySelector(".pill.sync:not([hidden])"));
-    expect((r.querySelector(".pnote") as HTMLElement).hidden).toBe(true);
-    shared = wt({ status: "ended", version: 4 });
-    await until(() => r.querySelector(".pnote")?.textContent === "Helga left");
-    expect((r.querySelector(".pill.sync") as HTMLElement).hidden).toBe(true);
+    gone = true;
+    await until(() => !location.hash.startsWith("#/play"), 6000);
+    expect(document.querySelector(".toast")).toBeNull();
+  });
+
+  it("asks before Back while others watch: Keep watching stays, End for all ends it for every member", async () => {
+    const r = await open(() => wt({ members: [HELGA, BEA] }));
+    r.querySelector<HTMLElement>("[aria-label=Back]")!.click();
+    await until(prompt);
+    expect(prompt()!.getAttribute("role")).toBe("dialog");
+    expect(prompt()!.querySelector("h1")!.textContent).toBe("Leaving the player");
+    expect(prompt()!.querySelector("p")!.textContent).toBe("Helga is still watching Dune.");
+    expect([...prompt()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Keep watching",
+      "Leave Watch Together",
+      "End for all",
+    ]);
+    expect(document.activeElement!.textContent).toBe("Keep watching");
+    // Escape is Keep watching.
+    key("Escape");
+    await until(() => !prompt());
+    expect(location.hash).toBe(`#/play/${uid(10)}`);
+
+    key("Escape");
+    await until(prompt);
+    button(prompt()!, "End for all").click();
+    await until(() => !location.hash.startsWith("#/play"));
+    await until(() => deletes().length === 1);
+    expect(deletes()[0].query).toBe("?scope=everyone");
+  });
+
+  it("Leave Watch Together leaves it on this device and closes", async () => {
+    const r = await open(() => wt({ members: [HELGA, BEA, JASON] }));
+    r.querySelector<HTMLElement>("[aria-label=Back]")!.click();
+    await until(prompt);
+    expect(prompt()!.querySelector("p")!.textContent).toBe(
+      "Helga and Jason are still watching Dune.",
+    );
+    button(prompt()!, "Leave Watch Together").click();
+    await until(() => !location.hash.startsWith("#/play"));
+    await until(() => deletes().length === 1);
+    expect(deletes()[0].query).toBe("?scope=self");
+  });
+
+  it("leaves at the end of the title and closes with no question", async () => {
+    const r = await open(() => wt({ members: [HELGA, BEA], playing: true, started: true }));
+    r.querySelector("video")!.dispatchEvent(new Event("ended"));
+    await until(() => !location.hash.startsWith("#/play"));
+    expect(prompt()).toBeNull();
+    await until(() => deletes().length === 1);
+    expect(deletes()[0].query).toBe("?scope=self");
   });
 
   it("follows the one a kid is in", async () => {
     await at(`#/play/${uid(10)}`);
     const r = root();
-    const shared = wt({ members: [HELGA, member(2, "Jason", "guest")], positionMs: 72_000 });
+    const shared = wt({ members: [HELGA, JASON], positionMs: 72_000 });
     await boot(r, {
       fetch: mockFetch(
         routes({

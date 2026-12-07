@@ -1,16 +1,17 @@
-// Watch together: two profiles of one household play a title in sync. The
-// server holds the shared state and answers each change at once to a held
-// poll; every play, pause and seek takes effect on both at one instant on
+// Watch together: any number of devices play a title in sync. The server
+// holds the shared state and answers each change at once to a held poll;
+// every play, pause and seek takes effect on every member at one instant on
 // the server's clock.
 import "./together.css";
 import { ApiError, ok } from "../shared/api";
-import { h } from "../shared/dom";
+import { dialog, h } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
 import type { Ctx } from "./data";
-import { countdown } from "./format";
-import { icon } from "./ui";
+import { toast } from "./handoff";
+import { avatar, icon } from "./ui";
 
 export type Together = Schemas["WatchTogether"];
+type Member = Together["members"][number];
 
 /** A playing client more than this far from the shared position seeks to it. */
 const DRIFT_MS = 500;
@@ -23,20 +24,33 @@ const SAMPLES = 3;
 /** A held poll answered unchanged after at least this long ran out its hold. */
 const HELD_MS = 1000;
 
-/** Whether this device takes part: the profile's other device may, in one this device is not in. */
-const isMember = (wt: Together, me: string) =>
-  wt.members.some((m) => m.accountId === me && m.thisDevice !== false);
-/** Who the profile watches with: the other profile by name, or its own other device by that device's name. */
-export const otherName = (wt: Together, me: string) =>
-  wt.members.find((m) => m.accountId !== me)?.name ??
-  wt.members.find((m) => m.thisDevice === false)?.deviceName ??
-  "";
+/** Whether m is this device: the profile's other device is not. */
+const mine = (m: Member, me: string) => m.accountId === me && m.thisDevice !== false;
+const isMember = (wt: Together, me: string) => wt.members.some((m) => mine(m, me));
+/** A member as others see it named: You here, the profile's own other device by that device's name. */
+const named = (m: Member, me: string) =>
+  mine(m, me) ? "You" : m.accountId === me ? m.deviceName : m.name;
+/** The other members' names, earliest first. */
+export const others = (wt: Together, me: string) =>
+  wt.members.filter((m) => !mine(m, me)).map((m) => named(m, me));
+/** "Helga", "Helga and Jason", "Helga, Jason and Wren". */
+export const listed = (names: string[]) =>
+  names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 
-/** The open Watch together on itemId that the profile is in. */
+/** The open Watch together on itemId that this device is in. */
 export async function findTogether(api: Api, itemId: string, me: string) {
   const p = await ok(api.GET("/watch-together", { params: { query: { itemId } } }));
   return p.items.find((w) => w.status !== "ended" && isMember(w, me));
 }
+
+/** Takes this device out (self), or ends it for every member. keepalive lets the request outlive the page. */
+const quit = (api: Api, watchTogetherId: string, scope: "self" | "everyone", keepalive = false) =>
+  ok(
+    api.DELETE("/watch-together/{watchTogetherId}", {
+      params: { path: { watchTogetherId }, query: { scope } },
+      keepalive,
+    }),
+  );
 
 /** One poll; with after, held by the server until the version passes it. rttMs tells it how soon this client can act on a change. */
 const get = (api: Api, watchTogetherId: string, after?: number, rttMs?: number) =>
@@ -71,7 +85,8 @@ export class Sync {
   /** The latest round trip of a request that was not held, reported so the server leads no further ahead than needed. */
   private trip?: number;
   private busy = false;
-  private stopped = false;
+  /** Set once it ended or this device left; nothing more is sent or followed. */
+  stopped = false;
   private due?: ReturnType<typeof setTimeout>;
   private timer?: ReturnType<typeof setInterval>;
   private settled = 0;
@@ -83,9 +98,6 @@ export class Sync {
     private changed: (wt: Together) => void,
   ) {}
 
-  get joined() {
-    return this.wt.status === "joined";
-  }
   serverNow(now = Date.now()) {
     return now + this.offset;
   }
@@ -148,13 +160,9 @@ export class Sync {
 
   private take(wt: Together) {
     if (this.stopped || wt.version < this.wt.version) return;
-    const was = this.wt;
     this.wt = wt;
     if (wt.status === "ended") this.stop();
-    // A guest who arrives while this side already plays makes the shared state follow it.
-    else if (wt.status === "joined" && was.status !== "joined" && !this.port.paused())
-      void this.send(true, this.port.ms());
-    else if (wt.status === "joined") this.follow();
+    else this.follow();
     this.changed(wt);
   }
 
@@ -174,7 +182,7 @@ export class Sync {
   }
 
   private correct(now = false) {
-    if (this.stopped || !this.joined || this.due || this.busy) return;
+    if (this.stopped || this.due || this.busy) return;
     if (!now && (!this.wt.playing || Date.now() < this.settled)) return;
     if (Math.abs(this.port.ms() - this.expected()) <= DRIFT_MS) return;
     this.port.seek(this.expected());
@@ -183,12 +191,12 @@ export class Sync {
 
   /** Call when the viewer played, paused or seeked; a change that only follows the shared state sends nothing. */
   local() {
-    if (this.stopped || this.busy || this.due || !this.joined) return;
+    if (this.stopped || this.busy || this.due) return;
     const playing = !this.port.paused();
     if (playing === this.wt.playing && Math.abs(this.port.ms() - this.expected()) <= SEEK_MS)
       return;
     const ms = this.port.ms();
-    // A play waits for the instant both start at.
+    // A play waits for the instant every member starts at.
     if (playing && !this.wt.playing) this.port.pause();
     void this.send(playing, ms);
   }
@@ -219,200 +227,154 @@ export class Sync {
     this.local();
   }
 
-  async leave() {
+  /** Stops at once, so the ended state this causes is never taken for another's. */
+  leave(scope: "self" | "everyone") {
     this.stop();
-    await ok(
-      this.api.DELETE("/watch-together/{watchTogetherId}", {
-        params: { path: { watchTogetherId: this.wt.id } },
-      }),
-    );
+    return quit(this.api, this.wt.id, scope, true);
   }
 }
 
+/** Asks a member backing out of the player while others watch; undefined is Keep watching. */
+export const askLeave = (names: string[], title: string) =>
+  new Promise<"self" | "everyone" | undefined>((done) => {
+    const pick = (v?: "self" | "everyone") => (d.close(), done(v));
+    const choice = (cls: string, label: string, v?: "self" | "everyone") =>
+      h(`button.btn.wide.${cls}`, { type: "button", onclick: () => pick(v) }, label);
+    const d = dialog(
+      "Leaving the player",
+      h("p", `${listed(names)} ${names.length > 1 ? "are" : "is"} still watching ${title}.`),
+      h(
+        "div.choices",
+        choice("p", "Keep watching"),
+        choice("s", "Leave Watch Together", "self"),
+        choice("s.danger", "End for all", "everyone"),
+      ),
+    );
+    d.box.parentElement!.addEventListener("keydown", (e) => e.key === "Escape" && done(undefined));
+  });
+
 /**
- * Watch together on a details page. Polls while the page is shown and opens
- * the player when either member starts playing. For a kid, the server lists
- * only those on titles the kid may see.
+ * Watch together on a details page: Watch together opens a lobby, Join
+ * joins the open one, and a member sees the lobby with Play together and
+ * Leave. A member's page follows the shared state and opens the player
+ * once it plays. For a kid, the server lists only those on titles the kid
+ * may see.
  */
 export async function watchTogether(
   ctx: Ctx,
-  item: { id: string; title: string },
+  item: { id: string },
   play: HTMLElement,
-  /** Told on every redraw whether the viewer is opening or inside one. */
+  /** Told on every redraw whether this device is in one. */
   inside?: (yes: boolean) => void,
 ) {
   const me = ctx.profile.id;
   const api = ctx.api;
   const slot = h("span.tg");
-  const note = h("p.tgnote");
+  const note = h("div.tgnote");
   const label = play.lastChild as Text;
   let playLabel = label.data;
 
   let wt: Together | undefined;
-  let at = Date.now();
   let key = "";
-  let tick = () => {};
   // Bumped by every action; an answer that began before it is dropped.
   let gen = 0;
-  let inflight = false;
 
-  const left = () => countdown((wt?.joinMsLeft ?? 0) - (Date.now() - at));
-  const fail = (e: Error) => {
-    note.textContent = e.message;
-    note.setAttribute("role", "alert");
-  };
   const act = async (f: () => Promise<Together | undefined>) => {
     gen++;
     try {
       set(await f());
     } catch (e) {
-      fail(e as Error);
+      note.replaceChildren(h("p", { role: "alert" }, (e as Error).message));
     }
   };
-  const leave = () =>
-    act(async () => {
-      await ok(
-        api.DELETE("/watch-together/{watchTogetherId}", {
-          params: { path: { watchTogetherId: wt!.id } },
-        }),
-      );
-      return undefined;
-    });
+  /** The open one on the title, which this device may be out of. */
+  const onTitle = async () =>
+    (await ok(api.GET("/watch-together", { params: { query: { itemId: item.id } } }))).items.find(
+      (w) => w.status !== "ended",
+    );
+  const button = (cls: string, text: string, onclick: () => void, withIcon = true) =>
+    h(`button.btn.${cls}`, { type: "button", onclick }, withIcon && icon("users", 16), text);
 
   const draw = () => {
-    note.removeAttribute("role");
-    inside?.(!!wt && isMember(wt, me));
+    note.replaceChildren();
+    const member = !!wt && isMember(wt, me);
+    inside?.(member);
     // The page may have relabelled Play since the last redraw.
     if (label.data !== "Play together") playLabel = label.data;
     label.data = playLabel;
     play.onclick = null;
-    const host = wt?.members.find((m) => m.role === "host")?.name ?? "";
-    const counts: HTMLElement[] = [];
-    const count = () => {
-      const e = h("span");
-      counts.push(e);
-      return e;
-    };
-    tick = () => counts.forEach((e) => (e.textContent = left()));
-    if (!wt) {
-      note.textContent = "";
+    if (!wt)
       slot.replaceChildren(
-        h(
-          "button.btn.s",
-          {
-            type: "button",
-            onclick: () =>
-              void act(() => ok(api.POST("/watch-together", { body: { itemId: item.id } }))),
-          },
-          icon("users", 16),
-          "Watch together",
-        ),
+        button("s", "Watch together", () => {
+          void act(() => ok(api.POST("/watch-together", { body: { itemId: item.id } })));
+        }),
       );
-    } else if (wt.status === "joined") {
+    else if (!member) {
+      const path = { params: { path: { watchTogetherId: wt.id } } };
+      slot.replaceChildren(
+        button("join", `Join ${wt.members[0]?.name ?? ""}`, () => {
+          void act(() => ok(api.POST("/watch-together/{watchTogetherId}/join", path)));
+        }),
+      );
+    } else {
+      const w = wt;
       label.data = "Play together";
       play.onclick = (ev) => {
         ev.preventDefault();
-        void playTogether();
-      };
-      const dev = wt.members.find((m) => m.accountId !== me);
-      note.textContent = dev ? `${dev.name} is on ${dev.deviceName}.` : "";
-      slot.replaceChildren(
-        h(
-          "span.pill.sync",
-          icon("users", 16),
-          `In sync with ${otherName(wt, me)}`,
-          h("button.leave", { type: "button", onclick: () => void leave() }, "Leave"),
-        ),
-      );
-    } else if (isMember(wt, me)) {
-      note.textContent = `Someone else who opens ${item.title} and taps Watch together in the next 5 minutes will play in sync with you.`;
-      slot.replaceChildren(
-        h(
-          "span.pill.wait",
-          h("i"),
-          h("span", "Waiting for someone to join · ", count()),
-          h(
-            "button",
-            { type: "button", "aria-label": "Cancel", onclick: () => void leave() },
-            icon("x", 14),
+        // A play for every member at the shared position; its answer opens the player.
+        void act(() =>
+          ok(
+            api.PUT("/watch-together/{watchTogetherId}/state", {
+              params: { path: { watchTogetherId: w.id } },
+              body: { playing: true, positionMs: w.positionMs },
+            }),
           ),
+        );
+      };
+      slot.replaceChildren(
+        button(
+          "s",
+          "Leave",
+          () => void act(async () => (await quit(api, w.id, "self"), onTitle())),
+          false,
         ),
       );
-    } else {
       note.replaceChildren(
-        `${host} wants to watch this together. Join in the next `,
-        count(),
-        " to play in sync.",
-      );
-      slot.replaceChildren(
         h(
-          "button.btn.join",
-          {
-            type: "button",
-            onclick: () =>
-              void act(() =>
-                ok(
-                  api.POST("/watch-together/{watchTogetherId}/join", {
-                    params: { path: { watchTogetherId: wt!.id } },
-                  }),
-                ),
-              ),
-          },
-          icon("users", 16),
-          `Join ${host} · `,
-          count(),
+          "div.lobby",
+          h("h3", icon("users", 16), `Watch Together · ${w.members.length} here`),
+          h(
+            "div.ppl",
+            ...w.members.map((m) =>
+              h("span", avatar({ id: m.accountId, name: m.name }, 22), named(m, me)),
+            ),
+          ),
+          !w.started && h("p.hint", "The lobby will stay open until someone presses play."),
         ),
       );
     }
-    tick();
   };
 
   function set(next: Together | undefined) {
     if (next?.status === "ended") next = undefined;
-    const was = wt;
     wt = next;
-    at = Date.now();
-    // The guest's Play on the other device opens the player here too.
-    if (
-      was &&
-      next &&
-      was.id === next.id &&
-      next.status === "joined" &&
-      !was.playing &&
-      next.playing
-    )
-      ctx.go(`#/play/${item.id}`);
+    const member = !!next && isMember(next, me);
+    // Another member's play, or joining one that plays, takes this member into the player.
+    if (member && next!.playing && !gone) return ctx.go(`#/play/${item.id}`);
     const k = next
-      ? `${next.id}:${next.status}:${next.members.map((m) => `${m.accountId}${m.name}`).join()}`
+      ? `${next.id}:${next.started}:${next.members.map((m) => `${m.accountId}${m.deviceName}${m.thisDevice}`).join()}`
       : "";
     if (k !== key) {
       key = k;
       draw();
-    } else tick();
-    if (next && isMember(next, me)) void follow();
+    }
+    if (member) void follow();
   }
-
-  /** Play together: a play for both at the shared position, then this side's player. */
-  const playTogether = async () => {
-    const w = wt!;
-    const positionMs = Math.round(w.positionMs + (w.playing ? Date.now() - at : 0));
-    await act(() =>
-      ok(
-        api.PUT("/watch-together/{watchTogetherId}/state", {
-          params: { path: { watchTogetherId: w.id } },
-          body: { playing: true, positionMs },
-        }),
-      ),
-    );
-    if (wt?.status === "joined" && wt.playing && !gone) ctx.go(`#/play/${item.id}`);
-  };
 
   // Set once the page is left; an answer that lands after it must not open the player.
   let gone = false;
-  /** Lists the title's, or reads the one this profile is in; a held read waits for its next change. */
+  /** Lists the title's, or reads the one this device is in; a held read waits for its next change. */
   const poll = async (held = false) => {
-    if (!held && inflight) return;
-    if (!held) inflight = true;
     const mine = ++gen;
     try {
       const next =
@@ -421,14 +383,10 @@ export async function watchTogether(
               if (e instanceof ApiError && e.status === 404) return undefined;
               throw e;
             })
-          : (
-              await ok(api.GET("/watch-together", { params: { query: { itemId: item.id } } }))
-            ).items.find((w) => w.status !== "ended");
+          : await onTitle();
       if (mine === gen && !gone) set(next);
     } catch {
-      // Keep what is shown; the next poll tries again.
-    } finally {
-      if (!held) inflight = false;
+      // Keep what is shown; the page's next redraw asks again.
     }
   };
   let following = false;
@@ -446,13 +404,64 @@ export async function watchTogether(
   window.addEventListener("hashchange", () => (gone = true), { once: true });
   await poll();
   draw();
-  if (gone) return { actions: slot, note };
-  // Every five seconds until in one, which is then followed change by change.
-  let n = 0;
-  const timer = setInterval(() => {
-    if (gone) return clearInterval(timer);
-    tick();
-    if (++n % 5 === 0 && !(wt && isMember(wt, me))) void poll();
-  }, 1000);
   return { actions: slot, note };
+}
+
+/** Hidden on this device until the page loads again. */
+const dismissed = new Set<string>();
+
+/**
+ * The banner over every page with the top bar that offers the newest open
+ * Watch together this device is not in. refresh asks the server again.
+ */
+export function joinBanner(ctx: Ctx) {
+  const el = h("div.wtban", { role: "status", hidden: true });
+  let asked = 0;
+  const refresh = async () => {
+    const mine = ++asked;
+    const p = await ok(ctx.api.GET("/watch-together")).catch(() => undefined);
+    if (mine !== asked) return;
+    const wt = p?.items.find(
+      (w) => w.status !== "ended" && !w.members.some((m) => m.thisDevice) && !dismissed.has(w.id),
+    );
+    el.hidden = !wt;
+    if (!wt) return void el.replaceChildren();
+    const [first, ...rest] = wt.members;
+    el.replaceChildren(
+      h(
+        "span.avs",
+        ...wt.members.slice(0, 3).map((m) => avatar({ id: m.accountId, name: m.name }, 28)),
+      ),
+      h(
+        "p",
+        h("b", first?.name ?? ""),
+        " started a Watch Together for ",
+        h("b", wt.title),
+        ".",
+        rest.length ? ` ${listed(rest.map((m) => m.name))} joined.` : "",
+      ),
+      h("button.btn.p", { type: "button", onclick: () => void join(wt) }, "Join"),
+      h(
+        "button.btn.s",
+        { type: "button", onclick: () => (dismissed.add(wt.id), void refresh()) },
+        "Dismiss",
+      ),
+    );
+  };
+  const join = async (wt: Together) => {
+    el.hidden = true;
+    try {
+      await ok(
+        ctx.api.POST("/watch-together/{watchTogetherId}/join", {
+          params: { path: { watchTogetherId: wt.id } },
+        }),
+      );
+      // Its details take the new member into the player when it already plays.
+      ctx.go(`#/${wt.kind}/${wt.itemId}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    void refresh();
+  };
+  return { el, refresh };
 }

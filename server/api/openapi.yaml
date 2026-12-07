@@ -5491,7 +5491,8 @@ paths:
         sync; the last member to leave ends it. With `scope=everyone`, the
         default and all that a client written before lobbies knows, it
         ends for every member, whose next poll reads ended. A player that
-        reaches the end of the title ends it for all.
+        reaches the end of the title leaves with `scope=self`, as every
+        member's does.
       parameters:
         - name: scope
           in: query

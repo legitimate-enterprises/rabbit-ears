@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "../api/client";
-import { ago, audioDetails, countdown, minutes, since, subtitles } from "./format";
+import { ago, audioDetails, minutes, since, subtitles } from "./format";
 
 describe("minutes", () => {
   it("shows milliseconds as a runtime, rounded to the minute", () => {
@@ -40,14 +40,6 @@ describe("since", () => {
     expect(since("2026-10-05", now)).toBe("last month");
     expect(since("2026-09-01", now)).toBe("2 months ago");
     expect(since("2024-11-01", now)).toBe("2 years ago");
-  });
-});
-
-describe("countdown", () => {
-  it("rounds up to the second as m:ss and stops at zero", () => {
-    expect(countdown(252_000)).toBe("4:12");
-    expect(countdown(251_100)).toBe("4:12");
-    expect(countdown(-5)).toBe("0:00");
   });
 });
 

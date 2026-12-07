@@ -50,9 +50,6 @@ export const since = (date: string, now = Date.now()) => {
   return y === 1 ? "last year" : `${y} years ago`;
 };
 
-/** m:ss for a countdown in milliseconds, never negative. */
-export const countdown = (ms: number) => clock(Math.ceil(Math.max(0, ms) / 1000));
-
 const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 /** English name of a probed language code, any region dropped; "Unknown" when missing or und. */
 const language = (code?: string) => {

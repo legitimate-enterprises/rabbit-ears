@@ -316,8 +316,8 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       ) as HTMLSelectElement)
     : undefined;
   const edition = edPick && h("label.sel", "Edition", edPick);
-  // A Watch together plays the default edition, so the choice goes while opening or inside one.
-  const tg = await watchTogether(ctx, { id: m.id, title: title(m) }, play, (yes) => {
+  // A Watch together plays the default edition, so the choice goes while inside one.
+  const tg = await watchTogether(ctx, { id: m.id }, play, (yes) => {
     if (!edition || edition.hidden === yes) return;
     edition.hidden = yes;
     edPick!.value = String(defaultEdition(eds).id);
@@ -340,6 +340,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           hdr,
           inProgress(w) && h("span.amber", left(m.metadata?.runtimeMinutes, w!.positionMs)),
         ),
+        tg.note,
         h(
           "div.actions",
           play,
@@ -360,7 +361,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           neighbor("Next", "film", rel.next),
           tg.actions,
         ),
-        tg.note,
         synopsis(m),
         crewLine(cr.crew),
       ),
@@ -588,7 +588,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     icon("play", 16),
     inProgress(w) ? "Resume" : "Play",
   );
-  const tg = await watchTogether(ctx, { id: e.id, title: title(e) }, play);
+  const tg = await watchTogether(ctx, { id: e.id }, play);
   return [
     back(seasonName(se), `#/season/${se.id}`),
     h(
@@ -612,6 +612,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           f?.tracks.some((x) => (x.height ?? 0) >= 2000) ? h("span.tag", "4K") : false,
           inProgress(w) && h("span.amber", left(rt, w!.positionMs)),
         ),
+        tg.note,
         h(
           "div.actions",
           play,
@@ -631,7 +632,6 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           neighbor("Next", "episode", rel.next),
           tg.actions,
         ),
-        tg.note,
         synopsis(e),
       ),
     ),
@@ -684,7 +684,7 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     icon("play", 16),
     resumed ? "Resume" : "Play",
   );
-  const tg = await watchTogether(ctx, { id: v.id, title: v.title }, play);
+  const tg = await watchTogether(ctx, { id: v.id }, play);
   return [
     back(v.channelTitle, `#/channel/${v.channelId}`),
     h(
@@ -718,6 +718,7 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           v.height ? h("span.tag", resolutionLabel((v.height * 16) / 9, v.height)) : false,
           !!rt && resumed && h("span.amber", left(rt, v.positionMs)),
         ),
+        tg.note,
         h(
           "div.actions",
           play,
@@ -731,7 +732,6 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           resumed && btn("Dismiss", "x", "s", async () => (await dismiss(ctx, v.id), refresh())),
           tg.actions,
         ),
-        tg.note,
         v.overview ? h("p.synopsis", v.overview) : null,
       ),
     ),

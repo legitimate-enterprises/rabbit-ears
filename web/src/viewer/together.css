@@ -2,13 +2,91 @@
   display: contents;
 }
 .tgnote {
-  margin: 0;
   font-size: 13px;
   color: var(--muted);
   max-width: 100ch;
 }
+.tgnote p {
+  margin: 0;
+}
 .tgnote:empty {
   display: none;
+}
+.lobby {
+  max-width: 520px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lobby h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ok);
+}
+.ppl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ppl > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 4px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  color: var(--text);
+}
+.lobby .hint {
+  color: var(--nav);
+}
+/* Stuck to the top and in the flow, so it pushes the page down rather than covering it. */
+.wtban {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  /* Opaque, as the page scrolls under it. */
+  background: linear-gradient(rgba(242, 179, 61, 0.16), rgba(242, 179, 61, 0.16)), var(--bg);
+  border-bottom: 1px solid rgba(242, 179, 61, 0.3);
+}
+.wtban[hidden] {
+  display: none;
+}
+.wtban p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.wtban .avs {
+  display: flex;
+  flex: none;
+}
+.wtban .avs > * + * {
+  margin-left: -8px;
+}
+@media (max-width: 719px) {
+  .wtban {
+    flex-wrap: wrap;
+  }
+  .wtban p {
+    flex-basis: calc(100% - 100px);
+  }
 }
 .pill {
   display: inline-flex;
@@ -30,16 +108,6 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-.pill.wait {
-  background: rgba(242, 179, 61, 0.16);
-  color: var(--amber);
-}
-.pill.wait i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
 }
 .pill.sync {
   background: rgba(91, 212, 122, 0.14);

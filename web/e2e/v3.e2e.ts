@@ -293,7 +293,17 @@ test("a show's Shuffle plays each episode once from its start, never asking the 
   }
 });
 
-test("two adults watch a movie together: join, play, pause and leave apply to both", async ({
+const openMovie = async (p: Page) => {
+  await tab(p, "Movies").click();
+  await p
+    .locator("a.poster")
+    .and(p.getByRole("link", { name: /h264-high41/ }))
+    .click();
+};
+const time = (p: Page) => p.evaluate(() => document.querySelector("video")?.currentTime ?? 0);
+const paused = (p: Page) => p.evaluate(() => document.querySelector("video")?.paused ?? true);
+
+test("two adults watch a movie together: the banner, play, pause and Leave", async ({
   page,
   browser,
   request,
@@ -307,31 +317,29 @@ test("two adults watch a movie together: join, play, pause and leave apply to bo
   try {
     await signIn(page);
     await signIn(guest, { email: helga.email, profile: "Helga" });
+    await expect(guest.getByRole("heading", { name: "Recently added" })).toBeVisible();
 
-    const open = async (p: Page) => {
-      await tab(p, "Movies").click();
-      await p
-        .locator("a.poster")
-        .and(p.getByRole("link", { name: /h264-high41/ }))
-        .click();
-    };
-    await open(page);
+    await openMovie(page);
     await page.getByRole("button", { name: "Watch together" }).click();
-    await expect(page.getByText(/Waiting for someone to join · \d:\d\d/)).toBeVisible();
+    await expect(page.getByText("Watch Together · 1 here")).toBeVisible();
+    await expect(
+      page.getByText("The lobby will stay open until someone presses play."),
+    ).toBeVisible();
 
-    // The guest's details poll every 5 s until the invitation shows.
-    await open(guest);
-    await guest.getByRole("button", { name: /^Join Ada · \d:\d\d$/ }).click();
-    await expect(guest.getByText("In sync with Ada")).toBeVisible();
-    await expect(page.getByText("In sync with Helga")).toBeVisible({ timeout: 10_000 });
+    // The guest hears of it wherever they are, with no reload.
+    const banner = guest.getByRole("status").filter({ hasText: "started a Watch Together" });
+    await expect(banner).toContainText("Ada started a Watch Together for", { timeout: 20_000 });
+    await banner.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(guest.getByText("Watch Together · 2 here")).toBeVisible();
+    await expect(banner).toBeHidden();
+    await expect(page.getByText("Watch Together · 2 here")).toBeVisible({ timeout: 10_000 });
 
-    // Play together on the host's details plays for both: each player opens
+    // Play together on the opener's details plays for both: each player opens
     // and starts at the one instant the server set.
     await page.getByRole("link", { name: /Play together/ }).click();
     await expect(page.getByText("In sync with Helga")).toBeVisible();
     await expect(guest).toHaveURL(/#\/play\//, { timeout: 10_000 });
-    const time = (p: Page) => p.evaluate(() => document.querySelector("video")?.currentTime ?? 0);
-    const paused = (p: Page) => p.evaluate(() => document.querySelector("video")?.paused ?? true);
+    await expect(guest.getByText("In sync with Ada")).toBeVisible();
     await expect.poll(() => time(guest), { timeout: 30_000 }).toBeGreaterThan(1);
     await expect.poll(() => time(page), { timeout: 30_000 }).toBeGreaterThan(1);
 
@@ -344,13 +352,96 @@ test("two adults watch a movie together: join, play, pause and leave apply to bo
     await expect.poll(() => paused(page), { timeout: 10_000 }).toBe(true);
     expect(Math.abs((await time(guest)) - (await time(page)))).toBeLessThan(1);
 
-    await page.getByRole("button", { name: "Leave" }).click();
+    // Leave takes the opener out; both play on, the guest alone in it.
+    await page.getByRole("button", { name: "Leave", exact: true }).click();
     await expect(guest.getByText("Ada left")).toBeVisible({ timeout: 10_000 });
+    await expect(guest.getByText(/^Watch TogetherLeave$/)).toBeVisible();
+    await expect(page).toHaveURL(/#\/play\//);
+    await expect(page.getByText(/^In sync with/)).toBeHidden();
+
+    // Alone, Back asks nothing.
+    await guest.mouse.move(400, 300);
+    await guest.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(guest).not.toHaveURL(/#\/play\//);
+    await expect(guest.getByRole("dialog")).toHaveCount(0);
   } finally {
     // Leaving the players ends both sessions before the next spec runs.
     for (const p of [page, guest]) await p.evaluate(() => (location.hash = "#/")).catch(() => {});
     await guest.waitForTimeout(500);
     await other.close();
+  }
+});
+
+test("a third viewer joins, and Back offers Leave Watch Together or End for all", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const headers = await seed(request);
+  const adults = [
+    { name: "Helga", email: "helga.e2e@example.com" },
+    { name: "Jason", email: "jason.e2e@example.com" },
+  ];
+  for (const a of adults) await seedAdult(request, headers, a);
+  const contexts = await Promise.all(adults.map(() => browser.newContext()));
+  const [helga, jason] = await Promise.all(
+    contexts.map(async (c) => (await c.addInitScript(quiet), c.newPage())),
+  );
+  try {
+    await signIn(page);
+    await signIn(helga, { email: adults[0].email, profile: "Helga" });
+    await signIn(jason, { email: adults[1].email, profile: "Jason" });
+
+    await openMovie(page);
+    await page.getByRole("button", { name: "Watch together" }).click();
+    await openMovie(helga);
+    await helga.getByRole("button", { name: "Join Ada", exact: true }).click();
+    await openMovie(jason);
+    await jason.getByRole("button", { name: "Join Ada", exact: true }).click();
+    await expect(jason.getByText("Watch Together · 3 here")).toBeVisible();
+    await expect(page.getByText("Watch Together · 3 here")).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole("link", { name: /Play together/ }).click();
+    for (const p of [helga, jason]) await expect(p).toHaveURL(/#\/play\//, { timeout: 10_000 });
+    await expect(page.getByText("In sync with Helga and Jason")).toBeVisible();
+    await expect(jason.getByText("In sync with Ada and Helga")).toBeVisible();
+    // The fixture is 10 s long: paused, it stays open.
+    await expect.poll(() => time(page), { timeout: 30_000 }).toBeGreaterThan(1);
+    await page.mouse.move(400, 300);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect.poll(() => paused(jason), { timeout: 10_000 }).toBe(true);
+
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    const ask = page.getByRole("dialog", { name: "Leaving the player" });
+    await expect(ask).toContainText("Helga and Jason are still watching");
+    await expect(ask.getByRole("button")).toHaveText([
+      "Keep watching",
+      "Leave Watch Together",
+      "End for all",
+    ]);
+    await expect(ask.getByRole("button", { name: "Keep watching" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(ask).toBeHidden();
+    await expect(page).toHaveURL(/#\/play\//);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await ask.getByRole("button", { name: "Leave Watch Together" }).click();
+    await expect(page).not.toHaveURL(/#\/play\//);
+    await expect(helga.getByText("Ada left")).toBeVisible({ timeout: 10_000 });
+    await expect(jason.getByText("In sync with Helga")).toBeVisible();
+
+    await helga.mouse.move(400, 300);
+    await helga.getByRole("button", { name: "Back", exact: true }).click();
+    const end = helga.getByRole("dialog", { name: "Leaving the player" });
+    await expect(end).toContainText("Jason is still watching");
+    await end.getByRole("button", { name: "End for all" }).click();
+    await expect(helga).not.toHaveURL(/#\/play\//);
+    await expect(jason).not.toHaveURL(/#\/play\//, { timeout: 10_000 });
+    await expect(jason.getByText("Helga ended Watch Together")).toBeVisible();
+  } finally {
+    for (const p of [page, helga, jason])
+      await p.evaluate(() => (location.hash = "#/")).catch(() => {});
+    await page.waitForTimeout(500);
+    for (const c of contexts) await c.close();
   }
 });
 
@@ -375,26 +466,19 @@ test("a kid opens Watch together on a movie on their allow list and an adult joi
   try {
     await signIn(page);
     await signIn(tablet, { email, profile: "Wren" });
-    const open = async (p: Page) => {
-      await tab(p, "Movies").click();
-      await p
-        .locator("a.poster")
-        .and(p.getByRole("link", { name: /h264-high41/ }))
-        .click();
-    };
-    await open(tablet);
+    await openMovie(tablet);
     await tablet.getByRole("button", { name: "Watch together" }).click();
-    await expect(tablet.getByText(/Waiting for someone to join · \d:\d\d/)).toBeVisible();
+    await expect(tablet.getByText("Watch Together · 1 here")).toBeVisible();
 
-    await open(page);
-    await page.getByRole("button", { name: /^Join Wren · \d:\d\d$/ }).click();
-    await expect(page.getByText("In sync with Wren")).toBeVisible();
-    await expect(tablet.getByText("In sync with Ada")).toBeVisible({ timeout: 10_000 });
+    await openMovie(page);
+    await page.getByRole("button", { name: "Join Wren", exact: true }).click();
+    await expect(page.getByText("Watch Together · 2 here")).toBeVisible();
+    await expect(tablet.getByText("Watch Together · 2 here")).toBeVisible({ timeout: 10_000 });
 
-    await tablet.getByRole("button", { name: "Leave" }).click();
-    await expect(page.getByRole("button", { name: "Watch together" })).toBeVisible({
-      timeout: 10_000,
-    });
+    // Leave takes the kid out, who may join again; the adult stays in the lobby alone.
+    await tablet.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(tablet.getByRole("button", { name: "Join Ada", exact: true })).toBeVisible();
+    await expect(page.getByText("Watch Together · 1 here")).toBeVisible({ timeout: 10_000 });
   } finally {
     await other.close();
     await request.delete(`${api}/profiles/${kid.id}`, { headers });
