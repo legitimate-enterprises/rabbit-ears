@@ -2,64 +2,237 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rabbit Ears</title>
+<meta name="description" content="A self-hosted media server for movies, TV, music and YouTube, with apps for iPhone, Mac, Apple TV, Android, Roku and the web.">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>
-  :root { color-scheme: light dark; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    max-width: 40rem; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.6;
-  }
-  h1 { font-size: 1.6rem; }
-  footer { margin-top: 3rem; font-size: 0.85rem; opacity: 0.7; }
-  a { color: inherit; }
-  h1 { display: flex; align-items: center; gap: 0.6rem; }
-  h1 svg { width: 2.4rem; height: 2.4rem; flex: none; }
-</style>
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<h1>
-<svg viewBox="0 0 24 24" aria-hidden="true">
-  <rect width="24" height="24" rx="5" fill="#1C1C1E"/>
-  <path d="M12,13 L6,3 M12,13 L18,3 M6,13 H18 A2,2 0 0 1 20,15 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V15 A2,2 0 0 1 6,13 Z" transform="translate(12 12) scale(.8) translate(-12 -12)" fill="none" stroke="#F2B33D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-Rabbit Ears</h1>
-<p>
-  Rabbit Ears is a self-hosted media server for one household's movies,
-  TV shows, music and YouTube downloads. The household runs the server on
-  its own Mac. The server reads the household's own media folders, adds
-  titles, artwork and descriptions, and streams to the Rabbit Ears apps
-  for the web, Mac, iPhone, Apple TV, Android and Roku.
-</p>
-<p>
-  Each adult has their own sign-in, watch history and playlists. Kids get
-  profiles filtered by content rating or by a list a parent picks. The
-  server picks the best way to play each file on each device, so a
-  movie plays as it is where it can, and is converted where it must be.
-  Stations play a playlist as a channel on a schedule.
-</p>
-<p>
-  The apps contain no media and no account. To use one you need a Rabbit
-  Ears server, run by you or by your household, and an account on it.
-  Open the app, enter your server's address, and sign in. On Roku and
-  Apple TV you can also show a code on the TV and approve it from the
-  web client.
-</p>
-<p>
-  Rabbit Ears is free software under the MIT license,
-  published by Legitimate Enterprises. Legitimate Enterprises runs no
-  Rabbit Ears server and sees none of your data.
-</p>
-<p>
-  See the <a href="privacy.html">privacy policy</a> and the
-  <a href="terms.html">terms of use</a>.
-</p>
-<footer>
-  <a href="https://github.com/legitimate-enterprises/rabbit-ears" rel="noopener">Source on GitHub</a>
-  · Support: <a href="mailto:dev@legitimate.enterprises">dev@legitimate.enterprises</a>
-  · Legitimate Enterprises
+<header class="top"><div class="wrap bar">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1C1C1E"/><path d="M12,13 L6,3 M12,13 L18,3 M6,13 H18 A2,2 0 0 1 20,15 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V15 A2,2 0 0 1 6,13 Z" transform="translate(12 12) scale(.8) translate(-12 -12)" fill="none" stroke="#F2B33D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Rabbit Ears
+  </a>
+  <nav aria-label="Sections">
+    <a class="gh" href="https://github.com/legitimate-enterprises/rabbit-ears" rel="noopener" aria-label="Rabbit Ears on GitHub" title="Rabbit Ears on GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </nav>
+</div></header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div class="stack">
+      <p class="label">Self-hosted · MIT licensed · No telemetry</p>
+      <h1>A self-hosted media server for movies, TV, music and YouTube.</h1>
+      <p class="lede">
+        You run the server on a Mac or a Linux machine at home. It reads your
+        media folders and streams them to apps for iPhone, Mac, Apple TV,
+        Android, Roku and the web.
+      </p>
+      <div class="badges" style="margin-top:0.5rem">
+        <a class="store" href="https://apps.apple.com/us/app/rabbit-ears-streaming-media/id6835573556" rel="noopener"><img src="img/app-store-badge.svg" width="120" height="40" alt="Download on the App Store"></a>
+        <a class="badge" href="https://channelstore.roku.com/details/893856" rel="noopener"><small>Add it from the</small><b>Roku Store</b></a>
+      </div>
+    </div>
+    <div class="duo">
+      <img class="shot" src="img/web-home.jpg" width="1268" height="778" alt="Rabbit Ears in a web browser: the Home screen with a film to resume and a row of recently added shows and movies.">
+      <img class="phone" src="img/iphone-home.jpg" width="506" height="1100" alt="The same Home screen on an iPhone.">
+    </div>
+  </section>
+
+  <section class="band" id="does">
+    <div class="wrap">
+      <div class="stack">
+        <h2>What it does</h2>
+        <p class="prose">
+          The server scans the folders you point it at, looks up titles,
+          artwork and descriptions, and keeps track of who has watched what.
+          The apps browse and play that library.
+        </p>
+      </div>
+      <div class="cols">
+        <div>
+          <h3>Four libraries</h3>
+          <p>Movies, TV shows, music and YouTube downloads. One search covers all of them, and playlists and collections work across the lot.</p>
+        </div>
+        <div>
+          <h3>Playback</h3>
+          <p>Direct play when the device can handle the file, remux or transcode when it can't. You can switch audio track, subtitles and quality while it plays, and the player shows which of the three it is doing.</p>
+        </div>
+        <div>
+          <h3>Resume anywhere</h3>
+          <p>Watch state lives on the server, so a film paused on the TV resumes on a phone at the same spot.</p>
+        </div>
+        <div>
+          <h3>Profiles and kids</h3>
+          <p>Each adult has a sign-in, history and playlists. Kid profiles are limited by content rating or to a list a parent picks, and any profile can have a PIN.</p>
+        </div>
+        <div>
+          <h3>Stations</h3>
+          <p>A playlist that runs as a channel on a schedule. Tune in and it is already partway through something, which settles the question of what to watch.</p>
+        </div>
+        <div>
+          <h3>Smart playlists</h3>
+          <p>Playlists defined by rules instead of by hand, such as least recently played or new to the library. They update as the library changes.</p>
+        </div>
+        <div>
+          <h3>Occasions</h3>
+          <p>Seasonal movies and shows appear on Home when their occasion is near, then go away again.</p>
+        </div>
+        <div>
+          <h3>Watch Together</h3>
+          <p>Synchronized playback with someone on another device, in another room or another house.</p>
+        </div>
+        <div>
+          <h3>Downloads</h3>
+          <p>Save movies, episodes and music to a device and play them with no connection.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="screens">
+    <div class="wrap">
+      <h2>What it looks like</h2>
+      <div class="gallery">
+        <figure>
+          <img class="shot" src="img/tv-home.jpg" width="1800" height="1012" loading="lazy" alt="Apple TV Home screen with a large Continue watching banner and a row of recently added titles.">
+          <figcaption><b>Apple TV.</b> Supports Top Shelf: with the app in the top row, its content shows on the Apple TV Home Screen.</figcaption>
+        </figure>
+        <div class="phones">
+          <figure>
+            <img class="phone" src="img/iphone-music.jpg" width="506" height="1100" loading="lazy" alt="iPhone music player showing album art and playback controls.">
+            <figcaption><b>iPhone.</b> Background audio, Lock Screen controls, AirPlay and CarPlay.</figcaption>
+          </figure>
+          <figure>
+            <img class="phone" src="img/android-movies.jpg" width="618" height="1100" loading="lazy" alt="Android Movies screen showing a grid of film posters.">
+            <figcaption><b>Android.</b> The Movies tab, with collections, playlists and stations alongside.</figcaption>
+          </figure>
+        </div>
+        <figure>
+          <img class="shot" src="img/mac-player.jpg" width="1800" height="1125" loading="lazy" alt="Mac video player paused on an animated film, with a label reading 1080p, Direct play, 1.4 megabits per second.">
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="fits">
+    <div class="wrap">
+      <div class="stack">
+        <h2>Where it fits</h2>
+        <p class="prose">
+          Rabbit Ears is a simplified, opinionated, all-in-one alternative to
+          a stack that usually looks something like this:
+        </p>
+      </div>
+      <table class="swap">
+        <thead><tr><th scope="col">For</th><th scope="col">Commonly</th></tr></thead>
+        <tbody>
+          <tr><td>Movies and TV shows</td><td>Plex</td></tr>
+          <tr><td>Music</td><td>Navidrome</td></tr>
+          <tr><td>Scheduled channels</td><td>ErsatzTV</td></tr>
+          <tr><td>YouTube downloads</td><td>Plex or Jellyfin, as a TV library with a YouTube plugin</td></tr>
+        </tbody>
+      </table>
+      <p class="prose" style="margin-top:1.5rem">
+        Those are good tools, and each goes deeper in its own area than
+        Rabbit Ears does. The trade here is one server, one set of accounts
+        and one app per device, with fewer settings on purpose. If you enjoy
+        tuning the stack, you may find it a bit plain.
+      </p>
+    </div>
+  </section>
+
+  <section class="band" id="privacy">
+    <div class="wrap">
+      <div class="stack">
+        <h2>Privacy</h2>
+        <blockquote class="quote">
+          I don't like surveillance capitalism. I like privacy, data
+          sovereignty, and convenience, which don't often go together.
+        </blockquote>
+        <p class="prose">
+          That is the reason the project exists. In practice it means
+          Legitimate Enterprises, the publisher, runs no Rabbit Ears server
+          and receives no data from the ones you run. The specifics:
+        </p>
+      </div>
+      <dl class="ledger">
+        <div><dt>Account with the publisher</dt><dd class="zero">None</dd></div>
+        <div><dt>Analytics, ads, tracking or crash reporting in the apps</dt><dd class="zero">None</dd></div>
+        <div><dt>Data sent to the publisher</dt><dd class="zero">None</dd></div>
+        <div><dt>What the apps connect to</dt><dd>Your server<small>The address you enter, or one found on your local network.</small></dd></div>
+        <div><dt>What the server connects to</dt><dd>Nothing by default<small>Title and artwork lookups from TMDB, MusicBrainz, Cover Art Archive and YouTube (channel avatars) run only once you turn them on; TMDB needs your own API key. Those requests carry the names of titles in your files and your IP address, and no account or viewing data. Single sign-on, if you set it up, connects to your sign-in provider.</small></dd></div>
+        <div><dt>Where accounts and watch history are stored</dt><dd>On the server's own disk<small>The admin can delete any of it.</small></dd></div>
+      </dl>
+      <p class="prose" style="margin-top:1.5rem">
+        Apple, Google and Roku still run the stores and devices the apps are
+        on, under their own policies. The full detail is in the
+        <a href="privacy.html">privacy policy</a>. This site sets no cookies
+        and loads nothing from third parties.
+      </p>
+    </div>
+  </section>
+
+  <section class="band" id="source">
+    <div class="wrap">
+      <div class="stack">
+        <h2>Source</h2>
+        <p class="prose">
+          The server and every client are open source under the MIT license.
+          The server is written in Go and its API is described by an OpenAPI
+          spec in the repository, so you can check the claims above or build
+          something of your own against it.
+        </p>
+      </div>
+      <ul class="repos">
+        <li><a href="https://github.com/legitimate-enterprises/rabbit-ears" rel="noopener">rabbit-ears</a><span>Server and web client</span></li>
+        <li><a href="https://github.com/legitimate-enterprises/rabbit-ears-apple" rel="noopener">rabbit-ears-apple</a><span>iPhone, Mac and Apple TV</span></li>
+        <li><a href="https://github.com/legitimate-enterprises/rabbit-ears-android" rel="noopener">rabbit-ears-android</a><span>Android</span></li>
+        <li><a href="https://github.com/legitimate-enterprises/rabbit-ears-roku" rel="noopener">rabbit-ears-roku</a><span>Roku</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="setup">
+    <div class="wrap">
+      <h2>Setup</h2>
+      <ol class="steps">
+        <li>
+          <h3>Run the server</h3>
+          <p>
+            Builds are published for macOS on Apple silicon and for Linux on
+            x86-64 and ARM64. It needs <code>ffmpeg</code> with libx264 and
+            libx265. Movie and TV metadata is optional and uses your own
+            TMDB API key.
+          </p>
+          <div class="actions"><a class="btn" href="https://github.com/legitimate-enterprises/rabbit-ears/releases/latest" rel="noopener">Latest release on GitHub</a></div>
+        </li>
+        <li>
+          <h3>Install an app</h3>
+          <p>
+            Open it, enter the server's address and sign in. The web client
+            is served by the server itself, so a browser needs nothing
+            installed. The App Store listing covers iPhone and Apple TV.
+            Roku is in the Roku Streaming Store. Android is not in Google
+            Play yet and builds from source.
+          </p>
+          <div class="badges">
+            <a class="store" href="https://apps.apple.com/us/app/rabbit-ears-streaming-media/id6835573556" rel="noopener"><img src="img/app-store-badge.svg" width="120" height="40" alt="Download on the App Store"></a>
+            <a class="badge" href="https://channelstore.roku.com/details/893856" rel="noopener"><small>Add it from the</small><b>Roku Store</b></a>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <span><a href="https://github.com/legitimate-enterprises/rabbit-ears" rel="noopener">GitHub</a></span>
+  <span><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></span>
 </footer>
 </body>
 </html>

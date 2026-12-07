@@ -1,0 +1,158 @@
+/* Layout: one 68rem column of plain bands; screenshots carry the color, amber marks only actions and facts. */
+:root {
+  --bg: #f4f4f6;
+  --surface: #ffffff;
+  --line: #d9d9de;
+  --fg: #1c1c1e;
+  --muted: #5f5f66;
+  --accent: #f2b33d;
+  --on-accent: #1c1c1e;
+  --accent-ink: #7a5200;
+  --frame: #1c1c1e;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1c1e; --surface: #232326; --line: #3a3a3e; --fg: #f2f2f7;
+    --muted: #98989d; --accent-ink: #f2b33d; --frame: #000000;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1c1e; --surface: #232326; --line: #3a3a3e; --fg: #f2f2f7;
+  --muted: #98989d; --accent-ink: #f2b33d; --frame: #000000;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 1.0625rem/1.6 var(--sans);
+}
+a { color: inherit; text-underline-offset: 0.2em; }
+a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+h1, h2, h3 { line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 5.5vw, 3.6rem); font-weight: 800; }
+h2 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); font-weight: 750; }
+h3 { font-size: 1.1rem; letter-spacing: -0.01em; }
+p { margin: 0; }
+
+.wrap {
+  max-width: 68rem; margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.band { padding-block: clamp(3rem, 8vw, 5.5rem); border-top: 1px solid var(--line); }
+.stack { display: grid; gap: 1.1rem; }
+.lede { font-size: 1.2rem; color: var(--muted); max-width: 38rem; }
+.prose { max-width: 40rem; color: var(--muted); }
+.label {
+  font: 600 0.78rem/1.2 var(--mono); letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--accent-ink);
+}
+
+/* header and footer, shared by every page */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 0.7rem; }
+section { scroll-margin-top: 4rem; }
+.top nav { align-items: center; }
+.top nav .gh { display: flex; color: var(--fg); }
+.gh svg { width: 1.7rem; height: 1.7rem; fill: currentColor; }
+@media (max-width: 40rem) { .top nav a:not(.gh) { display: none; } }
+.hero .badge { min-width: 11rem; padding: 0.6rem 1.25rem 0.7rem; }
+.hero .badge b { font-size: 1.3rem; }
+.note { font-size: 0.95rem; color: var(--muted); }
+.quote { margin: 0; padding-left: 1.1rem; border-left: 3px solid var(--accent); max-width: 40rem; font-size: 1.15rem; }
+.quote footer { font-size: 0.9rem; color: var(--muted); margin-top: 0.4rem; }
+code { font: 0.9em var(--mono); }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 750; font-size: 1.15rem; text-decoration: none; letter-spacing: -0.01em; }
+.brand svg { width: 2rem; height: 2rem; flex: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.4rem; font-size: 0.95rem; }
+.top nav a { text-decoration: none; color: var(--muted); }
+.top nav a:hover { color: var(--fg); }
+.foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem;
+  padding-block: 2rem 3rem; border-top: 1px solid var(--line);
+  font-size: 0.875rem; color: var(--muted);
+}
+
+/* hero */
+.hero { padding-block: clamp(2rem, 6vw, 4rem) clamp(3rem, 8vw, 5rem); display: grid; gap: clamp(2rem, 5vw, 3.5rem); }
+.hero .stack { max-width: 46rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 0.5rem; }
+.btn {
+  display: inline-block; padding: 0.7rem 1.2rem; border-radius: 0.6rem;
+  background: var(--accent); color: var(--on-accent); font-weight: 650; text-decoration: none;
+}
+.btn.quiet { background: none; color: var(--fg); border: 1px solid var(--line); }
+.shot { border-radius: 0.8rem; border: 1px solid var(--line); background: var(--frame); }
+.phone { border-radius: 1.6rem; border: 5px solid var(--frame); outline: 1px solid var(--line); background: var(--frame); }
+.duo { position: relative; padding-bottom: 4%; }
+.duo .shot { width: 92%; }
+.duo .phone { position: absolute; right: 0; bottom: 0; width: 19%; box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.35); }
+
+/* what it is */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem 2.5rem; margin-top: 2.5rem; }
+.cols > div { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
+.cols p { color: var(--muted); }
+
+/* screenshots */
+.gallery { display: grid; gap: 2.5rem; margin-top: 2.5rem; }
+figure { margin: 0; display: grid; gap: 0.7rem; min-width: 0; }
+figcaption { font-size: 0.9rem; color: var(--muted); }
+figcaption b { color: var(--fg); font-weight: 650; }
+.phones { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(0.75rem, 4vw, 3rem); max-width: 36rem; margin-inline: auto; width: 100%; }
+
+/* instead of four */
+.swap { width: 100%; border-collapse: collapse; margin-top: 2rem; max-width: 44rem; }
+.swap th, .swap td { text-align: left; padding: 0.8rem 1rem 0.8rem 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.swap th { font: 600 0.78rem/1.2 var(--mono); letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.swap td:last-child { color: var(--muted); }
+.swap tfoot td { border-bottom: 0; color: var(--fg); font-weight: 650; }
+.swap tfoot td:last-child { color: var(--accent-ink); }
+
+/* privacy ledger: the one loud thing on the page */
+.ledger {
+  margin: 2.5rem 0 0; padding: 0; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 0.8rem; overflow: hidden;
+}
+.ledger div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0.25rem 1.5rem; padding: 0.95rem 1.25rem; border-top: 1px solid var(--line); }
+.ledger div:first-child { border-top: 0; }
+.ledger dt { color: var(--muted); }
+.ledger dd { margin: 0; font-weight: 650; }
+.ledger dd small { display: block; font-weight: 400; font-size: 0.9rem; color: var(--muted); }
+.ledger .zero { font-family: var(--mono); color: var(--accent-ink); }
+@media (max-width: 34rem) { .ledger div { grid-template-columns: 1fr; } }
+
+/* source and install */
+.repos { list-style: none; margin: 2rem 0 0; padding: 0; max-width: 44rem; }
+.repos li { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 0.2rem 1.5rem; align-items: baseline; padding-block: 0.9rem; border-top: 1px solid var(--line); }
+@media (max-width: 34rem) { .repos li { grid-template-columns: 1fr; } }
+.repos a { font-family: var(--mono); font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
+.repos span { display: block; color: var(--muted); font-size: 0.95rem; }
+.steps { list-style: none; counter-reset: step; margin: 2.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2.5rem; }
+.steps li { counter-increment: step; display: grid; gap: 0.7rem; align-content: start; min-width: 0; }
+.steps li::before { content: counter(step); font: 600 0.9rem/1 var(--mono); color: var(--accent-ink); }
+.steps p { color: var(--muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+/* .store: official badge artwork (Apple). .badge: text stand-in where no public official artwork exists (Roku) */
+.store { display: block; }
+.store img { height: 2.9rem; width: auto; }
+.hero .store img { height: 3.4rem; }
+.badge {
+  display: grid; padding: 0.45rem 1rem 0.5rem; border-radius: 0.55rem; min-width: 9.5rem;
+  background: #000; color: #fff; border: 1px solid #6e6e73; text-decoration: none; line-height: 1.2;
+}
+.badge small { font-size: 0.68rem; }
+.badge b { font-size: 1.1rem; font-weight: 600; letter-spacing: -0.01em; }
+
+/* privacy and terms: one narrow reading column */
+.doc main { max-width: 42rem; padding-block: 2rem 4rem; }
+.doc h1 { font-size: 2rem; margin-bottom: 0.4rem; }
+.doc h2 { font-size: 1.2rem; margin-top: 2.2rem; letter-spacing: -0.01em; }
+.doc p, .doc ul { margin: 0.8rem 0 0; }
+.doc h1 + p { color: var(--muted); margin-top: 0; }
