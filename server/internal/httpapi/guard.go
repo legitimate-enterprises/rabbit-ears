@@ -48,6 +48,10 @@ const (
 // may run.
 const replayable = "x-replayable"
 
+// trim is the spec extension marking a request body's name properties, which
+// are validated and handled without surrounding whitespace.
+const trim = "x-trim"
+
 // noAPIKey is the spec extension marking the operations no API key may call.
 const noAPIKey = "x-no-api-key" //nolint:gosec // an extension name, not a credential
 
@@ -265,7 +269,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 			limit, over = maxUpload, "request body over 16 MiB"
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
-		err = dropNulls(r)
+		err = normalize(r, route.Operation)
 		if err == nil {
 			in := &openapi3filter.RequestValidationInput{Request: r, PathParams: params, Route: route,
 				Options: &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc, MultiError: true}}
@@ -284,11 +288,11 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 	})
 }
 
-// dropNulls rewrites a JSON body without its null object members, which
+// normalize rewrites a JSON body without its null object members, which
 // the spec reads as absent: generated clients send every optional property,
-// null when unset. A body that is not one JSON value is left for
-// validation to refuse.
-func dropNulls(r *http.Request) error {
+// null when unset. It also trims the top-level properties marked trim. A
+// body that is not one JSON value is left for validation to refuse.
+func normalize(r *http.Request, op *openapi3.Operation) error {
 	if r.Body == nil || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
 		return nil
 	}
@@ -301,12 +305,25 @@ func dropNulls(r *http.Request) error {
 	dec.UseNumber()
 	var v any
 	if dec.Decode(&v) == nil && dec.Decode(&struct{}{}) == io.EOF {
+		trimNames(v, op)
 		if b, err := json.Marshal(withoutNulls(v)); err == nil {
 			body = b
 		}
 	}
 	r.Body, r.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
 	return nil
+}
+
+func trimNames(v any, op *openapi3.Operation) {
+	obj, ok := v.(map[string]any)
+	if !ok || op.RequestBody == nil || op.RequestBody.Value.Content.Get("application/json") == nil {
+		return
+	}
+	for name, p := range op.RequestBody.Value.Content.Get("application/json").Schema.Value.Properties {
+		if s, ok := obj[name].(string); ok && p.Value.Extensions[trim] == true {
+			obj[name] = strings.TrimSpace(s)
+		}
+	}
 }
 
 func withoutNulls(v any) any {

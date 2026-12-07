@@ -34,7 +34,11 @@ info:
     `limit` and `offset`; a page carries `nextOffset` only when more follow.
     A request body over 1 MiB, or 16 MiB on an operation marked `x-upload`,
     answers 413 with code `payload_too_large`. A request body's member sent
-    as null is taken as absent.
+    as null is taken as absent. A string property marked `x-trim` is a name
+    or label: the server removes its leading and trailing Unicode whitespace
+    before validating it, so one of only whitespace answers 400, the length
+    limits apply to what is left, and what is left is stored. This holds
+    for a call replayed through replaySyncActions too.
 
     Every id is an Id: a UUIDv7 in canonical lowercase form. A malformed id
     in a path, query or body answers 400. A create whose input has an
@@ -6957,11 +6961,11 @@ components:
       type: object
       required: [serverName, name, email, password, deviceName, platform]
       properties:
-        serverName: { type: string, minLength: 1, maxLength: 100 }
-        name: { type: string, minLength: 1, maxLength: 100 }
+        serverName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         email: { type: string, format: email }
         password: { type: string, minLength: 8, maxLength: 72 }
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     SignInRequest:
@@ -6970,7 +6974,7 @@ components:
       properties:
         email: { type: string, format: email }
         password: { type: string, minLength: 1 }
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     PasswordInput:
@@ -7032,16 +7036,16 @@ components:
       required: [password, deviceName, platform]
       properties:
         password: { type: string, minLength: 8, maxLength: 72 }
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     AcceptRequest:
       type: object
       required: [name, password, deviceName, platform]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         password: { type: string, minLength: 8, maxLength: 72 }
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     SignInResult:
@@ -7303,7 +7307,7 @@ components:
             an id other than the path's answers 400.
         kind: { $ref: "#/components/schemas/AccountKind" }
         email: { type: string, format: email, description: Required for adults. }
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         isAdmin: { type: boolean, default: false }
         birthday: { type: string, format: date, description: Absent keeps the stored birthday. }
         filterMode: { $ref: "#/components/schemas/FilterMode", description: Absent keeps the stored mode; ratings for a new account. }
@@ -7329,7 +7333,7 @@ components:
             On createProfile: the new kid's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replaceProfile,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         birthday: { type: string, format: date }
         filterMode: { $ref: "#/components/schemas/FilterMode", description: Absent keeps the stored mode; ratings for a new kid. }
         movieCeiling: { $ref: "#/components/schemas/MovieRating" }
@@ -7410,14 +7414,14 @@ components:
             On createHousehold: the new household's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replaceHousehold,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         adultId: { $ref: "#/components/schemas/Id" }
 
     HouseholdNameInput:
       type: object
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
 
     ProfileOfferInput:
       type: object
@@ -7557,7 +7561,7 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         revoked: { type: boolean, description: "True revokes the device, false restores it, and absent keeps it as it is." }
 
     DevicePage:
@@ -7597,7 +7601,7 @@ components:
       type: object
       required: [deviceName, platform]
       properties:
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     DeviceLinkCreated:
@@ -7703,7 +7707,7 @@ components:
           description: >-
             The new join code's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         email: { type: string, format: email }
         expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
 
@@ -7790,7 +7794,7 @@ components:
           description: >-
             The new key's id, a UUIDv7 the client chose; absent, the server
             chooses one. An id already in use answers 409.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         access: { $ref: "#/components/schemas/ApiKeyAccess" }
         expiresAt: { type: string, format: date-time, description: "Absent, it never expires. Must be in the future." }
 
@@ -7865,7 +7869,7 @@ components:
             On createLibrary: the new library's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replaceLibrary,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         kind: { $ref: "#/components/schemas/LibraryKind" }
         scanHour: { type: integer, minimum: 0, maximum: 23, default: 3 }
         watchFiles: { type: boolean, default: true }
@@ -8097,7 +8101,7 @@ components:
         parentId: { $ref: "#/components/schemas/Id" }
         kind: { $ref: "#/components/schemas/ItemKind" }
         path: { type: string }
-        parsedTitle: { type: string, minLength: 1 }
+        parsedTitle: { type: string, minLength: 1, x-trim: true }
         parsedYear: { type: integer, minimum: 1870, maximum: 2200 }
         seasonNumber: { type: integer, minimum: 0 }
         episodeNumber: { type: integer, minimum: 0 }
@@ -8144,7 +8148,7 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         tmdbId: { type: integer, format: int64 }
 
     GenrePage:
@@ -8211,7 +8215,7 @@ components:
             On createOccasion: the new occasion's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replaceOccasion,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         month: { type: integer, minimum: 1, maximum: 12 }
         day: { type: integer, minimum: 1, maximum: 31 }
         dates:
@@ -8373,7 +8377,7 @@ components:
       type: object
       required: [name]
       properties:
-        name: { type: string, minLength: 1, maxLength: 200 }
+        name: { type: string, minLength: 1, maxLength: 200, x-trim: true }
         tmdbId: { type: integer, format: int64 }
         profilePath: { type: string }
 
@@ -8788,7 +8792,7 @@ components:
       type: object
       required: [name, kind]
       properties:
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         kind: { type: string, minLength: 1 }
         intervalSeconds: { type: integer, minimum: 1 }
         enabled: { type: boolean, default: true }
@@ -9095,7 +9099,7 @@ components:
       type: object
       required: [serverName]
       properties:
-        serverName: { type: string, minLength: 1, maxLength: 100 }
+        serverName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         tasksPaused: { type: boolean, description: "True pauses all tasks, false resumes them, and absent keeps the stored value." }
         gravatar: { type: boolean, description: Absent keeps the setting; it starts off. }
         readAheadSeconds:
@@ -10036,7 +10040,7 @@ components:
             On createPlaylist: the new playlist's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replacePlaylist,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         kind: { $ref: "#/components/schemas/PlaylistKind" }
 
     PlaylistPage:
@@ -10549,7 +10553,7 @@ components:
             the station owns, a UUIDv7 the client chose; absent, the server
             chooses one. An id already in use answers 409; with playlistId, or
             on replaceStation, it answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         playlistId:
           $ref: "#/components/schemas/Id"
           description: >-
@@ -10701,7 +10705,7 @@ components:
       required: [code, deviceName, platform]
       properties:
         code: { type: string, minLength: 1, maxLength: 200 }
-        deviceName: { type: string, minLength: 1, maxLength: 100 }
+        deviceName: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         platform: { $ref: "#/components/schemas/Platform" }
 
     SsoProvider:
@@ -10736,7 +10740,7 @@ components:
             On createSsoProvider: the new provider's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409. On replaceSsoProvider,
             an id other than the path's answers 400.
-        name: { type: string, minLength: 1, maxLength: 100 }
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         issuer: { type: string, minLength: 1, maxLength: 2048 }
         clientId: { type: string, minLength: 1, maxLength: 512 }
         clientSecret:
