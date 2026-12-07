@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -54,14 +55,36 @@ func Advertise(ctx context.Context, bin string, port int, name func() string, ev
 	}
 }
 
+// leash runs its arguments as a command that is terminated once fd 3 reaches
+// end of file, which happens when every holder of the pipe's write end has
+// closed it or died. A background job's stdin is /dev/null, hence fd 3.
+const leash = `"$@" 3<&- &
+pid=$!
+{ read -r _ <&3; kill "$pid"; } &
+watcher=$!
+wait "$pid"
+kill "$watcher"`
+
 // register runs one dns-sd registration of n until it exits, ctx ends or
-// the name changes.
+// the name changes. dns-sd runs on a leash held by this process, so it stops
+// however the server exits, and has stopped by the time register returns.
 func register(ctx context.Context, path string, port int, n string, name func() string, every time.Duration) {
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	r, w, err := os.Pipe()
+	if err != nil {
+		logstore.Log("discovery").Warn("Bonjour registration failed to start", "err", err)
+		return
+	}
+	defer func() { _ = w.Close() }()
 	//nolint:gosec // path is dns-sd and the arguments are a server name and a port
-	cmd := exec.CommandContext(rctx, path, "-R", n, Service, ".", strconv.Itoa(port))
-	if err := cmd.Start(); err != nil {
+	cmd := exec.CommandContext(rctx, "/bin/sh", "-c", leash, "sh", path, "-R", n, Service, ".", strconv.Itoa(port))
+	cmd.ExtraFiles = []*os.File{r}
+	cmd.Cancel = w.Close
+	cmd.WaitDelay = 5 * time.Second
+	err = cmd.Start()
+	_ = r.Close()
+	if err != nil {
 		logstore.Log("discovery").Warn("Bonjour registration failed to start", "err", err)
 		return
 	}
