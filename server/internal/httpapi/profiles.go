@@ -313,8 +313,8 @@ func (s *Server) signedIn(sg *service.Signed) (api.SignInResult, error) {
 }
 
 // MoveDevice moves the calling device to another household its adult is in.
-// It acts as that adult again, and its playback and Watch together end, as
-// what they showed belongs to the household it left.
+// It acts as that adult again, its playback ends and it leaves Watch
+// together, as what they showed belongs to the household it left.
 func (s *Server) MoveDevice(ctx context.Context, r api.MoveDeviceRequestObject) (api.MoveDeviceResponseObject, error) {
 	p := caller(ctx)
 	if !p.asSelf() {
@@ -935,7 +935,7 @@ func (s *Server) UnlockProfile(ctx context.Context, r api.UnlockProfileRequestOb
 }
 
 // LockDevice holds the device at Who's watching until a profile is unlocked.
-// Its playback and Watch together end, as on sign-out.
+// Its playback ends and it leaves Watch together, as on sign-out.
 func (s *Server) LockDevice(ctx context.Context, _ api.LockDeviceRequestObject) (api.LockDeviceResponseObject, error) {
 	id := caller(ctx).device.ID
 	if err := s.svc.Devices.Repo().Lock(id, time.Now().UTC()); err != nil {

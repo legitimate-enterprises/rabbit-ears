@@ -16,7 +16,7 @@ var unindexed = map[string]bool{
 	"download.account_id": true, "download.edition_id": true, "download.item_id": true, "download.media_file_id": true,
 	"library_folder.library_id": true, "playback_session.account_id": true, "playback_session.moved_to_device_id": true,
 	"watch_together_member.device_id": true, "watch_together.household_id": true, "watch_together.item_id": true,
-	"watch_together.paused_by": true,
+	"watch_together.paused_by": true, "watch_together.ended_by": true,
 }
 
 // Deleting or re-pointing a parent row makes SQLite look up its children by the

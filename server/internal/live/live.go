@@ -35,6 +35,7 @@ const (
 	Ended   = "ended"
 	Opened  = "opened"
 	Joined  = "joined"
+	Left    = "left"
 	Paused  = "paused"
 	Resumed = "resumed"
 	Stalled = "stalled"

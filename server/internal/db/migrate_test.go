@@ -694,3 +694,52 @@ func TestLinkedAdultsBecomeFriendsAndOffersNameAnEmail(t *testing.T) {
 		t.Fatalf("links %d, offer to %q made at %d with %d ms left", links, email, created, left)
 	}
 }
+
+// Migration 24 makes Watch together a lobby: its members keep their place
+// without roles, a third may join, and the window to join goes.
+func TestMigrationMakesWatchTogetherALobby(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 23); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := d.Exec(q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	a, b, c, h, lib, it, w := uid.N(1), uid.N(2), uid.N(3), uid.N(4), uid.N(5), uid.N(6), uid.N(7)
+	for i, x := range []uid.ID{a, b, c} {
+		exec(`INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', ?, 'x', 0, 0)`, x, fmt.Sprintf("%d@example.test", i))
+	}
+	exec(`INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (?, 'Home', ?, 0, 0)`, h, a)
+	for i, x := range []uid.ID{a, b, c} {
+		exec(`INSERT INTO device (id, token_hash, name, platform, account_id, household_id, created_at, modified_at) VALUES (?, ?, 'D', 'web', ?, ?, 0, 0)`,
+			uid.N(10+i), fmt.Sprint(i), x, h)
+	}
+	exec(`INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (?, 'Movies', 'movies', 0, 0)`, lib)
+	exec(`INSERT INTO item (id, library_id, kind, parsed_title, added_at, created_at, modified_at) VALUES (?, ?, 'movie', 'Heat', 0, 0, 0)`, it, lib)
+	exec(`INSERT INTO watch_together (id, household_id, item_id, position_at, opened_at, join_by, created_at, modified_at)
+		VALUES (?, ?, ?, 1, 1, 300001, 1, 1)`, w, h, it)
+	exec(`INSERT INTO watch_together_member (watch_together_id, account_id, device_id, role, joined_at, last_seen_at)
+		VALUES (?, ?, ?, 'host', 1, 8), (?, ?, ?, 'guest', 2, 9)`, w, a, uid.N(10), w, b, uid.N(11))
+	if err := db.Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Query(`SELECT hex(account_id) || ':' || hex(device_id) || ':' || joined_at || ':' || last_seen_at
+		FROM watch_together_member ORDER BY joined_at`)
+	got, err := db.Collect(rows, err, db.Column[string])
+	devA, devB := uid.N(10), uid.N(11)
+	want := []string{fmt.Sprintf("%X:%X:1:8", a[:], devA[:]), fmt.Sprintf("%X:%X:2:9", b[:], devB[:])}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("members %q %v, want %q", got, err, want)
+	}
+	exec(`INSERT INTO watch_together_member (watch_together_id, account_id, device_id, joined_at, last_seen_at) VALUES (?, ?, ?, 3, 3)`,
+		w, c, uid.N(12))
+	var gone, kept int
+	if err := d.QueryRow(`SELECT (SELECT COUNT(*) FROM pragma_table_info('watch_together') WHERE name = 'join_by')
+		+ (SELECT COUNT(*) FROM pragma_table_info('watch_together_member') WHERE name = 'role'),
+		(SELECT COUNT(*) FROM watch_together WHERE started_at IS NULL AND ended_by IS NULL)`).Scan(&gone, &kept); err != nil || gone != 0 || kept != 1 {
+		t.Fatalf("join_by and role left %d, unstarted %d: %v", gone, kept, err)
+	}
+}

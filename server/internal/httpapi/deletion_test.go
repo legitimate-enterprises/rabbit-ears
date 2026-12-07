@@ -217,7 +217,7 @@ func TestDeletingOwnAccountNeedsThePassword(t *testing.T) {
 
 // Every device of the account, or acting as it, is signed out at once: its
 // stream stops, its held poll answers 401, its local check is forgotten,
-// and a Watch together it is in ends for the other member.
+// and it leaves a Watch together, which goes on for the other member.
 func TestDeletedAccountIsSignedOutEverywhere(t *testing.T) {
 	e := newEnv(t)
 	e.svc.EventHold = 10 * time.Second
@@ -278,7 +278,7 @@ func TestDeletedAccountIsSignedOutEverywhere(t *testing.T) {
 		t.Fatalf("the Gravatar copy is kept: %v", err)
 	}
 	e.expect(200, "GET", togetherPath(w), e.plain.token, nil, &w)
-	if w.Status != api.WatchTogetherStatusEnded {
+	if w.Status != api.WatchTogetherStatusWaiting || len(w.Members) != 1 || w.Members[0].AccountId != e.plain.account.ID {
 		t.Fatalf("%+v", w)
 	}
 	e.expect(200, "GET", "/me", e.plain.token, nil, nil)
@@ -402,6 +402,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	e.expect(200, "POST", togetherPath(w)+"/join", other, nil, nil)
 	e.expect(200, "PUT", togetherPath(w)+"/state", e.plain.token, map[string]any{"playing": true, "positionMs": 0}, nil)
 	e.expect(200, "PUT", togetherPath(w)+"/state", e.plain.token, map[string]any{"playing": false, "positionMs": 60_000}, nil)
+	e.expect(204, "DELETE", togetherPath(w)+"?scope=everyone", e.plain.token, nil, nil)
 
 	for _, q := range []struct {
 		sql  string

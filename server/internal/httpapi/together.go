@@ -4,21 +4,26 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/together"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// Watch together: two profiles, each on their own device, following one
-// shared play state by long polling. The member is the active profile, adult
-// or kid, and each member may see the title: the service finds none on a
-// title the active profile may not see, nor one whose household is not the
-// device's unless the profile sees its host.
+// Watch together: profiles, each on their own device, following one shared
+// play state by long polling. The member is the active profile, adult or
+// kid, and each member may see the title: the service finds none on a title
+// the active profile may not see, nor one whose household is not the
+// device's unless the profile sees its earliest member.
 
 var togetherKinds = []string{item.Movie, item.Episode, item.Video}
+
+// joinWindow is what joinBy and joinMsLeft still state.
+const joinWindow = 5 * time.Minute
 
 func togetherCaller(ctx context.Context) (service.Where, together.Member) {
 	p := caller(ctx)
@@ -38,11 +43,21 @@ func togetherError(err error) error {
 
 func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.WatchTogether, error) {
 	w := v.W
-	out := api.WatchTogether{Id: w.ID, ItemId: w.ItemID, Status: api.WatchTogetherStatus(v.Status()), Members: []api.WatchTogetherMember{},
-		JoinBy: w.JoinBy, JoinMsLeft: v.JoinLeft().Milliseconds(), Playing: w.Playing, PositionMs: v.PositionMs(), Version: w.Version,
+	it, title, _, err := s.titled(w.ItemID)
+	if err != nil {
+		return api.WatchTogether{}, err
+	}
+	joinBy := w.OpenedAt.Add(joinWindow)
+	var left int64
+	if v.Status() == "waiting" {
+		left = max(0, joinBy.Sub(v.At).Milliseconds())
+	}
+	out := api.WatchTogether{Id: w.ID, ItemId: w.ItemID, Kind: api.WatchTogetherKind(it.Kind), Title: title,
+		Status: api.WatchTogetherStatus(v.Status()), Started: w.StartedAt != nil, Members: []api.WatchTogetherMember{},
+		JoinBy: joinBy, JoinMsLeft: left, Playing: w.Playing, PositionMs: v.PositionMs(), Version: w.Version,
 		ServerTime: v.At, OpenedAt: w.OpenedAt, EndedAt: w.EndedAt, ServerTimeMs: v.At.UnixMilli(), EffectiveAtMs: w.PositionAt.UnixMilli(),
 		EffectivePositionMs: w.PositionMs}
-	for _, m := range v.Members {
+	for i, m := range v.Members {
 		a, err := s.svc.Accounts.Repo().Get(m.AccountID)
 		if err != nil {
 			return out, err
@@ -52,7 +67,7 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 			return out, err
 		}
 		here := d.ID == caller(ctx).device.ID
-		out.Members = append(out.Members, api.WatchTogetherMember{AccountId: a.ID, Name: a.Name, Role: api.WatchTogetherRole(m.Role),
+		out.Members = append(out.Members, api.WatchTogetherMember{AccountId: a.ID, Name: a.Name, Role: role(i),
 			DeviceName: d.Name, Platform: api.Platform(d.Platform), Present: v.Present(m), JoinedAt: m.JoinedAt, ThisDevice: &here})
 	}
 	if w.PausedBy != nil && !w.Playing {
@@ -62,10 +77,25 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 		}
 		out.PausedById, out.PausedByName = &a.ID, &a.Name
 	}
+	// The member who ended it may since have been deleted.
+	if w.EndedBy != nil {
+		if a, err := s.svc.Accounts.Repo().Get(*w.EndedBy); err == nil {
+			out.EndedById, out.EndedByName = &a.ID, &a.Name
+		} else if !errors.Is(err, db.ErrNotFound) {
+			return out, err
+		}
+	}
 	return out, nil
 }
 
-// OpenWatchTogether opens a window on a title, paused where the host would
+func role(i int) api.WatchTogetherRole { //nolint:staticcheck // still stated for clients written before lobbies
+	if i == 0 {
+		return api.Host
+	}
+	return api.Guest
+}
+
+// OpenWatchTogether opens a lobby on a title, paused where the opener would
 // resume it.
 func (s *Server) OpenWatchTogether(ctx context.Context, r api.OpenWatchTogetherRequestObject) (api.OpenWatchTogetherResponseObject, error) {
 	household, host := togetherCaller(ctx)
@@ -97,8 +127,8 @@ func (s *Server) OpenWatchTogether(ctx context.Context, r api.OpenWatchTogetherR
 	return api.OpenWatchTogether201JSONResponse(out), err
 }
 
-// ListWatchTogethers pages the waiting ones the caller finds and the
-// caller's own, on the titles the caller may see.
+// ListWatchTogethers pages the open ones the caller finds, on the titles
+// the caller may see.
 func (s *Server) ListWatchTogethers(ctx context.Context, r api.ListWatchTogethersRequestObject) (api.ListWatchTogethersResponseObject, error) {
 	out := api.ListWatchTogethers200JSONResponse{Items: []api.WatchTogether{}}
 	household, me := togetherCaller(ctx)
@@ -149,13 +179,14 @@ func (s *Server) GetWatchTogether(ctx context.Context, r api.GetWatchTogetherReq
 	return api.GetWatchTogether200JSONResponse(out), err
 }
 
-// LeaveWatchTogether ends it for both members.
+// LeaveWatchTogether takes the calling device out, or ends it for all.
 func (s *Server) LeaveWatchTogether(ctx context.Context, r api.LeaveWatchTogetherRequestObject) (api.LeaveWatchTogetherResponseObject, error) {
 	household, me := togetherCaller(ctx)
-	return api.LeaveWatchTogether204Response{}, togetherError(s.svc.Together.Leave(household, me.AccountID, r.WatchTogetherId, audience(ctx)))
+	return api.LeaveWatchTogether204Response{}, togetherError(s.svc.Together.Leave(household, me.AccountID, me.DeviceID, r.WatchTogetherId,
+		r.Params.Scope == nil || *r.Params.Scope == api.Everyone, audience(ctx)))
 }
 
-// JoinWatchTogether makes the caller the guest on this device.
+// JoinWatchTogether makes the caller a member on this device.
 func (s *Server) JoinWatchTogether(ctx context.Context, r api.JoinWatchTogetherRequestObject) (api.JoinWatchTogetherResponseObject, error) {
 	household, me := togetherCaller(ctx)
 	v, err := s.svc.Together.Join(household, r.WatchTogetherId, me, audience(ctx))
@@ -166,7 +197,7 @@ func (s *Server) JoinWatchTogether(ctx context.Context, r api.JoinWatchTogetherR
 	return api.JoinWatchTogether200JSONResponse(out), err
 }
 
-// SetWatchTogetherState applies a member's play, pause or seek to both.
+// SetWatchTogetherState applies a member's play, pause or seek to all.
 func (s *Server) SetWatchTogetherState(ctx context.Context, r api.SetWatchTogetherStateRequestObject) (api.SetWatchTogetherStateResponseObject, error) {
 	household, me := togetherCaller(ctx)
 	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs)

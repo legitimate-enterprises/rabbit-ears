@@ -373,6 +373,15 @@ func TestWatchTogetherEvents(t *testing.T) {
 	if got = e.heard(p.helga, &mine); len(got) != 0 {
 		t.Fatalf("play is the held poll's to tell: %+v", got)
 	}
+	e.heard(p.joan, &hers)
+	p.leave(204, p.joan, w, "self")
+	for token, c := range map[string]*string{p.helga: &mine, p.joan: &hers} {
+		if got = e.heard(token, c); len(got) != 1 || !is(got[0], api.EventKindWatchTogether, live.Left) || *got[0].WatchTogetherId != w.Id {
+			t.Fatalf("left, heard by the member and by who left: %+v", got)
+		}
+	}
+	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
+	e.heard(p.helga, &mine)
 	e.expect(204, "DELETE", togetherPath(w), p.joan, nil, nil)
 	if got = e.heard(p.helga, &mine); len(got) != 1 || !is(got[0], api.EventKindWatchTogether, live.Ended) {
 		t.Fatalf("ended: %+v", got)
