@@ -4737,6 +4737,13 @@ describe("preferences sections", () => {
     ]);
   });
 
+  it("offers no Color to an adult whose avatar is a Gravatar picture", async () => {
+    const pictured = acct(1, "Helga", "adult", { avatarUrl: `/api/v2/profiles/${uid(1)}/avatar` });
+    const r = await open("#/preferences", { ...me(1), profiles: [pictured] });
+    expect(r.querySelector(".prefs nav .ident b")!.textContent).toBe("Helga");
+    expect(r.querySelector(".prefs [role=radiogroup][aria-label=Color]")).toBeNull();
+  });
+
   it("maps each route to its section, Browsing when none or an unknown one is named", async () => {
     const cases: [string, string, string, boolean][] = [
       ["#/preferences", "Browsing", "Browsing", false],

@@ -440,7 +440,10 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
     { "aria-label": "Preferences sections" },
     h("h1", "Preferences"),
     h("div.ident", avatar(ctx.profile, 40), h("b", ctx.profile.name)),
-    swatches(ctx.profile.color, (color) => void saver(ctx, err)({ color })),
+    // A Gravatar picture stands in for the color, which stays stored.
+    ctx.profile.avatarUrl
+      ? null
+      : swatches(ctx.profile.color, (color) => void saver(ctx, err)({ color })),
     ...cats,
   );
   if (picked)
