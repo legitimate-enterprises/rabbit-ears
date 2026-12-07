@@ -1360,10 +1360,6 @@
     height: 100%;
     background: linear-gradient(170deg, #1f3344 0%, #0d1824 55%, #05090e 100%);
   }
-  .player video::cue {
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
-  }
   .overlay {
     position: absolute;
     inset: 0;
