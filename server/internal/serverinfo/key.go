@@ -24,7 +24,7 @@ var (
 )
 
 // newPrivateKey makes the key pair every server's certificate is made with.
-func newPrivateKey() (crypto.Signer, error) { return ecdsa.GenerateKey(elliptic.P256(), rand.Reader) }
+func newPrivateKey() (crypto.Signer, error) { return ecdsa.GenerateKey(elliptic.P521(), rand.Reader) }
 
 // Key is the server's TLS identity. The private key never leaves the server.
 type Key struct {
