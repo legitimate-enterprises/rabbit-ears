@@ -676,7 +676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The active adult's friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other's households. Kids get 403. `email` and `householdId` are left out. */
+        /** The active adult's friends, by name. Friends offer each other as share and Watch together targets off TVs, and are never in each other's households. Kids get 403. Each friend carries `email` and `friendsSince`; `householdId` is left out. */
         get: operations["listFriends"];
         put?: never;
         post?: never;
@@ -4616,7 +4616,7 @@ export interface components {
         Account: {
             id: components["schemas"]["Id"];
             kind: components["schemas"]["AccountKind"];
-            /** @description Adults only. */
+            /** @description Adults only. On listFriends, every friend's. */
             email?: string;
             name: string;
             isAdmin: boolean;
@@ -4635,6 +4635,11 @@ export interface components {
             pinLocked: boolean;
             /** @description An adult who has not accepted a join link yet. */
             pending: boolean;
+            /**
+             * Format: date-time
+             * @description On listFriends only, always present there: when the friendship with the active adult was confirmed. Absent everywhere else.
+             */
+            friendsSince?: string;
             /**
              * Format: date-time
              * @description When a pending adult's usable join code expires, in the owner's profile list only; absent when none is usable.

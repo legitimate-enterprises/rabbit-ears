@@ -905,8 +905,8 @@ paths:
       summary: >-
         The active adult's friends, by name. Friends offer each other as
         share and Watch together targets off TVs, and are never in each
-        other's households. Kids get 403. `email` and `householdId` are
-        left out.
+        other's households. Kids get 403. Each friend carries `email` and
+        `friendsSince`; `householdId` is left out.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
@@ -7146,7 +7146,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         kind: { $ref: "#/components/schemas/AccountKind" }
-        email: { type: string, description: Adults only. }
+        email: { type: string, description: "Adults only. On listFriends, every friend's." }
         name: { type: string }
         isAdmin: { type: boolean }
         householdId:
@@ -7178,6 +7178,12 @@ components:
         hasPin: { type: boolean }
         pinLocked: { type: boolean, description: Locked after five failed PIN attempts. }
         pending: { type: boolean, description: An adult who has not accepted a join link yet. }
+        friendsSince:
+          type: string
+          format: date-time
+          description: >-
+            On listFriends only, always present there: when the friendship
+            with the active adult was confirmed. Absent everywhere else.
         inviteExpiresAt:
           type: string
           format: date-time

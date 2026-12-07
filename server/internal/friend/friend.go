@@ -139,6 +139,15 @@ func (r *Repo) Befriend(a, b uid.ID, now time.Time) error {
 	return db.Wrap(err)
 }
 
+// Since is when two adults, in either order, became friends, or
+// db.ErrNotFound.
+func (r *Repo) Since(a, b uid.ID) (time.Time, error) {
+	a, b = pair(a, b)
+	var ms int64
+	err := r.d.QueryRow(`SELECT created_at FROM friendship WHERE a_id = ? AND b_id = ?`, a, b).Scan(&ms)
+	return db.FromMs(ms), db.Wrap(err)
+}
+
 // Unfriend ends the friendship of two adults, in either order, or is
 // db.ErrNotFound.
 func (r *Repo) Unfriend(a, b uid.ID) error {

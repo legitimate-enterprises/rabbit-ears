@@ -98,13 +98,15 @@ const (
 	// one other than its sender.
 	offered = `SELECT o.id FROM profile_offer o JOIN account a ON a.email = o.email AND a.id <> o.from_id
 		WHERE a.id IN (` + members + `)`
+	// friends are the members' friends.
+	friends = `SELECT b_id FROM friendship WHERE a_id IN (` + members + `)
+		UNION SELECT a_id FROM friendship WHERE b_id IN (` + members + `)`
 	// known are the accounts members see: who shares a household with one,
 	// their friends, who asked one to be friends, who offered one a profile
 	// and that profile, and the other side of their playlists.
 	known = `SELECT m2.account_id FROM membership m1 JOIN membership m2 ON m2.household_id = m1.household_id
 			WHERE m1.account_id IN (` + members + `)
-		UNION SELECT b_id FROM friendship WHERE a_id IN (` + members + `)
-		UNION SELECT a_id FROM friendship WHERE b_id IN (` + members + `)
+		UNION ` + friends + `
 		UNION SELECT from_id FROM friend_request WHERE id IN (` + incoming + `)
 		UNION SELECT from_id FROM profile_offer WHERE id IN (` + offered + `)
 		UNION SELECT profile_id FROM profile_offer WHERE id IN (` + offered + `)
@@ -188,6 +190,8 @@ var V1 = Schema{
 		// The other accounts members see, as a share shows them.
 		{Name: "account_card", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "name", "kind", "color", "household_id",
 			"revoked_at"), pending), Scope: `id IN (` + known + `)`},
+		// The email of members' friends, which no other account card shows.
+		{Name: "friend_card", Source: "account", Key: []string{"id"}, Cols: plain("id", "email"), Scope: `id IN (` + friends + `)`},
 		{Name: "household_member", Source: "household_member", Key: []string{"household_id", "account_id"},
 			Cols: plain("household_id", "account_id"), Scope: `household_id = ?1 OR account_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + households + `) OR k2 IN (` + known + `)`},

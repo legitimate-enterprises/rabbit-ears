@@ -24,7 +24,8 @@ func toOutgoing(r *friend.Request) api.OutgoingFriendRequest {
 	return api.OutgoingFriendRequest{Id: r.ID, Email: r.Email, CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt}
 }
 
-// ListFriends pages the active adult's friends by name.
+// ListFriends pages the active adult's friends by name, each with their
+// email and when the friendship began.
 func (s *Server) ListFriends(ctx context.Context, r api.ListFriendsRequestObject) (api.ListFriendsResponseObject, error) {
 	p, err := adultCaller(ctx)
 	if err != nil {
@@ -39,7 +40,11 @@ func (s *Server) ListFriends(ctx context.Context, r api.ListFriendsRequestObject
 	items := mapAll(rows, toAccount)
 	for i := range items {
 		s.withAvatars(ctx, &items[i])
-		items[i].Email, items[i].HouseholdId = nil, nil
+		since, err := s.svc.Friends.Repo().Since(p.profile.ID, items[i].Id)
+		if err != nil {
+			return nil, err
+		}
+		items[i].FriendsSince, items[i].HouseholdId = &since, nil
 	}
 	return api.ListFriends200JSONResponse{Items: items, NextOffset: next}, nil
 }

@@ -326,7 +326,7 @@ func TestBadCursor(t *testing.T) {
 	mustExec(t, d, `UPDATE item SET parsed_title = parsed_title || '!' WHERE id <= uid(5)`)
 	v, _ := clock(t, d)
 	since := v - 5
-	for _, c := range []string{"x", "1.2", "a.b.c", fmt.Sprintf("%d.0.%d", v+1, v), fmt.Sprintf("%d.99.%d", v, v),
+	for _, c := range []string{"x", "1.2", "a.b.c", fmt.Sprintf("%d.0.%d", v+1, v), fmt.Sprintf("%d.%d.%d", v, 2*len(replica.V1.Tables), v),
 		fmt.Sprintf("%d.0.%d", v, since-1), fmt.Sprintf("%d.0.%d", since-1, since), fmt.Sprintf("%d.-1.%d", v, v)} {
 		if _, err := s.Changes(context.Background(), uid.N(201), &since, c, 10); !errors.Is(err, replica.ErrCursor) {
 			t.Errorf("cursor %q: %v", c, err)

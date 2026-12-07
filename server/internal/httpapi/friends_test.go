@@ -46,8 +46,8 @@ func (e *env) friends(token string) []uid.ID {
 	e.expect(200, "GET", "/friends", token, nil, &page)
 	out := []uid.ID{}
 	for _, a := range page.Items {
-		if a.Email != nil || a.HouseholdId != nil {
-			e.t.Fatalf("a friend shows their email or household: %+v", a)
+		if a.Email == nil || a.FriendsSince == nil || a.HouseholdId != nil {
+			e.t.Fatalf("a friend lacks their email or friendship date, or shows their household: %+v", a)
 		}
 		out = append(out, a.Id)
 	}
@@ -486,5 +486,58 @@ func TestFriendRowsFollowTheirAccounts(t *testing.T) {
 	must(t, err)
 	if got, err := e.svc.Friends.Received(mia); err != nil || len(got) != 1 || got[0].FromID != third.account.ID {
 		t.Fatalf("a kid made an adult receives %+v %v", got, err)
+	}
+}
+
+// A friend shows their email and when the friendship was confirmed, in the
+// API and in the replica; an account the household sees for any other
+// reason shows no email in the replica.
+func TestFriendsShowTheirEmailAndSince(t *testing.T) {
+	e := synced(t)
+	f := e.adult("friend@example.test", false)
+	e.befriend(e.plain, f)
+	e.householdAdult(e.plain, "Cy", "cy@example.test")
+	asker := e.adult("asker@example.test", false)
+	e.expect(202, "POST", "/friend-requests", asker.token, map[string]any{"email": e.plain.account.Email}, nil)
+	k := e.kid(e.plain, "Kid")
+	e.expect(403, "GET", "/friends", e.kidDevice(e.plain, k.Id), nil, nil)
+
+	a, b := ordered(e.plain.account.ID, f.account.ID)
+	var ms int64
+	must(t, e.db.QueryRow(`SELECT created_at FROM friendship WHERE a_id = ? AND b_id = ?`, a, b).Scan(&ms))
+	since := time.UnixMilli(ms).UTC()
+	for _, u := range []user{e.plain, f} {
+		var page api.AccountPage
+		e.expect(200, "GET", "/friends", u.token, nil, &page)
+		other := map[uid.ID]user{e.plain.account.ID: f, f.account.ID: e.plain}[u.account.ID]
+		if len(page.Items) != 1 || page.Items[0].Id != other.account.ID || deref(page.Items[0].Email) != other.account.Email ||
+			page.Items[0].FriendsSince == nil || !page.Items[0].FriendsSince.Equal(since) {
+			t.Fatalf("%+v", page.Items)
+		}
+	}
+	var me api.Me
+	e.expect(200, "GET", "/me", e.plain.token, nil, &me)
+	if me.Account.FriendsSince != nil {
+		t.Fatalf("friendsSince outside listFriends: %+v", me.Account)
+	}
+
+	body, _, _ := e.snapshot(e.plain.token)
+	p := filepath.Join(t.TempDir(), "replica.sqlite")
+	must(t, os.WriteFile(p, body, 0o600))
+	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	must(t, err)
+	defer func() { _ = r.Close() }()
+	var email string
+	var at int64
+	must(t, r.QueryRow(`SELECT c.email, f.created_at FROM friend_card c JOIN friendship f ON f.a_id = ? AND f.b_id = ? WHERE c.id = ?`,
+		a[:], b[:], f.account.ID[:]).Scan(&email, &at))
+	if email != f.account.Email || at != ms {
+		t.Fatalf("friend_card %q at %d, want %q at %d", email, at, f.account.Email, ms)
+	}
+	var cards, others int
+	must(t, r.QueryRow(`SELECT count(*) FROM friend_card`).Scan(&cards))
+	must(t, r.QueryRow(`SELECT count(*) FROM account_card WHERE id NOT IN (SELECT id FROM friend_card)`).Scan(&others))
+	if cards != 1 || others < 2 {
+		t.Fatalf("%d friend cards, %d other cards: the asker and Cy are seen, only the friend has an email", cards, others)
 	}
 }
