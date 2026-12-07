@@ -228,6 +228,20 @@ func TestHomeNextUp(t *testing.T) {
 	}
 }
 
+// A show with nothing watched has nothing next, however its episodes were
+// marked before: its first episode is not offered.
+func TestHomeNextUpLeavesOutAShowSetBackToUnwatched(t *testing.T) {
+	e := newEnv(t)
+	tv := e.library("tv")
+	_, a1 := e.show(tv, "Alpha", "TV-PG")
+	e.child(tv, *e.parentOf(a1), "episode", 2)
+	e.mark(a1, true, 0)
+	e.mark(a1, false, 0)
+	if got := homeIDs(homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindNextUp)); len(got) != 0 {
+		t.Fatalf("a show set back to unwatched: %v", got)
+	}
+}
+
 // Specials come last, as ShowProgress plays them.
 func TestHomeNextUpSpecials(t *testing.T) {
 	e := newEnv(t)
