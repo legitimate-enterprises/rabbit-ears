@@ -1173,6 +1173,19 @@
     height: 36px;
     padding: 0 12px;
   }
+  .members .friend {
+    flex: 1;
+    min-width: 0;
+  }
+  .members .friend .line {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .members .friend .line .sub {
+    margin-left: auto;
+    white-space: nowrap;
+  }
   .homerows {
     list-style: none;
     margin: 0;

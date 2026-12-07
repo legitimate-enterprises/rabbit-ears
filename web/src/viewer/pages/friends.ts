@@ -9,6 +9,12 @@ type Account = Schemas["Account"];
 
 export const day = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+/** How long a friendship has lasted, from whole days since its start at `since`. */
+export const friendsFor = (since: string, now = Date.now()) => {
+  const days = Math.floor((now - Date.parse(since)) / 86_400_000);
+  if (days <= 0) return "Friends today";
+  return days < 365 ? `Friends ${days}d` : `Friends ${Math.floor(days / 365)}y`;
+};
 /** p, with a 404 taken as done: the request or friendship is already gone. */
 export const gone = (p: Promise<unknown>) =>
   p.catch((e) => {
@@ -129,9 +135,18 @@ export async function friendsPane(
           ? h(
               "ul.members",
               ...list.map((f) =>
-                row(
-                  f,
-                  "",
+                h(
+                  "li",
+                  avatar(f, 40),
+                  h(
+                    "span.friend",
+                    h(
+                      "span.line",
+                      h("b", f.name),
+                      f.friendsSince ? h("span.sub", friendsFor(f.friendsSince)) : null,
+                    ),
+                    f.email ? h("span.sub", f.email) : null,
+                  ),
                   menu(
                     h("button.btn.s", { type: "button", "aria-label": `More for ${f.name}` }, "…"),
                     "More",

@@ -5,6 +5,7 @@ import { setToken } from "../shared/api";
 import { boot } from "../app";
 import { type Handler, at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import { friendsFor } from "./pages/friends";
 
 const ts = "2026-01-01T00:00:00Z";
 const acct = (id: number, name: string, kind = "adult") => ({
@@ -50,7 +51,15 @@ const routes = (extra: Record<string, Handler | unknown> = {}) => ({
     incoming: [incoming],
     outgoing: [sent(90, "bea@example.com"), sent(91, "nobody@example.com")],
   },
-  "GET /friends": { items: [acct(31, "Marcus")] },
+  "GET /friends": {
+    items: [
+      {
+        ...acct(31, "Marcus"),
+        email: "marcus@example.com",
+        friendsSince: new Date(Date.now() - 38.5 * 86_400_000).toISOString(),
+      },
+    ],
+  },
   [`POST /friend-requests/${uid(80)}/accept`]: none,
   [`DELETE /friend-requests/${uid(80)}`]: none,
   [`DELETE /friend-requests/${uid(90)}`]: none,
@@ -68,6 +77,19 @@ beforeEach(async () => {
   history.replaceState(null, "", "/");
   location.hash = "";
   await new Promise((r) => setTimeout(r, 0));
+});
+
+describe("friendsFor", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const ago = (days: number) => new Date(now - days * 86_400_000).toISOString();
+  it("counts whole days, then whole years of 365 days", () => {
+    expect(friendsFor(ago(0), now)).toBe("Friends today");
+    expect(friendsFor(ago(0.99), now)).toBe("Friends today");
+    expect(friendsFor(ago(1), now)).toBe("Friends 1d");
+    expect(friendsFor(ago(364), now)).toBe("Friends 364d");
+    expect(friendsFor(ago(365), now)).toBe("Friends 1y");
+    expect(friendsFor(ago(800), now)).toBe("Friends 2y");
+  });
 });
 
 describe("friends", () => {
@@ -108,6 +130,12 @@ describe("friends", () => {
     expect(req.querySelector(".sub")!.textContent).toBe("Wants to be friends");
     expect(req.textContent).not.toContain("@");
     expect(text(r.querySelectorAll("section[aria-label=Friends] li b"))).toEqual(["Marcus"]);
+    // Name and age on the first line, the age just before the menu; the email under them.
+    const friend = r.querySelector("section[aria-label=Friends] li")!;
+    const [line, email] = friend.querySelector(".friend")!.children;
+    expect(text(line.children)).toEqual(["Marcus", "Friends 38d"]);
+    expect(email.textContent).toBe("marcus@example.com");
+    expect(friend.querySelector(".friend + .dropwrap > button")!.textContent).toBe("…");
     const details = r.querySelector("details")!;
     expect(details.open).toBe(false);
     expect(details.querySelector("summary")!.textContent).toBe("Sent (2)");
