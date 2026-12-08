@@ -12,12 +12,13 @@ GOLANGCI_LINT_VERSION := v2.15.0
 # Where `go install` puts tools; the PATH may lack it, so it is searched last.
 TOOLS_BIN = $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
-deps: ## Require ffmpeg, install golangci-lint (Homebrew, else go install), download Go modules, generate API code
+deps: ## Require ffmpeg, install golangci-lint (Homebrew, else its release binary), download Go modules, generate API code
 	@command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null \
 		|| { echo "ffmpeg and ffprobe are required (README Building)" >&2; exit 1; }
 	export PATH="$$PATH:$(TOOLS_BIN)"; command -v golangci-lint >/dev/null \
 		|| { command -v brew >/dev/null && brew install golangci-lint; } \
-		|| go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+		|| curl --fail --silent --show-error --location https://golangci-lint.run/install.sh \
+			| sh -s -- -b "$(TOOLS_BIN)" $(GOLANGCI_LINT_VERSION)
 	go mod download
 	$(MAKE) --no-print-directory generate
 
