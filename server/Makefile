@@ -78,8 +78,11 @@ test-race: ## Every test under the race detector; a quarter of an hour on a fast
 style: ## gofmt in checking mode
 	@out="$$(gofmt -l .)"; [ -z "$$out" ] || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 
-lint: drift ## golangci-lint and spec drift
-	PATH="$$PATH:$(TOOLS_BIN)" golangci-lint run ./...
+# GOOS reaches the files only the other system builds.
+lint: drift ## golangci-lint for each supported system, and spec drift
+	@export PATH="$$PATH:$(TOOLS_BIN)"; for os in linux darwin; do \
+		echo "golangci-lint ($$os)"; GOOS=$$os golangci-lint run ./... || exit 1; \
+	done
 
 drift: ## Fail if api/api.gen.go is stale against api/openapi.yaml
 	@tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \

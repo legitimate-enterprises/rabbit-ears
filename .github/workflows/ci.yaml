@@ -14,7 +14,7 @@ jobs:
     with:
       stack: server
       tests: '["test-unit", "test-integration"]'
-      # Each system the server supports.
+      # Each system the server supports; ffmpeg differs between them.
       systems: '["ubuntu-latest", "macos-latest"]'
 
   web:
