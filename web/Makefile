@@ -5,11 +5,8 @@
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-# On a CI runner the browsers' system libraries are installed too, which
-# takes root.
 deps: ## Install npm packages from the lockfile, generate the API client
 	npm ci
-	npx playwright install $(if $(CI),--with-deps) firefox webkit
 	$(MAKE) --no-print-directory generate
 
 generate: ## Regenerate src/api/schema.gen.ts from the server's OpenAPI spec
@@ -30,7 +27,10 @@ test: test-unit test-e2e ## Every tier
 test-unit: ## Vitest
 	npm run unit
 
-test-e2e: ## Playwright against a real server over fixtures/, fetched when missing
+# Only this target uses the browsers, so it installs them. On a CI runner
+# their system libraries are installed too, which takes root.
+test-e2e: ## Playwright against a real server over fixtures/; browsers and fixtures are fetched when missing
+	npx playwright install $(if $(CI),--with-deps) firefox webkit
 	../scripts/fetch-fixtures.sh
 	npx playwright test
 
