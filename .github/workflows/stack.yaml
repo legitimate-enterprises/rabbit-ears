@@ -66,3 +66,9 @@ jobs:
       - uses: ./.github/actions/tooling
       - run: make -C ${{ inputs.stack }} deps
       - run: make -C ${{ inputs.stack }} ${{ matrix.target }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.stack }}-${{ matrix.target }}-${{ matrix.os }}
+          path: ${{ inputs.stack }}/test-results
+          if-no-files-found: ignore

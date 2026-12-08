@@ -12,7 +12,7 @@ export default defineConfig({
   testMatch: "*.e2e.ts",
   timeout: 90_000,
   workers: 1,
-  use: { baseURL: `http://localhost:${WEB}` },
+  use: { baseURL: `http://localhost:${WEB}`, trace: "retain-on-failure" },
   // Google Chrome, not the bundled Chromium, which has no H.264 or HLS. The
   // admin spec sets the server up, so it runs once, first.
   projects: [
