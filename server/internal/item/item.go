@@ -92,14 +92,29 @@ const (
 // kids' content.
 var KidsRatings = map[string][]string{Movie: {"G"}, Show: {"TV-Y", "TV-Y7", "TV-G"}}
 
-// IsKidsContent is whether a movie, show or channel is kids' content, which
-// an adult hiding it does not browse: marked, whether it is for kids, else
-// whether its rating is one of KidsRatings.
-func IsKidsContent(kind, rating, markedFor string) bool {
-	if markedFor != "" {
-		return markedFor == ForKids
+// EveryoneRatings are the ratings that make a movie or show nobody marked
+// for everyone.
+var EveryoneRatings = map[string][]string{Movie: {"PG", "PG-13"}, Show: {"TV-PG", "TV-14"}}
+
+// ShownAudience is who a movie, show or channel is for, as displayed and
+// filtered on: its mark, else its rating's bracket in KidsRatings and
+// EveryoneRatings, else adults. It decides no visibility; VisibleTo does.
+func ShownAudience(kind, rating, markedFor string) string {
+	switch {
+	case markedFor != "":
+		return markedFor
+	case slices.Contains(KidsRatings[kind], rating):
+		return ForKids
+	case slices.Contains(EveryoneRatings[kind], rating):
+		return ForEveryone
 	}
-	return slices.Contains(KidsRatings[kind], rating)
+	return ForAdults
+}
+
+// IsKidsContent is whether a movie, show or channel is kids' content, which
+// an adult hiding it does not browse: whether it is shown for kids.
+func IsKidsContent(kind, rating, markedFor string) bool {
+	return ShownAudience(kind, rating, markedFor) == ForKids
 }
 
 // FromKidsContent is the mark the retired kids' content and for kids

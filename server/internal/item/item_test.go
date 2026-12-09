@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
@@ -380,6 +381,52 @@ func TestKidsContentAndTheTogglesBeforeAudience(t *testing.T) {
 	} {
 		if got := item.FromKidsContent(tc.kind, tc.rating, tc.was, tc.on); got != tc.want {
 			t.Errorf("FromKidsContent(%s, %q, %q, %v) = %q, want %q", tc.kind, tc.rating, tc.was, tc.on, got, tc.want)
+		}
+	}
+}
+
+// ShownAudience is the mark, else the rating's bracket on its scale, and
+// adults for what is unrated or unknown.
+func TestShownAudience(t *testing.T) {
+	want := map[string]string{
+		"G": item.ForKids, "PG": item.ForEveryone, "PG-13": item.ForEveryone, "R": item.ForAdults, "NC-17": item.ForAdults,
+		"TV-Y": item.ForKids, "TV-Y7": item.ForKids, "TV-G": item.ForKids, "TV-PG": item.ForEveryone, "TV-14": item.ForEveryone, "TV-MA": item.ForAdults,
+	}
+	check := func(kind, rating, marked, wantFor string) {
+		t.Helper()
+		if got := item.ShownAudience(kind, rating, marked); got != wantFor {
+			t.Errorf("ShownAudience(%s, %q, %q) = %q, want %q", kind, rating, marked, got, wantFor)
+		}
+	}
+	for kind, scale := range map[string][]string{item.Movie: account.MovieRatings, item.Show: account.TVRatings} {
+		for _, rating := range scale {
+			check(kind, rating, "", want[rating])
+			for _, marked := range []string{item.ForAdults, item.ForEveryone, item.ForKids} {
+				check(kind, rating, marked, marked)
+			}
+		}
+		check(kind, "", "", item.ForAdults)
+		check(kind, "NR", "", item.ForAdults)
+		check(kind, "", item.ForKids, item.ForKids)
+	}
+	// A rating of the other scale is unknown here.
+	check(item.Movie, "TV-Y", "", item.ForAdults)
+	check(item.Show, "G", "", item.ForAdults)
+	check(item.Channel, "", "", item.ForAdults)
+	check(item.Channel, "", item.ForEveryone, item.ForEveryone)
+	check(item.Channel, "", item.ForKids, item.ForKids)
+}
+
+// kidsContent is exactly a shown audience of kids.
+func TestKidsContentIsShownAudienceKids(t *testing.T) {
+	ratings := append(append([]string{"", "NR"}, account.MovieRatings...), account.TVRatings...)
+	for _, kind := range []string{item.Movie, item.Show, item.Channel} {
+		for _, rating := range ratings {
+			for _, marked := range []string{"", item.ForAdults, item.ForEveryone, item.ForKids} {
+				if got, want := item.IsKidsContent(kind, rating, marked), item.ShownAudience(kind, rating, marked) == item.ForKids; got != want {
+					t.Errorf("%s %q marked %q: kidsContent %v, shown audience kids %v", kind, rating, marked, got, want)
+				}
+			}
 		}
 	}
 }

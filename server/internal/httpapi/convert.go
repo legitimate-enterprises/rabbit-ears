@@ -145,7 +145,8 @@ func toItem(it *item.Item, m *item.Metadata, admin bool) api.Item {
 			rating = m.ContentRating
 		}
 		kids := item.IsKidsContent(it.Kind, rating, it.MarkedFor)
-		out.KidsContent, out.SortTitle = &kids, optStr(it.SortTitle)
+		shown := api.Audience(item.ShownAudience(it.Kind, rating, it.MarkedFor))
+		out.KidsContent, out.ShownAudience, out.SortTitle = &kids, &shown, optStr(it.SortTitle)
 		if it.MarkedFor != "" {
 			out.Audience = optEnum[api.Audience](it.MarkedFor)
 			out.KidsContentOverride = &kids //nolint:staticcheck // kept for clients that predate audience

@@ -5312,6 +5312,8 @@ export interface components {
             unavailable?: boolean;
             /** @description Movies and shows only. An adult's setAudience; absent when none is set and the rating decides. */
             audience?: components["schemas"]["Audience"];
+            /** @description Movies and shows only, always present on them: who it is for, to show and filter by. It is audience when set, else by rating: G, TV-Y, TV-Y7 and TV-G are kids; PG, PG-13, TV-PG and TV-14 are everyone; R, NC-17 and TV-MA are adults, as is a title unrated or rated otherwise. kidsContent is true exactly when it is kids. It decides no visibility. */
+            shownAudience?: components["schemas"]["Audience"];
             /** @description Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
             kidsContent?: boolean;
             /**
@@ -6795,6 +6797,8 @@ export interface components {
             sourceUrl?: string;
             /** @description An adult's setAudience; absent when none is set, as on a new channel, which is then for adults. */
             audience?: components["schemas"]["Audience"];
+            /** @description Always present: who the channel is for, to show and filter by. It is audience when set, else adults. It decides no visibility. */
+            shownAudience: components["schemas"]["Audience"];
             /**
              * @deprecated
              * @description Always present. Whether audience is everyone or kids.

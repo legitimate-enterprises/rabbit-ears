@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-09",
+    "changes": [
+      "Every movie, show and channel says who it is for, by its mark or else its rating."
+    ]
+  },
+  {
     "date": "2026-12-08",
     "changes": [
       "Movies, shows and channels are marked for adults, everyone or kids; apps not yet updated keep their kids' toggles.",

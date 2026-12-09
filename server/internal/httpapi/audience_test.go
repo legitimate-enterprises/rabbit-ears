@@ -235,3 +235,62 @@ func TestAudienceIsAnAdultsToSetOnMoviesShowsAndChannels(t *testing.T) {
 	batch(403, a.kid, "adults", c.r)
 	a.want("an R movie a kid tried to mark", c.r, true, true)
 }
+
+// Every movie, show and channel carries the audience it is shown for: its
+// mark, else its rating's bracket, else adults. kidsContent is true exactly
+// when that is kids, and what a kid or an adult hiding kids' content sees is
+// as before: a PG-13 movie shown for everyone stays hidden from a PG kid.
+func TestShownAudienceOnMoviesShowsAndChannels(t *testing.T) {
+	a := newAudienceEnv(t)
+	c, tb := a.c, a.tb
+	var g api.Item
+	a.expect(200, "GET", "/items/"+itoa(c.g), a.admin.token, nil, &g)
+	pg13 := a.movie(g.LibraryId, "PG-13 film")
+	a.rate(pg13, "PG-13")
+
+	shown := func(id uid.ID) (string, *bool) {
+		t.Helper()
+		var it api.Item
+		a.expect(200, "GET", "/items/"+itoa(id), a.admin.token, nil, &it)
+		if it.ShownAudience == nil {
+			t.Fatalf("item %v: no shownAudience", id)
+		}
+		return string(*it.ShownAudience), it.KidsContent
+	}
+	for _, tc := range []struct {
+		what        string
+		id          uid.ID
+		mark, shown string
+		kid, hiding bool
+	}{
+		{"G movie", c.g, "", "kids", true, false},
+		{"PG movie", c.pg, "", "everyone", true, true},
+		{"PG-13 movie", pg13, "", "everyone", false, true},
+		{"R movie", c.r, "", "adults", false, true},
+		{"unrated movie", c.unrated, "", "adults", false, true},
+		{"TV-Y7 show", c.kidShow, "", "kids", true, false},
+		{"TV-MA show", c.adultShow, "", "adults", false, true},
+		{"R movie marked kids", c.r, "kids", "kids", true, false},
+		{"G movie marked adults", c.g, "adults", "adults", false, true},
+		{"PG movie marked everyone", c.pg, "everyone", "everyone", true, true},
+	} {
+		if tc.mark != "" {
+			a.mark(tc.id, tc.mark)
+		}
+		got, kids := shown(tc.id)
+		if got != tc.shown || kids == nil || *kids != (tc.shown == "kids") {
+			t.Errorf("%s: shownAudience %q kidsContent %v, want %q", tc.what, got, kids, tc.shown)
+		}
+		a.want(tc.what, tc.id, tc.kid, tc.hiding)
+	}
+
+	for mark, want := range map[string]string{"": "adults", "adults": "adults", "everyone": "everyone", "kids": "kids"} {
+		if mark != "" {
+			a.mark(tb.channel, mark)
+		}
+		if got := a.channel().ShownAudience; string(got) != want {
+			t.Errorf("channel marked %q: shownAudience %q, want %q", mark, got, want)
+		}
+		a.expect(204, "DELETE", "/items/"+itoa(tb.channel)+"/audience", a.plain.token, nil, nil)
+	}
+}

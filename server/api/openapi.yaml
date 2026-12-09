@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.41.0
+  version: 0.42.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -8094,6 +8094,15 @@ components:
         audience:
           allOf: [{ $ref: "#/components/schemas/Audience" }]
           description: Movies and shows only. An adult's setAudience; absent when none is set and the rating decides.
+        shownAudience:
+          allOf: [{ $ref: "#/components/schemas/Audience" }]
+          description: >-
+            Movies and shows only, always present on them: who it is for, to
+            show and filter by. It is audience when set, else by rating:
+            G, TV-Y, TV-Y7 and TV-G are kids; PG, PG-13, TV-PG and TV-14 are
+            everyone; R, NC-17 and TV-MA are adults, as is a title unrated
+            or rated otherwise. kidsContent is true exactly when it is
+            kids. It decides no visibility.
         kidsContent:
           type: boolean
           description: >-
@@ -9922,7 +9931,7 @@ components:
     # YouTube. Channels and videos are items (kinds channel and video).
     YouTubeChannel:
       type: object
-      required: [id, libraryId, title, videoCount, unwatchedCount, addedAt]
+      required: [id, libraryId, title, shownAudience, videoCount, unwatchedCount, addedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         libraryId: { $ref: "#/components/schemas/Id" }
@@ -9936,6 +9945,11 @@ components:
         audience:
           allOf: [{ $ref: "#/components/schemas/Audience" }]
           description: An adult's setAudience; absent when none is set, as on a new channel, which is then for adults.
+        shownAudience:
+          allOf: [{ $ref: "#/components/schemas/Audience" }]
+          description: >-
+            Always present: who the channel is for, to show and filter by.
+            It is audience when set, else adults. It decides no visibility.
         forKids:
           type: boolean
           deprecated: true
