@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "../api/client";
-import { ago, audioDetails, minutes, since, subtitles } from "./format";
+import { ago, audioDetails, minutes, runtimeYear, since, subtitles } from "./format";
 
 describe("minutes", () => {
   it("shows milliseconds as a runtime, rounded to the minute", () => {
@@ -171,5 +171,16 @@ describe("audioDetails", () => {
     const [src, out] = audioDetails(audio({ channels: 1 }, { verdict: "remux" }));
     expect(src.rows).toEqual([{ label: "Channels", value: "Mono" }]);
     expect(out.rows[0]).toEqual({ label: "Playback", value: "Remux", tone: "ok" });
+  });
+});
+
+describe("runtimeYear", () => {
+  it("puts the year in parentheses after the runtime", () => {
+    expect(runtimeYear(114, 2026)).toBe("1h 54m (2026)");
+  });
+  it("shows whichever is known alone, else nothing", () => {
+    expect(runtimeYear(114, undefined)).toBe("1h 54m");
+    expect(runtimeYear(undefined, 2026)).toBe("(2026)");
+    expect(runtimeYear(undefined, undefined)).toBe("");
   });
 });

@@ -3069,6 +3069,8 @@ describe("search", () => {
     await boot(r, {
       fetch: mockFetch({
         "GET /health": health,
+        [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+        [`GET /profiles/${uid(1)}/show-progress`]: page([]),
         "GET /me": me(1),
         "GET /youtube/videos": page([]),
         "GET /search": (_: unknown, u: URL) =>
@@ -3163,6 +3165,8 @@ describe("search", () => {
     await boot(r, {
       fetch: mockFetch({
         "GET /health": health,
+        [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+        [`GET /profiles/${uid(1)}/show-progress`]: page([]),
         "GET /me": me(1),
         "GET /home": { continueWatching: [], rows: [] },
         "GET /search": (_: unknown, u: URL) =>
@@ -3320,6 +3324,8 @@ describe("genres and people", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base,
+        [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+        [`GET /profiles/${uid(1)}/show-progress`]: page([]),
         [`GET /people/${uid(7)}`]: { id: uid(7), name: "Tom Hanks" },
         "GET /items": (_: unknown, u: URL) =>
           page(
@@ -4162,6 +4168,8 @@ describe("related titles and neighbors on details", () => {
   const movieRoutes = (related: unknown, extra = {}) =>
     mockFetch({
       "GET /health": health,
+      [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+      [`GET /profiles/${uid(1)}/show-progress`]: page([]),
       "GET /me": me(1),
       [`GET /items/${uid(30)}`]: film(30, "The Two Towers"),
       "GET /media-files": page([]),
@@ -4391,6 +4399,7 @@ describe("related titles and neighbors on details", () => {
     await boot(r, {
       fetch: mockFetch({
         "GET /health": health,
+        [`GET /profiles/${uid(1)}/show-progress`]: page([]),
         "GET /me": me(1),
         [`GET /items/${uid(10)}`]: item(10, "show"),
         [`GET /items/${uid(10)}/credits`]: {

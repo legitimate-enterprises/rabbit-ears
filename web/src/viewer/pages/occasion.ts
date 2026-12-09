@@ -1,12 +1,11 @@
 // An occasion's own page, and the rows of its other members on a title's details.
 import { h } from "../../shared/dom";
 import { ApiError, ok } from "../../shared/api";
-import { items, today, type Ctx, type Item } from "../data";
-import { plural, runtime } from "../format";
+import { items, today, type Ctx } from "../data";
+import { itemLine, plural } from "../format";
 import { back, section, tile } from "../ui";
+import { marksOf } from "../watched";
 import { washBackground } from "../wash";
-
-const year = (i: Item) => (i.parsedYear ? String(i.parsedYear) : "");
 
 /** Every member of the occasion the profile can see, under its name, washed in its colors when it has them. */
 export async function occasion(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
@@ -17,6 +16,7 @@ export async function occasion(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]>
   ]);
   // An admin may read one turned off; no viewer sees it.
   if (!o.active) throw new ApiError("Not found", 404, [], "not_found");
+  const mark = await marksOf(ctx, members);
   const wash = washBackground(o.colors, o.wash);
   return [
     ...(wash ? [h("div.wash", { "aria-hidden": "true", style: `--wash:${wash}` })] : []),
@@ -25,7 +25,7 @@ export async function occasion(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]>
     section(
       o.name,
       members.length
-        ? h("div.grid", ...members.map((i) => tile(i, year(i))))
+        ? h("div.grid", ...members.map((i) => tile(i, itemLine(i), mark(i))))
         : h("p.sub", "Nothing here for you yet."),
     ),
   ];
@@ -47,12 +47,13 @@ export async function occasionRows(ctx: Ctx, itemId: string): Promise<HTMLElemen
         const others = (
           await ok(ctx.api.GET("/items", { params: { query: { occasionId: o.id, limit: 15 } } }))
         ).items.filter((i) => i.id !== itemId);
-        return others.length
+        const mark = others.length ? await marksOf(ctx, others) : undefined;
+        return mark
           ? h(
               "section",
               { "aria-label": o.name },
               h("h2.sec", h("a", { href: `#/occasion/${o.id}` }, o.name)),
-              h("div.strip", ...others.map((i) => tile(i, runtime(i.metadata?.runtimeMinutes)))),
+              h("div.strip", ...others.map((i) => tile(i, itemLine(i), mark(i)))),
             )
           : null;
       }),

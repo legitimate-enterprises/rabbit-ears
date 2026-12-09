@@ -1,19 +1,20 @@
 import { h } from "../../shared/dom";
 import { ok } from "../../shared/api";
 import { epCode, items, type Ctx, type Item } from "../data";
-import { plural, runtime } from "../format";
+import { itemLine, plural } from "../format";
 import { person, section, tile } from "../ui";
+import { marksOf } from "../watched";
 import { albumTile, artistTile, play, row } from "./music";
 import { channelTile, startedChannels, videoTile } from "./youtube";
 
-const caption = (i: Item) =>
-  i.kind === "episode" ? epCode(i) : i.kind === "show" ? "TV" : runtime(i.metadata?.runtimeMinutes);
+const caption = (i: Item) => (i.kind === "episode" ? epCode(i) : itemLine(i));
 
 /** Everything matching ?q across the libraries, as the active profile sees it. */
 export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
   const q = query.get("q")?.trim();
   if (!q) return [h("h1", "Search"), h("p.sub", "Type a title or a name.")];
   const r = await ok(ctx.api.GET("/search", { params: { query: { q } } }));
+  const mark = await marksOf(ctx, [...r.movies, ...r.episodes, ...r.shows]);
   const started = r.channels.length ? await startedChannels(ctx) : new Set<string>();
   const group = (label: string, cls: string, tiles: HTMLElement[]) =>
     tiles.length ? section(label, h("h2.sec", label), h(cls, ...tiles)) : null;
@@ -35,12 +36,12 @@ export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
     group(
       "Movies",
       "div.grid",
-      r.movies.map((i) => tile(i, caption(i))),
+      r.movies.map((i) => tile(i, caption(i), mark(i))),
     ),
     group(
       "TV",
       "div.grid",
-      [...r.episodes, ...r.shows].map((i) => tile(i, caption(i))),
+      [...r.episodes, ...r.shows].map((i) => tile(i, caption(i), mark(i))),
     ),
     r.songs.length || r.albums.length || r.artists.length
       ? section(
@@ -81,6 +82,7 @@ export async function personPage(ctx: Ctx, [id]: string[]) {
     ok(ctx.api.GET("/people/{personId}", { params: { path: { personId } } })),
     items(ctx.api, { personId }),
   ]);
+  const mark = await marksOf(ctx, list);
   return [
     h(
       "div.titlerow.personhead",
@@ -88,6 +90,6 @@ export async function personPage(ctx: Ctx, [id]: string[]) {
       h("h1", p.name),
       h("span.sub", plural(list.length, "title")),
     ),
-    section("Titles", h("div.grid", ...list.map((i) => tile(i, caption(i))))),
+    section("Titles", h("div.grid", ...list.map((i) => tile(i, caption(i), mark(i))))),
   ] as HTMLElement[];
 }

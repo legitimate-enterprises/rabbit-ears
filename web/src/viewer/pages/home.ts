@@ -3,9 +3,10 @@ import { ok } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
 import { color, epCode, resumeFraction, title, today, type Ctx, type Item } from "../data";
-import { left, plural, runtime } from "../format";
+import { left, plural, runtime, runtimeYear } from "../format";
 import { art, empty, playmark, section, watched } from "../ui";
 import { resumeHref } from "../editions";
+import { showStatus, watchDot, watchStatus, type WatchStatus } from "../watched";
 import { artKey, artOf, placeholderKind, type PlaceholderKind } from "../artwork";
 import { videoTile } from "./youtube";
 import { onNowTile } from "./stations";
@@ -27,6 +28,7 @@ type Card = {
   thumb?: string;
   ph: PlaceholderKind;
   done?: number;
+  status: WatchStatus;
 };
 
 /** The rows watching changes. */
@@ -78,6 +80,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
       thumb: artKey(i, true),
       ph: placeholderKind(i.kind),
       done: resumeFraction(w, (i.metadata?.runtimeMinutes ?? 0) * 60000),
+      status: watchStatus(w),
     };
   };
   const videoCard = (v: Schemas["YouTubeVideo"]): Card => ({
@@ -92,6 +95,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
     thumb: artOf(v.posterUrl),
     ph: "video",
     done: resumeFraction(v, v.durationMs),
+    status: watchStatus(v),
   });
 
   const progress = entries("continue_watching").map((e) =>
@@ -141,12 +145,16 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
                   h(
                     "a.row-link",
                     { href: c.play },
-                    h("div.art.thumb", {
-                      "aria-hidden": "true",
-                      style: `background:${color(c.id)}`,
-                      "data-art": c.thumb,
-                      "data-ph": c.ph,
-                    }),
+                    h(
+                      "div.art.thumb",
+                      {
+                        "aria-hidden": "true",
+                        style: `background:${color(c.id)}`,
+                        "data-art": c.thumb,
+                        "data-ph": c.ph,
+                      },
+                      watchDot(c.status),
+                    ),
                     h("span", h("b", c.head), h("span.sub", c.line), watched(c.done)),
                   ),
                 ),
@@ -157,7 +165,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
     );
   }
 
-  const poster = ({ item: i, showProgress }: Entry) =>
+  const poster = ({ item: i, showProgress, watchState }: Entry) =>
     h(
       "a.poster",
       { href: href(i!) },
@@ -168,13 +176,13 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
           "data-art": artKey(i!),
           "data-ph": placeholderKind(i!.kind),
         },
-        h("span.tag", i!.kind === "movie" ? "Movie" : "TV"),
+        watchDot(i!.kind === "show" ? showStatus(showProgress) : watchStatus(watchState)),
       ),
       h("b", title(i!)),
       h(
         "span.sub",
         i!.kind === "movie"
-          ? [runtime(i!.metadata?.runtimeMinutes), i!.parsedYear].filter(Boolean).join(" - ")
+          ? runtimeYear(i!.metadata?.runtimeMinutes, i!.parsedYear)
           : plural(showProgress?.seasons ?? 0, "season"),
       ),
     );
@@ -185,7 +193,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
         href: resumeHref(e!.id, watchState),
         "aria-label": `Play ${title(show ?? e!)}, ${epCode(e!)} ${title(e!)}`,
       },
-      withPlaymark(art(e!, "w")),
+      withPlaymark(art(e!, "w", watchDot(watchStatus(watchState)))),
       h("b", title(show ?? e!)),
       h("span.sub", `${epCode(e!)} - ${title(e!)} - ${runtime(e!.metadata?.runtimeMinutes)}`),
     );

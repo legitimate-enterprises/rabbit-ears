@@ -1,5 +1,15 @@
 import type { Schemas } from "../api/client";
 
+/** A movie's runtime with its year in parentheses: "1h 54m (2026)"; either alone, or empty. */
+export const runtimeYear = (min?: number, year?: number) =>
+  [runtime(min), year ? `(${year})` : ""].filter(Boolean).join(" ");
+
+/** The line under a tile: a movie's runtime and year, else the runtime alone. */
+export const itemLine = (i: Schemas["Item"]) =>
+  i.kind === "movie"
+    ? runtimeYear(i.metadata?.runtimeMinutes, i.parsedYear)
+    : runtime(i.metadata?.runtimeMinutes);
+
 export const runtime = (min?: number) =>
   !min
     ? ""

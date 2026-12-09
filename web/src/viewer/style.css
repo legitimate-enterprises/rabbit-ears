@@ -987,11 +987,6 @@
     background: rgba(255, 255, 255, 0.14);
     color: var(--text);
   }
-  .poster .tag {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-  }
   .dot {
     position: absolute;
     top: 8px;

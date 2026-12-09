@@ -12,9 +12,9 @@ import {
   type Ctx,
   type Item,
 } from "../data";
-import { plural, runtime } from "../format";
+import { itemLine, plural, runtime } from "../format";
 import { AUDIENCES, section, viewTabs, withWatched } from "../ui";
-import { watchDot, watchStatus } from "../watched";
+import { showStatus, watchDot, watchStatus } from "../watched";
 import { artKey, placeholderKind } from "../artwork";
 import { collectionTiles } from "./collections";
 import { hasPlaylists, playlistTiles } from "./playlists";
@@ -115,9 +115,7 @@ export async function grid(
   const statusOf = (i: Item) => {
     if (!progress) return watchStatus(ws?.get(i.id));
     const p = progress.get(i.id);
-    return p
-      ? watchStatus({ total: p.episodes, watched: p.episodes - p.unwatched, started: p.inProgress })
-      : "watched";
+    return showStatus(p);
   };
   const isStarted = (i: Item) => stats.get(i.id)!.started;
   const played = (i: Item) => stats.get(i.id)!.played;
@@ -234,7 +232,7 @@ export async function grid(
                       /^ - /,
                       "",
                     )
-                  : runtime(i.metadata?.runtimeMinutes),
+                  : itemLine(i),
               ),
             );
           })

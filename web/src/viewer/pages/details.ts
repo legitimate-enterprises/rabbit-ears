@@ -21,7 +21,7 @@ import {
 } from "../data";
 import { deviceSnapshot } from "../device";
 import { defaultEdition, editionLabel, preselect, resumeHref, resumes } from "../editions";
-import { left, plural, runtime, subtitles } from "../format";
+import { itemLine, left, plural, runtime, subtitles } from "../format";
 import { resolutionLabel, mbps } from "../playback";
 import {
   allowedRows,
@@ -38,7 +38,7 @@ import {
   tile,
   withWatched,
 } from "../ui";
-import { countsOf, watchDot, watchStatus, watchToggle } from "../watched";
+import { countsOf, marksOf, watchDot, watchStatus, watchToggle } from "../watched";
 import { artKey, artOf } from "../artwork";
 import { watchTogether } from "../together";
 import { markWatched } from "../select";
@@ -133,15 +133,20 @@ const cast = (c: Schemas["ItemCredits"]) =>
       )
     : null;
 
-const collectionRows = (r: Related) =>
-  r.collections.map(({ collection: { name }, items }) =>
+const collectionRows = async (ctx: Ctx, r: Related) => {
+  const mark = await marksOf(
+    ctx,
+    r.collections.flatMap((c) => c.items),
+  );
+  return r.collections.map(({ collection: { name }, items }) =>
     h(
       "section",
       { "aria-label": name },
       h("h2.sec", name),
-      h("div.strip", ...items.map((i) => tile(i, runtime(i.metadata?.runtimeMinutes)))),
+      h("div.strip", ...items.map((i) => tile(i, itemLine(i), mark(i)))),
     ),
   );
+};
 
 // The same snapshot play starts with, so the line names the verdict play would get.
 async function videoLine(ctx: Ctx, itemId: string, f?: File) {
@@ -394,7 +399,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
         crewLine(cr.crew),
       ),
     ),
-    ...collectionRows(rel),
+    ...(await collectionRows(ctx, rel)),
     ...seasonal,
     cast(cr),
     h("section", { "aria-label": "Details" }, h("h2.sec", "Details"), list),

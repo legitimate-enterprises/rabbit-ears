@@ -103,13 +103,17 @@ export const brand = (mark = true, to: string | false = "#/", ...after: Node[]) 
     ...after,
   );
 
-export const art = (i: Item, cls: string) =>
-  h(`div.art.${cls}`, {
-    "aria-hidden": "true",
-    style: `background:${color(i.id)}`,
-    "data-art": artKey(i, cls === "thumb" || cls === "w"),
-    "data-ph": placeholderKind(i.kind),
-  });
+export const art = (i: Item, cls: string, ...over: (Node | null)[]) =>
+  h(
+    `div.art.${cls}`,
+    {
+      "aria-hidden": "true",
+      style: `background:${color(i.id)}`,
+      "data-art": artKey(i, cls === "thumb" || cls === "w"),
+      "data-ph": placeholderKind(i.kind),
+    },
+    ...over,
+  );
 
 /** A play arrow in a translucent circle, centered over a tile's art; the tile plays when activated. */
 export const playmark = () => h("span.playmark", icon("play", 20));
@@ -117,12 +121,12 @@ export const playmark = () => h("span.playmark", icon("play", 20));
 /** The icon a tile of this kind shows over its color until its image has loaded, or for good. */
 export const placeholder = (kind: PlaceholderKind) => h("span", icon(kind, 40));
 
-/** A poster linking to the item's details, title and caption beneath. */
-export const tile = (i: Item, caption: string) =>
+/** A poster linking to the item's details, title and caption beneath; mark is drawn over its art. */
+export const tile = (i: Item, caption: string, mark: Node | null = null) =>
   h(
     "a.poster",
     { href: `#/${i.kind}/${i.id}` },
-    art(i, "p"),
+    art(i, "p", mark),
     h("b", title(i)),
     h("span.sub", caption),
   );
