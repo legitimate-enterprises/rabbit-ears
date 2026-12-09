@@ -3,7 +3,11 @@
 // up from any version it holds.
 package replica
 
-import "github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+import (
+	"strings"
+
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+)
 
 // Schema is one version of the projection. The triggers, and the diffs and
 // snapshots clients read, all derive from it.
@@ -20,6 +24,22 @@ type Schema struct {
 	Defines map[string]Defines
 	// NotSynced is every other server table.
 	NotSynced []string
+	// Rereads lists the changes that alter a column one table derives from
+	// another, which re-send its rows.
+	Rereads []Reread
+}
+
+// Reread names the changes to the server table Source, a change of Update's
+// columns or, if Rows, an insert or delete, that re-send the rows of Table's
+// Source that Where selects.
+type Reread struct {
+	Source string
+	Update []string
+	Rows   bool
+	Table  string
+	// Where is the condition over Table's row that the Source row, OLD or
+	// NEW, selects it by.
+	Where func(row string) string
 }
 
 // Table is one table of the replica, read from one server table.
@@ -90,6 +110,20 @@ var kidsContent = Col{Name: "kids_content", Type: "INTEGER", Watch: []string{"au
 	Expr: `CASE WHEN kind = 'channel' THEN CASE WHEN audience IN ('` + item.ForEveryone + `','` + item.ForKids + `') THEN 1 END
 		ELSE audience = '` + item.ForKids + `' END`}
 
+// shownAudience is item.ShownAudience over an item row, whose rating it
+// reads from item_shown: NULL on a kind with no audience.
+var shownAudience = Col{Name: "shown_audience", Type: "TEXT", Watch: []string{"audience", "kind"}, Expr: func() string {
+	rating := `(SELECT s.content_rating FROM item_shown s WHERE s.item_id = item.id)`
+	list := func(ratings []string) string { return `('` + strings.Join(ratings, `','`) + `')` }
+	out := `CASE`
+	for _, kind := range []string{item.Movie, item.Show} {
+		out += ` WHEN kind = '` + kind + `' THEN COALESCE(audience, CASE WHEN ` + rating + ` IN ` + list(item.KidsRatings[kind]) +
+			` THEN '` + item.ForKids + `' WHEN ` + rating + ` IN ` + list(item.EveryoneRatings[kind]) +
+			` THEN '` + item.ForEveryone + `' ELSE '` + item.ForAdults + `' END)`
+	}
+	return out + ` WHEN kind = '` + item.Channel + `' THEN COALESCE(audience, '` + item.ForAdults + `') END`
+}()}
+
 // Scope fragments, each a SELECT of ids for the household ?1.
 const (
 	// members are the profiles a device of the household can be.
@@ -141,7 +175,7 @@ var V1 = Schema{
 		{Name: "library", Source: "library", Key: []string{"id"}, Cols: plain("id", "name", "kind")},
 		{Name: "item", Source: "item", Key: []string{"id"}, Cols: append(plain("id", "library_id", "parent_id", "kind", "parsed_title",
 			"parsed_year", "season_number", "episode_number", "disc_number", "track_number", "artist_id", "sort_title", "added_at",
-			"audience", "explicit"), kidsContent)},
+			"audience", "explicit"), kidsContent, shownAudience)},
 		{Name: "item_metadata", Source: "item_metadata", Key: []string{"item_id", "source"}, Cols: append(plain("item_id", "source",
 			"provider", "provider_id", "status", "title", "overview", "release_date", "runtime_minutes", "content_rating", "external_id",
 			"published_at"), artPath("poster_path"), artPath("backdrop_path"),
@@ -337,6 +371,14 @@ var V1 = Schema{
 		"occasion":                 {Update: []string{"active"}},
 		// A snapshot alone carries the dates, as holiday_date.
 		"occasion_date": {Rows: true, Update: []string{"at"}},
+	},
+	// item_shown, which shown_audience reads, takes a movie's or show's
+	// rating from its metadata rows by the server's metadata setting.
+	Rereads: []Reread{
+		{Source: "item_metadata", Rows: true, Update: []string{"item_id", "source", "content_rating"}, Table: "item",
+			Where: func(row string) string { return `id = ` + row + `.item_id` }},
+		{Source: "server_info", Update: []string{"metadata_source", "metadata_mode"}, Table: "item",
+			Where: func(string) string { return `kind IN ('` + item.Movie + `','` + item.Show + `')` }},
 	},
 	NotSynced: []string{
 		"account_identity", "client_log_entry", "conversion", "device_link", "identity_evidence", "identity_review", "join_code",

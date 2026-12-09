@@ -496,7 +496,7 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	first.Tables = slices.Clone(first.Tables)
 	for i, tb := range first.Tables {
 		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool {
-			return strings.HasPrefix(c.Name, "skip_") || c.Name == "audience" || c.Name == "kids_content"
+			return strings.HasPrefix(c.Name, "skip_") || c.Name == "audience" || c.Name == "kids_content" || c.Name == "shown_audience"
 		})
 	}
 	for _, q := range first.Triggers() {
@@ -527,7 +527,7 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	mustExec(t, d, `UPDATE item_metadata SET title = 'A Quiet Place' WHERE item_id = uid(1) AND source = 'local'`)
 	got, _ := pass(t, s, uid.N(201), v, 100, nil)
 	if !slices.ContainsFunc(got, func(g string) bool {
-		return g == "item:["+u(1)+"]=["+u(1)+" "+u(1)+" <nil> movie The G Movie <nil> <nil> <nil> <nil> <nil> <nil> Quiet Place 0 <nil> <nil> <nil>]"
+		return g == "item:["+u(1)+"]=["+u(1)+" "+u(1)+" <nil> movie The G Movie <nil> <nil> <nil> <nil> <nil> <nil> Quiet Place 0 <nil> <nil> <nil> kids]"
 	}) {
 		t.Errorf("after a title change %v", got)
 	}

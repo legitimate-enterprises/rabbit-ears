@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +12,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -385,7 +388,111 @@ func TestItemsKeepTheFlagClientsBeforeAudienceRead(t *testing.T) {
 	v, _ := clock(t, d)
 	mustExec(t, d, `UPDATE item SET audience = 'kids' WHERE id = uid(1)`)
 	next, _ := pass(t, s, uid.N(201), v, 10, nil)
-	if len(next) != 1 || !strings.HasSuffix(next[0], " kids <nil> 1]") {
+	if len(next) != 1 || !strings.HasSuffix(next[0], " kids <nil> 1 kids]") {
 		t.Errorf("after a change of audience %v", next)
 	}
+}
+
+func shownAudienceCol(t *testing.T) replica.Col {
+	t.Helper()
+	for _, tb := range replica.V1.Tables {
+		for _, c := range tb.Cols {
+			if tb.Name == "item" && c.Name == "shown_audience" {
+				return c
+			}
+		}
+	}
+	t.Fatal("item has no shown_audience")
+	return replica.Col{}
+}
+
+// shown_audience is item.ShownAudience in SQL: over every kind, rating and
+// mark it answers what the function does, and NULL where an item has none.
+func TestShownAudienceSQLAgreesWithTheFunction(t *testing.T) {
+	d := dbtest.Open(t)
+	mustExec(t, d, `INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (uid(1), 'L', 'movies', 0, 0)`)
+	ratings := append(append([]string{"", "NR", "X"}, account.MovieRatings...), account.TVRatings...)
+	type tc struct{ kind, rating, mark string }
+	var cases []tc
+	for _, kind := range []string{item.Movie, item.Show, item.Channel, "artist"} {
+		for _, rating := range ratings {
+			for _, mark := range []string{"", item.ForAdults, item.ForEveryone, item.ForKids} {
+				cases = append(cases, tc{kind, rating, mark})
+			}
+		}
+	}
+	for i, c := range cases {
+		mustExec(t, d, `INSERT INTO item (id, library_id, kind, parsed_title, audience, added_at, created_at, modified_at)
+			VALUES (uid(?), uid(1), ?, ?, NULLIF(?, ''), 0, 0, 0)`, 100+i, c.kind, fmt.Sprint(i), c.mark)
+		if c.rating != "" {
+			mustExec(t, d, `INSERT INTO item_metadata (item_id, source, content_rating) VALUES (uid(?), 'local', ?)`, 100+i, c.rating)
+		}
+	}
+	rows, err := d.Query(`SELECT parsed_title, ` + shownAudienceCol(t).Expr + ` FROM item`) //nolint:gosec // V1's own SQL
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	seen := 0
+	for rows.Next() {
+		var title string
+		var got sql.NullString
+		if err := rows.Scan(&title, &got); err != nil {
+			t.Fatal(err)
+		}
+		var i int
+		_, _ = fmt.Sscan(title, &i)
+		c, want := cases[i], sql.NullString{}
+		if c.kind == item.Movie || c.kind == item.Show || c.kind == item.Channel {
+			want = sql.NullString{String: item.ShownAudience(c.kind, c.rating, c.mark), Valid: true}
+		}
+		if got != want {
+			t.Errorf("%+v: SQL %v, Go %v", c, got, want)
+		}
+		seen++
+	}
+	if seen != len(cases) {
+		t.Errorf("read %d of %d items", seen, len(cases))
+	}
+}
+
+// The column reaches a snapshot, and an incremental pass re-sends the item
+// when its audience, its rating or the metadata setting that picks the
+// rating changes.
+func TestShownAudienceReachesReplicas(t *testing.T) {
+	d := twoHouseholds(t)
+	mustExec(t, d, `UPDATE item SET audience = 'everyone' WHERE id = uid(54)`)
+	mustExec(t, d, `UPDATE item SET audience = 'adults' WHERE id = uid(2)`)
+	s := syncOf(t, d)
+	r, _ := snapshotOf(t, s, uid.N(201))
+	got := strs(t, r, `SELECT parsed_title || '=' || COALESCE(shown_audience, '-') FROM item
+		WHERE id IN (uid(1), uid(2), uid(7), uid(8), uid(50), uid(52), uid(54)) ORDER BY id`)
+	want := []string{"G Movie=kids", "PG Movie=adults", "Unrated Kids=kids", "G Not Kids=everyone",
+		"Kids Channel=kids", "Grown Channel=adults", "Plain Channel=everyone"}
+	if !slices.Equal(got, want) {
+		t.Errorf("shown audiences\n%q\nwant\n%q", got, want)
+	}
+	if n := count(t, r, `SELECT count(*) FROM item WHERE kind NOT IN ('movie','show','channel') AND shown_audience IS NOT NULL`); n != 0 {
+		t.Errorf("%d items of other kinds have a shown audience", n)
+	}
+
+	resent := func(change, suffix string) {
+		t.Helper()
+		v, _ := clock(t, d)
+		mustExec(t, d, change)
+		next, _ := pass(t, s, uid.N(201), v, 1000, nil)
+		if !slices.ContainsFunc(next, func(g string) bool {
+			return strings.HasPrefix(g, "item:["+u(1)+"]=") && strings.HasSuffix(g, suffix+"]")
+		}) {
+			t.Errorf("%s: item 1 not re-sent as %q in %v", change, suffix, next)
+		}
+	}
+	resent(`UPDATE item SET audience = 'adults' WHERE id = uid(1)`, " adults")
+	resent(`UPDATE item SET audience = NULL WHERE id = uid(1)`, " kids")
+	resent(`UPDATE item_metadata SET content_rating = 'R' WHERE item_id = uid(1)`, " adults")
+	resent(`UPDATE item_metadata SET content_rating = 'PG' WHERE item_id = uid(1)`, " everyone")
+	resent(`DELETE FROM item_metadata WHERE item_id = uid(1)`, " adults")
+	resent(`INSERT INTO item_metadata (item_id, source, content_rating) VALUES (uid(1), 'local', 'G')`, " kids")
+	mustExec(t, d, `INSERT INTO server_info (id, name, created_at, modified_at) VALUES (1, 'S', 0, 0) ON CONFLICT DO NOTHING`)
+	resent(`UPDATE server_info SET metadata_source = 'remote', metadata_mode = 'only'`, " adults")
 }

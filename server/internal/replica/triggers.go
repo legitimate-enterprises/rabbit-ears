@@ -80,6 +80,18 @@ func (s Schema) Triggers() map[string]string {
 		out["sync_"+name+"_delete"] = `CREATE TRIGGER sync_` + name + `_delete AFTER DELETE ON ` + name + ` BEGIN ` +
 			bump(gone) + ` ` + clearOld + `; ` + bury + `; END`
 	}
+	for _, r := range s.Rereads {
+		stamp := func(where string) string {
+			return `UPDATE sync_clock SET version = version + 1; UPDATE ` + r.Table + ` SET sync_version = (SELECT version FROM sync_clock) WHERE ` + where + `;`
+		}
+		name := "sync_" + r.Source + "_" + r.Table + "_"
+		out[name+"update"] = `CREATE TRIGGER ` + name + `update AFTER UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
+			` WHEN ` + changed(r.Update) + ` BEGIN ` + stamp(`(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
+		if r.Rows {
+			out[name+"insert"] = `CREATE TRIGGER ` + name + `insert AFTER INSERT ON ` + r.Source + ` BEGIN ` + stamp(r.Where("NEW")) + ` END`
+			out[name+"delete"] = `CREATE TRIGGER ` + name + `delete AFTER DELETE ON ` + r.Source + ` BEGIN ` + stamp(r.Where("OLD")) + ` END`
+		}
+	}
 	return out
 }
 
