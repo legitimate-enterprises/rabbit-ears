@@ -6,6 +6,7 @@ import { h } from "../shared/dom";
 import { ok } from "../shared/api";
 import type { Ctx } from "./data";
 import { audienceRows, guard, ib, icon, menu, refresh } from "./ui";
+import { watchIcon } from "./watched";
 import { addAllToPlaylist, addAllToStation } from "./pages/playlists";
 
 export type SelectKind = "movie" | "show" | "channel" | "video" | "album" | "artist" | "song";
@@ -175,7 +176,7 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
   const toggle = ib("Select", "select", () => enter(), 22);
   toggle.classList.add("inbar");
 
-  const act = (label: string, run: (itemIds: string[]) => Promise<unknown>) =>
+  const act = (label: string, run: (itemIds: string[]) => Promise<unknown>, mark?: SVGElement) =>
     h(
       "button.btn.s.act",
       {
@@ -186,6 +187,7 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
           refresh();
         }),
       },
+      mark ?? null,
       label,
     );
   const watched = (watched: boolean) => (itemIds: string[]) => markWatched(ctx, itemIds, watched);
@@ -213,8 +215,8 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     "div.selbar",
     { role: "toolbar", "aria-label": "Selection", hidden: true },
     count,
-    WATCHED.includes(kind) && act("Mark watched", watched(true)),
-    WATCHED.includes(kind) && act("Mark unwatched", watched(false)),
+    WATCHED.includes(kind) && act("Mark watched", watched(true), watchIcon("watched")),
+    WATCHED.includes(kind) && act("Mark unwatched", watched(false), watchIcon("unwatched")),
     forMenu,
     ...adds,
     done,

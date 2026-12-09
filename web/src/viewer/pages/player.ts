@@ -196,7 +196,7 @@ export async function player(
   const listen = { signal: off.signal };
 
   // Text of the quality chip comes from what the server negotiated.
-  const pill = h("button.qb", {
+  const pill = h("button.qb.pill", {
     type: "button",
     "aria-haspopup": "menu",
     "aria-expanded": "false",

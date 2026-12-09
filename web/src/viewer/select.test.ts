@@ -327,7 +327,11 @@ describe("selection mode", () => {
       addedAt: ts,
     });
     await boot(r, {
-      fetch: mockFetch({ ...base(), "GET /youtube/channels": page([channel(40)]) }),
+      fetch: mockFetch({
+        ...base(),
+        "GET /youtube/channels": page([channel(40)]),
+        "GET /youtube/videos": page([]),
+      }),
     });
     await until(() => tile(r, 40));
     button(r, "Select")!.click();

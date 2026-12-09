@@ -1119,12 +1119,13 @@ describe("grids", () => {
     },
   });
 
-  it("counts unwatched episodes in the badge and leads the caption with runtime", async () => {
+  it("marks a partly watched show with a half dot, no count, and leads the caption with runtime", async () => {
     await at("#/tv");
     const r = root();
     await boot(r, { fetch: mockFetch(tv(1)) });
     await until(() => r.querySelector(".grid a"));
-    expect(r.querySelector(".badge")!.textContent).toBe("2 new");
+    expect(r.querySelector(".badge")).toBeNull();
+    expect(r.querySelector(".grid .dot.half")!.getAttribute("aria-label")).toBe("Partly watched");
     expect(r.querySelector(".grid .sub")!.textContent).toBe("1h - 1 season");
   });
 
@@ -1164,9 +1165,7 @@ describe("grids", () => {
       }),
     });
     await until(() => button(r, "Dismiss"));
-    expect([...r.querySelectorAll(".actions .btn")].map((b) => b.textContent)).toContain(
-      "Mark unwatched",
-    );
+    expect(r.querySelector(".actions [aria-label='Mark as unwatched']")).not.toBeNull();
     button(r, "Dismiss").click();
     await until(() =>
       calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/watch-state/${uid(21)}/position`),
@@ -1176,7 +1175,7 @@ describe("grids", () => {
     await at(`#/episode/${uid(22)}`);
     const r2 = root();
     await boot(r2, { fetch: mockFetch({ ...tv(1), "GET /media-files": page([]) }) });
-    await until(() => button(r2, "Mark watched"));
+    await until(() => r2.querySelector(".actions [aria-label='Mark as watched']"));
     expect(button(r2, "Dismiss")).toBeUndefined();
   });
 
@@ -1201,10 +1200,7 @@ describe("grids", () => {
       }),
     });
     await until(() => r.querySelector("h1.big"));
-    button(r, "More").click();
-    [...r.querySelectorAll<HTMLElement>("[role=menuitem]")]
-      .find((e) => e.textContent === "Mark as watched")!
-      .click();
+    r.querySelector<HTMLElement>(".actions [aria-label='Mark as watched']")!.click();
     await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/watch-state/batch`));
     expect(calls.filter((c) => c.key.startsWith(`PUT /profiles/${uid(1)}/watch-state`))).toEqual([
       expect.objectContaining({ body: { itemIds: [uid(10)], watched: true } }),
@@ -1220,8 +1216,8 @@ describe("grids", () => {
         [`PUT /profiles/${uid(1)}/watch-state/batch`]: () => new Response(null, { status: 204 }),
       }),
     });
-    await until(() => button(r, "Mark all watched"));
-    button(r, "Mark all watched").click();
+    await until(() => r.querySelector(".actions [aria-label='Mark as watched']"));
+    r.querySelector<HTMLElement>(".actions [aria-label='Mark as watched']")!.click();
     await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/watch-state/batch`));
     expect(calls.filter((c) => c.key.startsWith(`PUT /profiles/${uid(1)}/watch-state`))).toEqual([
       expect.objectContaining({ body: { itemIds: [uid(11)], watched: true } }),
@@ -2781,7 +2777,9 @@ const stubMedia = () => {
 };
 const texts = (r: Element, sel: string) => [...r.querySelectorAll(sel)].map((e) => e.textContent);
 const button = (r: Element, label: string) =>
-  [...r.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === label)!;
+  [...r.querySelectorAll<HTMLElement>("button")].find(
+    (b) => (b.textContent || b.getAttribute("aria-label")) === label,
+  )!;
 
 describe("link a TV", () => {
   beforeEach(() => setToken("tok"));
@@ -3003,6 +3001,7 @@ describe("search", () => {
       fetch: mockFetch({
         "GET /health": health,
         "GET /me": me(1),
+        "GET /youtube/videos": page([]),
         "GET /search": (_: unknown, u: URL) =>
           u.searchParams.get("q") === "toy"
             ? {
@@ -3941,7 +3940,7 @@ describe("More on details", () => {
           : e.textContent,
     );
 
-  it("holds watched, who it is for, the allow lists, then Add to playlist and station", async () => {
+  it("holds who it is for, the allow lists, then Add to playlist and station", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
@@ -3950,7 +3949,7 @@ describe("More on details", () => {
     await until(() => button(r, "More"));
     button(r, "More").click();
     expect(rows(r)).toEqual([
-      "Mark as watched",
+      "Watch together",
       "---",
       "For",
       "Adults [false]",
@@ -3998,7 +3997,7 @@ describe("More on details", () => {
     await until(() => calls.some((c) => c.key === `DELETE /items/${uid(30)}/audience`));
   });
 
-  it("dismisses a movie in progress beside its watched mark", async () => {
+  it("dismisses a movie in progress from More", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
@@ -4020,7 +4019,8 @@ describe("More on details", () => {
     });
     await until(() => button(r, "More"));
     button(r, "More").click();
-    expect(rows(r).slice(0, 2)).toEqual(["Mark as watched", "Dismiss"]);
+    expect(rows(r).slice(0, 3)).toEqual(["Dismiss", "Watch together", "---"]);
+    expect(rows(r)).not.toContain("Mark as watched");
     [...r.querySelectorAll<HTMLElement>("[role=menuitem]")]
       .find((e) => e.textContent === "Dismiss")!
       .click();
@@ -4047,14 +4047,14 @@ describe("More on details", () => {
     expect(document.querySelector(".toast")!.textContent).toBe("disk full");
   });
 
-  it("leaves out Use rating while unmarked, the allow lists when no kid is on one, and all but watched for a kid", async () => {
+  it("leaves out Use rating while unmarked, the allow lists when no kid is on one, and all but Watch together for a kid", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, { fetch: routes(me(1), { kidsContent: false }) });
     await until(() => button(r, "More"));
     button(r, "More").click();
     expect(rows(r)).toEqual([
-      "Mark as watched",
+      "Watch together",
       "---",
       "For",
       "Adults [false]",
@@ -4071,7 +4071,7 @@ describe("More on details", () => {
     await boot(kid, { fetch: routes(me(2), { kidsContent: true }) });
     await until(() => button(kid, "More"));
     button(kid, "More").click();
-    expect(rows(kid)).toEqual(["Mark as watched"]);
+    expect(rows(kid)).toEqual(["Watch together"]);
   });
 });
 
@@ -4543,14 +4543,11 @@ describe("profile menu and preferences", () => {
     expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
       "Switch profile",
       "Preferences",
-      "Manage household",
       "Admin",
       "Sign out",
     ]);
     expect(r.querySelector("header [role=menuitem][href='#/preferences']")).not.toBeNull();
-    expect(
-      r.querySelector("header [role=menuitem][href='#/preferences/household']")!.textContent,
-    ).toBe("Manage household");
+    expect(r.querySelector("header [role=menuitem][href='#/preferences/household']")).toBeNull();
     expect(r.querySelector("header nav")!.textContent).not.toContain("Admin");
     expect(r.querySelector("header [role=menuitem][href='#/admin']")!.textContent).toBe("Admin");
     expect(r.querySelector("header a[href='#/password']:not([role=menuitem])")).toBeNull();

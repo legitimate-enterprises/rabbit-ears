@@ -560,7 +560,7 @@ describe("details", () => {
     const adult = root();
     await boot(adult, { fetch: mockFetch(tv(1)) });
     await until(() => text(adult)?.includes("Watch together"));
-    expect(text(adult)).toContain("Start over");
+    expect(text(adult)).not.toContain("Start over");
 
     document.body.replaceChildren();
     window.onhashchange = null;

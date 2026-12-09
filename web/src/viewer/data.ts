@@ -177,14 +177,9 @@ export const inProgress = (w?: WatchState) => !!w && w.positionMs > 0;
 export const resumeFraction = (w: { positionMs: number } | undefined, durationMs = 0) =>
   w && w.positionMs > 0 && durationMs > 0 ? Math.min(1, w.positionMs / durationMs) : undefined;
 
-/**
- * resumeFraction of what i's play resumes: a movie or episode itself, a show or season the
- * episode among eps it continues; undefined for a show or season without eps.
- */
-export function playFraction(i: Item, ws: Map<string, WatchState>, eps?: Item[]) {
-  const e = i.kind === "show" || i.kind === "season" ? eps && nextEpisode(eps, ws) : i;
-  return e && resumeFraction(ws.get(e.id), (e.metadata?.runtimeMinutes ?? 0) * 60000);
-}
+/** resumeFraction of a movie or episode i, the only kinds a progress bar marks; never a container. */
+export const playFraction = (i: Item, ws: Map<string, WatchState>) =>
+  resumeFraction(ws.get(i.id), (i.metadata?.runtimeMinutes ?? 0) * 60000);
 
 /** The episode to play next: the one in progress, else the first unwatched after the latest played. */
 export function nextEpisode(eps: Item[], ws: Map<string, WatchState>): Item | undefined {

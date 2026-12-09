@@ -82,23 +82,6 @@ describe("the resume bar's fraction", () => {
     expect(playFraction(it_("m", "movie", 1), ws(state("m", 90000)))).toBe(1);
   });
 
-  it("is that of the started episode a show's or season's play resumes", () => {
-    const eps = [it_("e1", "episode", 50), it_("e2", "episode", 40)];
-    const w = ws(state("e1", 0, true), state("e2", 10 * 60000, false, "2026-01-02T00:00:00Z"));
-    expect(playFraction(it_("s", "show"), w, eps)).toBe(0.25);
-    expect(playFraction(it_("se", "season"), w, eps)).toBe(0.25);
-  });
-
-  it("is none for a show whose play starts its next episode from the beginning", () => {
-    const eps = [it_("e1", "episode", 50), it_("e2", "episode", 40)];
-    expect(playFraction(it_("s", "show"), ws(state("e1", 0, true)), eps)).toBeUndefined();
-    expect(playFraction(it_("s", "show"), ws(), eps)).toBeUndefined();
-  });
-
-  it("is none for a show without its episodes, whose resume target is unknown", () => {
-    expect(playFraction(it_("s", "show"), ws(state("e2", 60000)))).toBeUndefined();
-  });
-
   it("is the share of a YouTube video's duration at its resume position", () => {
     expect(resumeFraction({ positionMs: 30_000 }, 120_000)).toBe(0.25);
     expect(resumeFraction({ positionMs: 0 }, 120_000)).toBeUndefined();

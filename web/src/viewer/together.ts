@@ -293,7 +293,12 @@ export async function watchTogether(
       (w) => w.status !== "ended",
     );
   const button = (cls: string, text: string, onclick: () => void, withIcon = true) =>
-    h(`button.btn.${cls}`, { type: "button", onclick }, withIcon && icon("users", 16), text);
+    h(
+      `button.btn.${cls}`,
+      { type: "button", role: "menuitem", onclick },
+      withIcon && icon("users", 16),
+      text,
+    );
 
   const draw = () => {
     note.replaceChildren();

@@ -275,7 +275,7 @@ test("search finds a fixture by title as it is typed and opens its details", asy
   await expect(page.locator(".detail + section")).toHaveAttribute("aria-label", "Details");
 });
 
-test("the owner adds a kid from Manage household, sets the kid's PIN and removes the kid", async ({
+test("the owner adds a kid from the Household preferences, sets the kid's PIN and removes the kid", async ({
   page,
   request,
 }, info) => {
@@ -283,7 +283,8 @@ test("the owner adds a kid from Manage household, sets the kid's PIN and removes
   const name = `Robin ${info.project.name}`;
   await signIn(page);
   await page.getByRole("button", { name: "Ada" }).click();
-  await page.getByRole("menuitem", { name: "Manage household" }).click();
+  await page.getByRole("menuitem", { name: "Preferences" }).click();
+  await page.getByRole("link", { name: "Household" }).click();
   await page.getByRole("link", { name: "Add kid" }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Birthday", { exact: true }).fill("2016-05-01");

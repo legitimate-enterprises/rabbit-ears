@@ -6,19 +6,9 @@ import { errorLine, h, showError } from "../../shared/dom";
 import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
+import { watchDot, watchStatus, watchToggle } from "../watched";
 import { minutes, plural, since } from "../format";
-import {
-  allowedRows,
-  AUDIENCES,
-  back,
-  empty,
-  icon,
-  menu,
-  refresh,
-  sel,
-  viewTabs,
-  withWatched,
-} from "../ui";
+import { allowedRows, AUDIENCES, back, empty, icon, menu, sel, viewTabs, withWatched } from "../ui";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
 import { favoriteIds } from "../favorites";
@@ -67,7 +57,7 @@ export const videoTile = (v: Video, withChannel: boolean) =>
           "data-art": artOf(v.posterUrl),
           "data-ph": "video",
         },
-        v.watched ? null : h("span.dot", { role: "img", "aria-label": "Unwatched" }),
+        watchDot(watchStatus(v)),
       ),
       resumeFraction(v, v.durationMs),
     ),
@@ -137,17 +127,35 @@ const allChannels = (ctx: Ctx, sort: Schemas["YouTubeChannelSort"] = "title") =>
     ),
   );
 
-export const channelTile = (c: Channel) =>
-  h(
+/** Ids of the channels with a video in progress; the channel API has no such count. */
+export const startedChannels = async (ctx: Ctx) =>
+  new Set(
+    (
+      await paged((offset) =>
+        ok(
+          ctx.api.GET("/youtube/videos", {
+            params: { query: { inProgress: true, limit: 200, offset } },
+          }),
+        ),
+      )
+    ).map((v) => v.channelId),
+  );
+
+const channelStatus = (c: Channel, started: boolean) =>
+  watchStatus({ total: c.videoCount, watched: c.videoCount - c.unwatchedCount, started });
+
+export const channelTile = (c: Channel, started: boolean) => {
+  const a = art(c, "sq.round");
+  const dot = watchDot(channelStatus(c, started));
+  if (dot) a.append(dot);
+  return h(
     "a.poster",
     { href: `#/channel/${c.id}`, "data-id": c.id },
-    art(c, "sq.round"),
+    a,
     h("b", c.title),
-    h(
-      "span.sub",
-      `${plural(c.videoCount, "video")}${c.unwatchedCount ? ` · ${c.unwatchedCount} new` : ""}`,
-    ),
+    h("span.sub", plural(c.videoCount, "video")),
   );
+};
 
 const VIEWS = { videos: "Videos", channels: "Channels" };
 type View = keyof typeof VIEWS;
@@ -176,11 +184,12 @@ export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
     const unwatched = s.on.has("unwatched");
     let next: HTMLElement;
     if (!videos) {
+      const started = await startedChannels(ctx);
       const list = (s.sort === "title" ? channels : await allChannels(ctx, "latest")).filter(
         (c) => !unwatched || c.unwatchedCount > 0,
       );
       next = list.length
-        ? h("div.grid.sq", ...list.map(channelTile))
+        ? h("div.grid.sq", ...list.map((c) => channelTile(c, started.has(c.id))))
         : h("p.sub", "No channels match.");
     } else {
       const q: VideoQuery = {
@@ -253,7 +262,14 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
   const c = await ok(
     ctx.api.GET("/youtube/channels/{channelId}", { params: { path: { channelId } } }),
   );
-  const done = c.unwatchedCount === 0;
+  const started =
+    (
+      await ok(
+        ctx.api.GET("/youtube/videos", {
+          params: { query: { channelId, inProgress: true, limit: 1 } },
+        }),
+      )
+    ).items.length > 0;
   const adult = ctx.profile.kind === "adult";
   const forErr = errorLine();
   // An unmarked channel is for adults.
@@ -332,23 +348,14 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
             icon("play", 16),
             "Play newest",
           ),
-          h(
-            "button.btn.s",
-            {
-              type: "button",
-              onclick: async () => {
-                await ok(
-                  ctx.api.PUT("/profiles/{profileId}/youtube/channels/{channelId}/watch-state", {
-                    params: { path: { profileId: ctx.profile.id, channelId } },
-                    body: { watched: !done },
-                  }),
-                );
-                refresh();
-              },
-            },
-            icon("check", 16),
-            done ? "Mark all unwatched" : "Mark all watched",
-          ),
+          watchToggle(channelStatus(c, started), async (watched) => {
+            await ok(
+              ctx.api.PUT("/profiles/{profileId}/youtube/channels/{channelId}/watch-state", {
+                params: { path: { profileId: ctx.profile.id, channelId } },
+                body: { watched },
+              }),
+            );
+          }),
           adult ? forGroup : null,
           allowed.length
             ? menu(

@@ -530,7 +530,7 @@ describe("pages", () => {
         "GET /media-files": page([]),
       }),
     });
-    const more = () => [...r.querySelectorAll("button")].find((b) => b.textContent === "More");
+    const more = () => r.querySelector<HTMLElement>("button[aria-label=More]");
     await until(more);
     let release!: () => void;
     hold = new Promise((done) => (release = done));

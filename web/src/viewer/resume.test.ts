@@ -165,23 +165,24 @@ describe("the watched bar", () => {
     expect(labels(tileOf(r, ".grid a", 32))).toEqual([]);
   });
 
-  it("marks a show's poster and the season whose play resumes, not the one starting fresh", async () => {
+  it("marks no show poster or season tile, whatever resumes", async () => {
     await at(`#/show/${uid(10)}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes) });
     await until(() => r.querySelector("a.poster.season"));
     expect(r.querySelector(".btn.p")!.textContent).toBe("Resume S1 E2");
-    expect(labels(r.querySelector(".detail")!)).toEqual(["50 percent watched"]);
-    expect(labels(tileOf(r, "a.season", 11))).toEqual(["50 percent watched"]);
+    expect(labels(r.querySelector(".detail")!)).toEqual([]);
+    expect(labels(tileOf(r, "a.season", 11))).toEqual([]);
     expect(labels(tileOf(r, "a.season", 12))).toEqual([]);
+    expect(r.querySelector(".bar")).toBeNull();
   });
 
-  it("marks only the started episode on a season's page", async () => {
+  it("marks only the started episode on a season's page, not its poster", async () => {
     await at(`#/season/${uid(11)}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes) });
     await until(() => r.querySelectorAll("a.ep").length === 2);
-    expect(labels(r.querySelector(".detail")!)).toEqual(["50 percent watched"]);
+    expect(labels(r.querySelector(".detail")!)).toEqual([]);
     expect(labels(tileOf(r, "a.ep", 21))).toEqual([]);
     expect(labels(tileOf(r, "a.ep", 22))).toEqual(["50 percent watched"]);
     expect(tileOf(r, "a.ep", 21).querySelector(".bar")).toBeNull();
@@ -264,5 +265,64 @@ describe("the watched bar", () => {
     await until(() => r.querySelectorAll("a.vid").length === 2);
     expect(labels(tileOf(r, "a.vid", 60))).toEqual(["25 percent watched"]);
     expect(labels(tileOf(r, "a.vid", 61))).toEqual([]);
+  });
+});
+
+describe("the watch dot and toggle", () => {
+  const dotOf = (el: ParentNode) => el.querySelector(".dot")?.getAttribute("aria-label") ?? null;
+  const half = (el: ParentNode) => el.querySelector(".dot.half") !== null;
+
+  it("marks Movies tiles unwatched, partly watched or, once watched, not at all", async () => {
+    await at("#/movies");
+    const r = root();
+    await boot(r, { fetch: mockFetch(routes) });
+    await until(() => r.querySelectorAll(".grid a.poster").length === 3);
+    expect(dotOf(tileOf(r, ".grid a", 30))).toBe("Partly watched");
+    expect(half(tileOf(r, ".grid a", 30))).toBe(true);
+    expect(dotOf(tileOf(r, ".grid a", 31))).toBeNull();
+    expect(dotOf(tileOf(r, ".grid a", 32))).toBe("Unwatched");
+    expect(half(tileOf(r, ".grid a", 32))).toBe(false);
+  });
+
+  it("marks a show tile partly watched with no count or check", async () => {
+    await at("#/tv");
+    const r = root();
+    await boot(r, { fetch: mockFetch(routes) });
+    await until(() => r.querySelector(".grid a.poster"));
+    expect(dotOf(r.querySelector(".grid a.poster")!)).toBe("Partly watched");
+    expect(r.querySelector(".badge")).toBeNull();
+  });
+
+  it("marks season tiles and episode rows, with no check mark", async () => {
+    await at(`#/season/${uid(11)}`);
+    const r = root();
+    await boot(r, { fetch: mockFetch(routes) });
+    await until(() => r.querySelectorAll("a.ep").length === 2);
+    expect(dotOf(tileOf(r, "a.ep", 21))).toBeNull();
+    expect(dotOf(tileOf(r, "a.ep", 22))).toBe("Partly watched");
+    expect(r.querySelector(".seen")).toBeNull();
+  });
+
+  it.each([
+    [30, "Mark as watched"],
+    [31, "Mark as unwatched"],
+  ])("names the toggle of movie %i for what a click does", async (id, label) => {
+    await at(`#/movie/${uid(id)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...routes,
+        [`GET /items/${uid(id)}/credits`]: { cast: [], crew: [] },
+        [`GET /items/${uid(id)}/related`]: { collections: [] },
+        [`GET /profiles/${uid(1)}/watch-state/${uid(id)}`]: states.find(
+          (s) => s.itemId === uid(id),
+        )!,
+      }),
+    });
+    await until(() => r.querySelector(".actions .btn.mark"));
+    const b = r.querySelector(".actions .btn.mark")!;
+    expect(b.getAttribute("aria-label")).toBe(label);
+    expect(b.getAttribute("title")).toBe(label);
+    expect(b.textContent).toBe("");
   });
 });

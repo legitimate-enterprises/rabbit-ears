@@ -4,7 +4,7 @@ import { epCode, items, type Ctx, type Item } from "../data";
 import { plural, runtime } from "../format";
 import { person, section, tile } from "../ui";
 import { albumTile, artistTile, play, row } from "./music";
-import { channelTile, videoTile } from "./youtube";
+import { channelTile, startedChannels, videoTile } from "./youtube";
 
 const caption = (i: Item) =>
   i.kind === "episode" ? epCode(i) : i.kind === "show" ? "TV" : runtime(i.metadata?.runtimeMinutes);
@@ -14,6 +14,7 @@ export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
   const q = query.get("q")?.trim();
   if (!q) return [h("h1", "Search"), h("p.sub", "Type a title or a name.")];
   const r = await ok(ctx.api.GET("/search", { params: { query: { q } } }));
+  const started = r.channels.length ? await startedChannels(ctx) : new Set<string>();
   const group = (label: string, cls: string, tiles: HTMLElement[]) =>
     tiles.length ? section(label, h("h2.sec", label), h(cls, ...tiles)) : null;
   const href = `#/search?q=${encodeURIComponent(q)}`;
@@ -58,7 +59,7 @@ export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
           "YouTube",
           h("h2.sec", "YouTube"),
           h("div.grid.vids", ...r.videos.map((v) => videoTile(v, true))),
-          h("div.grid.sq", ...r.channels.map(channelTile)),
+          h("div.grid.sq", ...r.channels.map((c) => channelTile(c, started.has(c.id)))),
         )
       : null,
     group(

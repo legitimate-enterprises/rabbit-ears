@@ -273,10 +273,9 @@ describe("Stations lists", () => {
       });
       await until(() => r.querySelector(".grid .art"));
       const tiles = [...r.querySelectorAll(".grid .art")];
-      expect(tiles.map((t) => t.querySelector(".marks [aria-label=Smart]") !== null)).toEqual([
-        true,
-        false,
-      ]);
+      expect(
+        tiles.map((t) => t.querySelector(".marks [aria-label='Smart Playlist']") !== null),
+      ).toEqual([true, false]);
     }
   });
 

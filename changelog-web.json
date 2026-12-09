@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-09",
+    "changes": [
+      "Watch status is a dot on tiles: full for unwatched, half for partly watched, none once watched; the check marks and \"new\" counts are gone.",
+      "Detail pages have an icon button beside Favorite to mark watched or unwatched, and a More button holding Watch together and Start over.",
+      "Progress bars appear only on individual videos, never on shows or seasons.",
+      "The Manage household item is gone from the profile menu; Household is in Preferences.",
+      "Smart playlist and Shared badges say \"Smart Playlist\" and \"Shared\" on hover.",
+      "Sort sits on the same row as the filters."
+    ]
+  },
+  {
     "date": "2026-12-08",
     "changes": [
       "Movies, shows and channels are marked for adults, everyone or kids, in place of kids' content: in a title's More menu, on a channel's page, and from Select."

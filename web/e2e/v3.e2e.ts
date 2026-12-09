@@ -235,7 +235,7 @@ test("an episode's Next opens the next episode in place of it, so Back returns t
   await pick(page, /Signal Hour/).click();
   await pick(page, /Season 1/).click();
   await expect(page).toHaveURL(/#\/season\//);
-  // An earlier spec may have watched it, which leads its name with Watched.
+  // An earlier spec may have watched it, which changes the mark its name starts with.
   await page.getByRole("region", { name: "Episodes" }).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: /^1\. / })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Previous episode/ })).toHaveCount(0);
@@ -320,7 +320,8 @@ test("two adults watch a movie together: the banner, play, pause and Leave", asy
     await expect(guest.getByRole("heading", { name: "Recently added" })).toBeVisible();
 
     await openMovie(page);
-    await page.getByRole("button", { name: "Watch together" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Watch together" }).click();
     await expect(page.getByText("Watch Together · 1 here")).toBeVisible();
     await expect(
       page.getByText("The lobby will stay open until someone presses play."),
@@ -393,11 +394,14 @@ test("a third viewer joins, and Back offers Leave Watch Together or End for all"
     await signIn(jason, { email: adults[1].email, profile: "Jason" });
 
     await openMovie(page);
-    await page.getByRole("button", { name: "Watch together" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Watch together" }).click();
     await openMovie(helga);
-    await helga.getByRole("button", { name: "Join Ada", exact: true }).click();
+    await helga.getByRole("button", { name: "More" }).click();
+    await helga.getByRole("menuitem", { name: "Join Ada", exact: true }).click();
     await openMovie(jason);
-    await jason.getByRole("button", { name: "Join Ada", exact: true }).click();
+    await jason.getByRole("button", { name: "More" }).click();
+    await jason.getByRole("menuitem", { name: "Join Ada", exact: true }).click();
     await expect(jason.getByText("Watch Together · 3 here")).toBeVisible();
     await expect(page.getByText("Watch Together · 3 here")).toBeVisible({ timeout: 10_000 });
 
@@ -467,17 +471,21 @@ test("a kid opens Watch together on a movie on their allow list and an adult joi
     await signIn(page);
     await signIn(tablet, { email, profile: "Wren" });
     await openMovie(tablet);
-    await tablet.getByRole("button", { name: "Watch together" }).click();
+    await tablet.getByRole("button", { name: "More" }).click();
+    await tablet.getByRole("menuitem", { name: "Watch together" }).click();
     await expect(tablet.getByText("Watch Together · 1 here")).toBeVisible();
 
     await openMovie(page);
-    await page.getByRole("button", { name: "Join Wren", exact: true }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Join Wren", exact: true }).click();
     await expect(page.getByText("Watch Together · 2 here")).toBeVisible();
     await expect(tablet.getByText("Watch Together · 2 here")).toBeVisible({ timeout: 10_000 });
 
     // Leave takes the kid out, who may join again; the adult stays in the lobby alone.
-    await tablet.getByRole("button", { name: "Leave", exact: true }).click();
-    await expect(tablet.getByRole("button", { name: "Join Ada", exact: true })).toBeVisible();
+    await tablet.getByRole("button", { name: "More" }).click();
+    await tablet.getByRole("menuitem", { name: "Leave", exact: true }).click();
+    await tablet.getByRole("button", { name: "More" }).click();
+    await expect(tablet.getByRole("menuitem", { name: "Join Ada", exact: true })).toBeVisible();
     await expect(page.getByText("Watch Together · 1 here")).toBeVisible({ timeout: 10_000 });
   } finally {
     await other.close();

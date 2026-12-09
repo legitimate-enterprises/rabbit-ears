@@ -215,7 +215,7 @@ describe("YouTube section", () => {
     expect(calls.filter((c) => c.query.includes("offset=60"))).toHaveLength(1);
   });
 
-  it("shows channels with their unwatched counts, and only those with some under Unwatched", async () => {
+  it("marks channels partly watched, and lists only those with some under Unwatched", async () => {
     await at("#/youtube?view=channels&unwatched=1");
     const r = root();
     await boot(r, {
@@ -229,7 +229,10 @@ describe("YouTube section", () => {
     });
     await until(() => r.querySelector(".grid.sq a"));
     expect(r.querySelectorAll(".grid.sq a").length).toBe(1);
-    expect(r.querySelector(".grid.sq a")!.textContent).toBe("Workbench Weekly214 videos · 12 new");
+    expect(r.querySelector(".grid.sq a")!.textContent).toBe("Workbench Weekly214 videos");
+    expect(r.querySelector(".grid.sq a .dot.half")!.getAttribute("aria-label")).toBe(
+      "Partly watched",
+    );
     expect(tags(r).map((t) => t.textContent)).toEqual(["Unwatched"]);
     expect(r.querySelector(".ctl .pk")).toBeNull();
   });
@@ -333,7 +336,7 @@ describe("Channel", () => {
       }),
     });
     await until(() => r.querySelector(".grid.vids a"));
-    [...r.querySelectorAll("button")].find((b) => b.textContent === "Mark all watched")!.click();
+    r.querySelector<HTMLElement>(".actions [aria-label='Mark as watched']")!.click();
     await until(() =>
       calls.some(
         (c) => c.key === `PUT /profiles/${uid(1)}/youtube/channels/${uid(40)}/watch-state`,
@@ -418,7 +421,7 @@ describe("Channel", () => {
     expect(r.querySelector("[role=alert]")!.textContent).toBe("database is locked");
   });
 
-  it("offers Mark all unwatched when nothing is unwatched", async () => {
+  it("offers Mark as unwatched when nothing is unwatched", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     await boot(r, {
@@ -430,9 +433,7 @@ describe("Channel", () => {
       }),
     });
     await until(() => r.querySelector(".grid.vids a"));
-    expect(
-      [...r.querySelectorAll("button")].some((b) => b.textContent === "Mark all unwatched"),
-    ).toBe(true);
+    expect(r.querySelector(".actions [aria-label='Mark as unwatched']")).not.toBeNull();
   });
 });
 
@@ -500,7 +501,7 @@ describe("Video details", () => {
     const labels = [...r.querySelectorAll(".actions .btn")].map(
       (b) => b.textContent || b.getAttribute("aria-label"),
     );
-    expect(labels).toEqual(["Play", "Favorite", "Mark watched", "Watch together"]);
+    expect(labels).toEqual(["Play", "Mark as watched", "Favorite", "More", "Watch together"]);
   });
 
   it("links the source only when its address is http or https", async () => {
@@ -539,7 +540,7 @@ describe("Video details", () => {
     });
     await until(() => r.querySelector(".actions"));
     expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Resume");
-    [...r.querySelectorAll("button")].find((b) => b.textContent === "Mark watched")!.click();
+    r.querySelector<HTMLElement>(".actions [aria-label='Mark as watched']")!.click();
     await until(() =>
       calls.some((c) => c.key === `PUT /profiles/${uid(1)}/watch-state/${uid(60)}`),
     );
@@ -562,7 +563,14 @@ describe("Video details", () => {
     const labels = [...r.querySelectorAll(".actions .btn")].map(
       (b) => b.textContent || b.getAttribute("aria-label"),
     );
-    expect(labels).toEqual(["Resume", "Favorite", "Mark watched", "Dismiss", "Watch together"]);
+    expect(labels).toEqual([
+      "Resume",
+      "Mark as watched",
+      "Favorite",
+      "More",
+      "Watch together",
+      "Dismiss",
+    ]);
     [...r.querySelectorAll("button")].find((b) => b.textContent === "Dismiss")!.click();
     await until(() =>
       calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/watch-state/${uid(60)}/position`),

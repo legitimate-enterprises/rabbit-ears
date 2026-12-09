@@ -12,6 +12,9 @@ const PATHS: Record<string, string> = {
   back: "M15 5l-7 7 7 7",
   ahead: "M9 5l7 7-7 7",
   check: "M5 12l5 5 9-10",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  ring: "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z",
+  half: "M12 4a8 8 0 0 0 0 16z",
   select: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18zM8 12.5l2.8 2.8L16 9.5",
   back10: "M12 5a7 7 0 1 1-7 7M12 1v8L8 5z",
   fwd10: "M12 5a7 7 0 1 0 7 7M12 1v8l4-4z",
@@ -388,8 +391,14 @@ export const statusBadges = (e: { shared?: boolean; smart?: boolean }) => [
   ...(e.smart ? (["Smart"] as const) : []),
 ];
 
+const BADGE_NAMES = { Shared: "Shared", Smart: "Smart Playlist" } as const;
+
 const badge = (label: keyof typeof BADGE_ICONS, size: number) =>
-  h("span", { role: "img", "aria-label": label, title: label }, icon(BADGE_ICONS[label], size));
+  h(
+    "span",
+    { role: "img", "aria-label": BADGE_NAMES[label], title: BADGE_NAMES[label] },
+    icon(BADGE_ICONS[label], size),
+  );
 
 /**
  * The marks over a tile's artwork, stacking leftward from its bottom-right corner in DOM order;
@@ -406,7 +415,11 @@ export const nameBadges = (e: { shared?: boolean; smart?: boolean }) =>
 
 /** The mark beside a smart list's name. */
 export const smartBadge = () =>
-  h("span.smart", { role: "img", "aria-label": "Smart", title: "Smart" }, icon("sparkle", 18));
+  h(
+    "span.smart",
+    { role: "img", "aria-label": BADGE_NAMES.Smart, title: BADGE_NAMES.Smart },
+    icon("sparkle", 18),
+  );
 
 export const section = (label: string, ...kids: (Node | string)[]) =>
   h("section", { "aria-label": label }, ...kids);

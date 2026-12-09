@@ -26,7 +26,7 @@ test("an adult makes a plain playlist, and a smart playlist whose titles follow 
   await expect(named.getByRole("switch", { name: "Smart" })).not.toBeChecked();
   await named.getByRole("button", { name: "Create" }).click();
   await expect(page.getByRole("heading", { name: "Plain one" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Smart" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Smart Playlist" })).toHaveCount(0);
   const plainId = page.url().split("#/playlist/")[1];
 
   await page.evaluate(() => (location.hash = "#/movies?view=playlists"));
@@ -46,7 +46,7 @@ test("an adult makes a plain playlist, and a smart playlist whose titles follow 
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Only one" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Only one" }).getByRole("img", { name: "Smart" }),
+    page.getByRole("heading", { name: "Only one" }).getByRole("img", { name: "Smart Playlist" }),
   ).toBeVisible();
   const entries = page.getByRole("region", { name: "Entries" });
   await expect(entries.getByRole("listitem")).toHaveCount(1);
@@ -93,7 +93,7 @@ test("a profile is given its built-in music playlists, ordered and cut by their 
   for (const name of ["Favorites", "Least recently played", "Most played", "Newly released"])
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
   const tile = page.getByRole("link", { name: /New to the library/ });
-  await expect(tile.getByRole("img", { name: "Smart" })).toBeVisible();
+  await expect(tile.getByRole("img", { name: "Smart Playlist" })).toBeVisible();
   await tile.click();
   const entries = page.getByRole("region", { name: "Entries" });
   await expect(entries.getByRole("listitem")).toHaveCount(4);

@@ -858,7 +858,7 @@ describe("playlists", () => {
         }),
       });
       await until(() => r.querySelector(".tracks"));
-      expect(r.querySelector("h1 [role=img][aria-label=Smart]")).toBeTruthy();
+      expect(r.querySelector("h1 [role=img][aria-label='Smart Playlist']")).toBeTruthy();
       expect(r.querySelector("[aria-label^='Remove ']")).toBeNull();
       expect(r.querySelector("[draggable=true]")).toBeNull();
       expect(r.textContent).not.toContain("Drag a row");

@@ -51,6 +51,16 @@ test("the Movies control line folds by width and its menus work from the keyboar
   const sort = page.getByRole("button", { name: /^Sort: / });
   await expect(filters.getByRole("button", { name: "In progress" })).toBeVisible();
   await expect(sort).toContainText("Sort:");
+  // Sort shares the chips' row: same height, centers within 1px, inside the toolbar's edge.
+  const box = async (l: typeof sort) => (await l.boundingBox())!;
+  const chip = await box(filters.getByRole("button", { name: "In progress" }));
+  const sorted = await box(sort);
+  const bar = (await page.locator(".ctl .tb").boundingBox())!;
+  expect(Math.abs(sorted.y + sorted.height / 2 - (chip.y + chip.height / 2))).toBeLessThanOrEqual(
+    1,
+  );
+  expect(sorted.height).toBe(chip.height);
+  expect(sorted.x + sorted.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
 
   // 620px of content: the lesser filters fold into Filter, and Sort is an icon.
   await page.setViewportSize({ width: 700, height: 800 });

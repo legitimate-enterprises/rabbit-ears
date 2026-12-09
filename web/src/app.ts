@@ -566,7 +566,6 @@ function profileMenu(ctx: Ctx) {
     [
       opt("Switch profile", ctx.switchProfile),
       adult && opt("Preferences", "#/preferences"),
-      adult && opt("Manage household", "#/preferences/household"),
       adult && ctx.me.account.isAdmin && opt("Admin", "#/admin"),
       opt("Sign out", ctx.signOut),
     ],

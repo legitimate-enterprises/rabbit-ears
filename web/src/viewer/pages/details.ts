@@ -39,6 +39,7 @@ import {
   tile,
   withWatched,
 } from "../ui";
+import { countsOf, watchDot, watchStatus, watchToggle } from "../watched";
 import { artKey, artOf } from "../artwork";
 import { watchTogether } from "../together";
 import { markWatched } from "../select";
@@ -178,26 +179,45 @@ async function videoLine(ctx: Ctx, itemId: string, f?: File) {
   );
 }
 
+type Row = HTMLElement | null | false;
+
+/** The More button, icon-only; its menu holds rows, and none when every row is empty. */
+const moreMenu = (rows: Row[]) =>
+  rows.some(Boolean)
+    ? menu(
+        h(
+          "button.btn.s.ico",
+          { type: "button", "aria-label": "More", title: "More" },
+          icon("more", 16),
+        ),
+        "More",
+        rows,
+      )
+    : null;
+
+/** The row Watch together's own buttons live in, kept whole so they redraw in place. */
+const together = (tg: { actions: HTMLElement }) => h("div", { role: "presentation" }, tg.actions);
+
 /**
- * A movie's or show's More: watched and, for a title in progress, Dismiss, then for an adult who
- * it is for and the kids' allow lists, then what adds it elsewhere.
+ * A details page's action row: Play, then the watched toggle, Favorite and More as one group,
+ * then rest, which is anything that is not a row of More.
  */
-async function more(
-  ctx: Ctx,
-  i: Item,
-  watched: boolean,
-  mark: () => Promise<unknown>,
-  add: (HTMLElement | null)[],
-  dismissIt?: () => Promise<unknown>,
-) {
+const actionRow = (play: Row, watch: Row, fav: Row, more: Row, ...rest: Row[]) =>
+  h("div.actions", play, h("div.icons", watch, fav, more), ...rest);
+
+/**
+ * A movie's or show's More: lead, then for an adult who it is for and the kids' allow lists, then
+ * what adds it elsewhere.
+ */
+async function more(ctx: Ctx, i: Item, lead: Row[], add: Row[]) {
   const adult = ctx.profile.kind === "adult";
   const path = { params: { path: { itemId: i.id } } };
-  return menu(h("button.btn.s", { type: "button" }, "More"), "More", [
-    opt(watched ? "Mark as unwatched" : "Mark as watched", async () => (await mark(), refresh())),
-    !!dismissIt && opt("Dismiss", async () => (await dismissIt(), refresh())),
+  const lit = lead.some(Boolean);
+  const rows: Row[] = [
+    ...lead,
     ...(adult
       ? [
-          rule(),
+          lit && rule(),
           h("div.cap", { role: "presentation" }, "For"),
           ...audienceRows(i.audience, async (audience) => {
             await ok(ctx.api.PUT("/items/{itemId}/audience", { ...path, body: { audience } }));
@@ -212,8 +232,8 @@ async function more(
         async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
       ),
     ...(await allowedRows(ctx, i.id)),
-    ...(add.some(Boolean) ? [rule(), ...add] : []),
-  ]);
+  ];
+  return moreMenu([...rows, ...(add.some(Boolean) ? [rows.some(Boolean) && rule(), ...add] : [])]);
 }
 
 export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
@@ -338,25 +358,25 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           inProgress(w) && h("span.amber", left(m.metadata?.runtimeMinutes, w!.positionMs)),
         ),
         tg.note,
-        h(
-          "div.actions",
+        actionRow(
           play,
+          watchToggle(watchStatus(w), (watched) => put(ctx, m.id, watched)),
           star(ctx, "movie", m.id),
-          edition,
           await more(
             ctx,
             m,
-            !!w?.watched,
-            () => put(ctx, m.id, !w?.watched),
+            [
+              inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, m.id), refresh())),
+              together(tg),
+            ],
             [
               addToPlaylist(ctx, m.id, "movies", () => editionId),
               addToStation(ctx, m.id, "movies", () => editionId),
             ],
-            inProgress(w) ? () => dismiss(ctx, m.id) : undefined,
           ),
+          edition ?? null,
           neighbor("Previous", "film", rel.previous),
           neighbor("Next", "film", rel.next),
-          tg.actions,
         ),
         synopsis(m),
         crewLine(cr.crew),
@@ -380,13 +400,12 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const eps = [...t.episodes.values()].flat();
   const next = nextEpisode(eps, ws);
   const started = eps.some((e) => ws.has(e.id));
-  const allWatched = eps.length > 0 && eps.every((e) => ws.get(e.id)?.watched);
   const w = next && ws.get(next.id);
   return [
     back("TV", "#/tv"),
     h(
       "div.detail",
-      withWatched(art(s, "poster220"), playFraction(s, ws, eps)),
+      art(s, "poster220"),
       h(
         "div.info",
         h("h1.big", title(s)),
@@ -403,8 +422,7 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
               `${left(next.metadata?.runtimeMinutes, w!.positionMs)} in ${epCode(next)}`,
             ),
         ),
-        h(
-          "div.actions",
+        actionRow(
           next
             ? h(
                 "a.btn.p",
@@ -413,12 +431,12 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
                 `${inProgress(w) ? "Resume" : started ? "Play next" : "Play"} ${epCode(next)}`,
               )
             : null,
+          watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
+            markWatched(ctx, [s.id], watched),
+          ),
           star(ctx, "show", s.id),
+          await more(ctx, s, [], [addToPlaylist(ctx, s.id, "tv"), addToStation(ctx, s.id, "tv")]),
           shuffleButton(ctx, eps, s),
-          await more(ctx, s, allWatched, () => markWatched(ctx, [s.id], !allWatched), [
-            addToPlaylist(ctx, s.id, "tv"),
-            addToStation(ctx, s.id, "tv"),
-          ]),
         ),
         synopsis(s),
         crewLine(cr.crew),
@@ -434,21 +452,17 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
         "div.strip",
         ...t.seasons.map((se) => {
           const es = t.episodes.get(se.id) ?? [];
-          const unseen = es.filter((e) => !ws.get(e.id)?.watched).length;
           return h(
             "a.poster.season",
             { href: `#/season/${se.id}` },
-            withWatched(
-              h(
-                "div.art.p",
-                {
-                  style: `background:var(--c${tint(se.id, 10)})`,
-                  "data-art": artKey(se),
-                  "data-ph": "show",
-                },
-                unseen ? h("span.badge", `${unseen} new`) : null,
-              ),
-              playFraction(se, ws, es),
+            h(
+              "div.art.p",
+              {
+                style: `background:var(--c${tint(se.id, 10)})`,
+                "data-art": artKey(se),
+                "data-ph": "show",
+              },
+              watchDot(watchStatus(countsOf(es, ws))),
             ),
             h("b", seasonName(se)),
             h("span.sub", plural(es.length, "episode")),
@@ -473,9 +487,7 @@ function episodeRow(e: Item, ws: Map<string, WatchState>, current?: boolean) {
           "data-art": artKey(e),
           "data-ph": "show",
         },
-        w?.watched
-          ? h("span.seen", { role: "img", "aria-label": "Watched" }, icon("check", 12))
-          : null,
+        watchDot(watchStatus(w)),
       ),
       playFraction(e, ws),
     ),
@@ -501,13 +513,12 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   ]);
   const sh = await itemOf(ctx, se.parentId!, "show");
   const next = nextEpisode(eps, ws);
-  const allWatched = eps.length > 0 && eps.every((e) => ws.get(e.id)?.watched);
   const name = seasonName(se);
   return [
     back(title(sh), `#/show/${sh.id}`),
     h(
       "div.detail",
-      withWatched(art(se, "poster160"), playFraction(se, ws, eps)),
+      art(se, "poster160"),
       h(
         "div.info",
         h("h1.big", `${title(sh)} `, h("span.dim", "·"), ` ${name}`),
@@ -515,8 +526,7 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           plural(eps.length, "episode"),
           `${eps.filter((e) => !ws.get(e.id)?.watched).length} unwatched`,
         ),
-        h(
-          "div.actions",
+        actionRow(
           next
             ? h(
                 "a.btn.p",
@@ -525,14 +535,12 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
                 `${inProgress(ws.get(next.id)) ? "Resume" : "Play"} E${next.episodeNumber}`,
               )
             : null,
-          star(ctx, "season", se.id),
-          shuffleButton(ctx, eps, sh),
-          btn(
-            allWatched ? "Mark all unwatched" : "Mark all watched",
-            "check",
-            "s",
-            async () => (await markWatched(ctx, [se.id], !allWatched), refresh()),
+          watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
+            markWatched(ctx, [se.id], watched),
           ),
+          star(ctx, "season", se.id),
+          null,
+          shuffleButton(ctx, eps, sh),
           addToPlaylist(ctx, se.id, "tv"),
           addToStation(ctx, se.id, "tv"),
         ),
@@ -610,24 +618,17 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           inProgress(w) && h("span.amber", left(rt, w!.positionMs)),
         ),
         tg.note,
-        h(
-          "div.actions",
+        actionRow(
           play,
+          watchToggle(watchStatus(w), (watched) => put(ctx, e.id, watched)),
           star(ctx, "episode", e.id),
-          h("a.btn.s", { href: `#/play/${e.id}?pos=0` }, "Start over"),
-          btn(
-            w?.watched ? "Mark unwatched" : "Mark watched",
-            "check",
-            "s",
-            async () => (await put(ctx, e.id, !w?.watched), refresh()),
-          ),
+          moreMenu([inProgress(w) && opt("Start over", `#/play/${e.id}?pos=0`), together(tg)]),
           inProgress(w) &&
             btn("Dismiss", "x", "s", async () => (await dismiss(ctx, e.id), refresh())),
           addToPlaylist(ctx, e.id, "tv"),
           addToStation(ctx, e.id, "tv"),
           neighbor("Previous", "episode", rel.previous),
           neighbor("Next", "episode", rel.next),
-          tg.actions,
         ),
         synopsis(e),
       ),
@@ -716,18 +717,12 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           !!rt && resumed && h("span.amber", left(rt, v.positionMs)),
         ),
         tg.note,
-        h(
-          "div.actions",
+        actionRow(
           play,
+          watchToggle(watchStatus(v), (watched) => put(ctx, v.id, watched)),
           star(ctx, "video", v.id),
-          btn(
-            v.watched ? "Mark unwatched" : "Mark watched",
-            "check",
-            "s",
-            async () => (await put(ctx, v.id, !v.watched), refresh()),
-          ),
+          moreMenu([together(tg)]),
           resumed && btn("Dismiss", "x", "s", async () => (await dismiss(ctx, v.id), refresh())),
-          tg.actions,
         ),
         v.overview ? h("p.synopsis", v.overview) : null,
       ),

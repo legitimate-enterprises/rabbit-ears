@@ -196,7 +196,9 @@ describe("the Shared badge", () => {
     const marks = [...r.querySelectorAll(".poster")].map((t) =>
       [...t.querySelectorAll(".art .marks [role=img]")].map((m) => m.getAttribute("aria-label")),
     );
-    expect(marks).toEqual([["Shared", "Smart"], ["Smart"], []]);
+    expect(marks).toEqual([["Shared", "Smart Playlist"], ["Smart Playlist"], []]);
+    for (const m of r.querySelectorAll(".art .marks [role=img]"))
+      expect(m.getAttribute("title")).toBe(m.getAttribute("aria-label"));
   });
 
   it("marks a shared playlist's artwork on its page", async () => {

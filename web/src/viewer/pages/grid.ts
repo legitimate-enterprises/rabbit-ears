@@ -14,6 +14,7 @@ import {
 } from "../data";
 import { plural, runtime } from "../format";
 import { section, viewTabs, withWatched } from "../ui";
+import { watchDot, watchStatus } from "../watched";
 import { artKey, placeholderKind } from "../artwork";
 import { collectionTiles } from "./collections";
 import { hasPlaylists, playlistTiles } from "./playlists";
@@ -110,6 +111,14 @@ export async function grid(
     });
   const stats = new Map(statEntries(all));
   const isUnwatched = (i: Item) => stats.get(i.id)!.unwatched > 0;
+  // A show the progress omits, as a kid's an adult hides, is left unmarked.
+  const statusOf = (i: Item) => {
+    if (!progress) return watchStatus(ws?.get(i.id));
+    const p = progress.get(i.id);
+    return p
+      ? watchStatus({ total: p.episodes, watched: p.episodes - p.unwatched, started: p.inProgress })
+      : "watched";
+  };
   const isStarted = (i: Item) => stats.get(i.id)!.started;
   const played = (i: Item) => stats.get(i.id)!.played;
 
@@ -193,7 +202,6 @@ export async function grid(
     out.replaceChildren(
       ...(list.length
         ? list.map((i) => {
-            const n = kind === "tv" ? stats.get(i.id)!.unwatched : 0;
             const seasons = stats.get(i.id)!.seasons;
             return h(
               "a.poster",
@@ -206,10 +214,7 @@ export async function grid(
                     "data-art": artKey(i),
                     "data-ph": placeholderKind(i.kind),
                   },
-                  n ? h("span.badge", `${n} new`) : null,
-                  kind === "movies" && isUnwatched(i)
-                    ? h("span.dot", { role: "img", "aria-label": "Unwatched" })
-                    : null,
+                  watchDot(statusOf(i)),
                 ),
                 ws && playFraction(i, ws),
               ),

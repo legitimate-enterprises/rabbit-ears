@@ -40,7 +40,8 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
   const offering = await (await browser.newContext()).newPage();
   await signIn(offering, { email: "nora@example.com", profile: "Nora" });
   await offering.getByRole("button", { name: "Nora" }).click();
-  await offering.getByRole("menuitem", { name: "Manage household" }).click();
+  await offering.getByRole("menuitem", { name: "Preferences" }).click();
+  await offering.getByRole("link", { name: "Household" }).click();
   const pip = offering.getByRole("listitem").filter({ hasText: "Pip" });
   await pip.getByRole("button", { name: "Share with another household…" }).click();
   const sheet = offering.getByRole("dialog", { name: "Share Pip" });
@@ -56,7 +57,8 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
   const accepting = await (await browser.newContext()).newPage();
   await signIn(accepting, { email: "marcus@example.com", profile: "Marcus" });
   await accepting.getByRole("button", { name: "Marcus" }).click();
-  await accepting.getByRole("menuitem", { name: "Manage household" }).click();
+  await accepting.getByRole("menuitem", { name: "Preferences" }).click();
+  await accepting.getByRole("link", { name: "Household" }).click();
   await expect(accepting.getByText("Nora offers to share Pip with your household")).toBeVisible();
   await accepting.getByRole("button", { name: "Accept" }).click();
   await expect(accepting.getByText("In 2 households")).toBeVisible();
