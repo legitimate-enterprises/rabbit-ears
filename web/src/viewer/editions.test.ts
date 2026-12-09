@@ -242,6 +242,26 @@ describe("movie details with editions", () => {
     expect(playLink(r).textContent).toBe("Resume");
   });
 
+  it("offers Start over first in More for a title in progress, keeping the chosen edition", async () => {
+    await at(`#/movie/${uid(30)}`);
+    const r = root();
+    await boot(r, { fetch: mockFetch(details([STANDARD, EXTENDED], [position(402)])) });
+    await until(() => edition(r));
+    const first = r.querySelector("[role=menu][aria-label=More] [role^=menuitem]")!;
+    expect(first.textContent).toBe("Start over");
+    expect(first.getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}&pos=0`);
+    choose(edition(r)!, 401);
+    expect(first.getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}&pos=0`);
+  });
+
+  it("offers no Start over for a title not in progress", async () => {
+    await at(`#/movie/${uid(30)}`);
+    const r = root();
+    await boot(r, { fetch: mockFetch(details([STANDARD], [])) });
+    await until(() => playLink(r));
+    expect(r.textContent).not.toContain("Start over");
+  });
+
   it("shows no choice and sends no edition for a title with one edition", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
@@ -316,6 +336,7 @@ describe("movie details with editions", () => {
     });
     await until(() => edition(r));
     expect(edition(r)!.hidden).toBe(true);
+    expect(button(r, "Start over").hidden).toBe(true);
     // The default edition plays in a Watch together, from the start when the position is another's.
     expect(playLink(r).textContent).toBe("Play together");
   });

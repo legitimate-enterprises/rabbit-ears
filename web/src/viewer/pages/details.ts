@@ -270,6 +270,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   };
   const play = h("a.btn.p", icon("play", 16), "Play");
   const label = play.lastChild as Text;
+  const startOver = inProgress(w) ? opt("Start over", "#") : null;
   const poster = withWatched(
     art(m, "poster220"),
     resumeFraction(w, (m.metadata?.runtimeMinutes ?? 0) * 60000),
@@ -279,6 +280,8 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     if (editionId) q.set("edition", editionId);
     if (audioId) q.set("audio", audioId);
     play.setAttribute("href", `#/play/${m.id}${q.size ? `?${q}` : ""}`);
+    q.set("pos", "0");
+    startOver?.setAttribute("href", `#/play/${m.id}?${q}`);
     label.data = resumes(eds, w, editionId) ? "Resume" : "Play";
     poster.querySelector(".bar")?.toggleAttribute("hidden", !resumes(eds, w, editionId));
   };
@@ -340,6 +343,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const edition = editionId ? editionRows(eds, editionId, (id) => void choose(id)) : undefined;
   // A Watch together plays the default edition, so the choice goes while inside one.
   const tg = await watchTogether(ctx, { id: m.id }, play, (yes) => {
+    if (startOver) startOver.hidden = yes;
     if (!edition || edition.hidden === yes) return;
     edition.hidden = yes;
     if (yes) {
@@ -373,6 +377,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
             ctx,
             m,
             [
+              startOver,
               edition ?? null,
               neighbor("Previous", "film", rel.previous),
               neighbor("Next", "film", rel.next),
