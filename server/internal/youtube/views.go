@@ -35,7 +35,7 @@ type ChannelView struct {
 	Title          string
 	Overview       string
 	ExternalID     string
-	ForKids        bool
+	MarkedFor      string // item.ForAdults, ForEveryone or ForKids; empty is unmarked
 	VideoCount     int
 	UnwatchedCount int
 	LastVideoAt    *time.Time
@@ -65,7 +65,7 @@ func (r *Repo) Channels(f ChannelFilter) ([]*ChannelView, error) {
 		by = `instr(lower(c.parsed_title), lower(?3)) != 1, ` + by
 	}
 	rows, err := r.d.Query(`SELECT c.id, c.library_id, c.parsed_title, (SELECT m.overview FROM item_shown m WHERE m.item_id = c.id),
-			(SELECT m.external_id FROM item_shown m WHERE m.item_id = c.id), COALESCE(c.kids_content, 0), c.added_at,
+			(SELECT m.external_id FROM item_shown m WHERE m.item_id = c.id), COALESCE(c.audience, ''), c.added_at,
 			(SELECT COUNT(*) FROM item v WHERE v.parent_id = c.id),
 			(SELECT COUNT(*) FROM item v WHERE v.parent_id = c.id
 				AND NOT EXISTS (SELECT 1 FROM watch_state w WHERE w.item_id = v.id AND w.account_id = ?4 AND w.watched = 1)),
@@ -80,7 +80,7 @@ func (r *Repo) Channels(f ChannelFilter) ([]*ChannelView, error) {
 		var overview, external sql.NullString
 		var last sql.NullInt64
 		var added int64
-		if err := s.Scan(&v.ID, &v.LibraryID, &v.Title, &overview, &external, &v.ForKids, &added, &v.VideoCount, &v.UnwatchedCount, &last, &v.PosterURL); err != nil {
+		if err := s.Scan(&v.ID, &v.LibraryID, &v.Title, &overview, &external, &v.MarkedFor, &added, &v.VideoCount, &v.UnwatchedCount, &last, &v.PosterURL); err != nil {
 			return nil, db.Wrap(err)
 		}
 		v.Overview, v.ExternalID, v.AddedAt, v.LastVideoAt = overview.String, external.String, db.FromMs(added), db.FromNullMs(last)

@@ -537,7 +537,7 @@ func TestMigrationFillsSortTitlesOfMoviesAndShows(t *testing.T) {
 	add(31, 3, nil, "artist", "A Tribe Called Quest", nil)
 	before := itemRows(t, d, "sort_title")
 
-	if err := db.Migrate(d); err != nil {
+	if err := db.MigrateTo(d, 2); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := d.Query(`SELECT parsed_title || '=' || COALESCE(sort_title, '-') FROM item ORDER BY id`)
@@ -741,5 +741,68 @@ func TestMigrationMakesWatchTogetherALobby(t *testing.T) {
 		+ (SELECT COUNT(*) FROM pragma_table_info('watch_together_member') WHERE name = 'role'),
 		(SELECT COUNT(*) FROM watch_together WHERE started_at IS NULL AND ended_by IS NULL)`).Scan(&gone, &kept); err != nil || gone != 0 || kept != 1 {
 		t.Fatalf("join_by and role left %d, unstarted %d: %v", gone, kept, err)
+	}
+}
+
+// Migration 26 turns each kids' content mark into an audience: a channel
+// for kids is everyone's, a title marked kids' content is kids', and one
+// marked not kids' content is everyone's only where its rating alone would
+// make it kids' content.
+func TestMigrationTurnsKidsContentIntoAnAudience(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 25); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := d.Exec(q, args...); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for i, kind := range []string{"movies", "tv", "youtube"} {
+		exec(`INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (?, ?, ?, 0, 0)`, uid.N(i+1), kind, kind)
+	}
+	n := 10
+	add := func(lib int, kind, title, rating string, kids any) {
+		n++
+		exec(`INSERT INTO item (id, library_id, kind, parsed_title, kids_content, added_at, created_at, modified_at)
+			VALUES (?, ?, ?, ?, ?, 5, 6, 7)`, uid.N(n), uid.N(lib), kind, title, kids)
+		if rating != "" {
+			exec(`INSERT INTO item_metadata (item_id, source, provider, status, title, content_rating) VALUES (?, 'local', 'nfo', 'matched', ?, ?)`,
+				uid.N(n), title, rating)
+		}
+	}
+	add(1, "movie", "g", "G", nil)
+	add(1, "movie", "g-not-kids", "G", 0)
+	add(1, "movie", "pg-not-kids", "PG", 0)
+	add(1, "movie", "r-kids", "R", 1)
+	add(1, "movie", "unrated-kids", "", 1)
+	add(1, "movie", "unrated-not-kids", "", 0)
+	add(2, "show", "tvy7-not-kids", "TV-Y7", 0)
+	add(2, "show", "tvma-not-kids", "TV-MA", 0)
+	add(2, "show", "tv14-kids", "TV-14", 1)
+	add(3, "channel", "for-kids", "", 1)
+	add(3, "channel", "not-for-kids", "", 0)
+	add(3, "channel", "unset", "", nil)
+	before := itemRows(t, d, "kids_content")
+
+	if err := db.MigrateTo(d, 26); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Query(`SELECT parsed_title || '=' || COALESCE(audience, '-') FROM item ORDER BY id`)
+	got, err := db.Collect(rows, err, db.Column[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"g=-", "g-not-kids=everyone", "pg-not-kids=-", "r-kids=kids", "unrated-kids=kids", "unrated-not-kids=-",
+		"tvy7-not-kids=everyone", "tvma-not-kids=-", "tv14-kids=kids", "for-kids=everyone", "not-for-kids=-", "unset=-"}
+	if !slices.Equal(got, want) {
+		t.Errorf("audiences\n%q\nwant\n%q", got, want)
+	}
+	if after := itemRows(t, d, "audience"); !slices.Equal(after, before) {
+		t.Errorf("other columns changed\n%q\nwas\n%q", after, before)
+	}
+	if _, err := d.Exec(`UPDATE item SET audience = 'teens'`); err == nil {
+		t.Error("an audience outside the three is allowed")
 	}
 }

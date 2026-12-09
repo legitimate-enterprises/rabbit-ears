@@ -349,16 +349,14 @@ func (r *Repo) NeverLookedUp(libraryID uid.ID, limit int) ([]*Item, error) {
 // scanWith scans an item's columns into it, then the extra columns.
 func scanWith(s db.Scanner, it *Item, extra ...any) error {
 	var year, season, episode, disc, track sql.NullInt64
-	var kids, explicit sql.NullBool
-	var path, sortTitle sql.NullString
+	var explicit sql.NullBool
+	var path, sortTitle, marked sql.NullString
 	var added, created, modified int64
 	if err := s.Scan(append([]any{&it.ID, &it.LibraryID, &it.ParentID, &it.Kind, &path, &it.ParsedTitle, &year, &season, &episode,
-		&disc, &track, &it.ArtistID, &sortTitle, &kids, &explicit, &added, &created, &modified}, extra...)...); err != nil {
+		&disc, &track, &it.ArtistID, &sortTitle, &marked, &explicit, &added, &created, &modified}, extra...)...); err != nil {
 		return db.Wrap(err)
 	}
-	if kids.Valid {
-		it.KidsContent = &kids.Bool
-	}
+	it.MarkedFor = marked.String
 	if explicit.Valid {
 		it.Explicit = &explicit.Bool
 	}

@@ -1022,7 +1022,7 @@ export interface paths {
         };
         /**
          * The profile's favorites, most recently favorited first, then by item id.
-         * @description Only items the profile browses: a favorite hidden from it, as by a kid's ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+         * @description Only items the profile browses: a favorite hidden from it, as by a kid's ceilings, is kept and listed again once it may be seen. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
          */
         get: operations["listFavorites"];
         put?: never;
@@ -1068,7 +1068,7 @@ export interface paths {
         };
         /**
          * The profile's watch state, most recently played first.
-         * @description An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+         * @description An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
          */
         get: operations["listWatchStates"];
         put?: never;
@@ -1159,7 +1159,7 @@ export interface paths {
         };
         /**
          * The profile's progress through each show it may see, by Item.sortTitle.
-         * @description Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+         * @description Counts and the next episode cover only the seasons and episodes the profile may see. Episodes play in season order, specials (season 0 or none) last, then by episode number. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
          */
         get: operations["listShowProgress"];
         put?: never;
@@ -1215,6 +1215,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/items/audience/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks many movies, shows and YouTube channels for adults, everyone or kids.
+         * @description Each is set as `setAudience` sets it. Any adult; while a kid is active this answers 403. Any other kind of item is not found, and nothing is set unless every item may be.
+         */
+        put: operations["setAudiences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/items/kids-content/batch": {
         parameters: {
             query?: never;
@@ -1225,6 +1245,7 @@ export interface paths {
         get?: never;
         /**
          * Marks many movies, shows and YouTube channels as kids' content or not.
+         * @deprecated
          * @description A movie or show is set as `setKidsContent` sets it, a channel as `setYouTubeChannelForKids` does. Any adult; while a kid is active this answers 403. Any other kind of item is not found, and nothing is set unless every item may be.
          */
         put: operations["setKidsContents"];
@@ -1380,7 +1401,7 @@ export interface paths {
          *     served by the music and youtube operations; every operation on
          *     `/items/{itemId}` that answers an Item finds only these four kinds,
          *     while artwork, watch state, playlists and playback take any item.
-         *     An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+         *     An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
          */
         get: operations["listItems"];
         put?: never;
@@ -1519,6 +1540,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/items/{itemId}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Marks a movie, show or YouTube channel for adults, everyone or kids.
+         * @description Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+         */
+        put: operations["setAudience"];
+        post?: never;
+        /**
+         * Clears the mark, so a movie or show follows its rating again and a channel is for adults.
+         * @description Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+         */
+        delete: operations["clearAudience"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/items/{itemId}/kids-content": {
         parameters: {
             query?: never;
@@ -1531,12 +1578,14 @@ export interface paths {
         get?: never;
         /**
          * Marks a movie or show as kids' content or not, whatever its rating.
-         * @description Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+         * @deprecated
+         * @description Any adult; while a kid is active this answers 403. Any other kind of item is not found. true marks it for kids. false marks it for everyone where its rating alone would make it kids' content, and clears the mark otherwise.
          */
         put: operations["setKidsContent"];
         post?: never;
         /**
-         * Clears the override, so the rating decides again.
+         * Clears the mark, so the rating decides again.
+         * @deprecated
          * @description Any adult; while a kid is active this answers 403. Any other kind of item is not found.
          */
         delete: operations["clearKidsContent"];
@@ -1745,7 +1794,7 @@ export interface paths {
          *     Every row holds only what the profile may see, as the operation
          *     each row names would list it for the profile. An adult with
          *     hideKidsContent is not listed kids' content (Item.kidsContent,
-         *     YouTubeChannel.forKids).
+         *     YouTubeChannel.audience kids).
          */
         get: operations["getHome"];
         put?: never;
@@ -2937,8 +2986,9 @@ export interface paths {
          * @description Every channel folder with videos in the library. A channel's avatar
          *     is its posterUrl. While a kid is active only the
          *     channels the kid may see are listed: under rating ceilings those
-         *     forKids, on a manual allow list those on it. An adult with
-         *     hideKidsContent is not listed channels forKids.
+         *     whose audience is everyone or kids, on a manual allow list those on
+         *     it. An adult with hideKidsContent is not listed channels whose
+         *     audience is kids.
          */
         get: operations["listYouTubeChannels"];
         put?: never;
@@ -2980,7 +3030,8 @@ export interface paths {
         get?: never;
         /**
          * Marks a channel as for kids or not.
-         * @description Any adult; while a kid is active this answers 403.
+         * @deprecated
+         * @description Any adult; while a kid is active this answers 403. true marks it for everyone, and leaves one already marked for kids as it is. false clears the mark.
          */
         put: operations["setYouTubeChannelForKids"];
         post?: never;
@@ -4663,7 +4714,7 @@ export interface components {
             color?: components["schemas"]["ProfileColor"];
             /** @description Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles and getProfile only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
             avatarUrl?: string;
-            /** @description Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and YouTubeChannel.forKids channels with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences. */
+            /** @description Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and channels whose YouTubeChannel.audience is kids with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences. */
             hideKidsContent?: boolean;
             /** @description Always present. Whether Up next plays the next item when a movie, episode or video ends, after a 10-second countdown; on for a new profile. Set with setProfilePreferences. */
             autoplay?: boolean;
@@ -5259,9 +5310,14 @@ export interface components {
             modifiedAt: string;
             /** @description A movie or episode with files, every one of them marked missing (MediaFile.missingAt): it stays listed and startPlayback answers 409 until a file is back. Absent means false. */
             unavailable?: boolean;
-            /** @description Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is kidsContentOverride when set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
+            /** @description Movies and shows only. An adult's setAudience; absent when none is set and the rating decides. */
+            audience?: components["schemas"]["Audience"];
+            /** @description Movies and shows only: whether it is kids' content, which an adult with hideKidsContent does not browse. It is whether audience is kids when audience is set, else whether it is rated G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and episodes follow it. */
             kidsContent?: boolean;
-            /** @description Movies and shows only. An adult's setKidsContent; absent when none is set and the rating decides. */
+            /**
+             * @deprecated
+             * @description Movies and shows only. Whether audience is kids; absent when audience is.
+             */
             kidsContentOverride?: boolean;
             /** @description Server-relative URL of the poster the item shows, served by getArtwork; it changes exactly when the image does. It is the item's own under the metadata settings, else its nearest ancestor's: a season's or episode's show, a song's album, a video's channel. An artist's is its newest album's that the active profile may hear. Absent when there is none. */
             posterUrl?: string;
@@ -5276,6 +5332,18 @@ export interface components {
              * @description When the marks were made, as WatchStateInput.at; an item whose state changed later keeps it.
              */
             at?: string;
+        };
+        /**
+         * @description Who an adult marked a movie, show or YouTube channel for. A kid under rating ceilings sees what is for everyone or for kids, whatever its rating, and nothing for adults; unmarked, a movie or show by its rating and no channel. An adult with hideKidsContent does not browse what is for kids. A kid on a manual allow list sees only that list. Seasons, episodes and videos follow their show or channel.
+         * @enum {string}
+         */
+        Audience: "adults" | "everyone" | "kids";
+        AudienceInput: {
+            audience: components["schemas"]["Audience"];
+        };
+        AudienceBatchInput: {
+            itemIds: components["schemas"]["Id"][];
+            audience: components["schemas"]["Audience"];
         };
         KidsContentBatchInput: {
             itemIds: components["schemas"]["Id"][];
@@ -6725,7 +6793,12 @@ export interface components {
             externalId?: string;
             /** @description The channel or playlist on YouTube, for Open on YouTube. */
             sourceUrl?: string;
-            /** @description Always present. Set by an adult with setYouTubeChannelForKids; a new channel is not. A kid under rating ceilings sees the channels for kids and their videos; an adult with hideKidsContent does not browse them. */
+            /** @description An adult's setAudience; absent when none is set, as on a new channel, which is then for adults. */
+            audience?: components["schemas"]["Audience"];
+            /**
+             * @deprecated
+             * @description Always present. Whether audience is everyone or kids.
+             */
             forKids?: boolean;
             /** Format: date-time */
             addedAt: string;
@@ -9851,6 +9924,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    setAudiences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudienceBatchInput"];
+            };
+        };
+        responses: {
+            /** @description Every item set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     setKidsContents: {
         parameters: {
             query?: never;
@@ -10549,6 +10648,59 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    setAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudienceInput"];
+            };
+        };
+        responses: {
+            /** @description Marked; idempotent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    clearAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared; idempotent. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
         };
     };
     setKidsContent: {

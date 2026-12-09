@@ -27,7 +27,9 @@ func channelURL(id string) string {
 }
 
 func toYouTubeChannel(v *youtube.ChannelView) api.YouTubeChannel {
-	out := api.YouTubeChannel{Id: v.ID, LibraryId: v.LibraryID, Title: v.Title, Overview: optStr(v.Overview), ForKids: &v.ForKids, VideoCount: v.VideoCount,
+	forKids := v.MarkedFor == item.ForEveryone || v.MarkedFor == item.ForKids
+	out := api.YouTubeChannel{Id: v.ID, LibraryId: v.LibraryID, Title: v.Title, Overview: optStr(v.Overview), Audience: optEnum[api.Audience](v.MarkedFor),
+		ForKids: &forKids, VideoCount: v.VideoCount,
 		UnwatchedCount: v.UnwatchedCount, LastVideoOn: optDate(v.LastVideoAt), ExternalId: optStr(v.ExternalID),
 		AddedAt: v.AddedAt, PosterUrl: optStr(v.PosterURL)}
 	if v.ExternalID != "" {

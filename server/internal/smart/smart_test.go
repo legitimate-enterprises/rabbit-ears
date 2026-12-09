@@ -644,7 +644,7 @@ func TestEveryInputMakesTheTaskDue(t *testing.T) {
 		}
 	}
 	for _, q := range []string{
-		`UPDATE item SET modified_at = 5, kids_content = 1, path = '/x' WHERE id = uid(100)`,
+		`UPDATE item SET modified_at = 5, audience = 'kids', path = '/x' WHERE id = uid(100)`,
 		`UPDATE item SET parsed_title = parsed_title, sort_title = sort_title`,
 		`UPDATE item SET sync_version = sync_version + 1`,
 		`UPDATE item_metadata SET overview = 'Words', poster_path = '/p.jpg' WHERE item_id = uid(100)`,

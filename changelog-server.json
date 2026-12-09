@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-08",
+    "changes": [
+      "Movies, shows and channels are marked for adults, everyone or kids; apps not yet updated keep their kids' toggles.",
+      "A channel marked for kids stays in view for adults who hide kids' content.",
+      "A title marked kids' content shows to kids whatever its rating."
+    ]
+  },
+  {
     "date": "2026-12-07",
     "changes": [
       "The server stops advertising itself on the network when it stops, however it stops.",

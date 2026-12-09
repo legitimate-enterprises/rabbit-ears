@@ -82,6 +82,14 @@ func artPath(c string) Col {
 		Watch: []string{c, "source", "provider"}}
 }
 
+// kidsContent is an item's audience as the flag before it read, for the
+// clients that read that flag: on a channel 1 when it is for everyone or
+// for kids, on any other item 1 when it is for kids and 0 when it is for
+// everyone or adults; NULL where it has none.
+var kidsContent = Col{Name: "kids_content", Type: "INTEGER", Watch: []string{"audience", "kind"},
+	Expr: `CASE WHEN kind = 'channel' THEN CASE WHEN audience IN ('` + item.ForEveryone + `','` + item.ForKids + `') THEN 1 END
+		ELSE audience = '` + item.ForKids + `' END`}
+
 // Scope fragments, each a SELECT of ids for the household ?1.
 const (
 	// members are the profiles a device of the household can be.
@@ -131,9 +139,9 @@ var V1 = Schema{
 	Version: 1,
 	Tables: []Table{
 		{Name: "library", Source: "library", Key: []string{"id"}, Cols: plain("id", "name", "kind")},
-		{Name: "item", Source: "item", Key: []string{"id"}, Cols: plain("id", "library_id", "parent_id", "kind", "parsed_title",
+		{Name: "item", Source: "item", Key: []string{"id"}, Cols: append(plain("id", "library_id", "parent_id", "kind", "parsed_title",
 			"parsed_year", "season_number", "episode_number", "disc_number", "track_number", "artist_id", "sort_title", "added_at",
-			"kids_content", "explicit")},
+			"audience", "explicit"), kidsContent)},
 		{Name: "item_metadata", Source: "item_metadata", Key: []string{"item_id", "source"}, Cols: append(plain("item_id", "source",
 			"provider", "provider_id", "status", "title", "overview", "release_date", "runtime_minutes", "content_rating", "external_id",
 			"published_at"), artPath("poster_path"), artPath("backdrop_path"),

@@ -12,8 +12,8 @@
   parsing. Integration tests run real wiring against `fixtures/` media.
 - Comments explain intent, invariants and side effects of non-obvious code.
   Never what the code does, never history or rationale.
-- No Markdown beyond `README.md`, `AGENTS.md` and `memory.md`. No ADRs, no
-  decision logs.
+- No Markdown beyond `README.md`, `AGENTS.md`, `memory.md` and
+  `deprecations.md`. No ADRs, no decision logs.
 - Server architecture is service-oriented: domain models, services, HTTP
   handlers in separate packages. Every domain model gets a migration, a
   repository, and full CRUD in the REST API by default.
@@ -26,4 +26,9 @@
 - The server's version is SemVer, minor for a feature and patch for a fix,
   and is the API's: `info.version` in the spec states it, a breaking API
   change takes a new versioned path, and clients may assume it.
+- The API and each sync schema change by addition: a release adds fields,
+  operations and replica columns, and never changes the meaning of one or
+  removes it. What a release replaces stays, derived from its replacement,
+  marked `deprecated: true` with an `x-deprecated-reason` in the spec, and
+  listed in [deprecations.md](deprecations.md).
 - Store temporal values as UTC instants. Model relationally; no JSON columns.

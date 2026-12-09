@@ -89,20 +89,41 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 	return api.PutWatchStates204Response{}, nil
 }
 
-// SetKidsContents says whether each movie or show of a selection is kids'
-// content, and whether each channel is for kids.
-func (s *Server) SetKidsContents(ctx context.Context, r api.SetKidsContentsRequestObject) (api.SetKidsContentsResponseObject, error) {
-	if caller(ctx).asKid() {
-		return nil, errForbidden
-	}
-	for _, id := range r.Body.ItemIds {
-		it, err := s.svc.Items.Repo().Get(id)
-		if err != nil || it.Kind != item.Movie && it.Kind != item.Show && it.Kind != item.Channel {
-			return nil, orNotFound(err)
+// markables resolves a selection of movies, shows and channels for an adult
+// active on the device, or none of it.
+func (s *Server) markables(ctx context.Context, ids []uid.ID) ([]*item.Item, error) {
+	out := make([]*item.Item, len(ids))
+	for i, id := range ids {
+		var err error
+		if out[i], err = s.markable(ctx, id, item.Movie, item.Show, item.Channel); err != nil {
+			return nil, err
 		}
 	}
-	for _, id := range r.Body.ItemIds {
-		if err := s.svc.Items.Repo().SetKidsContent(id, &r.Body.KidsContent); err != nil {
+	return out, nil
+}
+
+// SetAudiences marks each movie, show and channel of a selection.
+func (s *Server) SetAudiences(ctx context.Context, r api.SetAudiencesRequestObject) (api.SetAudiencesResponseObject, error) {
+	its, err := s.markables(ctx, r.Body.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range its {
+		if err := s.svc.Items.Repo().SetAudience(it.ID, string(r.Body.Audience)); err != nil {
+			return nil, err
+		}
+	}
+	return api.SetAudiences204Response{}, nil
+}
+
+// SetKidsContents is the retired toggle of a selection.
+func (s *Server) SetKidsContents(ctx context.Context, r api.SetKidsContentsRequestObject) (api.SetKidsContentsResponseObject, error) {
+	its, err := s.markables(ctx, r.Body.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range its {
+		if err := s.toggle(it, r.Body.KidsContent); err != nil {
 			return nil, err
 		}
 	}

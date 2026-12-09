@@ -142,7 +142,7 @@ func TestConcurrentWritersConverge(t *testing.T) {
 		`INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at) VALUES (?4, uid(1), ?2, 'a' || ?3, 0, 0, 0)`,
 		`UPDATE playlist_entry SET rank = 'a' || ?3 WHERE id = (SELECT max(id) FROM playlist_entry WHERE item_id = ?2)`,
 		`DELETE FROM playlist_entry WHERE id = (SELECT min(id) FROM playlist_entry WHERE item_id = ?2)`,
-		`UPDATE item SET kids_content = ?3 % 2 WHERE id = ?2`,
+		`UPDATE item SET audience = CASE ?3 % 3 WHEN 0 THEN 'adults' WHEN 1 THEN 'everyone' ELSE 'kids' END WHERE id = ?2`,
 	}
 	var wg sync.WaitGroup
 	errs := make(chan error, 9)

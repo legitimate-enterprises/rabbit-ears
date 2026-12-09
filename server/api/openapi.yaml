@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.40.1
+  version: 0.41.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -1369,7 +1369,7 @@ paths:
         Only items the profile browses: a favorite hidden from it, as by a
         kid's ceilings, is kept and listed again once it may be seen. An
         adult with hideKidsContent is not listed kids' content
-        (Item.kidsContent, YouTubeChannel.forKids).
+        (Item.kidsContent, YouTubeChannel.audience kids).
       parameters:
         - name: kind
           in: query
@@ -1445,7 +1445,7 @@ paths:
       operationId: listWatchStates
       tags: [profiles]
       summary: The profile's watch state, most recently played first.
-      description: An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+      description: An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
       parameters:
         - name: parentId
           in: query
@@ -1588,7 +1588,7 @@ paths:
       description: >-
         Counts and the next episode cover only the seasons and episodes the
         profile may see. Episodes play in season order, specials (season 0
-        or none) last, then by episode number. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+        or none) last, then by episode number. An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
       responses:
         "200":
           description: Show progress.
@@ -1666,10 +1666,34 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /items/audience/batch:
+    put:
+      operationId: setAudiences
+      tags: [items]
+      summary: Marks many movies, shows and YouTube channels for adults, everyone or kids.
+      description: >-
+        Each is set as `setAudience` sets it. Any adult; while a kid is
+        active this answers 403. Any other kind of item is not found, and
+        nothing is set unless every item may be.
+      x-replayable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AudienceBatchInput" }
+      responses:
+        "204": { description: Every item set. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /items/kids-content/batch:
     put:
       operationId: setKidsContents
       tags: [items]
+      deprecated: true
+      x-deprecated-reason: Use setAudiences.
       summary: Marks many movies, shows and YouTube channels as kids' content or not.
       description: >-
         A movie or show is set as `setKidsContent` sets it, a channel as
@@ -1946,7 +1970,7 @@ paths:
         served by the music and youtube operations; every operation on
         `/items/{itemId}` that answers an Item finds only these four kinds,
         while artwork, watch state, playlists and playback take any item.
-        An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.forKids).
+        An adult with hideKidsContent is not listed kids' content (Item.kidsContent, YouTubeChannel.audience kids).
       parameters:
         - name: libraryId
           in: query
@@ -2239,14 +2263,54 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /items/{itemId}/audience:
+    parameters:
+      - $ref: "#/components/parameters/ItemId"
+    put:
+      operationId: setAudience
+      tags: [items]
+      summary: Marks a movie, show or YouTube channel for adults, everyone or kids.
+      description: Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+      x-replayable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AudienceInput" }
+      responses:
+        "204": { description: Marked; idempotent. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: clearAudience
+      tags: [items]
+      summary: Clears the mark, so a movie or show follows its rating again and a channel is for adults.
+      description: Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+      x-replayable: true
+      responses:
+        "204": { description: Cleared; idempotent. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
   /items/{itemId}/kids-content:
     parameters:
       - $ref: "#/components/parameters/ItemId"
     put:
       operationId: setKidsContent
       tags: [items]
+      deprecated: true
+      x-deprecated-reason: Use setAudience.
       summary: Marks a movie or show as kids' content or not, whatever its rating.
-      description: Any adult; while a kid is active this answers 403. Any other kind of item is not found.
+      description: >-
+        Any adult; while a kid is active this answers 403. Any other kind
+        of item is not found. true marks it for kids. false marks it for
+        everyone where its rating alone would make it kids' content, and
+        clears the mark otherwise.
       x-replayable: true
       requestBody:
         required: true
@@ -2267,7 +2331,9 @@ paths:
     delete:
       operationId: clearKidsContent
       tags: [items]
-      summary: Clears the override, so the rating decides again.
+      deprecated: true
+      x-deprecated-reason: Use clearAudience.
+      summary: Clears the mark, so the rating decides again.
       description: Any adult; while a kid is active this answers 403. Any other kind of item is not found.
       x-replayable: true
       responses:
@@ -2600,7 +2666,7 @@ paths:
         Every row holds only what the profile may see, as the operation
         each row names would list it for the profile. An adult with
         hideKidsContent is not listed kids' content (Item.kidsContent,
-        YouTubeChannel.forKids).
+        YouTubeChannel.audience kids).
       parameters:
         - name: date
           in: query
@@ -4461,8 +4527,9 @@ paths:
         Every channel folder with videos in the library. A channel's avatar
         is its posterUrl. While a kid is active only the
         channels the kid may see are listed: under rating ceilings those
-        forKids, on a manual allow list those on it. An adult with
-        hideKidsContent is not listed channels forKids.
+        whose audience is everyone or kids, on a manual allow list those on
+        it. An adult with hideKidsContent is not listed channels whose
+        audience is kids.
       parameters:
         - name: libraryId
           in: query
@@ -4510,8 +4577,13 @@ paths:
     put:
       operationId: setYouTubeChannelForKids
       tags: [youtube]
+      deprecated: true
+      x-deprecated-reason: Use setAudience.
       summary: Marks a channel as for kids or not.
-      description: Any adult; while a kid is active this answers 403.
+      description: >-
+        Any adult; while a kid is active this answers 403. true marks it for
+        everyone, and leaves one already marked for kids as it is. false
+        clears the mark.
       x-replayable: true
       requestBody:
         required: true
@@ -7236,8 +7308,8 @@ components:
           description: >-
             Adults only: whether this adult's browsing leaves out kids'
             content (Item.kidsContent movies and shows with their seasons
-            and episodes, and YouTubeChannel.forKids channels with their
-            videos), in every list that browses titles: items, search,
+            and episodes, and channels whose YouTubeChannel.audience is kids
+            with their videos), in every list that browses titles: items, search,
             collections, genres, people, playlists, stations and YouTube.
             Opening one item, playing it and listItems with
             kidsContent=true are not affected. Set with
@@ -8019,17 +8091,22 @@ components:
             A movie or episode with files, every one of them marked missing
             (MediaFile.missingAt): it stays listed and startPlayback answers
             409 until a file is back. Absent means false.
+        audience:
+          allOf: [{ $ref: "#/components/schemas/Audience" }]
+          description: Movies and shows only. An adult's setAudience; absent when none is set and the rating decides.
         kidsContent:
           type: boolean
           description: >-
             Movies and shows only: whether it is kids' content, which an
-            adult with hideKidsContent does not browse. It is
-            kidsContentOverride when set, else whether it is rated G (a
-            movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons and
-            episodes follow it.
+            adult with hideKidsContent does not browse. It is whether
+            audience is kids when audience is set, else whether it is rated
+            G (a movie) or TV-Y, TV-Y7 or TV-G (a show). A show's seasons
+            and episodes follow it.
         kidsContentOverride:
           type: boolean
-          description: Movies and shows only. An adult's setKidsContent; absent when none is set and the rating decides.
+          deprecated: true
+          x-deprecated-reason: Use audience.
+          description: Movies and shows only. Whether audience is kids; absent when audience is.
         posterUrl:
           type: string
           description: >-
@@ -8061,6 +8138,35 @@ components:
           type: string
           format: date-time
           description: When the marks were made, as WatchStateInput.at; an item whose state changed later keeps it.
+
+    Audience:
+      type: string
+      enum: [adults, everyone, kids]
+      description: >-
+        Who an adult marked a movie, show or YouTube channel for. A kid
+        under rating ceilings sees what is for everyone or for kids,
+        whatever its rating, and nothing for adults; unmarked, a movie or
+        show by its rating and no channel. An adult with hideKidsContent
+        does not browse what is for kids. A kid on a manual allow list sees
+        only that list. Seasons, episodes and videos follow their show or
+        channel.
+
+    AudienceInput:
+      type: object
+      required: [audience]
+      properties:
+        audience: { $ref: "#/components/schemas/Audience" }
+
+    AudienceBatchInput:
+      type: object
+      required: [itemIds, audience]
+      properties:
+        itemIds:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items: { $ref: "#/components/schemas/Id" }
+        audience: { $ref: "#/components/schemas/Audience" }
 
     KidsContentBatchInput:
       type: object
@@ -9827,13 +9933,14 @@ components:
         lastVideoOn: { type: string, format: date, description: Publish date of its newest video in the library. }
         externalId: { type: string, description: "The YouTube channel id (UC...) or playlist id (PL...) the folder follows, when its tvshow.nfo names one." }
         sourceUrl: { type: string, description: "The channel or playlist on YouTube, for Open on YouTube." }
+        audience:
+          allOf: [{ $ref: "#/components/schemas/Audience" }]
+          description: An adult's setAudience; absent when none is set, as on a new channel, which is then for adults.
         forKids:
           type: boolean
-          description: >-
-            Always present. Set by an adult with setYouTubeChannelForKids; a
-            new channel is not. A kid under rating ceilings sees the channels
-            for kids and their videos; an adult with hideKidsContent does not
-            browse them.
+          deprecated: true
+          x-deprecated-reason: Use audience.
+          description: Always present. Whether audience is everyone or kids.
         addedAt: { type: string, format: date-time }
         posterUrl: { type: string, description: "Server-relative URL of the channel's avatar, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
 

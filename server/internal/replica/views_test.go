@@ -33,16 +33,16 @@ INSERT INTO account (id, kind, name, household_id, hide_kids_content, filter_mod
   (uid(107), 'kid', 'Gu', uid(201), 1, 'allow_list', NULL, NULL, 'secret', 0, 0);
 INSERT INTO library (id, name, kind, created_at, modified_at) VALUES
   (uid(1), 'Movies', 'movies', 0, 0), (uid(2), 'TV', 'tv', 0, 0), (uid(3), 'Music', 'music', 0, 0), (uid(4), 'YouTube', 'youtube', 0, 0);
-INSERT INTO item (id, library_id, parent_id, kind, path, parsed_title, sort_title, kids_content, explicit, artist_id, added_at, created_at, modified_at) VALUES
+INSERT INTO item (id, library_id, parent_id, kind, path, parsed_title, sort_title, audience, explicit, artist_id, added_at, created_at, modified_at) VALUES
   (uid(1), uid(1), NULL, 'movie', '/m/1', 'G Movie', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(2), uid(1), NULL, 'movie', '/m/2', 'PG Movie', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(3), uid(1), NULL, 'movie', '/m/3', 'PG-13 Movie', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(4), uid(1), NULL, 'movie', '/m/4', 'R Movie', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(5), uid(1), NULL, 'movie', '/m/5', 'NC-17 Movie', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(6), uid(1), NULL, 'movie', '/m/6', 'Unrated', NULL, NULL, NULL, NULL, 0, 0, 0),
-  (uid(7), uid(1), NULL, 'movie', '/m/7', 'Unrated Kids', NULL, 1, NULL, NULL, 0, 0, 0),
-  (uid(8), uid(1), NULL, 'movie', '/m/8', 'G Not Kids', NULL, 0, NULL, NULL, 0, 0, 0),
-  (uid(9), uid(1), NULL, 'movie', '/m/9', 'R Kids', NULL, 1, NULL, NULL, 0, 0, 0),
+  (uid(7), uid(1), NULL, 'movie', '/m/7', 'Unrated Kids', NULL, 'kids', NULL, NULL, 0, 0, 0),
+  (uid(8), uid(1), NULL, 'movie', '/m/8', 'G Not Kids', NULL, 'everyone', NULL, NULL, 0, 0, 0),
+  (uid(9), uid(1), NULL, 'movie', '/m/9', 'R Kids', NULL, 'kids', NULL, NULL, 0, 0, 0),
   (uid(10), uid(2), NULL, 'show', '/t/10', 'Tots', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(11), uid(2), uid(10), 'season', '/t/10/1', 'Tots', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(12), uid(2), uid(11), 'episode', NULL, 'Tots', NULL, NULL, NULL, NULL, 0, 0, 0),
@@ -50,7 +50,7 @@ INSERT INTO item (id, library_id, parent_id, kind, path, parsed_title, sort_titl
   (uid(14), uid(2), NULL, 'show', '/t/14', 'Teen', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(15), uid(2), uid(14), 'season', '/t/14/1', 'Teen', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(16), uid(2), uid(15), 'episode', NULL, 'Teen', NULL, NULL, NULL, NULL, 0, 0, 0),
-  (uid(17), uid(2), NULL, 'show', '/t/17', 'Family', NULL, 1, NULL, NULL, 0, 0, 0),
+  (uid(17), uid(2), NULL, 'show', '/t/17', 'Family', NULL, 'kids', NULL, NULL, 0, 0, 0),
   (uid(18), uid(2), uid(17), 'season', '/t/17/1', 'Family', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(19), uid(2), uid(18), 'episode', NULL, 'Family', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(20), uid(2), NULL, 'show', '/t/20', 'General', NULL, NULL, NULL, NULL, 0, 0, 0),
@@ -73,9 +73,9 @@ INSERT INTO item (id, library_id, parent_id, kind, path, parsed_title, sort_titl
   (uid(41), uid(3), uid(31), 'song', NULL, 'Guest Rude Song', NULL, NULL, 1, uid(40), 0, 0, 0),
   (uid(42), uid(3), uid(34), 'album', NULL, 'Lossless', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(43), uid(3), uid(42), 'song', NULL, 'Hi-Fi', NULL, NULL, 0, NULL, 0, 0, 0),
-  (uid(50), uid(4), NULL, 'channel', NULL, 'Kids Channel', NULL, 1, NULL, NULL, 0, 0, 0),
+  (uid(50), uid(4), NULL, 'channel', NULL, 'Kids Channel', NULL, 'kids', NULL, NULL, 0, 0, 0),
   (uid(51), uid(4), uid(50), 'video', NULL, 'Kids Video', NULL, NULL, NULL, NULL, 0, 0, 0),
-  (uid(52), uid(4), NULL, 'channel', NULL, 'Grown Channel', NULL, 0, NULL, NULL, 0, 0, 0),
+  (uid(52), uid(4), NULL, 'channel', NULL, 'Grown Channel', NULL, 'adults', NULL, NULL, 0, 0, 0),
   (uid(53), uid(4), uid(52), 'video', NULL, 'Grown Video', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(54), uid(4), NULL, 'channel', NULL, 'Plain Channel', NULL, NULL, NULL, NULL, 0, 0, 0),
   (uid(55), uid(4), uid(54), 'video', NULL, 'Plain Video', NULL, NULL, NULL, NULL, 0, 0, 0);

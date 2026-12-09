@@ -351,3 +351,35 @@ func TestHidingKidsContentLooksUpEachRating(t *testing.T) {
 		}
 	}
 }
+
+// A mark decides kids' content before the rating does, and the toggles
+// from before audience leave the mark FromKidsContent says.
+func TestKidsContentAndTheTogglesBeforeAudience(t *testing.T) {
+	for _, tc := range []struct {
+		kind, rating, marked string
+		want                 bool
+	}{
+		{item.Movie, "G", "", true}, {item.Movie, "PG", "", false}, {item.Show, "TV-Y7", "", true}, {item.Show, "G", "", false},
+		{item.Movie, "G", item.ForEveryone, false}, {item.Movie, "G", item.ForAdults, false}, {item.Movie, "R", item.ForKids, true},
+		{item.Channel, "", "", false}, {item.Channel, "", item.ForEveryone, false}, {item.Channel, "", item.ForKids, true},
+	} {
+		if got := item.IsKidsContent(tc.kind, tc.rating, tc.marked); got != tc.want {
+			t.Errorf("IsKidsContent(%s, %q, %q) = %v", tc.kind, tc.rating, tc.marked, got)
+		}
+	}
+	for _, tc := range []struct {
+		kind, rating, was string
+		on                bool
+		want              string
+	}{
+		{item.Channel, "", "", true, item.ForEveryone}, {item.Channel, "", item.ForAdults, true, item.ForEveryone},
+		{item.Channel, "", item.ForKids, true, item.ForKids}, {item.Channel, "", item.ForKids, false, ""},
+		{item.Movie, "R", "", true, item.ForKids}, {item.Movie, "R", item.ForEveryone, true, item.ForKids},
+		{item.Movie, "G", item.ForKids, false, item.ForEveryone}, {item.Movie, "PG", item.ForKids, false, ""},
+		{item.Show, "TV-G", "", false, item.ForEveryone}, {item.Show, "TV-MA", item.ForAdults, false, ""}, {item.Movie, "", "", false, ""},
+	} {
+		if got := item.FromKidsContent(tc.kind, tc.rating, tc.was, tc.on); got != tc.want {
+			t.Errorf("FromKidsContent(%s, %q, %q, %v) = %q, want %q", tc.kind, tc.rating, tc.was, tc.on, got, tc.want)
+		}
+	}
+}

@@ -355,3 +355,37 @@ func TestSnapshotIdsAreBlobs(t *testing.T) {
 		t.Error("no station carries its household's id")
 	}
 }
+
+// A client that predates audience still finds every item column it shipped
+// with, and reads the audience as the flag it knew: a channel for everyone
+// or for kids as for kids, any other item for kids as kids' content and for
+// everyone or adults as not, and one with no audience as unset. A change of
+// audience sends the row with both.
+func TestItemsKeepTheFlagClientsBeforeAudienceRead(t *testing.T) {
+	d := twoHouseholds(t)
+	mustExec(t, d, `UPDATE item SET audience = 'everyone' WHERE id = uid(54)`)
+	mustExec(t, d, `UPDATE item SET audience = 'adults' WHERE id = uid(2)`)
+	s := syncOf(t, d)
+	r, _ := snapshotOf(t, s, uid.N(201))
+	held := strs(t, r, `SELECT name FROM pragma_table_info('item')`)
+	for _, c := range strings.Fields(`id library_id parent_id kind parsed_title parsed_year season_number episode_number disc_number
+		track_number artist_id sort_title added_at kids_content explicit`) {
+		if !slices.Contains(held, c) {
+			t.Errorf("item has no %s", c)
+		}
+	}
+	got := strs(t, r, `SELECT parsed_title || '=' || COALESCE(audience, '-') || '/' || COALESCE(kids_content, '-') FROM item
+		WHERE id IN (uid(1), uid(2), uid(7), uid(8), uid(50), uid(52), uid(54)) ORDER BY id`)
+	want := []string{"G Movie=-/-", "PG Movie=adults/0", "Unrated Kids=kids/1", "G Not Kids=everyone/0",
+		"Kids Channel=kids/1", "Grown Channel=adults/-", "Plain Channel=everyone/1"}
+	if !slices.Equal(got, want) {
+		t.Errorf("items\n%q\nwant\n%q", got, want)
+	}
+
+	v, _ := clock(t, d)
+	mustExec(t, d, `UPDATE item SET audience = 'kids' WHERE id = uid(1)`)
+	next, _ := pass(t, s, uid.N(201), v, 10, nil)
+	if len(next) != 1 || !strings.HasSuffix(next[0], " kids <nil> 1]") {
+		t.Errorf("after a change of audience %v", next)
+	}
+}

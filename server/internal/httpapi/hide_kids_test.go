@@ -235,8 +235,9 @@ func TestHideKidsContentFollowsTheProfileAcrossDevices(t *testing.T) {
 	}
 }
 
-// The Kids filter narrows an adult who hides nothing, and a kid's own
-// ceilings still apply under it.
+// The Kids filter narrows an adult who hides nothing. Under it a kid's own
+// ceilings still apply to what nobody marked, and a title marked for kids
+// is the kid's whatever its rating.
 func TestKidsFilterWithoutHideAndForAKid(t *testing.T) {
 	e := newEnv(t)
 	f := e.hideFixture()
@@ -251,11 +252,11 @@ func TestKidsFilterWithoutHideAndForAKid(t *testing.T) {
 	}
 	kt := e.kidDevice(e.plain, e.kid(e.plain, "Kid").Id) // PG
 	e.expect(200, "GET", "/items?kind=movie&kidsContent=true", kt, nil, &page)
-	if got := itemIDs(page); len(got) != 2 || slices.Contains(got, f.override) || slices.Contains(got, f.pg) {
-		t.Fatalf("the ceiling still applies: %v", got)
+	if got := itemIDs(page); len(got) != 3 || !slices.Contains(got, f.override) || slices.Contains(got, f.pg) {
+		t.Fatalf("kids' content a kid may see: %v", got)
 	}
 	e.expect(200, "GET", "/items?kind=movie", kt, nil, &page)
-	if len(page.Items) != 3 {
+	if len(page.Items) != 4 {
 		t.Fatalf("a kid is unchanged: %v", itemIDs(page))
 	}
 	var cols api.CollectionPage

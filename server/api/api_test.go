@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +97,7 @@ func TestReplayableOperations(t *testing.T) {
 		"replacePlaylistHouseholdShare", "deletePlaylistHouseholdShare",
 		"createStation", "replaceStation", "deleteStation", "rescheduleStation",
 		"allowItem", "disallowItem", "setKidsContent", "clearKidsContent", "setKidsContents", "setYouTubeChannelForKids",
+		"setAudience", "clearAudience", "setAudiences",
 		"setProfilePreferences", "putFavorite", "deleteFavorite", "sendFriendRequest", "deleteFriendRequest", "deleteFriend", "sendProfileOffer", "deleteProfileOffer",
 		"reportClientErrors",
 	}
@@ -278,5 +280,48 @@ func TestSyncScalarsAreUntyped(t *testing.T) {
 		if err := touched.VisitJSON(map[string]any{"table": "item_genre", "key": key}); err == nil {
 			t.Errorf("key %v passed", key)
 		}
+	}
+}
+
+// Everything the spec deprecates is listed in deprecations.md, by its
+// operation id or by the name of its field or schema.
+func TestEveryDeprecationIsListed(t *testing.T) {
+	doc, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := os.ReadFile("../../deprecations.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(name string) {
+		if !strings.Contains(string(listed), "`"+name+"`") && !strings.Contains(string(listed), "."+name+"`") {
+			t.Errorf("deprecations.md does not list %s", name)
+		}
+	}
+	n := 0
+	for _, item := range doc.Paths.Map() {
+		for _, op := range item.Operations() {
+			if op.Deprecated {
+				n++
+				// The embedded spec capitalizes operation ids.
+				want(strings.ToLower(op.OperationID[:1]) + op.OperationID[1:])
+			}
+		}
+	}
+	for name, s := range doc.Components.Schemas {
+		if s.Value.Deprecated {
+			n++
+			want(name)
+		}
+		for field, p := range s.Value.Properties {
+			if p.Value.Deprecated {
+				n++
+				want(name + "." + field)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("the spec deprecates nothing, so this test reads it wrongly")
 	}
 }

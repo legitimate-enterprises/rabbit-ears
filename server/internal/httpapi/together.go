@@ -183,7 +183,7 @@ func (s *Server) GetWatchTogether(ctx context.Context, r api.GetWatchTogetherReq
 func (s *Server) LeaveWatchTogether(ctx context.Context, r api.LeaveWatchTogetherRequestObject) (api.LeaveWatchTogetherResponseObject, error) {
 	household, me := togetherCaller(ctx)
 	return api.LeaveWatchTogether204Response{}, togetherError(s.svc.Together.Leave(household, me.AccountID, me.DeviceID, r.WatchTogetherId,
-		r.Params.Scope == nil || *r.Params.Scope == api.Everyone, audience(ctx)))
+		r.Params.Scope == nil || *r.Params.Scope == api.LeaveWatchTogetherParamsScopeEveryone, audience(ctx)))
 }
 
 // JoinWatchTogether makes the caller a member on this device.

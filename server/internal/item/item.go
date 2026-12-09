@@ -67,11 +67,11 @@ type Item struct {
 	// or show's is the title it shows less one leading article, which the
 	// database keeps (item_sort) and Create and Update read back.
 	SortTitle string
-	// KidsContent is, on a movie or show, an adult's override of whether
-	// it is kids' content (nil leaves it to the rating), and on a channel
-	// whether it is for kids (nil is not). Update leaves it; SetKidsContent
+	// MarkedFor is who an adult marked a movie, show or channel for:
+	// ForAdults, ForEveryone or ForKids. Empty leaves a movie or show to
+	// its rating and a channel to adults. Update leaves it; SetAudience
 	// writes it.
-	KidsContent *bool
+	MarkedFor string
 	// Explicit is a song's advisory tag, nil until a probe read it.
 	Explicit   *bool
 	AddedAt    time.Time
@@ -79,16 +79,44 @@ type Item struct {
 	ModifiedAt time.Time
 }
 
-// KidsRatings are the ratings that make a movie or show kids' content.
+// Who an adult marks a movie, show or channel for. A kid on ratings sees
+// what is for everyone or for kids, whatever its rating, and nothing for
+// adults; an adult hiding kids' content does not browse what is for kids.
+const (
+	ForAdults   = "adults"
+	ForEveryone = "everyone"
+	ForKids     = "kids"
+)
+
+// KidsRatings are the ratings that make a movie or show nobody marked
+// kids' content.
 var KidsRatings = map[string][]string{Movie: {"G"}, Show: {"TV-Y", "TV-Y7", "TV-G"}}
 
-// IsKidsContent is whether a movie or show is kids' content: its override,
-// else whether its rating is one of KidsRatings.
-func IsKidsContent(kind, rating string, override *bool) bool {
-	if override != nil {
-		return *override
+// IsKidsContent is whether a movie, show or channel is kids' content, which
+// an adult hiding it does not browse: marked, whether it is for kids, else
+// whether its rating is one of KidsRatings.
+func IsKidsContent(kind, rating, markedFor string) bool {
+	if markedFor != "" {
+		return markedFor == ForKids
 	}
 	return slices.Contains(KidsRatings[kind], rating)
+}
+
+// FromKidsContent is the mark the retired kids' content and for kids
+// toggles leave on an item marked was. On, a channel is for everyone unless
+// it was for kids, and a movie or show is for kids. Off, a channel is
+// unmarked, and a movie or show is for everyone where its rating alone
+// would make it kids' content and unmarked otherwise.
+func FromKidsContent(kind, rating, was string, on bool) string {
+	switch {
+	case kind == Channel && on && was != ForKids:
+		return ForEveryone
+	case on:
+		return ForKids
+	case kind != Channel && IsKidsContent(kind, rating, ""):
+		return ForEveryone
+	}
+	return ""
 }
 
 // Metadata is one of an item's two metadata rows, local or remote.
@@ -199,14 +227,16 @@ func rootOf(t string) string {
 	return `COALESCE((SELECT vp.parent_id FROM item vp WHERE vp.id = ` + t + `.parent_id), ` + t + `.parent_id, ` + t + `.id)`
 }
 
+// shownRating is the rating the item aliased vr shows. It reads item_shown
+// by key; a LEFT JOIN onto it builds the whole view.
+const shownRating = `(SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id)`
+
 // KidsContentOf is whether t's root is kids' content, as IsKidsContent
-// says: a movie or show by its override or rating, a channel for kids. It
-// reads item_shown by key; a LEFT JOIN onto it builds the whole view.
+// says.
 func KidsContentOf(t string) string {
-	rating := `(SELECT vm.content_rating FROM item_shown vm WHERE vm.item_id = vr.id)`
 	return `EXISTS (SELECT 1 FROM item vr WHERE vr.id = ` + rootOf(t) + `
-		AND COALESCE(vr.kids_content, vr.kind = 'movie' AND ` + rating + ` IN ('` + strings.Join(KidsRatings[Movie], "','") + `')
-			OR vr.kind = 'show' AND ` + rating + ` IN ('` + strings.Join(KidsRatings[Show], "','") + `')) = 1)`
+		AND COALESCE(vr.audience = '` + ForKids + `', vr.kind = 'movie' AND ` + shownRating + ` IN ('` + strings.Join(KidsRatings[Movie], "','") + `')
+			OR vr.kind = 'show' AND ` + shownRating + ` IN ('` + strings.Join(KidsRatings[Show], "','") + `')) = 1)`
 }
 
 // cleanSong holds a song alias to one read for the advisory tag and not
@@ -228,21 +258,21 @@ type AudienceSQL struct{ Mode, AccountID, AllowList, Movie, TV string }
 
 // VisibleTo is the WHERE fragment over the item alias t for the audience
 // a. A kid hears music but explicit songs and what holds only them; sees
-// YouTube channels for kids, or on an allow list those on it, with their
-// videos; and sees movies and shows by rating, an unrated one hidden, or on
-// an allow list those on it. An adult hiding kids' content sees everything
-// else.
+// YouTube channels marked for everyone or for kids, or on an allow list
+// those on it, with their videos; and sees movies and shows as marked, an
+// unmarked one by rating and an unrated one hidden, or on an allow list
+// those on it. An adult hiding kids' content sees everything else.
 func VisibleTo(t string, a AudienceSQL) string {
 	return `(` + a.Mode + ` = 0 OR ` + a.Mode + ` = 2 AND NOT ` + KidsContentOf(t) + ` OR ` + a.Mode + ` = 1 AND CASE (SELECT vl.kind FROM library vl WHERE vl.id = ` + t + `.library_id)
 	WHEN 'music' THEN ` + CleanOf(t) + `
 	WHEN 'youtube' THEN CASE WHEN ` + a.AllowList + ` = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = ` + a.AccountID + ` AND vw.item_id = ` + rootOf(t) + `)
-		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = ` + rootOf(t) + ` AND vc.kids_content = 1) END
+		ELSE EXISTS (SELECT 1 FROM item vc WHERE vc.id = ` + rootOf(t) + ` AND vc.audience IN ('` + ForEveryone + `','` + ForKids + `')) END
 	ELSE CASE WHEN ` + a.AllowList + ` = 1
 		THEN EXISTS (SELECT 1 FROM account_allow vw WHERE vw.account_id = ` + a.AccountID + ` AND vw.item_id IN (` + t + `.id, ` + t + `.parent_id,
 			(SELECT vp.parent_id FROM item vp WHERE vp.id = ` + t + `.parent_id)))
-		ELSE EXISTS (SELECT 1 FROM item vr JOIN item_shown vm ON vm.item_id = vr.id WHERE vr.id = ` + rootOf(t) + `
-			AND instr(CASE vr.kind WHEN 'movie' THEN ` + a.Movie + ` ELSE ` + a.TV + ` END, ',' || vm.content_rating || ',') > 0)
+		ELSE EXISTS (SELECT 1 FROM item vr WHERE vr.id = ` + rootOf(t) + ` AND COALESCE(vr.audience != '` + ForAdults + `',
+			instr(CASE vr.kind WHEN 'movie' THEN ` + a.Movie + ` ELSE ` + a.TV + ` END, ',' || ` + shownRating + ` || ',') > 0))
 	END END)`
 }
 
@@ -281,7 +311,7 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, library_id, parent_id, kind, path, parsed_title, parsed_year, season_number, episode_number,
-	disc_number, track_number, artist_id, sort_title, kids_content, explicit, added_at, created_at, modified_at`
+	disc_number, track_number, artist_id, sort_title, audience, explicit, added_at, created_at, modified_at`
 
 func scan(s db.Scanner) (*Item, error) {
 	var it Item
@@ -308,7 +338,7 @@ func (r *Repo) Create(it *Item) error {
 	_, err := r.d.Exec(`INSERT INTO item (`+cols+`)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, it.ID, it.LibraryID, it.ParentID, it.Kind, db.NullStr(it.Path), it.ParsedTitle,
 		it.ParsedYear, it.SeasonNumber, it.EpisodeNumber, it.DiscNumber, it.TrackNumber,
-		it.ArtistID, db.NullStr(it.SortTitle), it.KidsContent, it.Explicit, db.Ms(now), db.Ms(now), db.Ms(now))
+		it.ArtistID, db.NullStr(it.SortTitle), db.NullStr(it.MarkedFor), it.Explicit, db.Ms(now), db.Ms(now), db.Ms(now))
 	if err != nil {
 		return db.Wrap(err)
 	}
@@ -345,9 +375,9 @@ func (r *Repo) Update(it *Item) error {
 	return r.readSortTitle(it)
 }
 
-// SetKidsContent writes an item's KidsContent; nil clears it.
-func (r *Repo) SetKidsContent(id uid.ID, v *bool) error {
-	return db.ExecOne(r.d, `UPDATE item SET kids_content = ?, modified_at = ? WHERE id = ?`, v, db.Ms(time.Now()), id)
+// SetAudience writes an item's MarkedFor; empty clears it.
+func (r *Repo) SetAudience(id uid.ID, markedFor string) error {
+	return db.ExecOne(r.d, `UPDATE item SET audience = ?, modified_at = ? WHERE id = ?`, db.NullStr(markedFor), db.Ms(time.Now()), id)
 }
 
 // SetParent moves an item under parentID.
@@ -597,7 +627,7 @@ func (r *Repo) Episodes(showID uid.ID) ([]*Item, error) {
 func prefixed(a string) string {
 	return a + `.id, ` + a + `.library_id, ` + a + `.parent_id, ` + a + `.kind, ` + a + `.path, ` + a + `.parsed_title, ` +
 		a + `.parsed_year, ` + a + `.season_number, ` + a + `.episode_number, ` + a + `.disc_number, ` + a + `.track_number, ` +
-		a + `.artist_id, ` + a + `.sort_title, ` + a + `.kids_content, ` + a + `.explicit, ` + a + `.added_at, ` + a + `.created_at, ` + a + `.modified_at`
+		a + `.artist_id, ` + a + `.sort_title, ` + a + `.audience, ` + a + `.explicit, ` + a + `.added_at, ` + a + `.created_at, ` + a + `.modified_at`
 }
 
 // SetMetadata inserts or replaces the remote row of an item.

@@ -490,12 +490,14 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	if err := db.MigrateTo(d, 1); err != nil {
 		t.Fatal(err)
 	}
-	// The first schema's account has no skip amounts, so no trigger of that
-	// release reads them.
+	// The first schema's account has no skip amounts and its items no
+	// audience, so no trigger of that release reads them.
 	first := replica.V1
 	first.Tables = slices.Clone(first.Tables)
 	for i, tb := range first.Tables {
-		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool { return strings.HasPrefix(c.Name, "skip_") })
+		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool {
+			return strings.HasPrefix(c.Name, "skip_") || c.Name == "audience" || c.Name == "kids_content"
+		})
 	}
 	for _, q := range first.Triggers() {
 		// A table a later migration makes has no trigger before it.
@@ -505,7 +507,8 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	}
 	mustExec(t, d, `UPDATE sync_clock SET release = '0.22.0'`)
 	mustExec(t, d, `INSERT INTO server_info (id, name, metadata_source, metadata_mode, created_at, modified_at) VALUES (1, 'S', 'local', 'preferred', 0, 0)`)
-	mustExec(t, d, fixture)
+	// The fixture's items as that schema marked them.
+	mustExec(t, d, strings.NewReplacer("sort_title, audience,", "sort_title, kids_content,", "'kids'", "1", "'everyone'", "0", "'adults'", "0").Replace(fixture))
 	mustExec(t, d, elsewhere)
 	mustExec(t, d, `UPDATE item SET parsed_title = 'The G Movie' WHERE id = uid(1)`)
 	held, _ := clock(t, d)
@@ -524,7 +527,7 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	mustExec(t, d, `UPDATE item_metadata SET title = 'A Quiet Place' WHERE item_id = uid(1) AND source = 'local'`)
 	got, _ := pass(t, s, uid.N(201), v, 100, nil)
 	if !slices.ContainsFunc(got, func(g string) bool {
-		return g == "item:["+u(1)+"]=["+u(1)+" "+u(1)+" <nil> movie The G Movie <nil> <nil> <nil> <nil> <nil> <nil> Quiet Place 0 <nil> <nil>]"
+		return g == "item:["+u(1)+"]=["+u(1)+" "+u(1)+" <nil> movie The G Movie <nil> <nil> <nil> <nil> <nil> <nil> Quiet Place 0 <nil> <nil> <nil>]"
 	}) {
 		t.Errorf("after a title change %v", got)
 	}

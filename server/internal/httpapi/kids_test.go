@@ -75,7 +75,7 @@ func TestHideKidsContent(t *testing.T) {
 	e := newEnv(t)
 	c := e.catalog()
 	tb := e.youtubeLibrary()
-	e.expect(200, "PUT", "/youtube/channels/"+itoa(tb.channel)+"/for-kids", e.plain.token, map[string]any{"forKids": true}, nil)
+	e.expect(204, "PUT", "/items/"+itoa(tb.channel)+"/audience", e.plain.token, map[string]any{"audience": "kids"}, nil)
 	me := "/profiles/" + itoa(e.plain.account.ID)
 	for _, id := range []uid.ID{c.g, c.kidEp, c.adultEp, tb.newer} {
 		e.expect(200, "PUT", me+"/watch-state/"+itoa(id), e.plain.token, map[string]any{"watched": false, "positionMs": 60000}, nil)

@@ -499,7 +499,7 @@ func TestPlayOrderKeepsToTheAudience(t *testing.T) {
 	allows(p.ID, a, false)
 	allows(p.ID, item.Audience{}, true)
 	allows(p.ID, item.Audience{HideKids: true}, true)
-	if _, err := f.d.Exec(`UPDATE item SET kids_content = 1 WHERE id = ?`, show); err != nil {
+	if _, err := f.d.Exec(`UPDATE item SET audience = 'kids' WHERE id = ?`, show); err != nil {
 		t.Fatal(err)
 	}
 	allows(p.ID, item.Audience{HideKids: true}, true)
