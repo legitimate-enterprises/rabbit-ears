@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.42.0
+  version: 0.43.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -8049,6 +8049,12 @@ components:
         id: { $ref: "#/components/schemas/Id" }
         libraryId: { $ref: "#/components/schemas/Id" }
         parentId: { $ref: "#/components/schemas/Id" }
+        showId:
+          $ref: "#/components/schemas/Id"
+          description: A season's or episode's show, in every response that returns one; absent on other items.
+        showTitle:
+          type: string
+          description: The show's title as its own item shows it, metadata.title else parsedTitle; present with showId.
         kind: { $ref: "#/components/schemas/ItemKind" }
         path: { type: string, description: The base name unless the caller is an admin. }
         parsedTitle: { type: string, description: Title parsed from the file or folder name. }
@@ -10326,13 +10332,15 @@ components:
     # Collections.
     Collection:
       type: object
-      required: [id, tmdbId, name, movieCount, createdAt, modifiedAt]
+      required: [id, tmdbId, name, movieCount, unwatchedCount, inProgress, createdAt, modifiedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
         overview: { type: string, description: "TMDB's overview." }
         tmdbId: { type: integer, format: int64, description: The TMDB collection id. }
         movieCount: { type: integer, minimum: 0, description: Its movies the active profile may see. }
+        unwatchedCount: { type: integer, minimum: 0, description: "Of those, how many the active profile has not marked watched." }
+        inProgress: { type: boolean, description: "Of those, one has a resume position for the active profile, watched or not." }
         posterUrl: { type: string, description: "Server-relative URL of the collection's poster: its own TMDB image, else its first movie's in listCollectionMovies order for the active profile, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
         backdropUrl: { type: string, description: "Server-relative URL of the collection's backdrop, as posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
         createdAt: { type: string, format: date-time }

@@ -21,9 +21,15 @@ func (s *Server) shownCollection(ctx context.Context, id uid.ID) (*collection.Vi
 	return s.svc.Collections.Repo().Seen(id, browse(ctx))
 }
 
+// watched fills in what the active profile has watched of collections, as
+// it browses them.
+func (s *Server) watched(ctx context.Context, vs ...*collection.View) error {
+	return s.svc.Collections.Repo().Watch(actor(ctx), browse(ctx), vs...)
+}
+
 func toCollection(v *collection.View) api.Collection {
 	return api.Collection{Id: v.ID, Name: v.Name, Overview: optStr(v.Overview), TmdbId: v.TMDBID, MovieCount: v.MovieCount,
-		CreatedAt: v.CreatedAt, ModifiedAt: v.ModifiedAt, PosterUrl: optStr(v.Art.Poster), BackdropUrl: optStr(v.Art.Backdrop)}
+		UnwatchedCount: v.Unwatched, InProgress: v.InProgress, CreatedAt: v.CreatedAt, ModifiedAt: v.ModifiedAt, PosterUrl: optStr(v.Art.Poster), BackdropUrl: optStr(v.Art.Backdrop)}
 }
 
 // ListCollections pages by name the collections the active profile may see.
@@ -39,6 +45,9 @@ func (s *Server) ListCollections(ctx context.Context, r api.ListCollectionsReque
 		return nil, err
 	}
 	rows, out.NextOffset = window(rows, limit, offset)
+	if err = s.watched(ctx, rows...); err != nil {
+		return nil, err
+	}
 	out.Items = mapAll(rows, toCollection)
 	return out, nil
 }
@@ -47,6 +56,9 @@ func (s *Server) ListCollections(ctx context.Context, r api.ListCollectionsReque
 func (s *Server) GetCollection(ctx context.Context, r api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
 	v, err := s.shownCollection(ctx, r.CollectionId)
 	if err != nil {
+		return nil, err
+	}
+	if err = s.watched(ctx, v); err != nil {
 		return nil, err
 	}
 	return api.GetCollection200JSONResponse(toCollection(v)), nil
@@ -79,6 +91,9 @@ func (s *Server) ListCollectionMovies(ctx context.Context, r api.ListCollectionM
 // profile may see.
 func (s *Server) movieCollections(ctx context.Context, movieID uid.ID) (*[]api.Collection, error) {
 	vs, err := s.svc.Collections.Repo().ForMovie(movieID, browse(ctx))
+	if err == nil {
+		err = s.watched(ctx, vs...)
+	}
 	out := mapAll(vs, toCollection)
 	return &out, err
 }

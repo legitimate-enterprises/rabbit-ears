@@ -746,6 +746,41 @@ func (r *Repo) MetadataFor(ids []uid.ID) (map[uid.ID]*Metadata, error) {
 	return out, rows.Err()
 }
 
+// ShowRef is the show a season or episode belongs to, with the title the show
+// itself shows.
+type ShowRef struct {
+	ID    uid.ID
+	Title string
+}
+
+// ShowsOf maps each season or episode among ids to its show; other items
+// are left out.
+func (r *Repo) ShowsOf(ids []uid.ID) (map[uid.ID]ShowRef, error) {
+	out := map[uid.ID]ShowRef{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	in, args := db.In(ids)
+	rows, err := r.d.Query(`SELECT c.id, sh.id, COALESCE(NULLIF(md.title, ''), sh.parsed_title)
+		FROM item c JOIN item p ON p.id = c.parent_id
+		JOIN item sh ON sh.id = CASE c.kind WHEN 'season' THEN p.id ELSE p.parent_id END
+		LEFT JOIN item_shown md ON md.item_id = sh.id
+		WHERE c.kind IN ('season','episode') AND c.id IN `+in, args...)
+	if err != nil {
+		return nil, db.Wrap(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id uid.ID
+		var s ShowRef
+		if err := rows.Scan(&id, &s.ID, &s.Title); err != nil {
+			return nil, db.Wrap(err)
+		}
+		out[id] = s
+	}
+	return out, rows.Err()
+}
+
 // DeleteMetadata drops an item's remote row; its local row stays.
 func (r *Repo) DeleteMetadata(itemID uid.ID) error {
 	return db.ExecOne(r.d, `DELETE FROM item_metadata WHERE item_id = ? AND source = 'remote'`, itemID)

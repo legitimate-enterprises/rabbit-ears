@@ -220,3 +220,62 @@ func TestMoviesPlaylistHoldsACollection(t *testing.T) {
 		t.Fatalf("%+v", page)
 	}
 }
+
+// A collection says how many of its movies the profile has not watched and
+// whether one has a resume position, as that profile sees them, in every
+// response that holds the collection.
+func TestCollectionsCountWhatTheProfileHasNotWatched(t *testing.T) {
+	e := newEnv(t)
+	films := e.library("movies")
+	a, b := e.film(films, "Kite One", "2008-01-01", "PG"), e.film(films, "Kite Two", "2010-01-01", "PG")
+	c, r := e.film(films, "Kite Three", "2012-01-01", "PG"), e.film(films, "Kite Four", "2014-01-01", "R")
+	saga := e.tmdbCollection(71, "Kites", a, b, c, r)
+	tok, me := e.plain.token, itoa(e.plain.account.ID)
+	k := e.kid(e.plain, "Kid") // PG
+	kt := e.kidDevice(e.plain, k.Id)
+	mark := func(token, profile string, id uid.ID, body map[string]any) {
+		e.expect(200, "PUT", "/profiles/"+profile+"/watch-state/"+itoa(id), token, body, nil)
+	}
+	// every route that returns the collection, read with token
+	read := func(token string) map[string]api.Collection {
+		out := map[string]api.Collection{}
+		var page api.CollectionPage
+		e.expect(200, "GET", "/collections", token, nil, &page)
+		out["list"] = page.Items[0]
+		var one api.Collection
+		e.expect(200, "GET", "/collections/"+itoa(saga), token, nil, &one)
+		out["get"] = one
+		var it api.Item
+		e.expect(200, "GET", "/items/"+itoa(a), token, nil, &it)
+		out["item"] = (*it.Collections)[0]
+		var rel api.ItemRelated
+		e.expect(200, "GET", "/items/"+itoa(a)+"/related", token, nil, &rel)
+		out["related"] = rel.Collections[0].Collection
+		return out
+	}
+	check := func(token string, unwatched int, going bool) {
+		t.Helper()
+		for route, got := range read(token) {
+			if got.UnwatchedCount != unwatched || got.InProgress != going {
+				t.Errorf("%s: unwatched %d, in progress %v; want %d, %v", route, got.UnwatchedCount, got.InProgress, unwatched, going)
+			}
+		}
+	}
+
+	check(tok, 4, false)
+	mark(tok, me, a, map[string]any{"watched": true})
+	check(tok, 3, false)
+	mark(tok, me, b, map[string]any{"watched": false, "positionMs": 5000})
+	check(tok, 3, true)
+	mark(tok, me, b, map[string]any{"watched": true})
+	mark(tok, me, c, map[string]any{"watched": true})
+	mark(tok, me, r, map[string]any{"watched": true})
+	check(tok, 0, false)
+
+	// The kid has watched none of the movies they may see, and does not
+	// count the one they may not.
+	check(kt, 3, false)
+	mark(kt, itoa(k.Id), c, map[string]any{"watched": true})
+	check(kt, 2, false)
+	check(tok, 0, false)
+}

@@ -21,6 +21,9 @@ func (s *Server) GetItemRelated(ctx context.Context, r api.GetItemRelatedRequest
 	admin := caller(ctx).asAdmin()
 	out := api.GetItemRelated200JSONResponse{Collections: []api.RelatedCollection{}}
 	for _, c := range rel.Collections {
+		if err := s.watched(ctx, c.View); err != nil {
+			return nil, err
+		}
 		movies, err := s.items(ctx, c.Movies, admin)
 		if err != nil {
 			return nil, err

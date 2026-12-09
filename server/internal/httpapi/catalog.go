@@ -299,11 +299,18 @@ func (s *Server) items(ctx context.Context, rows []*item.Item, admin bool) ([]ap
 	if err != nil {
 		return nil, err
 	}
+	shows, err := s.svc.Items.Repo().ShowsOf(ids)
+	if err != nil {
+		return nil, err
+	}
 	out := []api.Item{}
 	for _, it := range rows {
 		v, gs := toItem(it, metas[it.ID], admin), mapAll(genres[it.ID], toGenre)
 		v.Genres, v.Unavailable = &gs, optTrue(gone[it.ID])
 		v.PosterUrl, v.BackdropUrl = optStr(art[it.ID].Poster), optStr(art[it.ID].Backdrop)
+		if sh, ok := shows[it.ID]; ok {
+			v.ShowId, v.ShowTitle = &sh.ID, &sh.Title
+		}
 		out = append(out, v)
 	}
 	return out, nil

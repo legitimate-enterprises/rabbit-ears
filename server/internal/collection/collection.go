@@ -29,6 +29,10 @@ type View struct {
 	Collection
 	// MovieCount is how many of its movies the reader may see.
 	MovieCount int
+	// Unwatched and InProgress are what Repo.Watch finds of those movies
+	// for one profile.
+	Unwatched  int
+	InProgress bool
 	// Art is what it shows the reader, as ArtOf finds it.
 	Art item.Art
 }
@@ -133,6 +137,25 @@ func (r *Repo) views(id, movieID *uid.ID, a item.Audience, limit, offset int) ([
 		}
 		return &v, nil
 	})
+}
+
+// Watch fills in each view's Unwatched and InProgress for the account, nil
+// for none: of the collection's movies the audience may see, those the
+// account has not marked watched, and whether one has a resume position.
+func (r *Repo) Watch(account *uid.ID, a item.Audience, views ...*View) error {
+	for _, v := range views {
+		var going int
+		err := r.d.QueryRow(`SELECT COALESCE(SUM(COALESCE(w.watched, 0) = 0), 0), COALESCE(MAX(COALESCE(w.position_ms, 0) > 0), 0)
+			FROM collection_movie cm JOIN item ON item.id = cm.item_id
+			LEFT JOIN watch_state w ON w.account_id = ?11 AND w.item_id = item.id
+			WHERE cm.collection_id = ?1 AND `+item.VisibleWhere, append(append([]any{v.ID, nil, nil, nil, nil}, a.Args()...), account)...).
+			Scan(&v.Unwatched, &going)
+		if err != nil {
+			return db.Wrap(err)
+		}
+		v.InProgress = going == 1
+	}
+	return nil
 }
 
 // Art is collection id's art as the audience sees it, whoever may see the

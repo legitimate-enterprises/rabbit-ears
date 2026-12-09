@@ -130,7 +130,11 @@ func (s *Server) entryWith(ctx context.Context, e *playlist.Entry, t playlist.To
 		if err != nil {
 			return out, err
 		}
-		v := toCollection(&collection.View{Collection: *c, MovieCount: out.ItemCount, Art: art})
+		view := &collection.View{Collection: *c, MovieCount: out.ItemCount, Art: art}
+		if err = s.watched(ctx, view); err != nil {
+			return out, err
+		}
+		v := toCollection(view)
 		out.Kind, out.CollectionId, out.Collection = api.PlaylistEntryKindCollection, e.CollectionID, &v
 		return out, nil
 	}
