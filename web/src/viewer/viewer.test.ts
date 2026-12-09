@@ -4088,7 +4088,7 @@ describe("More on details", () => {
     });
     await until(() => button(r, "More"));
     button(r, "More").click();
-    expect(rows(r).slice(0, 3)).toEqual(["Dismiss", "Watch together", "---"]);
+    expect(rows(r).slice(0, 4)).toEqual(["Start over", "Dismiss", "Watch together", "---"]);
     expect(rows(r)).not.toContain("Mark as watched");
     [...r.querySelectorAll<HTMLElement>("[role=menuitem]")]
       .find((e) => e.textContent === "Dismiss")!
