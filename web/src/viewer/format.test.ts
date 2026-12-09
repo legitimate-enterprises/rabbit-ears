@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "../api/client";
-import { ago, audioDetails, minutes, runtimeYear, since, subtitles } from "./format";
+import {
+  ago,
+  airDate,
+  audioDetails,
+  episodeSub,
+  episodeSubOut,
+  hms,
+  join,
+  minutes,
+  movieSub,
+  seasonSub,
+  showSub,
+  since,
+  subtitles,
+  videoSub,
+} from "./format";
 
 describe("minutes", () => {
   it("shows milliseconds as a runtime, rounded to the minute", () => {
@@ -30,7 +45,11 @@ describe("ago", () => {
 });
 
 describe("since", () => {
-  const now = Date.parse("2026-11-14T20:00:00Z");
+  const now = new Date(2026, 10, 14, 20).getTime();
+  it("counts the local day, not the UTC one", () => {
+    expect(since("2026-11-14", new Date(2026, 10, 14, 23, 59).getTime())).toBe("today");
+    expect(since("2026-11-13", new Date(2026, 10, 14, 0, 1).getTime())).toBe("yesterday");
+  });
   it("names a publish date in days, weeks and months", () => {
     expect(since("2026-11-14", now)).toBe("today");
     expect(since("2026-11-13", now)).toBe("yesterday");
@@ -174,13 +193,116 @@ describe("audioDetails", () => {
   });
 });
 
-describe("runtimeYear", () => {
-  it("puts the year in parentheses after the runtime", () => {
-    expect(runtimeYear(114, 2026)).toBe("1h 54m (2026)");
+const item = (o: Partial<Schemas["Item"]> & { runtime?: number; date?: string }) =>
+  ({
+    id: "x",
+    kind: "movie",
+    parsedTitle: "T",
+    ...o,
+    metadata: { runtimeMinutes: o.runtime, releaseDate: o.date },
+  }) as Schemas["Item"];
+
+describe("join", () => {
+  it("separates with a spaced middle dot and drops missing parts", () => {
+    expect(join("a", "b")).toBe("a \u00b7 b");
+    expect(join("", "b", undefined, false, 0)).toBe("b");
+    expect(join(undefined, "")).toBe("");
   });
-  it("shows whichever is known alone, else nothing", () => {
-    expect(runtimeYear(114, undefined)).toBe("1h 54m");
-    expect(runtimeYear(undefined, 2026)).toBe("(2026)");
-    expect(runtimeYear(undefined, undefined)).toBe("");
+});
+
+describe("hms", () => {
+  it("drops every zero unit", () => {
+    expect(hms(114 * 60_000)).toBe("1h 54m");
+    expect(hms(2 * 3600_000)).toBe("2h");
+    expect(hms((28 * 60 + 12) * 1000)).toBe("28m 12s");
+    expect(hms(45_000)).toBe("45s");
+    expect(hms(3600_000 + 5000)).toBe("1h 5s");
+  });
+  it("is empty when unknown or zero", () => {
+    expect(hms()).toBe("");
+    expect(hms(0)).toBe("");
+  });
+});
+
+describe("airDate", () => {
+  it("is MMM D, YYYY with no zero padding, whatever the zone", () => {
+    expect(airDate("1999-10-01")).toBe("Oct 1, 1999");
+    expect(airDate("1999-10-31")).toBe("Oct 31, 1999");
+    expect(airDate("2026-01-09T00:00:00Z")).toBe("Jan 9, 2026");
+  });
+  it("is empty when missing", () => {
+    expect(airDate(undefined)).toBe("");
+  });
+});
+
+describe("movieSub", () => {
+  it("is the runtime and year", () => {
+    expect(movieSub(item({ runtime: 114, parsedYear: 2026 }))).toBe("1h 54m \u00b7 2026");
+    expect(movieSub(item({ runtime: 120, parsedYear: 2026 }))).toBe("2h \u00b7 2026");
+  });
+  it("drops the part it lacks with its separator", () => {
+    expect(movieSub(item({ runtime: 114 }))).toBe("1h 54m");
+    expect(movieSub(item({ parsedYear: 2026 }))).toBe("2026");
+    expect(movieSub(item({}))).toBe("");
+  });
+});
+
+describe("showSub", () => {
+  it("is the typical episode length and the season count", () => {
+    expect(showSub(item({ kind: "show", runtime: 45 }), 3)).toBe("45m \u00b7 3 seasons");
+    expect(showSub(item({ kind: "show", runtime: 45 }), 1)).toBe("45m \u00b7 1 season");
+  });
+  it("never says 0 seasons", () => {
+    expect(showSub(item({ kind: "show", runtime: 45 }), 0)).toBe("45m");
+    expect(showSub(item({ kind: "show", runtime: 45 }))).toBe("45m");
+    expect(showSub(item({ kind: "show" }), 2)).toBe("2 seasons");
+  });
+});
+
+describe("seasonSub", () => {
+  const se = (o = {}) => item({ kind: "season", ...o });
+  it("is the length, the episode count and the year", () => {
+    expect(seasonSub(se({ runtime: 45, date: "2019-03-01" }), 10)).toBe(
+      "45m \u00b7 10 episodes \u00b7 2019",
+    );
+    expect(seasonSub(se({ date: "2019-03-01" }), 1)).toBe("1 episode \u00b7 2019");
+  });
+  it("takes the typical length, and the first episode's year, when the season has none", () => {
+    expect(seasonSub(se(), 8, 30, item({ kind: "episode", date: "2020-05-05" }))).toBe(
+      "30m \u00b7 8 episodes \u00b7 2020",
+    );
+  });
+  it("drops what is missing", () => {
+    expect(seasonSub(se(), 0)).toBe("");
+    expect(seasonSub(se({ runtime: 45 }), 4)).toBe("45m \u00b7 4 episodes");
+  });
+});
+
+describe("episode sublines", () => {
+  const ep = item({ kind: "episode", runtime: 28, date: "1999-10-31" });
+  it("in context is the runtime and air date", () => {
+    expect(episodeSub(ep)).toBe("28m \u00b7 Oct 31, 1999");
+    expect(episodeSub(item({ kind: "episode", date: "1999-10-01" }))).toBe("Oct 1, 1999");
+    expect(episodeSub(item({ kind: "episode", runtime: 28 }))).toBe("28m");
+  });
+  it("out of context is the runtime and show, with no air date", () => {
+    expect(episodeSubOut(ep, "Silicon Valley")).toBe("28m \u00b7 Silicon Valley");
+    expect(episodeSubOut(ep)).toBe("28m");
+    expect(episodeSubOut(item({ kind: "episode" }), "Silicon Valley")).toBe("Silicon Valley");
+  });
+});
+
+describe("videoSub", () => {
+  const now = new Date(2026, 10, 14, 12).getTime();
+  const v = { durationMs: 18 * 60_000, publishedOn: "2026-11-13", channelTitle: "ThePrimeagen" };
+  it("is the duration, relative date and channel", () => {
+    expect(videoSub(v, true, now)).toBe("18m \u00b7 yesterday \u00b7 ThePrimeagen");
+  });
+  it("drops the channel on its own page, and shows seconds when known", () => {
+    expect(videoSub({ ...v, durationMs: 1092_000 }, false, now)).toBe("18m 12s \u00b7 yesterday");
+  });
+  it("drops what is missing", () => {
+    expect(videoSub({ channelTitle: "C" }, true, now)).toBe("C");
+    expect(videoSub({ durationMs: 0, channelTitle: "C" }, false, now)).toBe("");
   });
 });

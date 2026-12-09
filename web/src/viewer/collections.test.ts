@@ -46,11 +46,19 @@ const base = (active = 1) => ({
   "GET /genres": page([]),
   "GET /items": page([]),
 });
-const col = (id: number, name: string, movieCount = 2) => ({
+const col = (
+  id: number,
+  name: string,
+  movieCount = 2,
+  unwatchedCount = movieCount,
+  inProgress = false,
+) => ({
   id: uid(id),
   posterUrl: `/api/v2/artwork/w500/${uid(id)}.jpg`,
   name,
   movieCount,
+  unwatchedCount,
+  inProgress,
   tmdbId: id,
   overview: "A franchise.",
   createdAt: ts,
@@ -113,6 +121,31 @@ describe("Collections view", () => {
     expect(r.querySelector(".grid .art")!.getAttribute("data-art")).toBe(
       `/api/v2/artwork/w500/${uid(7)}.jpg`,
     );
+  });
+
+  it("marks a collection full, half or not at all by what is watched", async () => {
+    await at("#/movies?view=collections");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        "GET /collections": page([
+          col(7, "Fresh"),
+          col(8, "Some", 3, 2),
+          col(9, "Going", 2, 2, true),
+          col(10, "Done", 2, 0),
+        ]),
+      }),
+    });
+    await until(() => r.querySelector(".grid .poster"));
+    const dot = (name: string) =>
+      [...r.querySelectorAll(".grid .poster")]
+        .find((p) => p.querySelector("b")!.textContent === name)!
+        .querySelector(".dot");
+    expect(dot("Fresh")!.classList.contains("half")).toBe(false);
+    expect(dot("Some")!.classList.contains("half")).toBe(true);
+    expect(dot("Going")!.classList.contains("half")).toBe(true);
+    expect(dot("Done")).toBeNull();
   });
 
   it("lists them for a kid, with no Playlists", async () => {

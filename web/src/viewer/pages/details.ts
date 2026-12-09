@@ -21,13 +21,14 @@ import {
 } from "../data";
 import { deviceSnapshot } from "../device";
 import { defaultEdition, editionLabel, preselect, resumeHref, resumes } from "../editions";
-import { itemLine, left, plural, runtime, subtitles } from "../format";
+import { airDate, episodeSub, hms, left, plural, runtime, seasonSub, subtitles } from "../format";
 import { resolutionLabel, mbps } from "../playback";
 import {
   allowedRows,
   art,
   audienceRows,
   back,
+  captionOf,
   icon,
   moreMenu,
   meta,
@@ -35,6 +36,7 @@ import {
   person,
   refresh,
   rule,
+  subline,
   tile,
   withWatched,
 } from "../ui";
@@ -143,7 +145,7 @@ const collectionRows = async (ctx: Ctx, r: Related) => {
       "section",
       { "aria-label": name },
       h("h2.sec", name),
-      h("div.strip", ...items.map((i) => tile(i, itemLine(i), mark(i)))),
+      h("div.strip", ...items.map((i) => tile(i, captionOf(i), mark(i)))),
     ),
   );
 };
@@ -486,7 +488,7 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
               watchDot(watchStatus(countsOf(es, ws))),
             ),
             h("b", seasonName(se)),
-            h("span.sub", plural(es.length, "episode")),
+            h("span.sub", seasonSub(se, es.length, s.metadata?.runtimeMinutes, es[0])),
           );
         }),
       ),
@@ -494,7 +496,7 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   ].filter((e): e is HTMLElement => !!e);
 }
 
-function episodeRow(e: Item, ws: Map<string, WatchState>, current?: boolean) {
+function episodeRow(e: Item, ws: Map<string, WatchState>, current?: boolean, numbered = false) {
   const w = ws.get(e.id);
   const rt = e.metadata?.runtimeMinutes;
   return h(
@@ -514,13 +516,8 @@ function episodeRow(e: Item, ws: Map<string, WatchState>, current?: boolean) {
     ),
     h(
       "span",
-      h("b", `${e.episodeNumber}. ${title(e)}`),
-      h(
-        "span.sub",
-        [runtime(rt), e.metadata?.releaseDate].filter(Boolean).join(" - "),
-        inProgress(w) ? " - " : "",
-        inProgress(w) ? h("span.amber", left(rt, w!.positionMs)) : "",
-      ),
+      h("b", numbered ? `${e.episodeNumber}. ${title(e)}` : title(e)),
+      subline(episodeSub(e), inProgress(w) ? left(rt, w!.positionMs) : undefined),
       e.metadata?.overview ? h("span.desc", e.metadata.overview) : null,
     ),
   );
@@ -573,7 +570,7 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       "section",
       { "aria-label": "Episodes" },
       h("h2.sec", "Episodes"),
-      h("div.eps", ...eps.map((e) => episodeRow(e, ws, e.id === next?.id))),
+      h("div.eps", ...eps.map((e) => episodeRow(e, ws, e.id === next?.id, true))),
     ),
   ];
 }
@@ -635,7 +632,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
         h("h1.big.ep", `${e.episodeNumber}. ${title(e)}`),
         meta(
           runtime(rt),
-          e.metadata?.releaseDate,
+          airDate(e.metadata?.releaseDate),
           f?.tracks.some((x) => (x.height ?? 0) >= 2000) ? h("span.tag", "4K") : false,
           inProgress(w) && h("span.amber", left(rt, w!.positionMs)),
         ),
@@ -670,16 +667,13 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     upNext.length
       ? h(
           "section",
-          { "aria-label": "Up next" },
-          h("h2.sec", "Up next"),
+          { "aria-label": "Next episode" },
+          h("h2.sec", "Next episode"),
           h("div.eps", ...upNext.map((x) => episodeRow(x, ws))),
         )
       : null,
   ].filter((e): e is HTMLElement => !!e);
 }
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const videoId = id;
@@ -735,8 +729,8 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
         ),
         h("h1.big", v.title),
         meta(
-          runtime(rt),
-          v.publishedOn ? day(v.publishedOn) : undefined,
+          hms(v.durationMs),
+          airDate(v.publishedOn),
           v.height ? h("span.tag", resolutionLabel((v.height * 16) / 9, v.height)) : false,
           !!rt && resumed && h("span.amber", left(rt, v.positionMs)),
         ),

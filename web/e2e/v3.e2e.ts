@@ -218,7 +218,6 @@ test("a tv playlist holds a show as one row, plays its episodes and moves on", a
   const entries = page.getByRole("region", { name: "Entries" });
   await expect(entries.locator(".qrow")).toHaveCount(1);
   await expect(entries).toContainText("Signal Hour");
-  await expect(entries).toContainText("2 episodes");
   await advances(page);
 
   await deleteList(request, headers, "Binge");
@@ -238,6 +237,9 @@ test("an episode's Next opens the next episode in place of it, so Back returns t
   // An earlier spec may have watched it, which changes the mark its name starts with.
   await page.getByRole("region", { name: "Episodes" }).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: /^1\. / })).toBeVisible();
+  const next = page.getByRole("region", { name: "Next episode" });
+  await expect(next.getByRole("heading", { name: "Next episode" })).toBeVisible();
+  await expect(next.locator("b")).not.toHaveText(/^\d+\. /);
   const more = page.getByRole("button", { name: "More" });
   const menu = page.getByRole("menu", { name: "More" });
   await more.click();

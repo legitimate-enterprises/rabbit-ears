@@ -5284,6 +5284,10 @@ export interface components {
             id: components["schemas"]["Id"];
             libraryId: components["schemas"]["Id"];
             parentId?: components["schemas"]["Id"];
+            /** @description A season's or episode's show, in every response that returns one; absent on other items. */
+            showId?: components["schemas"]["Id"];
+            /** @description The show's title as its own item shows it, metadata.title else parsedTitle; present with showId. */
+            showTitle?: string;
             kind: components["schemas"]["ItemKind"];
             /** @description The base name unless the caller is an admin. */
             path?: string;
@@ -7130,6 +7134,10 @@ export interface components {
             tmdbId: number;
             /** @description Its movies the active profile may see. */
             movieCount: number;
+            /** @description Of those, how many the active profile has not marked watched. */
+            unwatchedCount: number;
+            /** @description Of those, one has a resume position for the active profile, watched or not. */
+            inProgress: boolean;
             /** @description Server-relative URL of the collection's poster: its own TMDB image, else its first movie's in listCollectionMovies order for the active profile, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
             posterUrl?: string;
             /** @description Server-relative URL of the collection's backdrop, as posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none. */

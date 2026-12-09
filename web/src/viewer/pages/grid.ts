@@ -12,7 +12,7 @@ import {
   type Ctx,
   type Item,
 } from "../data";
-import { itemLine, plural, runtime } from "../format";
+import { movieSub, showSub } from "../format";
 import { AUDIENCES, section, viewTabs, withWatched } from "../ui";
 import { showStatus, watchDot, watchStatus } from "../watched";
 import { artKey, placeholderKind } from "../artwork";
@@ -227,12 +227,7 @@ export async function grid(
               h(
                 "span.sub",
                 // Show progress leaves out the kids' shows an adult hides, so the Kids pill has no season count for them.
-                kind === "tv" && seasons
-                  ? `${runtime(i.metadata?.runtimeMinutes)} - ${plural(seasons, "season")}`.replace(
-                      /^ - /,
-                      "",
-                    )
-                  : itemLine(i),
+                kind === "tv" ? showSub(i, seasons) : movieSub(i),
               ),
             );
           })

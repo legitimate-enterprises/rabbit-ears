@@ -154,10 +154,17 @@ describe("Home tiles", () => {
     expect(dots(tile(r, "Resumed Show"))).toBe("half");
   });
 
+  it("names a Next up episode by its own name, with its show beneath", async () => {
+    const r = await home();
+    const t = tile(r, "Next Show");
+    expect(t.querySelector("b")!.textContent).toBe("Pilot");
+    expect(t.querySelector(".sub")!.textContent).toBe("Next Show");
+  });
+
   it("reads a movie's runtime and year the way the Movies grid does", async () => {
     const r = await home();
     const onHome = tile(r, "Unwatched Movie").querySelector(".sub")!.textContent;
-    expect(onHome).toBe("1h 54m (2026)");
+    expect(onHome).toBe("1h 54m \u00b7 2026");
     location.hash = "#/movies";
     await vi.waitFor(() => expect(r.querySelector(".grid .poster .sub")).toBeTruthy());
     expect(r.querySelector(".grid .poster .sub")!.textContent).toBe(onHome);

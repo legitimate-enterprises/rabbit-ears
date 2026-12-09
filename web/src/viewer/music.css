@@ -84,6 +84,9 @@
 }
 .tr .sub {
   display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 400;
 }

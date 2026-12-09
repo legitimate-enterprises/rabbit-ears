@@ -2,8 +2,8 @@
 import { h } from "../../shared/dom";
 import { ApiError, ok } from "../../shared/api";
 import { items, today, type Ctx } from "../data";
-import { itemLine, plural } from "../format";
-import { back, section, tile } from "../ui";
+import { plural } from "../format";
+import { back, captionOf, section, tile } from "../ui";
 import { marksOf } from "../watched";
 import { washBackground } from "../wash";
 
@@ -25,7 +25,7 @@ export async function occasion(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]>
     section(
       o.name,
       members.length
-        ? h("div.grid", ...members.map((i) => tile(i, itemLine(i), mark(i))))
+        ? h("div.grid", ...members.map((i) => tile(i, captionOf(i), mark(i))))
         : h("p.sub", "Nothing here for you yet."),
     ),
   ];
@@ -53,7 +53,7 @@ export async function occasionRows(ctx: Ctx, itemId: string): Promise<HTMLElemen
               "section",
               { "aria-label": o.name },
               h("h2.sec", h("a", { href: `#/occasion/${o.id}` }, o.name)),
-              h("div.strip", ...others.map((i) => tile(i, itemLine(i), mark(i)))),
+              h("div.strip", ...others.map((i) => tile(i, captionOf(i), mark(i)))),
             )
           : null;
       }),

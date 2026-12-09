@@ -3,7 +3,7 @@ import { ok } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
 import { color, epCode, resumeFraction, title, today, type Ctx, type Item } from "../data";
-import { left, plural, runtime, runtimeYear } from "../format";
+import { episodeSubOut, join, left, movieSub, runtime, showSub } from "../format";
 import { art, empty, playmark, section, watched } from "../ui";
 import { resumeHref } from "../editions";
 import { showStatus, watchDot, watchStatus, type WatchStatus } from "../watched";
@@ -72,7 +72,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
     const l = left(i.metadata?.runtimeMinutes, w?.positionMs ?? 0);
     return {
       head: title(show ?? i),
-      line: i.kind === "episode" ? `${epCode(i)} - ${title(i)}${l ? " - " + l : ""}` : l,
+      line: i.kind === "episode" ? join(epCode(i), title(i), l) : l,
       play: resumeHref(i.id, w),
       detail: show ? `#/show/${show.id}` : href(i),
       hero: artKey(show ?? i, true),
@@ -85,9 +85,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
   };
   const videoCard = (v: Schemas["YouTubeVideo"]): Card => ({
     head: v.title,
-    line: [v.channelTitle, left(v.durationMs && v.durationMs / 60000, v.positionMs)]
-      .filter(Boolean)
-      .join(" - "),
+    line: join(v.channelTitle, left(v.durationMs && v.durationMs / 60000, v.positionMs)),
     play: `#/play/${v.id}`,
     detail: `#/video/${v.id}`,
     hero: artOf(v.posterUrl),
@@ -179,12 +177,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
         watchDot(i!.kind === "show" ? showStatus(showProgress) : watchStatus(watchState)),
       ),
       h("b", title(i!)),
-      h(
-        "span.sub",
-        i!.kind === "movie"
-          ? runtimeYear(i!.metadata?.runtimeMinutes, i!.parsedYear)
-          : plural(showProgress?.seasons ?? 0, "season"),
-      ),
+      h("span.sub", i!.kind === "movie" ? movieSub(i!) : showSub(i!, showProgress?.seasons)),
     );
   const nextUp = ({ item: e, show, watchState }: Entry) =>
     h(
@@ -194,8 +187,8 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
         "aria-label": `Play ${title(show ?? e!)}, ${epCode(e!)} ${title(e!)}`,
       },
       withPlaymark(art(e!, "w", watchDot(watchStatus(watchState)))),
-      h("b", title(show ?? e!)),
-      h("span.sub", `${epCode(e!)} - ${title(e!)} - ${runtime(e!.metadata?.runtimeMinutes)}`),
+      h("b", title(e!)),
+      h("span.sub", episodeSubOut(e!, show ? title(show) : e!.showTitle)),
     );
 
   for (const r of rows) {

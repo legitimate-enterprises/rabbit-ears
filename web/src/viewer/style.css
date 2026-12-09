@@ -961,6 +961,21 @@
     scrollbar-width: none;
   }
   .wide,
+  .poster,
+  .ep > span,
+  .row-link > span {
+    min-width: 0;
+  }
+  .poster > .sub,
+  .wide > .sub,
+  .ep > span > .sub,
+  .row-link > span > .sub {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wide,
   .poster {
     display: flex;
     flex-direction: column;

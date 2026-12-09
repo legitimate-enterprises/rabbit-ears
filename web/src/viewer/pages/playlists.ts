@@ -5,9 +5,9 @@ import { ApiError, ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { albumArt, music as engine } from "../audio";
 import { imageButtons } from "../coverImage";
-import { color, epCode, title, type Ctx } from "../data";
+import { color, title, type Ctx } from "../data";
 import { askEdition, named, needsEdition } from "../editions";
-import { minutes, plural } from "../format";
+import { episodeSubOut, minutes, movieSub, plural, seasonSub, showSub } from "../format";
 import { artOf, placeholderKind } from "../artwork";
 import {
   avatar,
@@ -240,19 +240,19 @@ function describe(e: Entry): { title: string; sub: string; art: HTMLElement; hre
       href: `#/album/${e.itemId}`,
     };
   const i = e.item;
-  const show = e.show ? title(e.show) : "";
+  const show = e.show ? title(e.show) : (e.item?.showTitle ?? "");
   if (e.kind === "show")
-    return { title: i ? title(i) : "", sub: contains("episode"), art, href: `#/show/${e.itemId}` };
+    return { title: i ? title(i) : "", sub: i ? showSub(i) : "", art, href: `#/show/${e.itemId}` };
   if (e.kind === "season")
     return {
       title: `${show} · ${i?.seasonNumber ? `Season ${i.seasonNumber}` : "Specials"}`,
-      sub: contains("episode"),
+      sub: i ? seasonSub(i, e.itemCount, e.show?.metadata?.runtimeMinutes) : "",
       art,
       href: `#/season/${e.itemId}`,
     };
   return {
     title: named(i ? title(i) : "", e.editionName),
-    sub: i?.kind === "episode" ? `${show} · ${epCode(i)}` : String(i?.parsedYear ?? ""),
+    sub: !i ? "" : i.kind === "episode" ? episodeSubOut(i, show) : movieSub(i),
     art,
     href: `#/${e.kind}/${e.itemId}`,
   };

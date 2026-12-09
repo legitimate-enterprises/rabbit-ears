@@ -1,13 +1,11 @@
 import { h } from "../../shared/dom";
 import { ok } from "../../shared/api";
-import { epCode, items, type Ctx, type Item } from "../data";
-import { itemLine, plural } from "../format";
-import { person, section, tile } from "../ui";
+import { items, type Ctx } from "../data";
+import { plural } from "../format";
+import { captionOf, person, section, tile } from "../ui";
 import { marksOf } from "../watched";
 import { albumTile, artistTile, play, row } from "./music";
 import { channelTile, startedChannels, videoTile } from "./youtube";
-
-const caption = (i: Item) => (i.kind === "episode" ? epCode(i) : itemLine(i));
 
 /** Everything matching ?q across the libraries, as the active profile sees it. */
 export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
@@ -36,12 +34,12 @@ export async function search(ctx: Ctx, _: string[], query: URLSearchParams) {
     group(
       "Movies",
       "div.grid",
-      r.movies.map((i) => tile(i, caption(i), mark(i))),
+      r.movies.map((i) => tile(i, captionOf(i), mark(i))),
     ),
     group(
       "TV",
       "div.grid",
-      [...r.episodes, ...r.shows].map((i) => tile(i, caption(i), mark(i))),
+      [...r.episodes, ...r.shows].map((i) => tile(i, captionOf(i), mark(i))),
     ),
     r.songs.length || r.albums.length || r.artists.length
       ? section(
@@ -90,6 +88,6 @@ export async function personPage(ctx: Ctx, [id]: string[]) {
       h("h1", p.name),
       h("span.sub", plural(list.length, "title")),
     ),
-    section("Titles", h("div.grid", ...list.map((i) => tile(i, caption(i), mark(i))))),
+    section("Titles", h("div.grid", ...list.map((i) => tile(i, captionOf(i), mark(i))))),
   ] as HTMLElement[];
 }

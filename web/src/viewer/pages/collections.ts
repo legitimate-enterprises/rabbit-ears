@@ -3,7 +3,8 @@ import { h } from "../../shared/dom";
 import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, title, type Ctx } from "../data";
-import { plural } from "../format";
+import { movieSub, plural } from "../format";
+import { watchDot, watchStatus } from "../watched";
 import { back, section } from "../ui";
 import { addToPlaylist, addToStation } from "./playlists";
 import { row } from "./music";
@@ -25,15 +26,24 @@ export async function collectionTiles(ctx: Ctx) {
   const list = await paged((offset) =>
     ok(ctx.api.GET("/collections", { params: { query: { limit: 200, offset } } })),
   );
-  return list.map((c) =>
-    h(
+  return list.map((c) => {
+    const art = cover(c, "p");
+    const dot = watchDot(
+      watchStatus({
+        total: c.movieCount,
+        watched: c.movieCount - c.unwatchedCount,
+        started: c.inProgress,
+      }),
+    );
+    if (dot) art.append(dot);
+    return h(
       "a.poster",
       { href: `#/collection/${c.id}` },
-      cover(c, "p"),
+      art,
       h("b", c.name),
       h("span.sub", plural(c.movieCount, "movie")),
-    ),
-  );
+    );
+  });
 }
 
 export async function collection(ctx: Ctx, [collectionId]: string[]) {
@@ -57,7 +67,7 @@ export async function collection(ctx: Ctx, [collectionId]: string[]) {
         "data-ph": "movie",
       }),
       title: title(m),
-      sub: m.parsedYear ? String(m.parsedYear) : undefined,
+      sub: movieSub(m),
       ms: (m.metadata?.runtimeMinutes ?? 0) * 60000,
       on: () => ctx.go(`#/movie/${m.id}`),
     }),

@@ -1,6 +1,5 @@
 import type { Schemas } from "../api/client";
 
-/** A movie's runtime with its year in parentheses: "1h 54m (2026)"; either alone, or empty. */
 export const runtimeYear = (min?: number, year?: number) =>
   [runtime(min), year ? `(${year})` : ""].filter(Boolean).join(" ");
 
@@ -18,6 +17,19 @@ export const runtime = (min?: number) =>
       : min % 60
         ? `${Math.floor(min / 60)}h ${min % 60}m`
         : `${min / 60}h`;
+
+/** A duration in milliseconds as hours, minutes and seconds, each left out when zero: "28m 12s". */
+export const hms = (ms = 0) => {
+  const t = Math.max(0, Math.round(ms / 1000));
+  return [
+    [Math.floor(t / 3600), "h"],
+    [Math.floor((t % 3600) / 60), "m"],
+    [t % 60, "s"],
+  ]
+    .filter(([n]) => n)
+    .map(([n, u]) => `${n}${u}`)
+    .join(" ");
+};
 
 /** runtime() of a duration in milliseconds. */
 export const minutes = (ms = 0) => runtime(Math.round(ms / 60000));
@@ -46,9 +58,71 @@ export const ago = (iso: string, now = Date.now()) => {
       : `${plural(Math.floor(min / 60), "hour")} ago`;
 };
 
-/** "today", "yesterday", "5 days ago", "last week", "last month" for a publish date (YYYY-MM-DD, UTC). */
+/** The subline separator, with a space on each side. */
+export const SEP = " · ";
+
+/** The parts of a subline joined by SEP; a missing part goes with its separator. */
+export const join = (...parts: (string | number | false | null | undefined)[]) =>
+  parts.filter(Boolean).join(SEP);
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DATE = /^(\d{4})-(\d\d)-(\d\d)/;
+
+/** "Oct 1, 1999" for a date (YYYY-MM-DD), whatever the time zone; empty when missing. */
+export const airDate = (date?: string) => {
+  const m = DATE.exec(date ?? "");
+  return m ? `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}` : "";
+};
+
+const yearOf = (date?: string) => /^\d{4}/.exec(date ?? "")?.[0] ?? "";
+
+type Item = Schemas["Item"];
+
+/** A movie's subline: "1h 54m · 2026". */
+export const movieSub = (i: Item) => join(runtime(i.metadata?.runtimeMinutes), i.parsedYear);
+
+/** A show's subline: "1h · 3 seasons"; seasons is left out when unknown or none. */
+export const showSub = (i: Item, seasons?: number) =>
+  join(runtime(i.metadata?.runtimeMinutes), seasons && plural(seasons, "season"));
+
+/**
+ * A season's subline: "45m · 10 episodes · 2019". The duration is the season's own, else typical,
+ * the show's; the year is the season's, else its first episode's.
+ */
+export const seasonSub = (se: Item, episodes: number, typical?: number, first?: Item) =>
+  join(
+    runtime(se.metadata?.runtimeMinutes ?? typical),
+    episodes && plural(episodes, "episode"),
+    yearOf(se.metadata?.releaseDate) || yearOf(first?.metadata?.releaseDate),
+  );
+
+/** An episode's subline on its own show's or season's pages: "28m · Oct 31, 1999". */
+export const episodeSub = (e: Item) =>
+  join(runtime(e.metadata?.runtimeMinutes), airDate(e.metadata?.releaseDate));
+
+/** An episode's subline anywhere else: "28m · Silicon Valley". */
+export const episodeSubOut = (e: Item, show?: string) =>
+  join(runtime(e.metadata?.runtimeMinutes), show);
+
+/** A video's subline: "18m 5s · yesterday · ThePrimeagen"; the channel is left out on its own pages. */
+export const videoSub = (
+  v: Pick<Schemas["YouTubeVideo"], "durationMs" | "publishedOn" | "channelTitle">,
+  withChannel: boolean,
+  now = Date.now(),
+) =>
+  join(
+    hms(v.durationMs),
+    v.publishedOn && since(v.publishedOn, now),
+    withChannel && v.channelTitle,
+  );
+
+/** "today", "yesterday", "5 days ago", "last week", "last month" for a publish date (YYYY-MM-DD) by the local day. */
 export const since = (date: string, now = Date.now()) => {
-  const d = Math.floor(now / 864e5) - Math.floor(Date.parse(date) / 864e5);
+  const n = new Date(now);
+  const [y, m, day] = date.slice(0, 10).split("-").map(Number);
+  const d = Math.round(
+    (Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(y, m - 1, day)) / 864e5,
+  );
   if (d <= 0) return "today";
   if (d === 1) return "yesterday";
   if (d < 7) return `${d} days ago`;
@@ -56,8 +130,8 @@ export const since = (date: string, now = Date.now()) => {
   if (d < 30) return `${Math.floor(d / 7)} weeks ago`;
   if (d < 60) return "last month";
   if (d < 365) return `${Math.floor(d / 30)} months ago`;
-  const y = Math.floor(d / 365);
-  return y === 1 ? "last year" : `${y} years ago`;
+  const y2 = Math.floor(d / 365);
+  return y2 === 1 ? "last year" : `${y2} years ago`;
 };
 
 const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });

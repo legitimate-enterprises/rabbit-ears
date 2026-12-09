@@ -1126,7 +1126,7 @@ describe("grids", () => {
     await until(() => r.querySelector(".grid a"));
     expect(r.querySelector(".badge")).toBeNull();
     expect(r.querySelector(".grid .dot.half")!.getAttribute("aria-label")).toBe("Partly watched");
-    expect(r.querySelector(".grid .sub")!.textContent).toBe("1h - 1 season");
+    expect(r.querySelector(".grid .sub")!.textContent).toBe("1h \u00b7 1 season");
   });
 
   it("names season 0 Specials on an episode, as the season page does", async () => {

@@ -104,7 +104,7 @@ describe("YouTube section", () => {
     expect(r.querySelector(".titlerow")!.textContent).toBe("YouTubeVideosChannels");
     const tile = r.querySelector(".grid.vids a")!;
     expect(tile.getAttribute("href")).toBe(`#/video/${uid(60)}`);
-    expect(tile.textContent).toBe("The dishwasher videoWorkbench Weekly · 42m · today");
+    expect(tile.textContent).toBe("The dishwasher video42m · today · Workbench Weekly");
     expect(tile.querySelector(".dot")).toBeTruthy();
     expect(tile.querySelector("[data-art]")!.getAttribute("data-art")).toBe(
       `/api/v2/artwork/w500/${uid(60)}.jpg`,

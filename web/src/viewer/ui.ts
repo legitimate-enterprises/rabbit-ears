@@ -3,6 +3,7 @@ import { artKey, placeholderKind, type PlaceholderKind } from "./artwork";
 import { ok } from "../shared/api";
 import { toast } from "./handoff";
 import type { Schemas } from "../api/client";
+import { episodeSubOut, movieSub, SEP, showSub } from "./format";
 import { color, PALETTE, title, type Ctx, type Item } from "./data";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -130,6 +131,21 @@ export const tile = (i: Item, caption: string, mark: Node | null = null) =>
     h("b", title(i)),
     h("span.sub", caption),
   );
+
+/**
+ * The subline of an item as a tile out of context shows it: a movie's, a show's, an episode's
+ * with its show's name. seasons gives a show's season count when known.
+ */
+export const captionOf = (i: Item, seasons?: number) =>
+  i.kind === "movie"
+    ? movieSub(i)
+    : i.kind === "episode"
+      ? episodeSubOut(i, i.showTitle)
+      : showSub(i, seasons);
+
+/** A subline's span: the line, then an amber marker such as "12m left" as its last part. */
+export const subline = (line: string, marker?: string) =>
+  h("span.sub", line, ...(marker ? [line ? SEP : "", h("span.amber", marker)] : []));
 
 /** A colored circle, painted with the headshot when the provider has one, name and role below. */
 export const person = (id: string, name: string, headshotUrl?: string, role?: string) =>
@@ -375,7 +391,13 @@ export const btn = (label: string, ic: string, cls: string, on: () => unknown) =
   h(`button.btn.${cls}`, { type: "button", onclick: guard(on) }, icon(ic, 16), label);
 
 export const meta = (...bits: (string | Node | false | undefined)[]) =>
-  h("div.meta", ...bits.filter(Boolean).map((b) => (typeof b === "string" ? h("span", b) : b!)));
+  h(
+    "div.meta",
+    ...bits
+      .filter(Boolean)
+      .map((b) => (typeof b === "string" ? h("span", b) : b!))
+      .flatMap((b, i) => (i ? [h("span.sep", { "aria-hidden": "true" }, SEP.trim()), b] : [b])),
+  );
 
 export function chip(label: string, pressed: boolean, on: () => void) {
   return h("button.chip", { type: "button", "aria-pressed": String(pressed), onclick: on }, label);

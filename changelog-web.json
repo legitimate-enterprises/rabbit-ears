@@ -7,7 +7,10 @@
       "Progress bars appear only on individual videos, never on shows or seasons.",
       "The Manage household item is gone from the profile menu; Household is in Preferences.",
       "Smart playlist and Shared badges say \"Smart Playlist\" and \"Shared\" on hover.",
-      "Sort sits on the same row as the filters."
+      "Sort sits on the same row as the filters.",
+      "Tile captions follow one format: movies \"1h 54m · 2026\", shows \"45m · 3 seasons\", seasons \"45m · 10 episodes · 2019\", episodes \"28m · Oct 31, 1999\" or, away from their show, \"28m · Show\", videos \"18m · yesterday · Channel\".",
+      "Captions stay on one line, cut with an ellipsis.",
+      "Episode tiles are named by the episode, not the show; a collection tile carries the watch dot; Up next on an episode is Next episode."
     ]
   },
   {

@@ -7,7 +7,7 @@ import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
 import { watchDot, watchStatus, watchToggle } from "../watched";
-import { minutes, plural, since } from "../format";
+import { plural, since, videoSub } from "../format";
 import {
   allowedRows,
   audienceRows,
@@ -73,16 +73,7 @@ export const videoTile = (v: Video, withChannel: boolean) =>
       resumeFraction(v, v.durationMs),
     ),
     h("b", v.title),
-    h(
-      "span.sub",
-      [
-        withChannel ? v.channelTitle : "",
-        minutes(v.durationMs),
-        v.publishedOn ? since(v.publishedOn) : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    ),
+    h("span.sub", videoSub(v, withChannel)),
   );
 
 /** A grid of videos that reads a page at a time; Show more reads the next. A redraw reads on until the `shown` videos it was showing are back. */
