@@ -174,25 +174,21 @@ describe("movie details with editions", () => {
       ),
     });
     await until(() => edition(r));
-    const audio = () => r.querySelector<HTMLSelectElement>("select[aria-label=Audio]")!;
     const subs = () => r.querySelector("dl.kv")!.textContent;
-    expect(text(audio().options)).toEqual(["English - AAC"]);
+    expect(r.querySelector("select[aria-label=Audio]")).toBeNull();
+    expect(subs()).toContain("English - AAC");
     choose(edition(r)!, 402);
-    await until(() => text(audio().options)[0] === "German - AAC");
+    await until(() => subs()!.includes("German - AAC"));
     expect(subs()).toContain("Dutch");
     expect(subs()).not.toContain("French");
     expect(subs()).toContain("German.mkv - 500 MB");
-    audio().value = "3-a";
-    audio().dispatchEvent(new Event("change"));
-    expect(playLink(r).getAttribute("href")).toBe(
-      `#/play/${uid(30)}?edition=${uid(402)}&audio=3-a`,
-    );
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}`);
     choose(edition(r)!, 401);
-    await until(() => text(audio().options)[0] === "English - AAC");
+    await until(() => subs()!.includes("English - AAC"));
     expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
   });
 
-  it("shows the 4K and HDR tags of the selected edition's file", async () => {
+  it("shows the format line of the selected edition's file", async () => {
     const file = (id: number, height: number, hdrFormat?: string) => ({
       id: uid(id),
       itemId: uid(30),
@@ -218,13 +214,13 @@ describe("movie details with editions", () => {
       ),
     });
     await until(() => edition(r));
-    const tags = () =>
-      text([...r.querySelectorAll(".meta .tag")].filter((t) => !(t as HTMLElement).hidden));
-    expect(tags()).toEqual(["4K", "HDR"]);
+    const line = () => r.querySelector(".fmt")!.textContent;
+    expect(r.querySelector(".tag")).toBeNull();
+    expect(line()).toBe("4KHDR10");
     choose(edition(r)!, 402);
-    await until(() => tags().length === 0);
+    await until(() => line() === "1080p");
     choose(edition(r)!, 401);
-    await until(() => tags().length === 2);
+    await until(() => line() === "4KHDR10");
   });
 
   it("chooses the edition the saved position belongs to and offers Resume only for it", async () => {
@@ -426,7 +422,7 @@ describe("resuming from the watch state", () => {
 
     for (const [hash, label] of [
       [`#/show/${uid(10)}`, "Resume S1 E1"],
-      [`#/season/${uid(11)}`, "Resume E1"],
+      [`#/season/${uid(11)}`, "Resume S1 E1"],
       [`#/episode/${uid(21)}`, "Resume"],
     ]) {
       await at(hash);

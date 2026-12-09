@@ -21,19 +21,6 @@
   border-radius: 10px;
   flex: none;
 }
-.chcrumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--amber);
-  font-weight: 600;
-  font-size: 13px;
-}
-.chcrumb .art {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
 .more {
   align-self: center;
 }

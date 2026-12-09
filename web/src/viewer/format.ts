@@ -136,7 +136,7 @@ export const since = (date: string, now = Date.now()) => {
 
 const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
 /** English name of a probed language code, any region dropped; "Unknown" when missing or und. */
-const language = (code?: string) => {
+export const language = (code?: string) => {
   const base = code?.split(/[-_]/)[0];
   if (!base || base.toLowerCase() === "und") return "Unknown";
   try {
@@ -169,6 +169,44 @@ export const subtitles = (tracks: Schemas["Track"][]) => {
   if (!en.length) return others === 1 ? labels(subs) : plural(others, "language");
   return others ? `${labels(en)}, +${plural(others, "other language")}` : labels(en);
 };
+
+/** "4K", "1080p", "720p" or "SD" for a video track's height. */
+export const resolution = (height: number) =>
+  height >= 2000 ? "4K" : height >= 1000 ? "1080p" : height >= 700 ? "720p" : "SD";
+
+const HDR = { dolby_vision: "Dolby Vision", hdr10: "HDR10", hdr10plus: "HDR10+", hlg: "HLG" };
+
+type Probed = Pick<Schemas["Track"], "kind"> & Partial<Schemas["Track"]>;
+
+/**
+ * The format line's parts for the file Play will use, each an icon name and its text; a part
+ * the file lacks is left out. Audio is the default track, else the first.
+ */
+export function formatParts(tracks: Probed[]): { icon: string; text: string }[] {
+  const video = tracks.find((t) => t.kind === "video");
+  const audios = tracks.filter((t) => t.kind === "audio");
+  const audio = audios.find((t) => t.isDefault) ?? audios[0];
+  const subs = [
+    ...new Set(tracks.filter((t) => t.kind === "subtitle").map((t) => language(t.language))),
+  ];
+  return [
+    { icon: "tv", text: video?.height ? resolution(video.height) : "" },
+    { icon: "sun", text: video?.hdrFormat ? HDR[video.hdrFormat] : "" },
+    { icon: "vol", text: audio ? join(language(audio.language), audio.channelLayout) : "" },
+    { icon: "cc", text: subs.join(", ") },
+  ].filter((p) => p.text);
+}
+
+/** One entry per person, their jobs joined, at the place of their first credit. */
+export function mergeCrew(crew: Schemas["Credit"][]) {
+  const by = new Map<string, { credit: Schemas["Credit"]; jobs: string[] }>();
+  for (const c of crew) {
+    const e = by.get(c.personId) ?? { credit: c, jobs: [] };
+    if (c.job && !e.jobs.includes(c.job)) e.jobs.push(c.job);
+    by.set(c.personId, e);
+  }
+  return [...by.values()].map(({ credit, jobs }) => ({ ...credit, job: jobs.join(", ") }));
+}
 
 export const VERDICT = {
   direct_play: "Direct play",

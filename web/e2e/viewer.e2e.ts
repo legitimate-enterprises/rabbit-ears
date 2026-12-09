@@ -51,6 +51,8 @@ test("an adult plays a fixture, by direct play where the browser decodes it in h
   )) as Snapshot;
   const hardware = decoder.videoCodecs.some((c) => c.codec === "h264" && c.hardware);
   await openMovie(page, /h264-high41/);
+  await expect(page.locator(".fmt")).toBeVisible();
+  await expect(page.locator(".tag")).toHaveCount(0);
   await expect(
     page.getByText(hardware ? "Direct play on this device" : "Converted for this device"),
   ).toBeVisible();

@@ -479,7 +479,9 @@ describe("Video details", () => {
     await until(() => r.querySelector("[aria-label^='More from'] a"));
     expect(r.querySelector(".back")!.getAttribute("href")).toBe(`#/channel/${uid(40)}`);
     expect(r.querySelector("h1")!.textContent).toBe("The dishwasher video");
-    expect(r.querySelector(".meta .tag")!.textContent).toBe("1080p");
+    expect(r.querySelector(".tag")).toBeNull();
+    expect(r.querySelector(".fmt")!.textContent).toBe("1080pEnglish");
+    expect(r.querySelector(".meta a")!.getAttribute("href")).toBe(`#/channel/${uid(40)}`);
     expect(r.querySelector(".synopsis")!.textContent).toContain("better than you think");
     expect(r.querySelector("[aria-label^='More from'] a")!.textContent).toContain(
       "How CRTs actually work",

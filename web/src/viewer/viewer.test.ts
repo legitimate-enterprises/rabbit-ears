@@ -3292,6 +3292,7 @@ describe("genres and people", () => {
           crew: [
             { personId: uid(8), name: "John Lasseter", job: "Director" },
             { personId: uid(9), name: "Joss Whedon", job: "Screenplay" },
+            { personId: uid(8), name: "John Lasseter", job: "Writer" },
           ],
         },
         [`POST /items/${uid(30)}/playability`]: {
@@ -3308,7 +3309,9 @@ describe("genres and people", () => {
     expect(cast.querySelector("[data-art] img")!.getAttribute("src")).toBe(
       "/api/v2/artwork/w185/a.jpg",
     );
-    expect(r.textContent).toContain("Directed by John Lasseter · Written by Joss Whedon");
+    expect(r.textContent).not.toContain("Directed by");
+    const crew = [...r.querySelectorAll("[aria-label=Crew] a")].map((a) => a.textContent);
+    expect(crew).toEqual(["John LasseterDirector, Writer", "Joss WhedonScreenplay"]);
     await until(() => r.querySelector(".warn")?.textContent === "Converted for this device");
     const sent = calls.find((c) => c.key === `POST /items/${uid(30)}/playability`)!.body as {
       decoder: unknown;

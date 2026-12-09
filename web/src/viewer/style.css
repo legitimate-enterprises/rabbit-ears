@@ -1033,6 +1033,26 @@
     color: var(--muted);
     font-size: 13px;
   }
+  .rated {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border: 1px solid var(--muted);
+    border-radius: 4px;
+    color: var(--muted);
+    vertical-align: middle;
+  }
+  .fmt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    color: var(--muted);
+  }
+  .fmt span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
   .detail {
     display: flex;
     gap: 28px;

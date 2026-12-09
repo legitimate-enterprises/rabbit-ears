@@ -8,8 +8,8 @@ import {
   inProgress,
   episodesOf,
   itemOf,
-  nextEpisode,
   playFraction,
+  playTarget,
   resumeFraction,
   seasonsOf,
   title,
@@ -21,7 +21,17 @@ import {
 } from "../data";
 import { deviceSnapshot } from "../device";
 import { defaultEdition, editionLabel, preselect, resumeHref, resumes } from "../editions";
-import { airDate, episodeSub, hms, left, plural, runtime, seasonSub, subtitles } from "../format";
+import {
+  airDate,
+  episodeSub,
+  hms,
+  left,
+  plural,
+  runtime,
+  seasonSub,
+  since,
+  subtitles,
+} from "../format";
 import { resolutionLabel, mbps } from "../playback";
 import {
   allowedRows,
@@ -29,11 +39,15 @@ import {
   audienceRows,
   back,
   captionOf,
+  castRow,
+  crewRow,
+  eyebrow,
+  formatLine,
+  headline,
   icon,
   moreMenu,
   meta,
   opt,
-  person,
   refresh,
   rule,
   subline,
@@ -80,6 +94,12 @@ async function files(ctx: Ctx, id: string): Promise<File[]> {
     .items as File[];
 }
 const lang = (t: Schemas["Track"]) => t.title || t.language || "Unknown";
+const audioList = (audio: Schemas["Track"][]) =>
+  audio
+    .map(
+      (t) => `${lang(t)} - ${t.codec.toUpperCase()}${t.channelLayout ? " " + t.channelLayout : ""}`,
+    )
+    .join(", ");
 const credits = (ctx: Ctx, itemId: string) =>
   ok(ctx.api.GET("/items/{itemId}/credits", { params: { path: { itemId } } }));
 const genres = (i: Item) => i.genres?.map((g) => g.name).join(", ");
@@ -105,35 +125,6 @@ function neighbor(dir: "Previous" | "Next", noun: "film" | "episode", i?: Item) 
     `${dir}: ${name}`,
   );
 }
-
-function crewLine(crew: Schemas["Credit"][]) {
-  const names = (jobs: string[]) =>
-    [...new Set(crew.filter((c) => jobs.includes(c.job ?? "")).map((c) => c.name))].join(", ");
-  const line = (
-    [
-      ["Directed by", names(["Director"])],
-      ["Written by", names(["Writer", "Screenplay"])],
-      ["Created by", names(["Creator"])],
-    ] as const
-  )
-    .filter(([, n]) => n)
-    .map(([label, n]) => `${label} ${n}`)
-    .join(" · ");
-  return line ? h("p.sub", line) : null;
-}
-
-const cast = (c: Schemas["ItemCredits"]) =>
-  c.cast.length
-    ? h(
-        "section",
-        { "aria-label": "Cast" },
-        h("h2.sec", "Cast"),
-        h(
-          "div.strip",
-          ...c.cast.map((p) => person(p.personId, p.name, p.headshotUrl, p.character)),
-        ),
-      )
-    : null;
 
 const collectionRows = async (ctx: Ctx, r: Related) => {
   const mark = await marksOf(
@@ -268,7 +259,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   ]);
   const eds = m.editions ?? [];
   let editionId = eds.length > 1 ? preselect(eds, w)?.id : undefined;
-  let audioId: string | undefined;
   // Track ids, lines and file come from the copy the selected edition plays; the server
   // ignores an audio id that is not in the file it picks.
   const fileOf = () => {
@@ -285,7 +275,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const update = () => {
     const q = new URLSearchParams();
     if (editionId) q.set("edition", editionId);
-    if (audioId) q.set("audio", audioId);
     play.setAttribute("href", `#/play/${m.id}${q.size ? `?${q}` : ""}`);
     q.set("pos", "0");
     startOver?.setAttribute("href", `#/play/${m.id}?${q}`);
@@ -305,22 +294,8 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const rows = async (): Promise<HTMLElement> => {
     const f = fileOf();
     const audio = f?.tracks.filter((t) => t.kind === "audio") ?? [];
-    const pick = h(
-      "select.in",
-      {
-        "aria-label": "Audio",
-        onchange: () => ((audioId = pick.value), update()),
-      },
-      ...audio.map((t) =>
-        h(
-          "option",
-          { value: t.id, selected: t.isDefault },
-          `${lang(t)} - ${t.codec.toUpperCase()}${t.channelLayout ? " " + t.channelLayout : ""}`,
-        ),
-      ),
-    ) as HTMLSelectElement;
     return kv([
-      ["Audio", audio.length ? pick : undefined],
+      ["Audio", audioList(audio)],
       ["Subtitles", subtitles(f?.tracks ?? [])],
       ["Collections", collections],
       ["Video", await videoLine(ctx, m.id, f)],
@@ -328,24 +303,18 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     ]);
   };
   let list = await rows();
-  const uhd = h("span.tag", "4K");
-  const hdr = h("span.tag", "HDR");
-  const tags = () => {
-    const v = fileOf()?.tracks.find((t) => t.kind === "video");
-    uhd.hidden = !(v?.height && v.height >= 2000);
-    hdr.hidden = !v?.hdrFormat;
-  };
-  tags();
+  let fmt = formatLine(fileOf()?.tracks ?? []);
   const choose = async (id: string) => {
     editionId = id;
-    audioId = undefined;
     update();
     const next = await rows();
     // A later pick has already moved on.
     if (editionId !== id) return;
     list.replaceWith(next);
     list = next;
-    tags();
+    const line = formatLine(fileOf()?.tracks ?? []);
+    fmt.replaceWith(line);
+    fmt = line;
   };
   const edition = editionId ? editionRows(eds, editionId, (id) => void choose(id)) : undefined;
   // A Watch together plays the default edition, so the choice goes while inside one.
@@ -365,16 +334,13 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       poster,
       h(
         "div.info",
-        h("h1.big", title(m)),
+        headline(title(m), m.parsedYear, m.metadata?.contentRating),
         meta(
           runtime(m.metadata?.runtimeMinutes),
-          m.parsedYear ? String(m.parsedYear) : undefined,
-          m.metadata?.contentRating,
           genres(m),
-          uhd,
-          hdr,
           inProgress(w) && h("span.amber", left(m.metadata?.runtimeMinutes, w!.positionMs)),
         ),
+        fmt,
         tg.note,
         actionRow(
           play,
@@ -398,12 +364,12 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           ),
         ),
         synopsis(m),
-        crewLine(cr.crew),
       ),
     ),
     ...(await collectionRows(ctx, rel)),
     ...seasonal,
-    cast(cr),
+    castRow(cr.cast),
+    crewRow(cr.crew),
     h("section", { "aria-label": "Details" }, h("h2.sec", "Details"), list),
   ].filter((e): e is HTMLElement => !!e);
 }
@@ -417,8 +383,8 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     occasionRows(ctx, id),
   ]);
   const eps = [...t.episodes.values()].flat();
-  const next = nextEpisode(eps, ws);
-  const started = eps.some((e) => ws.has(e.id));
+  const target = playTarget(eps, ws);
+  const next = target?.episode;
   const w = next && ws.get(next.id);
   return [
     back("TV", "#/tv"),
@@ -427,12 +393,10 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       art(s, "poster220"),
       h(
         "div.info",
-        h("h1.big", title(s)),
+        headline(title(s), s.parsedYear, s.metadata?.contentRating),
         meta(
           runtime(s.metadata?.runtimeMinutes),
-          plural(t.seasons.length, "season"),
-          s.parsedYear ? `${s.parsedYear}-` : undefined,
-          s.metadata?.contentRating,
+          t.seasons.length ? plural(t.seasons.length, "season") : undefined,
           genres(s),
           next &&
             inProgress(w) &&
@@ -447,7 +411,7 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
                 "a.btn.p",
                 { href: resumeHref(next.id, w) },
                 icon("play", 16),
-                `${inProgress(w) ? "Resume" : started ? "Play next" : "Play"} ${epCode(next)}`,
+                `${target!.resume ? "Resume" : "Play"} ${epCode(next)}`,
               )
             : null,
           watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
@@ -462,11 +426,11 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           ),
         ),
         synopsis(s),
-        crewLine(cr.crew),
       ),
     ),
     ...seasonal,
-    cast(cr),
+    castRow(cr.cast),
+    crewRow(cr.crew),
     h(
       "section",
       { "aria-label": "Seasons" },
@@ -530,8 +494,9 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     watchStates(ctx, id),
   ]);
   const sh = await itemOf(ctx, se.parentId!, "show");
-  const next = nextEpisode(eps, ws);
-  const name = seasonName(se);
+  const target = playTarget(eps, ws);
+  const next = target?.episode;
+  const year = (se.metadata?.releaseDate ?? eps[0]?.metadata?.releaseDate)?.slice(0, 4);
   return [
     back(title(sh), `#/show/${sh.id}`),
     h(
@@ -539,10 +504,11 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       art(se, "poster160"),
       h(
         "div.info",
-        h("h1.big", `${title(sh)} `, h("span.dim", "·"), ` ${name}`),
+        eyebrow([title(sh), `#/show/${sh.id}`]),
+        headline(seasonName(se), year, sh.metadata?.contentRating),
         meta(
-          plural(eps.length, "episode"),
-          `${eps.filter((e) => !ws.get(e.id)?.watched).length} unwatched`,
+          runtime(se.metadata?.runtimeMinutes ?? sh.metadata?.runtimeMinutes),
+          eps.length ? plural(eps.length, "episode") : undefined,
         ),
         actionRow(
           next
@@ -550,7 +516,7 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
                 "a.btn.p",
                 { href: resumeHref(next.id, ws.get(next.id)) },
                 icon("play", 16),
-                `${inProgress(ws.get(next.id)) ? "Resume" : "Play"} E${next.episodeNumber}`,
+                `${target!.resume ? "Resume" : "Play"} ${epCode(next)}`,
               )
             : null,
           watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
@@ -576,10 +542,11 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
 }
 
 export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
-  const [e, fs, rel] = await Promise.all([
+  const [e, fs, rel, cr] = await Promise.all([
     itemOf(ctx, id, "episode"),
     files(ctx, id),
     related(ctx, id),
+    credits(ctx, id).catch(() => ({ cast: [], crew: [] })),
   ]);
   const se = await itemOf(ctx, e.parentId!, "season");
   const [sh, t] = await Promise.all([
@@ -628,14 +595,19 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
       ),
       h(
         "div.info",
-        h("a.crumb", { href: `#/season/${se.id}` }, `${title(sh)} · ${seasonName(se)}`),
-        h("h1.big.ep", `${e.episodeNumber}. ${title(e)}`),
+        eyebrow([title(sh), `#/show/${sh.id}`], [seasonName(se), `#/season/${se.id}`]),
+        headline(
+          `${e.episodeNumber}. ${title(e)}`,
+          undefined,
+          sh.metadata?.contentRating,
+          "big.ep",
+        ),
         meta(
           runtime(rt),
           airDate(e.metadata?.releaseDate),
-          f?.tracks.some((x) => (x.height ?? 0) >= 2000) ? h("span.tag", "4K") : false,
           inProgress(w) && h("span.amber", left(rt, w!.positionMs)),
         ),
+        formatLine(f?.tracks ?? []),
         tg.note,
         actionRow(
           play,
@@ -664,6 +636,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
         ["Video", await videoLine(ctx, e.id, f)],
       ]),
     ),
+    crewRow(cr.crew),
     upNext.length
       ? h(
           "section",
@@ -716,24 +689,14 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       ),
       h(
         "div.info",
-        h(
-          "a.chcrumb",
-          { href: `#/channel/${v.channelId}` },
-          h("div.art", {
-            "aria-hidden": "true",
-            style: `background:var(--c${tint(v.channelId, 10)})`,
-            "data-art": artOf(v.channelPosterUrl),
-            "data-ph": "channel",
-          }),
-          v.channelTitle,
-        ),
-        h("h1.big", v.title),
+        headline(v.title),
         meta(
           hms(v.durationMs),
-          airDate(v.publishedOn),
-          v.height ? h("span.tag", resolutionLabel((v.height * 16) / 9, v.height)) : false,
+          v.publishedOn && since(v.publishedOn),
+          h("a", { href: `#/channel/${v.channelId}` }, v.channelTitle),
           !!rt && resumed && h("span.amber", left(rt, v.positionMs)),
         ),
+        formatLine(f?.tracks ?? (v.height ? [{ kind: "video", height: v.height }] : [])),
         tg.note,
         actionRow(
           play,

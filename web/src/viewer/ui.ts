@@ -3,7 +3,7 @@ import { artKey, placeholderKind, type PlaceholderKind } from "./artwork";
 import { ok } from "../shared/api";
 import { toast } from "./handoff";
 import type { Schemas } from "../api/client";
-import { episodeSubOut, movieSub, SEP, showSub } from "./format";
+import { episodeSubOut, formatParts, mergeCrew, movieSub, SEP, showSub } from "./format";
 import { color, PALETTE, title, type Ctx, type Item } from "./data";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -58,6 +58,7 @@ const PATHS: Record<string, string> = {
   house: "M3 11 12 4l9 7v9H3z",
   sparkle:
     "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
   star: "M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z",
 };
 export function icon(name: string, size = 20): SVGElement {
@@ -398,6 +399,50 @@ export const meta = (...bits: (string | Node | false | undefined)[]) =>
       .map((b) => (typeof b === "string" ? h("span", b) : b!))
       .flatMap((b, i) => (i ? [h("span.sep", { "aria-hidden": "true" }, SEP.trim()), b] : [b])),
   );
+
+/** The detail header's title: "name (YYYY)" and the rating badge, which is the only badge. */
+export const headline = (name: string, year?: string | number, rating?: string, cls = "big") =>
+  h(
+    `h1.${cls}`,
+    year ? `${name} (${year})` : name,
+    ...(rating ? [" ", h("span.rated", rating)] : []),
+  );
+
+/** The line above a title: each part a link, joined by the separator. */
+export const eyebrow = (...parts: [label: string, href: string][]) =>
+  h("div.crumb", ...parts.flatMap(([label, href], i) => [i ? SEP : "", h("a", { href }, label)]));
+
+/** Sub-line 2: icon and text for the file Play uses; hidden when the file has nothing to say. */
+export const formatLine = (tracks: Parameters<typeof formatParts>[0]) => {
+  const parts = formatParts(tracks);
+  return h(
+    "div.fmt",
+    { hidden: !parts.length },
+    ...parts.map((p) => h("span", icon(p.icon, 16), p.text)),
+  );
+};
+
+type Credit = Schemas["Credit"];
+
+/** A row of people, photo, name and what they did; none when there are no people. */
+export const peopleRow = (
+  label: string,
+  people: Credit[],
+  role: (c: Credit) => string | undefined,
+) =>
+  people.length
+    ? h(
+        "section",
+        { "aria-label": label },
+        h("h2.sec", label),
+        h("div.strip", ...people.map((p) => person(p.personId, p.name, p.headshotUrl, role(p)))),
+      )
+    : null;
+
+export const castRow = (cast: Credit[]) => peopleRow("Cast", cast, (c) => c.character);
+
+/** Crew in server order, a person with several jobs once. */
+export const crewRow = (crew: Credit[]) => peopleRow("Crew", mergeCrew(crew), (c) => c.job);
 
 export function chip(label: string, pressed: boolean, on: () => void) {
   return h("button.chip", { type: "button", "aria-pressed": String(pressed), onclick: on }, label);

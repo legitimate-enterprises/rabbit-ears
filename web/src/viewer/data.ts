@@ -192,6 +192,22 @@ export function nextEpisode(eps: Item[], ws: Map<string, WatchState>): Item | un
   return eps.slice(last + 1).find((e) => !ws.get(e.id)?.watched) ?? (last < 0 ? eps[0] : undefined);
 }
 
+/**
+ * What a show's or season's Play starts, given its episodes: the one in progress; else the next
+ * unwatched after the latest played; else the first unwatched, or when all are watched the
+ * first again, to start over. `resume` says it continues a position.
+ */
+export function playTarget(eps: Item[], ws: Map<string, WatchState>) {
+  const resuming = eps
+    .filter((e) => inProgress(ws.get(e.id)))
+    .sort((a, b) =>
+      (ws.get(b.id)!.lastPlayedAt ?? "").localeCompare(ws.get(a.id)!.lastPlayedAt ?? ""),
+    )[0];
+  if (resuming) return { episode: resuming, resume: true };
+  const episode = nextEpisode(eps, ws) ?? eps.find((e) => !ws.get(e.id)?.watched) ?? eps[0];
+  return episode && { episode, resume: false };
+}
+
 /** The server's eight profile colors, by name; placeholders take them too. */
 export const PALETTE: [hex: string, name: string][] = [
   ["#3C4170", "Indigo"],
