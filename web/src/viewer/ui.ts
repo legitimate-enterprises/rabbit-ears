@@ -236,6 +236,23 @@ export const opt = (name: string, to: string | (() => unknown), checked?: boolea
   );
 export const rule = () => h("div.rule", { role: "separator" });
 
+export const AUDIENCES = [
+  ["adults", "Adults"],
+  ["everyone", "Everyone"],
+  ["kids", "Kids"],
+] as const satisfies [Schemas["Audience"], string][];
+
+/** A menu radio row per audience, current checked; a pick runs on with it. */
+export const audienceRows = (
+  current: Schemas["Audience"] | undefined,
+  on: (audience: Schemas["Audience"]) => unknown,
+) =>
+  AUDIENCES.map(([a, label]) => {
+    const r = opt(label, () => on(a), a === current);
+    r.setAttribute("role", "menuitemradio");
+    return r;
+  });
+
 /**
  * Menu rows for the household's kids on a manual allow list, each checked while its list holds
  * itemId; none for a kid active or a household with no such kid.

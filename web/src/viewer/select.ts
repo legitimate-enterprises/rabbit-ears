@@ -5,7 +5,7 @@
 import { h } from "../shared/dom";
 import { ok } from "../shared/api";
 import type { Ctx } from "./data";
-import { guard, ib, refresh } from "./ui";
+import { audienceRows, guard, ib, icon, menu, refresh } from "./ui";
 import { addAllToPlaylist, addAllToStation } from "./pages/playlists";
 
 export type SelectKind = "movie" | "show" | "channel" | "video" | "album" | "artist" | "song";
@@ -129,8 +129,8 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
   const press = (e: MouseEvent) => e.shiftKey && tileOf(e) && e.preventDefault();
   const key = (e: KeyboardEvent) => {
     const el = e.target as Element;
-    // A dialog the bar opened handles its own keys.
-    if (el.closest?.("[role=dialog]")) return;
+    // A dialog or menu the bar opened handles its own keys.
+    if (el.closest?.("[role=dialog], [role=menu]")) return;
     if (e.key === "Escape") return leave();
     const typing = el.closest?.("input, textarea, select");
     if (!typing && e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
@@ -189,8 +189,18 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
       label,
     );
   const watched = (watched: boolean) => (itemIds: string[]) => markWatched(ctx, itemIds, watched);
-  const kids = (kidsContent: boolean) => (itemIds: string[]) =>
-    ok(ctx.api.PUT("/items/kids-content/batch", { body: { itemIds, kidsContent } }));
+  const forMenu =
+    adult &&
+    KIDS.includes(kind) &&
+    menu(
+      h("button.btn.s.act", { type: "button" }, "For", icon("down", 14)),
+      "For",
+      audienceRows(undefined, async (audience) => {
+        await ok(ctx.api.PUT("/items/audience/batch", { body: { itemIds: ids(), audience } }));
+        leave();
+        refresh();
+      }),
+    );
   const list = kind in PLAYLIST ? PLAYLIST[kind as keyof typeof PLAYLIST] : undefined;
   const adds = list
     ? [addAllToPlaylist(ctx, ids, list), addAllToStation(ctx, ids, list)].map(
@@ -205,8 +215,7 @@ export function selection(ctx: Ctx, kind: SelectKind, root: HTMLElement) {
     count,
     WATCHED.includes(kind) && act("Mark watched", watched(true)),
     WATCHED.includes(kind) && act("Mark unwatched", watched(false)),
-    adult && KIDS.includes(kind) && act("Kids' content", kids(true)),
-    adult && KIDS.includes(kind) && act("Not kids' content", kids(false)),
+    forMenu,
     ...adds,
     done,
   );

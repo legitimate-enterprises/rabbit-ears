@@ -2,13 +2,23 @@
 // Channel page. A kid sees the channels the server lets them.
 import "../youtube.css";
 import { artOf } from "../artwork";
-import { errorLine, h } from "../../shared/dom";
-import { saveSwitch } from "../../admin/common";
+import { errorLine, h, showError } from "../../shared/dom";
 import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
 import { minutes, plural, since } from "../format";
-import { allowedRows, back, empty, icon, menu, refresh, sel, viewTabs, withWatched } from "../ui";
+import {
+  allowedRows,
+  AUDIENCES,
+  back,
+  empty,
+  icon,
+  menu,
+  refresh,
+  sel,
+  viewTabs,
+  withWatched,
+} from "../ui";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
 import { favoriteIds } from "../favorites";
@@ -245,13 +255,43 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
   );
   const done = c.unwatchedCount === 0;
   const adult = ctx.profile.kind === "adult";
-  const forKidsErr = errorLine();
-  const forKids = saveSwitch("For kids", !!c.forKids, forKidsErr, (forKids) =>
-    ok(
-      ctx.api.PUT("/youtube/channels/{channelId}/for-kids", {
-        params: { path: { channelId } },
-        body: { forKids },
-      }),
+  const forErr = errorLine();
+  // An unmarked channel is for adults.
+  let audience = c.audience ?? "adults";
+  const forGroup = h(
+    "div.audience",
+    { role: "radiogroup", "aria-label": "For" },
+    h("span", { "aria-hidden": "true" }, "For"),
+    h(
+      "span.seg",
+      ...AUDIENCES.map(([a, label]) =>
+        h(
+          "label",
+          h("input", {
+            type: "radio",
+            name: "audience",
+            checked: a === audience,
+            onchange: async () => {
+              showError(forErr);
+              try {
+                await ok(
+                  ctx.api.PUT("/items/{itemId}/audience", {
+                    params: { path: { itemId: channelId } },
+                    body: { audience: a },
+                  }),
+                );
+                audience = a;
+              } catch (x) {
+                forGroup.querySelectorAll("input")[
+                  AUDIENCES.findIndex(([v]) => v === audience)
+                ].checked = true;
+                showError(forErr, (x as Error).message);
+              }
+            },
+          }),
+          label,
+        ),
+      ),
     ),
   );
   const allowed = await allowedRows(ctx, channelId);
@@ -309,7 +349,7 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
             icon("check", 16),
             done ? "Mark all unwatched" : "Mark all watched",
           ),
-          adult ? h("label.switch", forKids, "For kids") : null,
+          adult ? forGroup : null,
           allowed.length
             ? menu(
                 h("button.btn.s", { type: "button" }, "Allowed for kids"),
@@ -318,7 +358,7 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
               )
             : null,
         ),
-        forKidsErr,
+        forErr,
         c.overview ? h("p.synopsis", c.overview) : null,
       ),
     ),

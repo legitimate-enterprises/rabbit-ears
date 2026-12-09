@@ -3925,8 +3925,8 @@ describe("More on details", () => {
       "GET /media-files": page([]),
       [`GET /items/${uid(30)}/credits`]: { cast: [], crew: [] },
       [`GET /items/${uid(30)}/allowed-for`]: { profileIds: [uid(5)] },
-      [`PUT /items/${uid(30)}/kids-content`]: (b: unknown) => item(30, "movie", b as object),
-      [`DELETE /items/${uid(30)}/kids-content`]: () => new Response(null, { status: 204 }),
+      [`PUT /items/${uid(30)}/audience`]: () => new Response(null, { status: 204 }),
+      [`DELETE /items/${uid(30)}/audience`]: () => new Response(null, { status: 204 }),
       [`DELETE /profiles/${uid(5)}/allowed-items/${uid(30)}`]: () =>
         new Response(null, { status: 204 }),
       "GET /stations": page([station(4, "Mine"), station(6, "Someone else's", 3)]),
@@ -3941,17 +3941,21 @@ describe("More on details", () => {
           : e.textContent,
     );
 
-  it("holds watched, kids' content, the allow lists, then Add to playlist and station", async () => {
+  it("holds watched, who it is for, the allow lists, then Add to playlist and station", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
-      fetch: routes(household, { kidsContent: true, kidsContentOverride: true }),
+      fetch: routes(household, { kidsContent: true, audience: "kids" }),
     });
     await until(() => button(r, "More"));
     button(r, "More").click();
     expect(rows(r)).toEqual([
       "Mark as watched",
-      "Kids' content [true]",
+      "---",
+      "For",
+      "Adults [false]",
+      "Everyone [false]",
+      "Kids [true]",
       "Use rating",
       "Allowed for kids on a list",
       "Ivy [true]",
@@ -3982,13 +3986,16 @@ describe("More on details", () => {
     ).toEqual({
       itemId: uid(30),
     });
-    opt("Kids' content").click();
-    await until(() => calls.some((c) => c.key === `PUT /items/${uid(30)}/kids-content`));
-    expect(calls.find((c) => c.key === `PUT /items/${uid(30)}/kids-content`)!.body).toEqual({
-      kidsContent: false,
+    expect(
+      [...r.querySelectorAll("[role=menu] [role=menuitemradio]")].map((e) => e.textContent),
+    ).toEqual(["Adults", "Everyone", "Kids"]);
+    opt("Everyone").click();
+    await until(() => calls.some((c) => c.key === `PUT /items/${uid(30)}/audience`));
+    expect(calls.find((c) => c.key === `PUT /items/${uid(30)}/audience`)!.body).toEqual({
+      audience: "everyone",
     });
     opt("Use rating").click();
-    await until(() => calls.some((c) => c.key === `DELETE /items/${uid(30)}/kids-content`));
+    await until(() => calls.some((c) => c.key === `DELETE /items/${uid(30)}/audience`));
   });
 
   it("dismisses a movie in progress beside its watched mark", async () => {
@@ -4034,13 +4041,13 @@ describe("More on details", () => {
     await until(() => button(r, "More"));
     button(r, "More").click();
     [...r.querySelectorAll<HTMLElement>("[role^=menuitem]")]
-      .find((e) => e.textContent === "Kids' content")!
+      .find((e) => e.textContent === "Kids")!
       .click();
     await until(() => document.querySelector(".toast"));
     expect(document.querySelector(".toast")!.textContent).toBe("disk full");
   });
 
-  it("leaves out the allow lists when no kid is on one, and all but watched for a kid", async () => {
+  it("leaves out Use rating while unmarked, the allow lists when no kid is on one, and all but watched for a kid", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, { fetch: routes(me(1), { kidsContent: false }) });
@@ -4048,7 +4055,11 @@ describe("More on details", () => {
     button(r, "More").click();
     expect(rows(r)).toEqual([
       "Mark as watched",
-      "Kids' content [false]",
+      "---",
+      "For",
+      "Adults [false]",
+      "Everyone [false]",
+      "Kids [false]",
       "---",
       "Add to playlist",
       "Add to station",

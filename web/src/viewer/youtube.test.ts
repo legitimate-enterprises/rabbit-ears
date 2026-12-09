@@ -342,7 +342,7 @@ describe("Channel", () => {
     expect(calls.find((c) => c.key.startsWith("PUT /profiles"))!.body).toEqual({ watched: true });
   });
 
-  it("lets an adult mark it for kids and allow it for kids on a list; a kid gets neither", async () => {
+  it("lets an adult choose who it is for and allow it for kids on a list; a kid gets neither", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     const withIvy = {
@@ -354,18 +354,25 @@ describe("Channel", () => {
         ...routes(),
         "GET /me": withIvy,
         [`GET /items/${uid(40)}/allowed-for`]: { profileIds: [] },
-        [`PUT /youtube/channels/${uid(40)}/for-kids`]: (b: unknown) =>
-          channel(40, "Workbench Weekly", b as object),
+        [`PUT /items/${uid(40)}/audience`]: none,
         [`PUT /profiles/${uid(5)}/allowed-items/${uid(40)}`]: none,
       }),
     });
-    await until(() => r.querySelector("[role=switch]"));
-    const sw = r.querySelector<HTMLInputElement>("[role=switch][aria-label='For kids']")!;
-    expect(sw.checked).toBe(false);
-    sw.click();
-    await until(() => calls.some((c) => c.key === `PUT /youtube/channels/${uid(40)}/for-kids`));
-    expect(calls.find((c) => c.key === `PUT /youtube/channels/${uid(40)}/for-kids`)!.body).toEqual({
-      forKids: true,
+    await until(() => r.querySelector("[role=radiogroup][aria-label=For]"));
+    const radios = [
+      ...r.querySelectorAll<HTMLInputElement>(
+        "[role=radiogroup][aria-label=For] input[type=radio]",
+      ),
+    ];
+    expect(radios.map((x) => [x.labels![0].textContent, x.checked])).toEqual([
+      ["Adults", true],
+      ["Everyone", false],
+      ["Kids", false],
+    ]);
+    radios[2].click();
+    await until(() => calls.some((c) => c.key === `PUT /items/${uid(40)}/audience`));
+    expect(calls.find((c) => c.key === `PUT /items/${uid(40)}/audience`)!.body).toEqual({
+      audience: "kids",
     });
     const ivy = [...r.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")].find(
       (e) => e.textContent === "Ivy",
@@ -380,26 +387,34 @@ describe("Channel", () => {
     const kid = root();
     await boot(kid, { fetch: mockFetch({ ...routes(), "GET /me": me(2) }) });
     await until(() => kid.querySelector(".grid.vids a"));
-    expect(kid.querySelector("[role=switch]")).toBeNull();
+    expect(kid.querySelector("[role=radiogroup]")).toBeNull();
     expect(kid.querySelector("main [role=menu]")).toBeNull();
   });
 
-  it("puts For kids back and says why when the server refuses it", async () => {
+  it("puts the choice back and says why when the server refuses it", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     await boot(r, {
       fetch: mockFetch({
         ...routes(),
+        [`GET /youtube/channels/${uid(40)}`]: channel(40, "Workbench Weekly", {
+          audience: "everyone",
+        }),
         [`GET /items/${uid(40)}/allowed-for`]: { profileIds: [] },
-        [`PUT /youtube/channels/${uid(40)}/for-kids`]: () =>
+        [`PUT /items/${uid(40)}/audience`]: () =>
           json({ code: "internal", message: "database is locked" }, 500),
       }),
     });
-    await until(() => r.querySelector("[role=switch]"));
-    const sw = r.querySelector<HTMLInputElement>("[role=switch][aria-label='For kids']")!;
-    sw.click();
+    await until(() => r.querySelector("[role=radiogroup][aria-label=For]"));
+    const radios = [
+      ...r.querySelectorAll<HTMLInputElement>(
+        "[role=radiogroup][aria-label=For] input[type=radio]",
+      ),
+    ];
+    expect(radios[1].checked).toBe(true);
+    radios[2].click();
     await until(() => r.querySelector("[role=alert]:not([hidden])"));
-    expect(sw.checked).toBe(false);
+    expect(radios.map((x) => x.checked)).toEqual([false, true, false]);
     expect(r.querySelector("[role=alert]")!.textContent).toBe("database is locked");
   });
 

@@ -37,9 +37,44 @@
 .more {
   align-self: center;
 }
-label.switch {
+.audience {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.audience .seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--line);
+}
+.audience label {
+  position: relative;
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: var(--nav);
+  font-size: 14px;
+  cursor: pointer;
+}
+.audience label:has(:checked) {
+  background: var(--amber);
+  color: var(--bg);
+  font-weight: 600;
+}
+.audience label:has(:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+/* The radio covers its label, unseen, so the label is what shows and the radio what is hit. */
+.audience input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }

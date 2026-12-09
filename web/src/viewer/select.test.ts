@@ -53,7 +53,7 @@ const base = (active = 1) => ({
   "GET /genres": page([]),
   "GET /items": page([movie(3), movie(2), movie(1)]),
   [`PUT /profiles/${uid(1)}/watch-state/batch`]: none,
-  "PUT /items/kids-content/batch": none,
+  "PUT /items/audience/batch": none,
 });
 
 beforeEach(async () => {
@@ -114,11 +114,21 @@ describe("selection mode", () => {
     old.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true }));
     expect(picked(r)).toEqual([uid(3), uid(2), uid(1)]);
-    button(r, "Not kids' content")!.click();
-    await until(() => calls.find((c) => c.key === "PUT /items/kids-content/batch"));
-    expect(calls.find((c) => c.key === "PUT /items/kids-content/batch")!.body).toEqual({
+    button(r, "For")!.click();
+    const menu = r.querySelector("[role=menu][aria-label=For]")!;
+    expect([...menu.querySelectorAll("[role=menuitemradio]")].map((e) => e.textContent)).toEqual([
+      "Adults",
+      "Everyone",
+      "Kids",
+    ]);
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(false);
+    button(r, "For")!.click();
+    button(menu as HTMLElement, "Everyone")!.click();
+    await until(() => calls.find((c) => c.key === "PUT /items/audience/batch"));
+    expect(calls.find((c) => c.key === "PUT /items/audience/batch")!.body).toEqual({
       itemIds: [uid(3), uid(2), uid(1)],
-      kidsContent: false,
+      audience: "everyone",
     });
     await until(() => button(document.body, "Select") !== old);
     const s = document.body;
@@ -323,7 +333,7 @@ describe("selection mode", () => {
     button(r, "Select")!.click();
     expect(button(r, "Add to playlist")).toBeUndefined();
     expect(button(r, "Add to station")).toBeUndefined();
-    expect(button(r, "Kids' content")).toBeDefined();
+    expect(button(r, "For")).toBeDefined();
   });
 });
 

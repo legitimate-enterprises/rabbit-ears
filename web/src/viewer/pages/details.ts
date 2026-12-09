@@ -26,6 +26,7 @@ import { resolutionLabel, mbps } from "../playback";
 import {
   allowedRows,
   art,
+  audienceRows,
   back,
   btn,
   icon,
@@ -178,8 +179,8 @@ async function videoLine(ctx: Ctx, itemId: string, f?: File) {
 }
 
 /**
- * A movie's or show's More: watched and, for a title in progress, Dismiss, then for an adult its
- * kids' content and the kids' allow lists, then what adds it elsewhere.
+ * A movie's or show's More: watched and, for a title in progress, Dismiss, then for an adult who
+ * it is for and the kids' allow lists, then what adds it elsewhere.
  */
 async function more(
   ctx: Ctx,
@@ -190,29 +191,25 @@ async function more(
   dismissIt?: () => Promise<unknown>,
 ) {
   const adult = ctx.profile.kind === "adult";
-  const kidsPath = { params: { path: { itemId: i.id } } };
+  const path = { params: { path: { itemId: i.id } } };
   return menu(h("button.btn.s", { type: "button" }, "More"), "More", [
     opt(watched ? "Mark as unwatched" : "Mark as watched", async () => (await mark(), refresh())),
     !!dismissIt && opt("Dismiss", async () => (await dismissIt(), refresh())),
+    ...(adult
+      ? [
+          rule(),
+          h("div.cap", { role: "presentation" }, "For"),
+          ...audienceRows(i.audience, async (audience) => {
+            await ok(ctx.api.PUT("/items/{itemId}/audience", { ...path, body: { audience } }));
+            refresh();
+          }),
+        ]
+      : []),
     adult &&
-      opt(
-        "Kids' content",
-        async () => (
-          await ok(
-            ctx.api.PUT("/items/{itemId}/kids-content", {
-              ...kidsPath,
-              body: { kidsContent: !i.kidsContent },
-            }),
-          ),
-          refresh()
-        ),
-        !!i.kidsContent,
-      ),
-    adult &&
-      i.kidsContentOverride !== undefined &&
+      i.audience !== undefined &&
       opt(
         "Use rating",
-        async () => (await ok(ctx.api.DELETE("/items/{itemId}/kids-content", kidsPath)), refresh()),
+        async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
       ),
     ...(await allowedRows(ctx, i.id)),
     ...(add.some(Boolean) ? [rule(), ...add] : []),
