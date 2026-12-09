@@ -5605,7 +5605,7 @@ export interface components {
             headshotUrl?: string;
             /** @description Cast only. */
             character?: string;
-            /** @description Crew only: Director, Writer, Screenplay or Creator. */
+            /** @description Crew only: any TMDB job, such as Director, Writer, Producer or Editor, or Creator for a show's creator. */
             job?: string;
             department?: string;
         };
