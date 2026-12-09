@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -74,8 +75,14 @@ func TestMovieFlow(t *testing.T) {
 	if len(m.Cast) != 3 || m.Cast[0] != (Credit{PersonID: 6384, Name: "Keanu Reeves", ProfilePath: "/4D0PpNI0kmP58hgrwGC3wCjxhnm.jpg", Character: "Thomas A. Anderson / Neo"}) {
 		t.Errorf("cast %+v", m.Cast)
 	}
-	if len(m.Crew) != 3 || m.Crew[0].Job != "Director" || m.Crew[1].Name != "Lana Wachowski" || m.Crew[2].Job != "Writer" || m.Crew[2].Department != "Writing" {
-		t.Errorf("only key crew is kept: %+v", m.Crew)
+	var crew []string
+	for _, c := range m.Crew {
+		crew = append(crew, c.Name+"/"+c.Job+"/"+c.Department)
+	}
+	want := []string{"Lilly Wachowski/Director/Directing", "Lana Wachowski/Director/Directing", "Lilly Wachowski/Writer/Writing",
+		"Bill Pope/Director of Photography/Camera", "Joel Silver/Producer/Production"}
+	if !slices.Equal(crew, want) {
+		t.Errorf("every crew credit, in TMDB's order: %v", crew)
 	}
 }
 
@@ -119,12 +126,30 @@ func TestTVFlow(t *testing.T) {
 	if len(show.Keywords) != 1 || show.Keywords[0] != 2231 {
 		t.Errorf("a show's keywords are keywords.results: %v", show.Keywords)
 	}
-	if len(show.Crew) != 1 || show.Crew[0] != (Credit{PersonID: 66633, Name: "Vince Gilligan", ProfilePath: "/z3E0DhBg1V1PZVEtS9vfFPzOWYB.jpg", Job: "Creator"}) {
-		t.Errorf("crew is the creators: %+v", show.Crew)
+	var crew []string
+	for _, c := range show.Crew {
+		crew = append(crew, c.Name+"/"+c.Job+"/"+c.Department)
+	}
+	want := []string{"Vince Gilligan/Creator/", "Vince Gilligan/Executive Producer/Production", "Vince Gilligan/Writer/Production",
+		"Michelle MacLaren/Director/Directing"}
+	if !slices.Equal(crew, want) || show.Crew[0].PersonID != 66633 {
+		t.Errorf("the creators, then a credit for each job of each aggregate crew member: %v", crew)
 	}
 	eps, err := c.Season(context.Background(), 1396, 1)
 	if err != nil || len(eps) != 2 || eps[0].Runtime != 58 || eps[1].Title != "Cat's in the Bag..." {
 		t.Fatalf("%+v %v", eps, err)
+	}
+	var guests, ecrew []string
+	for _, g := range eps[0].Guests {
+		guests = append(guests, g.Name+"/"+g.Character)
+	}
+	for _, c := range eps[0].Crew {
+		ecrew = append(ecrew, c.Name+"/"+c.Job+"/"+c.Department)
+	}
+	if !slices.Equal(guests, []string{"Charles Baker/Skinny Pete", "Carmen Serano/Carmen"}) ||
+		!slices.Equal(ecrew, []string{"Vince Gilligan/Director/Directing", "Vince Gilligan/Writer/Writing", "Skip Macdonald/Editor/Editing"}) ||
+		len(eps[1].Crew) != 0 || len(eps[1].Guests) != 0 {
+		t.Errorf("an episode's guest stars and crew, in TMDB's order: %v %v", guests, ecrew)
 	}
 }
 

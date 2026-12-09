@@ -245,11 +245,17 @@ func (s *Scanner) storeGenresAndCredits(itemID uid.ID, d *tmdb.Details) error {
 	if err := s.Genres.SetForItem(itemID, genre.Remote, gs); err != nil {
 		return err
 	}
+	return s.storeCredits(itemID, d.Cast, d.Crew)
+}
+
+// storeCredits replaces an item's credits with cast and crew, each in the
+// order the provider gave it.
+func (s *Scanner) storeCredits(itemID uid.ID, cast, crew []tmdb.Credit) error {
 	var cs []person.Credit
 	for _, k := range []struct {
 		kind    string
 		credits []tmdb.Credit
-	}{{person.Cast, d.Cast}, {person.Crew, d.Crew}} {
+	}{{person.Cast, cast}, {person.Crew, crew}} {
 		for _, c := range k.credits {
 			p := &person.Person{TMDBID: &c.PersonID, Name: c.Name, ProfilePath: c.ProfilePath}
 			if err := s.People.Upsert(p); err != nil {
@@ -458,6 +464,9 @@ func (s *Scanner) fillEpisodes(ctx context.Context, show *item.Item, d *tmdb.Det
 				m.RuntimeMinutes = &rt
 			}
 			if err := s.Items.SetMetadata(m); err != nil {
+				return 0, err
+			}
+			if err := s.storeCredits(k.ID, e.Guests, e.Crew); err != nil {
 				return 0, err
 			}
 		}

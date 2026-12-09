@@ -2,10 +2,12 @@ package httpapi_test
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/person"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -159,5 +161,39 @@ func TestPeopleCreditsSearchAndArtwork(t *testing.T) {
 	e.expect(200, "GET", "/items/"+itoa(c.g)+"/credits", e.admin.token, nil, &got)
 	if len(got.Cast) != 1 {
 		t.Fatalf("credits go with the person: %+v", got)
+	}
+}
+
+// Credits come back as stored: cast, then crew in the order it was stored,
+// whatever the job, for a movie, a show and an episode alike.
+func TestCreditsKeepStoredCrewOrderForEveryKind(t *testing.T) {
+	e := newEnv(t)
+	movie := e.film(e.library("movies"), "Orderly", "2001-01-01", "G")
+	show, ep := e.show(e.library("tv"), "Orderly Show", "TV-MA")
+	repo := e.svc.People.Repo()
+	mk := func(name string, tmdb int64) uid.ID {
+		p := &person.Person{TMDBID: &tmdb, Name: name}
+		must(t, repo.Upsert(p))
+		return p.ID
+	}
+	zed, amy, bo := mk("Zed", 1), mk("Amy", 2), mk("Bo", 3)
+	crew := []person.Credit{
+		{PersonID: zed, Kind: person.Crew, Job: "Producer", Department: "Production"},
+		{PersonID: amy, Kind: person.Crew, Job: "Director", Department: "Directing"},
+		{PersonID: zed, Kind: person.Crew, Job: "Gaffer", Department: "Lighting"},
+		{PersonID: bo, Kind: person.Crew, Job: "Best Boy", Department: "Camera"},
+	}
+	want := []string{"Zed/Producer", "Amy/Director", "Zed/Gaffer", "Bo/Best Boy"}
+	for _, id := range []uid.ID{movie, show, ep} {
+		must(t, repo.SetCredits(id, append([]person.Credit{{PersonID: bo, Kind: person.Cast, Character: "Guest"}}, crew...)))
+		var got api.ItemCredits
+		e.expect(200, "GET", "/items/"+itoa(id)+"/credits", e.plain.token, nil, &got)
+		var order []string
+		for _, c := range got.Crew {
+			order = append(order, c.Name+"/"+*c.Job)
+		}
+		if !slices.Equal(order, want) || len(got.Cast) != 1 || got.Cast[0].Name != "Bo" {
+			t.Errorf("%s: crew %v, cast %+v", id, order, got.Cast)
+		}
 	}
 }

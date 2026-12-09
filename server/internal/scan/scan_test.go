@@ -206,7 +206,7 @@ func TestScanMovie(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(e.s.ImageDir, "w1280", m.BackdropPath)); err != nil {
 		t.Errorf("backdrop not cached: %v", err)
 	}
-	e.wantGenresAndCredits(ms[0].ID, 2, 3, 3)
+	e.wantGenresAndCredits(ms[0].ID, 2, 3, 5)
 }
 
 func (e *env) wantGenresAndCredits(itemID uid.ID, genres, cast, crew int) {
@@ -240,7 +240,7 @@ func TestRefreshFillsGenresAndCreditsOfMatchedItems(t *testing.T) {
 	if _, _, err := e.s.RetryDue(context.Background(), 10, nil); err != nil {
 		t.Fatal(err)
 	}
-	e.wantGenresAndCredits(it.ID, 2, 3, 3)
+	e.wantGenresAndCredits(it.ID, 2, 3, 5)
 }
 
 // A matched movie fetched before keywords were stored joins an occasion by
@@ -297,7 +297,8 @@ func TestScanTVWithChaptersAndEpisodeMetadata(t *testing.T) {
 	if err != nil || em.Title != "Pilot" || *em.RuntimeMinutes != 58 {
 		t.Fatalf("episode metadata %+v %v", em, err)
 	}
-	e.wantGenresAndCredits(shows[0].ID, 2, 2, 1)
+	e.wantGenresAndCredits(shows[0].ID, 2, 2, 4)
+	e.wantGenresAndCredits(eps[1].ID, 0, 2, 3) // guest stars and crew from the season listing
 	if _, err := e.items.Metadata(eps[0].ID); !errors.Is(err, db.ErrNotFound) {
 		t.Errorf("special has no provider data in the recording: %v", err)
 	}

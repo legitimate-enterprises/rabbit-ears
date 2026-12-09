@@ -8555,7 +8555,7 @@ components:
         profilePath: { type: string }
         headshotUrl: { type: string, description: "Server-relative URL of the person's headshot, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
         character: { type: string, description: Cast only. }
-        job: { type: string, description: "Crew only: Director, Writer, Screenplay or Creator." }
+        job: { type: string, description: "Crew only: any TMDB job, such as Director, Writer, Producer or Editor, or Creator for a show's creator." }
         department: { type: string }
 
     ItemCredits:
