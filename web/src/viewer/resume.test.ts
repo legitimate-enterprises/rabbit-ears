@@ -224,12 +224,11 @@ describe("the watched bar", () => {
         },
       }),
     });
-    await until(() => r.querySelector(".detail select"));
+    await until(() => r.querySelector(".detail [aria-label=More] [role=menuitemradio]"));
     const bar = r.querySelector<HTMLElement>(`.detail ${LABEL}`)!;
-    const pick = r.querySelector<HTMLSelectElement>(".detail select")!;
+    const pick = r.querySelector<HTMLElement>(".detail [role=menuitemradio]")!;
     expect([r.querySelector(".btn.p")!.textContent, bar.hidden]).toEqual(["Resume", false]);
-    pick.value = uid(401);
-    pick.dispatchEvent(new Event("change"));
+    pick.click();
     expect([r.querySelector(".btn.p")!.textContent, bar.hidden]).toEqual(["Play", true]);
   });
 

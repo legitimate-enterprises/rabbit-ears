@@ -215,3 +215,51 @@ describe("Sort", () => {
     expect(location.hash).toBe("#/movies?sort=Title");
   });
 });
+
+describe("a second pick", () => {
+  const two: Spec = {
+    ...spec,
+    pick2: {
+      key: "for",
+      label: "For",
+      any: "Anyone",
+      options: [
+        ["adults", "Adults"],
+        ["kids", "Kids"],
+      ],
+    },
+  };
+  const open = (hash: string) => {
+    history.replaceState(null, "", hash);
+    const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
+    const out = controls(ctx(), two, q, vi.fn());
+    document.body.append(out.line);
+    return out;
+  };
+
+  it("keeps its own value in the hash beside the first, and counts toward Filter", () => {
+    const { line: r, state } = open("#/movies?genre=g1&for=kids");
+    expect([state.pick, state.pick2]).toEqual(["g1", "kids"]);
+    const picks = [...r.querySelectorAll<HTMLElement>("button.pk")];
+    expect(picks.map((b) => b.textContent)).toEqual(["Genre: Comedy", "For: Kids"]);
+    expect(button(r, "fbtn").textContent).toBe("Filter2");
+    row(menuOf(picks[1]), "Adults").click();
+    expect(state.pick2).toBe("adults");
+    expect(location.hash).toBe("#/movies?genre=g1&for=adults");
+    row(menuOf(picks[1]), "Anyone").click();
+    expect(state.pick2).toBeUndefined();
+    expect(location.hash).toBe("#/movies?genre=g1");
+  });
+
+  it("opens each in the Filter menu on its own and Clear all drops both", () => {
+    const { line: r, state } = open("#/movies?genre=g1&for=kids");
+    button(r, "fbtn").click();
+    const m = menuOf(button(r, "fbtn"));
+    row(m, "For").click();
+    expect(rows(m).map((e) => e.textContent)).toEqual(["For", "Anyone", "Adults", "Kids"]);
+    row(m, "Adults").click();
+    expect(state.pick2).toBe("adults");
+    row(m, "Clear all").click();
+    expect([state.pick, state.pick2]).toEqual([undefined, undefined]);
+  });
+});

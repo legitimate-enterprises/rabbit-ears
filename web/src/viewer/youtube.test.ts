@@ -361,16 +361,12 @@ describe("Channel", () => {
         [`PUT /profiles/${uid(5)}/allowed-items/${uid(40)}`]: none,
       }),
     });
-    await until(() => r.querySelector("[role=radiogroup][aria-label=For]"));
-    const radios = [
-      ...r.querySelectorAll<HTMLInputElement>(
-        "[role=radiogroup][aria-label=For] input[type=radio]",
-      ),
-    ];
-    expect(radios.map((x) => [x.labels![0].textContent, x.checked])).toEqual([
-      ["Adults", true],
-      ["Everyone", false],
-      ["Kids", false],
+    await until(() => r.querySelector(".actions [role=menu] [role=menuitemradio]"));
+    const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
+    expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
+      ["Adults", "true"],
+      ["Everyone", "false"],
+      ["Kids", "false"],
     ]);
     radios[2].click();
     await until(() => calls.some((c) => c.key === `PUT /items/${uid(40)}/audience`));
@@ -390,11 +386,11 @@ describe("Channel", () => {
     const kid = root();
     await boot(kid, { fetch: mockFetch({ ...routes(), "GET /me": me(2) }) });
     await until(() => kid.querySelector(".grid.vids a"));
-    expect(kid.querySelector("[role=radiogroup]")).toBeNull();
+    expect(kid.querySelector("[role=menuitemradio]")).toBeNull();
     expect(kid.querySelector("main [role=menu]")).toBeNull();
   });
 
-  it("puts the choice back and says why when the server refuses it", async () => {
+  it("keeps the choice and says why when the server refuses it", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     await boot(r, {
@@ -408,17 +404,13 @@ describe("Channel", () => {
           json({ code: "internal", message: "database is locked" }, 500),
       }),
     });
-    await until(() => r.querySelector("[role=radiogroup][aria-label=For]"));
-    const radios = [
-      ...r.querySelectorAll<HTMLInputElement>(
-        "[role=radiogroup][aria-label=For] input[type=radio]",
-      ),
-    ];
-    expect(radios[1].checked).toBe(true);
+    await until(() => r.querySelector(".actions [role=menuitemradio]"));
+    const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
+    expect(radios[1].getAttribute("aria-checked")).toBe("true");
     radios[2].click();
-    await until(() => r.querySelector("[role=alert]:not([hidden])"));
-    expect(radios.map((x) => x.checked)).toEqual([false, true, false]);
-    expect(r.querySelector("[role=alert]")!.textContent).toBe("database is locked");
+    await until(() => document.querySelector(".toast"));
+    expect(radios.map((x) => x.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+    expect(document.querySelector(".toast")!.textContent).toBe("database is locked");
   });
 
   it("offers Mark as unwatched when nothing is unwatched", async () => {
@@ -560,17 +552,15 @@ describe("Video details", () => {
       }),
     });
     await until(() => r.querySelector(".actions"));
-    const labels = [...r.querySelectorAll(".actions .btn")].map(
-      (b) => b.textContent || b.getAttribute("aria-label"),
-    );
-    expect(labels).toEqual([
-      "Resume",
-      "Mark as watched",
-      "Favorite",
-      "More",
-      "Watch together",
-      "Dismiss",
-    ]);
+    const row = [...r.querySelectorAll(".actions > :not(.icons), .actions > .icons > *")];
+    expect(
+      row.map((b) =>
+        b.classList.contains("dropwrap") ? "More" : b.getAttribute("aria-label") || b.textContent,
+      ),
+    ).toEqual(["Resume", "Mark as watched", "Favorite", "More"]);
+    expect(
+      [...r.querySelectorAll(".actions [role=menu] [role=menuitem]")].map((b) => b.textContent),
+    ).toEqual(["Dismiss", "Watch together"]);
     [...r.querySelectorAll("button")].find((b) => b.textContent === "Dismiss")!.click();
     await until(() =>
       calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/watch-state/${uid(60)}/position`),
@@ -716,11 +706,6 @@ describe("Movies views and filters", () => {
       "Stations",
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Movies");
-    expect(tags(r).map((c) => c.textContent)).toEqual([
-      "Unwatched",
-      "In progress",
-      "Favorites",
-      "Kids",
-    ]);
+    expect(tags(r).map((c) => c.textContent)).toEqual(["Unwatched", "In progress", "Favorites"]);
   });
 });

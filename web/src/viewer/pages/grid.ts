@@ -13,7 +13,7 @@ import {
   type Item,
 } from "../data";
 import { plural, runtime } from "../format";
-import { section, viewTabs, withWatched } from "../ui";
+import { AUDIENCES, section, viewTabs, withWatched } from "../ui";
 import { watchDot, watchStatus } from "../watched";
 import { artKey, placeholderKind } from "../artwork";
 import { collectionTiles } from "./collections";
@@ -122,6 +122,8 @@ export async function grid(
   const isStarted = (i: Item) => stats.get(i.id)!.started;
   const played = (i: Item) => stats.get(i.id)!.played;
 
+  // Links from before the For pick carried the Kids toggle.
+  if (query.get("kids") === "1" && !query.has("for")) query.set("for", "kids");
   const out = h("div.grid");
   const pick = selection(ctx, itemKind, out);
   const { state: s, line } = controls(
@@ -132,7 +134,6 @@ export async function grid(
         ["unwatched", "Unwatched"],
         ["inProgress", "In progress"],
         ["favorites", "Favorites"],
-        ...(ctx.profile.kind === "adult" ? [["kids", "Kids"] as [string, string]] : []),
       ],
       pick: genres.length
         ? {
@@ -142,6 +143,10 @@ export async function grid(
             options: genres.map((g) => [g.id, g.name]),
           }
         : undefined,
+      pick2:
+        ctx.profile.kind === "adult"
+          ? { key: "for", label: "For", any: "Anyone", options: AUDIENCES.map(([a, l]) => [a, l]) }
+          : undefined,
       sorts: SORTS.map((x) => [x, x]),
     },
     query,
@@ -149,7 +154,7 @@ export async function grid(
   );
   // With Hide on, the unfiltered lists leave kids' titles out; the Kids filter asks for them by kidsContent.
   const hiding = !!ctx.profile.hideKidsContent;
-  const kidsOnly = () => hiding && s.on.has("kids");
+  const kidsOnly = () => hiding && s.pick2 === "kids";
   let kids: Item[] | undefined;
   let starred: Set<string> | undefined;
   const inGenre = new Map<string, Set<string>>();
@@ -162,13 +167,15 @@ export async function grid(
       statEntries(kids).forEach(([id, s]) => stats.set(id, s));
     }
     const genre = s.pick;
-    if (genre && !inGenre.has(genreKey(genre))) {
+    // The key is read before the request: a pick made meanwhile must not relabel this answer.
+    const key = genre && genreKey(genre);
+    if (genre && !inGenre.has(key!)) {
       const ids = await items(ctx.api, {
         kind: itemKind,
         genreId: genre,
         kidsContent: kidsOnly() || undefined,
       });
-      inGenre.set(genreKey(genre), new Set(ids.map((i) => i.id)));
+      inGenre.set(key!, new Set(ids.map((i) => i.id)));
     }
   };
   await ready();
@@ -187,7 +194,7 @@ export async function grid(
       on("unwatched", isUnwatched),
       on("inProgress", isStarted),
       on("favorites", (i) => !!starred?.has(i.id)),
-      on("kids", (i) => !!i.kidsContent),
+      (i: Item) => !s.pick2 || i.shownAudience === s.pick2,
       (i: Item) => !s.pick || !!inGenre.get(genreKey(s.pick))?.has(i.id),
     ];
     const list = base

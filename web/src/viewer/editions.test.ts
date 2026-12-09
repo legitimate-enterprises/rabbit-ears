@@ -105,12 +105,15 @@ const details = (editions: unknown[], watch: unknown[] = [], extra = {}) => ({
   ...extra,
 });
 const playLink = (r: HTMLElement) => r.querySelector<HTMLAnchorElement>("a.btn.p")!;
+// The Edition group in More; the editions here are 401 and 402, in that order.
 const edition = (r: HTMLElement) =>
-  [...r.querySelectorAll("label")].find((l) => l.textContent!.startsWith("Edition"));
-const choose = (s: HTMLSelectElement, value: number) => {
-  s.value = uid(value);
-  s.dispatchEvent(new Event("change"));
-};
+  [...r.querySelectorAll<HTMLElement>("[role=menu][aria-label=More] div[role=presentation]")].find(
+    (d) => d.querySelector(".cap")?.textContent === "Edition",
+  );
+const radios = (g: Element) => [...g.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+const choose = (g: Element, value: number) => radios(g)[value - 401].click();
+const checked = (g: Element) =>
+  radios(g).findIndex((o) => o.getAttribute("aria-checked") === "true") + 401;
 
 beforeEach(async () => {
   window.onhashchange = null;
@@ -127,9 +130,9 @@ describe("movie details with editions", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(details([STANDARD, EXTENDED])) });
     await until(() => edition(r));
-    const s = edition(r)!.querySelector("select")!;
-    expect(text(s.options)).toEqual(["Standard · 2h 10m · 4K, 1080p", "Extended · 3h 48m · 1080p"]);
-    expect(s.value).toBe(uid(401));
+    const s = edition(r)!;
+    expect(text(radios(s))).toEqual(["Standard · 2h 10m · 4K, 1080p", "Extended · 3h 48m · 1080p"]);
+    expect(checked(s)).toBe(401);
     expect(playLink(r).textContent).toBe("Play");
     expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
     choose(s, 402);
@@ -174,7 +177,7 @@ describe("movie details with editions", () => {
     const audio = () => r.querySelector<HTMLSelectElement>("select[aria-label=Audio]")!;
     const subs = () => r.querySelector("dl.kv")!.textContent;
     expect(text(audio().options)).toEqual(["English - AAC"]);
-    choose(edition(r)!.querySelector("select")!, 402);
+    choose(edition(r)!, 402);
     await until(() => text(audio().options)[0] === "German - AAC");
     expect(subs()).toContain("Dutch");
     expect(subs()).not.toContain("French");
@@ -184,7 +187,7 @@ describe("movie details with editions", () => {
     expect(playLink(r).getAttribute("href")).toBe(
       `#/play/${uid(30)}?edition=${uid(402)}&audio=3-a`,
     );
-    choose(edition(r)!.querySelector("select")!, 401);
+    choose(edition(r)!, 401);
     await until(() => text(audio().options)[0] === "English - AAC");
     expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
   });
@@ -218,9 +221,9 @@ describe("movie details with editions", () => {
     const tags = () =>
       text([...r.querySelectorAll(".meta .tag")].filter((t) => !(t as HTMLElement).hidden));
     expect(tags()).toEqual(["4K", "HDR"]);
-    choose(edition(r)!.querySelector("select")!, 402);
+    choose(edition(r)!, 402);
     await until(() => tags().length === 0);
-    choose(edition(r)!.querySelector("select")!, 401);
+    choose(edition(r)!, 401);
     await until(() => tags().length === 2);
   });
 
@@ -229,8 +232,8 @@ describe("movie details with editions", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(details([STANDARD, EXTENDED], [position(402)])) });
     await until(() => edition(r));
-    const s = edition(r)!.querySelector("select")!;
-    expect(s.value).toBe(uid(402));
+    const s = edition(r)!;
+    expect(checked(s)).toBe(402);
     expect(calls.map((c) => c.key)).not.toContain(`GET /profiles/${uid(1)}/watch-state`);
     expect(playLink(r).textContent).toBe("Resume");
     choose(s, 401);
@@ -264,7 +267,7 @@ describe("movie details with editions", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(details([STANDARD, EXTENDED])) });
     await until(() => edition(r));
-    choose(edition(r)!.querySelector("select")!, 402);
+    choose(edition(r)!, 402);
     button(r, "Add to playlist").click();
     await until(() => document.querySelector("[role=dialog] .choices button"));
     button(document.querySelector("[role=dialog]")!, "Weekend").click();

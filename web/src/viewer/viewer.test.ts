@@ -1268,7 +1268,7 @@ describe("grids", () => {
     ).toHaveLength(0);
   });
 
-  it("hides the Kids filter on a kid profile and keeps it for an adult", async () => {
+  it("hides the For pick on a kid profile and keeps it for an adult", async () => {
     await at("#/tv");
     const adult = root();
     await boot(adult, { fetch: mockFetch(tv(1)) });
@@ -1277,13 +1277,14 @@ describe("grids", () => {
       "Unwatched",
       "In progress",
       "Favorites",
-      "Kids",
     ]);
+    expect(adult.querySelector(".ctl button.pk")!.textContent).toBe("For");
     document.body.replaceChildren();
     const kid = root();
     await boot(kid, { fetch: mockFetch(tv(2)) });
     await until(() => kid.querySelector(".ctl"));
     expect(tags(kid).map((c) => c.textContent)).toEqual(["Unwatched", "In progress", "Favorites"]);
+    expect(kid.querySelector(".ctl button.pk")).toBeNull();
   });
 
   it("lists movies once across Home and Movies and never loads the TV tree for Movies", async () => {
@@ -1339,16 +1340,23 @@ describe("grids", () => {
 
   // A server's answers for an adult who does or does not hide kids' content.
   const kidsLibrary = (hide: boolean) => {
-    const rated = (id: number, title: string, rating: string, kidsContent: boolean) =>
+    const rated = (
+      id: number,
+      title: string,
+      rating: string,
+      kidsContent: boolean,
+      shownAudience = kidsContent ? "kids" : "adults",
+    ) =>
       item(id, "movie", {
         parsedTitle: title,
         kidsContent,
+        shownAudience,
         metadata: { status: "matched", contentRating: rating },
       });
     const movies = [
       rated(30, "Cars", "G", true),
       rated(31, "Marked", "", true),
-      rated(32, "Family PG", "PG", false),
+      rated(32, "Family PG", "PG", false, "everyone"),
       rated(33, "Not for kids", "G", false),
     ] as (ReturnType<typeof item> & { kidsContent: boolean })[];
     return mockFetch({
@@ -1363,38 +1371,77 @@ describe("grids", () => {
       "GET /items": (_: unknown, u: URL) => {
         if (u.searchParams.get("kind") !== "movie") return page([]);
         const only = u.searchParams.get("kidsContent") === "true";
-        return page(movies.filter((m) => (only ? m.kidsContent : !hide || !m.kidsContent)));
+        // Comedy holds Cars (kids) and Not for kids (adults).
+        const comedy = u.searchParams.get("genreId") === uid(3) ? [uid(30), uid(33)] : undefined;
+        return page(
+          movies.filter(
+            (m) =>
+              (only ? m.kidsContent : !hide || !m.kidsContent) &&
+              (!comedy || comedy.includes(m.id)),
+          ),
+        );
       },
+      "GET /genres": page([{ id: uid(3), name: "Comedy" }]),
     });
+  };
+  const forPick = (r: HTMLElement) =>
+    [...r.querySelectorAll<HTMLElement>(".ctl button.pk")].find((b) =>
+      b.textContent!.startsWith("For"),
+    )!;
+  const chooseFor = (r: HTMLElement, label: string) => {
+    const b = forPick(r);
+    b.click();
+    menuRows(b)
+      .find((e) => e.querySelector(".grow")!.textContent === label)!
+      .click();
   };
   const shown = (r: HTMLElement) =>
     [...r.querySelectorAll(".grid b")].map((b) => b.textContent).sort();
 
-  it("filters Kids by the server's kidsContent, not by rating, when Hide is off", async () => {
+  it("filters For by the server's shownAudience, not by rating, when Hide is off", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(false) });
     await until(() => r.querySelector(".grid a"));
-    tag(r, "Kids").click();
+    expect(shown(r)).toEqual(["Cars", "Family PG", "Marked", "Not for kids"]);
+    expect(forPick(r).parentElement!.querySelector("[role=menu]")).not.toBeNull();
+    forPick(r).click();
+    expect(menuRows(forPick(r)).map((e) => e.textContent)).toEqual([
+      "Anyone",
+      "Adults",
+      "Everyone",
+      "Kids",
+    ]);
+    forPick(r).click();
+    chooseFor(r, "Kids");
     expect(shown(r)).toEqual(["Cars", "Marked"]);
+    chooseFor(r, "Everyone");
+    expect(shown(r)).toEqual(["Family PG"]);
+    chooseFor(r, "Adults");
+    expect(shown(r)).toEqual(["Not for kids"]);
+    chooseFor(r, "Anyone");
+    expect(shown(r)).toHaveLength(4);
     expect(calls.some((c) => c.query.includes("kidsContent"))).toBe(false);
   });
 
-  it("shows kids' titles under the Kids filter when Hide is on, and keeps them out of the other views", async () => {
+  it("shows kids' titles under the Kids pick when Hide is on, and keeps them out of the other views", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
     await until(() => r.querySelector(".grid a"));
     expect(shown(r)).toEqual(["Family PG", "Not for kids"]);
-    tag(r, "Kids").click();
+    chooseFor(r, "Kids");
     await until(() => shown(r).includes("Cars"));
     expect(shown(r)).toEqual(["Cars", "Marked"]);
-    tag(r, "Kids").click();
+    chooseFor(r, "Everyone");
+    await until(() => !shown(r).includes("Cars"));
+    expect(shown(r)).toEqual(["Family PG"]);
+    chooseFor(r, "Anyone");
     await until(() => shown(r).includes("Family PG"));
     expect(shown(r)).toEqual(["Family PG", "Not for kids"]);
   });
 
-  it("does not ask for kids' titles when Hide is on and the Kids filter is off", async () => {
+  it("does not ask for kids' titles when Hide is on and For is not Kids", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
@@ -1402,12 +1449,34 @@ describe("grids", () => {
     expect(calls.some((c) => c.query.includes("kidsContent"))).toBe(false);
   });
 
-  it("opens on the Kids filter from the hash when Hide is on, combined with the others", async () => {
-    await at("#/movies?kids=1&unwatched=1");
+  it("opens on For Kids from the hash when Hide is on, combined with the others", async () => {
+    await at("#/movies?for=kids&unwatched=1");
     const r = root();
     await boot(r, { fetch: kidsLibrary(true) });
     await until(() => r.querySelector(".grid a"));
     expect(shown(r)).toEqual(["Cars", "Marked"]);
+  });
+
+  it.each([true, false])("combines For with Genre when Hide is %s", async (hide) => {
+    await at("#/movies");
+    const r = root();
+    await boot(r, { fetch: kidsLibrary(hide) });
+    await until(() => r.querySelector(".grid a"));
+    choose(r, "pk", "Comedy");
+    chooseFor(r, "Kids");
+    await until(() => shown(r).join() === "Cars");
+    chooseFor(r, "Adults");
+    await until(() => shown(r).join() === "Not for kids");
+    expect(location.hash).toBe(`#/movies?genre=${uid(3)}&for=adults`);
+  });
+
+  it("maps an old kids=1 link to For Kids", async () => {
+    await at("#/movies?kids=1");
+    const r = root();
+    await boot(r, { fetch: kidsLibrary(true) });
+    await until(() => r.querySelector(".grid a"));
+    expect(shown(r)).toEqual(["Cars", "Marked"]);
+    expect(forPick(r).textContent).toBe("For: Kids");
   });
 });
 
@@ -4112,8 +4181,12 @@ describe("related titles and neighbors on details", () => {
     }
     return out;
   };
+  // Play, then Watched, Favorite and More: nothing else sits in the row.
+  const rowOf = (r: Element) => [
+    ...r.querySelectorAll(".actions > :not(.icons), .actions > .icons > *"),
+  ];
   const actions = (r: Element) =>
-    [...r.querySelectorAll(".actions a.btn.s")].map((a) => [
+    [...r.querySelectorAll(".actions [role=menu] a.opt")].map((a) => [
       a.textContent,
       a.getAttribute("aria-label"),
       a.getAttribute("href"),
@@ -4246,6 +4319,11 @@ describe("related titles and neighbors on details", () => {
       }),
     });
     await until(() => actions(r).length);
+    expect(
+      rowOf(r).map((e) =>
+        e.classList.contains("dropwrap") ? "More" : (e.getAttribute("aria-label") ?? e.textContent),
+      ),
+    ).toEqual(["Play", "Mark as watched", "Favorite", "More"]);
     expect(rowsAbove(r)).toEqual([]);
     expect(actions(r)).toEqual([
       [
@@ -4292,6 +4370,7 @@ describe("related titles and neighbors on details", () => {
       fetch: tvRoutes({ collections: [], previous: ep(21, 1, 1), next: ep(23, 0, 1) }),
     });
     await until(() => actions(r).length > 1);
+    expect(rowOf(r)).toHaveLength(4);
     expect(actions(r).filter(([t]) => /^(Previous|Next)/.test(t!))).toEqual([
       ["Previous: S1 E1", "Previous episode, S1 E1", `#/episode/${uid(21)}`],
       ["Next: S0 E1", "Next episode, S0 E1", `#/episode/${uid(23)}`],

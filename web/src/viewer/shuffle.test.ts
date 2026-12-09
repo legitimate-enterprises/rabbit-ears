@@ -164,7 +164,7 @@ describe("shuffled", () => {
 });
 
 describe("Shuffle", () => {
-  it("is beside Play on a show, season and collection, and absent with nothing to play", async () => {
+  it("is in More on a show and season, beside Play on a collection, and absent with nothing to play", async () => {
     const col = { id: uid(7), name: "Rainy", movieCount: 1, tmdbId: 7 };
     const extra = {
       [`GET /collections/${uid(7)}`]: col,
@@ -188,9 +188,11 @@ describe("Shuffle", () => {
       expect(!!b, hash).toBe(shown);
       if (b) {
         expect(b.tagName).toBe("BUTTON");
-        expect(b.className).toBe("btn s");
         expect(b.querySelector("svg")).toBeTruthy();
-        expect(b.parentElement!.className).toBe("actions");
+        expect(b.closest("[role=menu]")?.getAttribute("aria-label")).toBe(
+          hash.includes("collection") ? undefined : "More",
+        );
+        expect(b.closest(".actions")).not.toBeNull();
       }
     }
     // A collection offers no Play.

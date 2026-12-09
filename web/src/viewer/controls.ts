@@ -8,22 +8,32 @@ import type { Ctx } from "./data";
 import { toast } from "./handoff";
 import { icon, menu, opt, rule } from "./ui";
 
+export interface Pick {
+  key: string;
+  label: string;
+  any: string;
+  options: [value: string, label: string][];
+}
 export interface Spec {
   /** Names the list in the remembered sort's storage key. */
   list: string;
   /** Unwatched stays inline down to the narrowest fold; the others fold first. */
   toggles: [key: string, label: string][];
-  pick?: { key: string; label: string; any: string; options: [value: string, label: string][] };
+  pick?: Pick;
+  /** A second pick beside the first, such as For beside Genre. */
+  pick2?: Pick;
   /** Hash value and label of each sort, the default first. */
   sorts?: [value: string, label: string][];
 }
 export interface State {
   on: Set<string>;
   pick?: string;
+  pick2?: string;
   sort: string;
 }
 
-export const filtered = (s: State) => s.on.size > 0 || s.pick !== undefined;
+export const filtered = (s: State) =>
+  s.on.size > 0 || s.pick !== undefined || s.pick2 !== undefined;
 
 export function controls(
   ctx: Ctx,
@@ -39,10 +49,14 @@ export function controls(
   } catch {
     /* storage blocked: the default sort */
   }
-  const asked = spec.pick && query.get(spec.pick.key);
+  const askedIn = (p?: Pick) => {
+    const asked = p && query.get(p.key);
+    return p?.options.some(([v]) => v === asked) ? asked! : undefined;
+  };
   const s: State = {
     on: new Set(spec.toggles.map(([k]) => k).filter((k) => query.get(k) === "1")),
-    pick: spec.pick?.options.some(([v]) => v === asked) ? asked! : undefined,
+    pick: askedIn(spec.pick),
+    pick2: askedIn(spec.pick2),
     sort: isSort(query.get("sort")) ?? isSort(stored) ?? spec.sorts?.[0][0] ?? "",
   };
 
@@ -53,9 +67,10 @@ export function controls(
       if (s.on.has(k)) p.set(k, "1");
       else p.delete(k);
     }
-    if (spec.pick) {
-      if (s.pick === undefined) p.delete(spec.pick.key);
-      else p.set(spec.pick.key, s.pick);
+    for (const { def, get } of picks) {
+      const v = get();
+      if (v === undefined) p.delete(def.key);
+      else p.set(def.key, v);
     }
     if (spec.sorts) {
       if (s.sort === spec.sorts[0][0]) p.delete("sort");
@@ -75,7 +90,15 @@ export function controls(
     if (!s.on.delete(k)) s.on.add(k);
     changed();
   };
-  const pickName = () => spec.pick?.options.find(([v]) => v === s.pick)?.[1];
+  // Each pick reads and writes its own field of the state.
+  const picks = (
+    [
+      spec.pick && { def: spec.pick, get: () => s.pick, set: (v?: string) => (s.pick = v) },
+      spec.pick2 && { def: spec.pick2, get: () => s.pick2, set: (v?: string) => (s.pick2 = v) },
+    ] as const
+  ).filter((x) => !!x);
+  const nameOf = ({ def, get }: (typeof picks)[number]) =>
+    def.options.find(([v]) => v === get())?.[1];
 
   const box = () => h("span.box", { "aria-hidden": "true" });
   const tags = spec.toggles.map(([k, label]) =>
@@ -86,16 +109,18 @@ export function controls(
       label,
     ),
   );
-  const pickText = h("span");
-  const pickBtn = h("button.tag.pk", { type: "button" }, box(), pickText, icon("down", 14));
-  const pickWrap = spec.pick && menu(pickBtn, spec.pick.label, []);
+  const parts = picks.map((p) => {
+    const text = h("span");
+    const btn = h("button.tag.pk", { type: "button" }, box(), text, icon("down", 14));
+    return { ...p, text, btn, wrap: menu(btn, p.def.label, []) };
+  });
   const badge = h("span.n");
   const filterBtn = h("button.qb.fbtn", { type: "button" }, icon("filter", 16), "Filter", badge);
   const filterWrap = menu(filterBtn, "Filter", []);
   filterWrap.classList.add("fbw");
   const reset = () => {
     s.on.clear();
-    s.pick = undefined;
+    for (const p of picks) p.set(undefined);
     changed();
   };
   const clear = h(
@@ -105,7 +130,7 @@ export function controls(
       onclick: () => {
         reset();
         // Clear hides itself; focus moves to the first control still shown.
-        [...tags, pickBtn, filterBtn].find((e) => e.offsetParent)?.focus();
+        [...tags, ...parts.map((p) => p.btn), filterBtn].find((e) => e.offsetParent)?.focus();
       },
     },
     "Clear",
@@ -144,56 +169,59 @@ export function controls(
     return r;
   };
   const radio = (r: HTMLElement) => (r.setAttribute("role", "menuitemradio"), r);
-  const pickRows = (inFilter: boolean) =>
-    [[undefined, spec.pick!.any] as const, ...spec.pick!.options].map(([v, label]) =>
+  type Part = (typeof parts)[number];
+  const pickRows = (part: Part, inFilter: boolean) =>
+    [[undefined, part.def.any] as const, ...part.def.options].map(([v, label]) =>
       radio(
         row(
           `p:${v ?? ""}`,
           label,
           () => {
-            s.pick = v;
-            sub = false;
+            part.set(v);
+            sub = undefined;
             changed();
-            if (inFilter) focusRow(menuOf(filterWrap), "pick");
-            else pickBtn.focus();
+            if (inFilter) focusRow(menuOf(filterWrap), `pick:${part.def.key}`);
+            else part.btn.focus();
           },
-          s.pick === v,
+          part.get() === v,
           inFilter,
         ),
       ),
     );
-  let sub = false;
+  let sub: Part | undefined;
   const filterRows = () => {
     if (sub) {
+      const open = sub;
       const back = row(
         "back",
-        spec.pick!.label,
-        () => ((sub = false), paint(), focusRow(menuOf(filterWrap), "pick")),
+        open.def.label,
+        () => ((sub = undefined), paint(), focusRow(menuOf(filterWrap), `pick:${open.def.key}`)),
         undefined,
         true,
       );
       back.prepend(icon("back", 14));
-      return [back, ...pickRows(true)];
+      return [back, ...pickRows(open, true)];
     }
-    const pick =
-      spec.pick &&
-      row(
-        "pick",
-        spec.pick.label,
+    const pickRowsOf = parts.map((part) => {
+      const r = row(
+        `pick:${part.def.key}`,
+        part.def.label,
         () => (
-          (sub = true),
+          (sub = part),
           paint(),
           menuOf(filterWrap).querySelector<HTMLElement>("[role^=menuitem]")?.focus()
         ),
         undefined,
         true,
       );
-    pick?.append(h("span.sub", pickName() ?? "Any"), icon("ahead", 14));
+      r.append(h("span.sub", nameOf(part) ?? "Any"), icon("ahead", 14));
+      return r;
+    });
     return [
       h("div.cap", { role: "presentation" }, "Show"),
       ...spec.toggles.map(([k, label]) => row(`t:${k}`, label, () => flip(k), s.on.has(k), true)),
-      pick && rule(),
-      pick,
+      pickRowsOf.length > 0 && rule(),
+      ...pickRowsOf,
       filtered(s) && rule(),
       filtered(s) && row("clear", "Clear all", reset, undefined, true),
     ];
@@ -201,14 +229,16 @@ export function controls(
 
   const paint = () => {
     for (const t of tags) t.setAttribute("aria-pressed", String(s.on.has(t.dataset.k!)));
-    pickBtn.classList.toggle("on", s.pick !== undefined);
-    pickText.textContent =
-      s.pick === undefined ? (spec.pick?.label ?? "") : `${spec.pick!.label}: ${pickName()}`;
-    const n = s.on.size + (s.pick === undefined ? 0 : 1);
+    for (const part of parts) {
+      part.btn.classList.toggle("on", part.get() !== undefined);
+      part.text.textContent =
+        part.get() === undefined ? part.def.label : `${part.def.label}: ${nameOf(part)}`;
+      fill(menuOf(part.wrap), pickRows(part, false));
+    }
+    const n = s.on.size + parts.filter((p) => p.get() !== undefined).length;
     badge.textContent = n ? String(n) : "";
     filterBtn.setAttribute("aria-label", n ? `Filter, ${n} on` : "Filter");
     clear.hidden = !filtered(s);
-    if (pickWrap) fill(menuOf(pickWrap), pickRows(false));
     fill(menuOf(filterWrap), filterRows());
     if (sortWrap) {
       const label = spec.sorts!.find(([v]) => v === s.sort)![1];
@@ -243,7 +273,7 @@ export function controls(
     "div.ctl",
     h(
       "div.tb",
-      h("div.fcs", { role: "group", "aria-label": "Filter" }, ...tags, pickWrap),
+      h("div.fcs", { role: "group", "aria-label": "Filter" }, ...tags, ...parts.map((p) => p.wrap)),
       filterWrap,
       clear,
       h("span.grow"),

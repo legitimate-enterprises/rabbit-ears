@@ -2,13 +2,24 @@
 // Channel page. A kid sees the channels the server lets them.
 import "../youtube.css";
 import { artOf } from "../artwork";
-import { errorLine, h, showError } from "../../shared/dom";
+import { h } from "../../shared/dom";
 import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, resumeFraction, type Ctx } from "../data";
 import { watchDot, watchStatus, watchToggle } from "../watched";
 import { minutes, plural, since } from "../format";
-import { allowedRows, AUDIENCES, back, empty, icon, menu, sel, viewTabs, withWatched } from "../ui";
+import {
+  allowedRows,
+  audienceRows,
+  back,
+  empty,
+  icon,
+  moreMenu,
+  refresh,
+  sel,
+  viewTabs,
+  withWatched,
+} from "../ui";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
 import { favoriteIds } from "../favorites";
@@ -271,45 +282,6 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
       )
     ).items.length > 0;
   const adult = ctx.profile.kind === "adult";
-  const forErr = errorLine();
-  // An unmarked channel is for adults.
-  let audience = c.audience ?? "adults";
-  const forGroup = h(
-    "div.audience",
-    { role: "radiogroup", "aria-label": "For" },
-    h("span", { "aria-hidden": "true" }, "For"),
-    h(
-      "span.seg",
-      ...AUDIENCES.map(([a, label]) =>
-        h(
-          "label",
-          h("input", {
-            type: "radio",
-            name: "audience",
-            checked: a === audience,
-            onchange: async () => {
-              showError(forErr);
-              try {
-                await ok(
-                  ctx.api.PUT("/items/{itemId}/audience", {
-                    params: { path: { itemId: channelId } },
-                    body: { audience: a },
-                  }),
-                );
-                audience = a;
-              } catch (x) {
-                forGroup.querySelectorAll("input")[
-                  AUDIENCES.findIndex(([v]) => v === audience)
-                ].checked = true;
-                showError(forErr, (x as Error).message);
-              }
-            },
-          }),
-          label,
-        ),
-      ),
-    ),
-  );
   const allowed = await allowedRows(ctx, channelId);
   const holder = h("div");
   const show = async (sort: Sort, shown?: number) =>
@@ -356,16 +328,25 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
               }),
             );
           }),
-          adult ? forGroup : null,
-          allowed.length
-            ? menu(
-                h("button.btn.s", { type: "button" }, "Allowed for kids"),
-                "Allowed for kids",
-                allowed,
-              )
-            : null,
+          moreMenu([
+            ...(adult
+              ? [
+                  h("div.cap", { role: "presentation" }, "For"),
+                  // An unmarked channel is for adults.
+                  ...audienceRows(c.audience ?? "adults", async (audience) => {
+                    await ok(
+                      ctx.api.PUT("/items/{itemId}/audience", {
+                        params: { path: { itemId: channelId } },
+                        body: { audience },
+                      }),
+                    );
+                    refresh();
+                  }),
+                ]
+              : []),
+            ...allowed,
+          ]),
         ),
-        forErr,
         c.overview ? h("p.synopsis", c.overview) : null,
       ),
     ),

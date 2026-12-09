@@ -13,11 +13,15 @@ test("a movie of two editions adds and plays the edition chosen", async ({ page,
   await expect(page.getByRole("main").getByRole("region").first()).toBeVisible();
   await page.evaluate((id) => (location.hash = `#/movie/${id}`), movie.id);
 
-  const choice = page.getByLabel("Edition");
-  await expect(choice.locator("option:checked")).toHaveText(/^Standard/);
-  await choice.selectOption(String(extended.id));
-
+  const edition = page.getByRole("menu", { name: "More" }).getByRole("menuitemradio");
   await page.getByRole("button", { name: "More" }).click();
+  await expect(edition.first()).toHaveText(/^Standard/);
+  await expect(edition.first()).toHaveAttribute("aria-checked", "true");
+  // A pick keeps the menu open, so Add to playlist follows in it.
+  await edition.nth(1).click();
+  await expect(edition.nth(1)).toHaveAttribute("aria-checked", "true");
+  await expect(edition.first()).toHaveAttribute("aria-checked", "false");
+
   await page.getByRole("menuitem", { name: "Add to playlist" }).click();
   const dlg = page.getByRole("dialog", { name: "Add to playlist" });
   await expect(dlg.getByText("Loading")).toBeHidden();

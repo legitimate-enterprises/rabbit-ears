@@ -238,11 +238,15 @@ test("an episode's Next opens the next episode in place of it, so Back returns t
   // An earlier spec may have watched it, which changes the mark its name starts with.
   await page.getByRole("region", { name: "Episodes" }).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: /^1\. / })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Previous episode/ })).toHaveCount(0);
-  await page.getByRole("link", { name: "Next episode, S1 E2" }).click();
+  const more = page.getByRole("button", { name: "More" });
+  const menu = page.getByRole("menu", { name: "More" });
+  await more.click();
+  await expect(menu.getByRole("menuitem", { name: /^Previous episode/ })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Next episode, S1 E2" }).click();
   await expect(page.getByRole("heading", { name: /^2\. / })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Previous episode, S1 E1" })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Next episode/ })).toHaveCount(0);
+  await more.click();
+  await expect(menu.getByRole("menuitem", { name: "Previous episode, S1 E1" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Next episode/ })).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/#\/season\//);
 });
@@ -273,7 +277,8 @@ test("a show's Shuffle plays each episode once from its start, never asking the 
     await signIn(page);
     await tab(page, "TV").click();
     await pick(page, /Signal Hour/).click();
-    await page.getByRole("main").getByRole("button", { name: "Shuffle" }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Shuffle" }).click();
     await expect(page).toHaveURL(/\?pos=0&shuffle=0$/);
     await expect(page.locator("video")).toBeVisible();
     await page.mouse.move(400, 300);

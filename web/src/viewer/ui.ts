@@ -310,7 +310,8 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
     m.append(r);
   }
   const wrap = h("div.dropwrap", trigger, m);
-  const items = () => [...m.querySelectorAll<HTMLElement>("[role^=menuitem]")];
+  const items = () =>
+    [...m.querySelectorAll<HTMLElement>("[role^=menuitem]")].filter((e) => !e.closest("[hidden]"));
   const outside = (e: Event) => !e.composedPath().includes(wrap) && close(false);
   const close = (refocus: boolean) => {
     m.hidden = true;
@@ -343,6 +344,20 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
   });
   return wrap;
 }
+
+/** The More button, icon-only; its menu holds rows, and none when every row is empty. */
+export const moreMenu = (rows: (HTMLElement | null | false)[]) =>
+  rows.some(Boolean)
+    ? menu(
+        h(
+          "button.btn.s.ico",
+          { type: "button", "aria-label": "More", title: "More" },
+          icon("more", 16),
+        ),
+        "More",
+        rows,
+      )
+    : null;
 
 /** A dialog form's Cancel and its submit button, labeled. */
 export const formEnd = (close: () => void, label: string) =>

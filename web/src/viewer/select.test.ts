@@ -114,8 +114,9 @@ describe("selection mode", () => {
     old.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true }));
     expect(picked(r)).toEqual([uid(3), uid(2), uid(1)]);
-    button(r, "For")!.click();
-    const menu = r.querySelector("[role=menu][aria-label=For]")!;
+    const bar = r.querySelector<HTMLElement>(".selbar")!;
+    button(bar, "For")!.click();
+    const menu = bar.querySelector("[role=menu][aria-label=For]")!;
     expect([...menu.querySelectorAll("[role=menuitemradio]")].map((e) => e.textContent)).toEqual([
       "Adults",
       "Everyone",
@@ -123,7 +124,7 @@ describe("selection mode", () => {
     ]);
     menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(r.querySelector<HTMLElement>(".selbar")!.hidden).toBe(false);
-    button(r, "For")!.click();
+    button(bar, "For")!.click();
     button(menu as HTMLElement, "Everyone")!.click();
     await until(() => calls.find((c) => c.key === "PUT /items/audience/batch"));
     expect(calls.find((c) => c.key === "PUT /items/audience/batch")!.body).toEqual({
@@ -337,7 +338,7 @@ describe("selection mode", () => {
     button(r, "Select")!.click();
     expect(button(r, "Add to playlist")).toBeUndefined();
     expect(button(r, "Add to station")).toBeUndefined();
-    expect(button(r, "For")).toBeDefined();
+    expect(button(r.querySelector<HTMLElement>(".selbar")!, "For")).toBeDefined();
   });
 });
 

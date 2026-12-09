@@ -117,7 +117,7 @@ describe("the star on a detail page", () => {
 });
 
 describe("the Favorites filter", () => {
-  it("sits between In progress and Kids on Movies and combines with Unwatched", async () => {
+  it("sits after In progress on Movies and combines with Unwatched", async () => {
     await at("#/movies");
     const r = root();
     await boot(r, {
@@ -130,7 +130,7 @@ describe("the Favorites filter", () => {
       ),
     });
     await until(() => r.querySelector(".grid a"));
-    expect(text(tags(r))).toEqual(["Unwatched", "In progress", "Favorites", "Kids"]);
+    expect(text(tags(r))).toEqual(["Unwatched", "In progress", "Favorites"]);
     expect(calls.some((c) => c.key === `GET ${FAVS}`)).toBe(false);
     tag(r, "Favorites").click();
     await until(() => calls.some((c) => c.key === `GET ${FAVS}`));
