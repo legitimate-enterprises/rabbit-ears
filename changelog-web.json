@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-10",
+    "changes": [
+      "An episode's page has a Cast row of its guest stars, above Crew."
+    ]
+  },
+  {
     "date": "2026-12-09",
     "changes": [
       "Watch status is a dot on tiles: full for unwatched, half for partly watched, none once watched; the check marks and \"new\" counts are gone.",
