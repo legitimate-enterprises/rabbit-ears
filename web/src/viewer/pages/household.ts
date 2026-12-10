@@ -1,4 +1,5 @@
 import { ApiError, ok } from "../../shared/api";
+import { makeAdultCopy } from "../../shared/makeAdult";
 import { dialog, errorLine, field, h, input, showError } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../data";
@@ -12,6 +13,155 @@ type Account = Schemas["Account"];
 
 const KIND = { kid: "Kid", adult: "Adult" } as const;
 const shared = (p: Account) => (p.households ?? 1) > 1;
+
+const path = (p: Account) => ({ params: { path: { profileId: p.id } } });
+
+// A confirm-style dialog around a form; submit runs act, errors stay in the dialog.
+function ask(title: string, text: string, go: string, extra: Node[], act: () => Promise<unknown>) {
+  const e = errorLine();
+  const d = dialog(
+    title,
+    h(
+      "form",
+      {
+        onsubmit: (ev: Event) => {
+          ev.preventDefault();
+          act().then(d.close, (x: Error) => showError(e, x.message));
+        },
+      },
+      h("p.sub", text),
+      ...extra,
+      e,
+      formEnd(() => d.close(), go),
+    ),
+  );
+  return d;
+}
+
+/** Removes p, or only takes p out of this household when another holds them too; then done. */
+function remove(ctx: Ctx, p: Account, done: () => void) {
+  ask(
+    shared(p) ? `Remove ${p.name} from this household?` : `Remove ${p.name}?`,
+    shared(p)
+      ? `${p.name} stays in their other household${p.households! > 2 ? "s" : ""}. Nothing of theirs is deleted.`
+      : p.kind === "kid"
+        ? "Their account and watch history are deleted."
+        : "Their account and watch history are deleted, and their devices are signed out.",
+    "Remove",
+    [],
+    async () => (await ok(ctx.api.DELETE("/profiles/{profileId}", path(p))), done()),
+  );
+}
+
+/** Makes kid p a pending adult, then shows their join code. */
+function toAdult(ctx: Ctx, p: Account, show: (jc: Schemas["JoinCode"]) => void) {
+  const email = input("email", { required: true, autocomplete: "off" });
+  const copy = makeAdultCopy(p.name);
+  ask(copy.title, copy.warning, copy.action, [field("Email", email)], async () => {
+    const r = await ok(
+      ctx.api.POST("/profiles/{profileId}/make-adult", {
+        ...path(p),
+        body: { email: email.value, expiresInDays: 7 },
+      }),
+    );
+    show(r.joinCode);
+  });
+}
+
+// The offer sheet, as Add Friend: p is offered to whoever holds an email, and the answer says nothing of them.
+function offer(ctx: Ctx, p: Account) {
+  const email = input("email", {
+    required: true,
+    autocomplete: "off",
+    placeholder: "name@example.com",
+  });
+  const d = ask(
+    `Share ${p.name}`,
+    `Offer ${p.name} to an adult in another household by their email. Once they accept, ${p.name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${p.name}'s settings as you can.`,
+    "Send Offer",
+    [field("Email of an adult in the other household", email)],
+    async () => {
+      try {
+        await ok(
+          ctx.api.POST("/household/offers", {
+            body: { profileId: p.id, email: email.value.trim() },
+          }),
+        );
+      } catch (x) {
+        if (x instanceof ApiError && x.status === 400)
+          throw new Error("Enter a valid email address.", { cause: x });
+        if (x instanceof ApiError && x.status === 429)
+          throw new Error("You've sent a lot of offers today. Try again later.", { cause: x });
+        throw x;
+      }
+      toast("If they're on this server, they'll get your offer.");
+      ctx.reload();
+    },
+  );
+  const send = d.box.querySelector<HTMLButtonElement>("button[type=submit]")!;
+  send.disabled = true;
+  email.oninput = () => (send.disabled = !email.value.trim() || !email.checkValidity());
+  email.focus();
+}
+
+/**
+ * A kid's Edit, below its form: Share, then what cannot be taken back, Make adult for the
+ * owner and Remove. Make adult shows the join code in place of page.
+ */
+function kidActions(ctx: Ctx, p: Account, page: HTMLElement): Node[] {
+  const isOwner = ctx.profile.id === ctx.me.household?.adultId;
+  const back = () => ((location.hash = "#/preferences/household"), ctx.reload());
+  const row = (label: string, text: string, go: string, on: () => void, danger = false) =>
+    h(
+      "div.row",
+      h("span", h("b", label), h("br"), h("span.sub", text)),
+      h(danger ? "button.btn.s.danger" : "button.btn.s", { type: "button", onclick: on }, go),
+    );
+  return [
+    row(
+      "Share with another household",
+      `Allow ${p.name}'s profile to appear in another household.`,
+      "Share…",
+      () => offer(ctx, p),
+    ),
+    h(
+      "div.dangers",
+      isOwner &&
+        row(
+          `Make ${p.name} an adult`,
+          "They lose their limits and join with a code.",
+          `${makeAdultCopy(p.name).action}…`,
+          () =>
+            toAdult(ctx, p, (jc) =>
+              page.replaceChildren(
+                invite(
+                  ctx,
+                  p.name,
+                  jc,
+                  h("button.btn.p", { type: "button", onclick: back }, "Done"),
+                ),
+              ),
+            ),
+          true,
+        ),
+      shared(p)
+        ? row(
+            `Remove ${p.name} from this household`,
+            "They stay in their other households.",
+            "Remove…",
+            () => remove(ctx, p, back),
+            true,
+          )
+        : row(
+            `Remove ${p.name}`,
+            "Deletes their profile and watch history.",
+            "Remove…",
+            () => remove(ctx, p, back),
+            true,
+          ),
+    ),
+  ];
+}
 
 export type HouseholdPage = "add-kid" | "add-adult" | "kid";
 
@@ -30,7 +180,9 @@ export async function householdPane(
   if (sub === "kid") {
     const kid = await editKid(ctx, id!);
     heading.textContent = `Edit ${kid.name}`;
-    return kid.form;
+    const page = h("div.kid", ...kid.form);
+    page.append(...kidActions(ctx, kid.account, page));
+    return [page];
   }
   return household(ctx);
 }
@@ -57,108 +209,13 @@ async function household(ctx: Ctx): Promise<Node[]> {
   const showCode = (name: string, jc: Schemas["JoinCode"]) =>
     page.replaceChildren(invite(ctx, name, jc, doneBtn()));
   const run = (p: Promise<unknown>) => p.catch((e: Error) => showError(err, e.message));
-  const path = (p: Account) => ({ params: { path: { profileId: p.id } } });
 
-  // A confirm-style dialog around a form; submit runs act, errors stay in the dialog.
-  const ask = (
-    title: string,
-    text: string,
-    go: string,
-    extra: Node[],
-    act: () => Promise<unknown>,
-  ) => {
-    const e = errorLine();
-    const d = dialog(
-      title,
-      h(
-        "form",
-        {
-          onsubmit: (ev: Event) => {
-            ev.preventDefault();
-            act().then(d.close, (x: Error) => showError(e, x.message));
-          },
-        },
-        h("p.sub", text),
-        ...extra,
-        e,
-        formEnd(() => d.close(), go),
-      ),
-    );
-    return d;
-  };
-  // A profile another household holds too only leaves this one.
-  const remove = (p: Account) =>
-    ask(
-      shared(p) ? `Remove ${p.name} from this household?` : `Remove ${p.name}?`,
-      shared(p)
-        ? `${p.name} stays in their other household${p.households! > 2 ? "s" : ""}. Nothing of theirs is deleted.`
-        : p.kind === "kid"
-          ? "Their account and watch history are deleted."
-          : "Their account and watch history are deleted, and their devices are signed out.",
-      "Remove",
-      [],
-      async () => (await ok(ctx.api.DELETE("/profiles/{profileId}", path(p))), ctx.reload()),
-    );
-  const toAdult = (p: Account) => {
-    const email = input("email", { required: true, autocomplete: "off" });
-    ask(
-      `Change ${p.name} to an adult?`,
-      "They join with a code like any adult you add, and keep their watch history.",
-      "Change to adult",
-      [field("Email", email)],
-      async () => {
-        const r = await ok(
-          ctx.api.POST("/profiles/{profileId}/make-adult", {
-            ...path(p),
-            body: { email: email.value, expiresInDays: 7 },
-          }),
-        );
-        showCode(p.name, r.joinCode);
-      },
-    );
-  };
   const resend = (p: Account) =>
     run(
       ok(ctx.api.POST("/profiles/{profileId}/join-code", path(p))).then((r) =>
         showCode(p.name, r.joinCode),
       ),
     );
-  // The offer sheet, as Add Friend: p is offered to whoever holds an email, and the answer says nothing of them.
-  const offer = (p: Account) => {
-    const email = input("email", {
-      required: true,
-      autocomplete: "off",
-      placeholder: "name@example.com",
-    });
-    const d = ask(
-      `Share ${p.name}`,
-      `Offer ${p.name} to an adult in another household by their email. Once they accept, ${p.name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${p.name}'s settings as you can.`,
-      "Send Offer",
-      [field("Email", email)],
-      async () => {
-        try {
-          await ok(
-            ctx.api.POST("/household/offers", {
-              body: { profileId: p.id, email: email.value.trim() },
-            }),
-          );
-        } catch (x) {
-          if (x instanceof ApiError && x.status === 400)
-            throw new Error("Enter a valid email address.", { cause: x });
-          if (x instanceof ApiError && x.status === 429)
-            throw new Error("You've sent a lot of offers today. Try again later.", { cause: x });
-          throw x;
-        }
-        toast("If they're on this server, they'll get your offer.");
-        ctx.reload();
-      },
-    );
-    const send = d.box.querySelector<HTMLButtonElement>("button[type=submit]")!;
-    send.disabled = true;
-    email.oninput = () => (send.disabled = !email.value.trim() || !email.checkValidity());
-    email.focus();
-  };
-
   const act = (label: string, on: () => unknown) =>
     h("button.btn.s", { type: "button", onclick: on }, label);
   const hh = ctx.me.household;
@@ -169,26 +226,22 @@ async function household(ctx: Ctx): Promise<Node[]> {
       ctx.reload();
     });
   const share = (p: Account) =>
-    !p.pending && !p.revokedAt && act("Share with another household…", () => offer(p));
+    !p.pending && !p.revokedAt && act("Share with another household…", () => offer(ctx, p));
   const removeAct = (p: Account) =>
-    act(shared(p) ? "Remove from this household…" : "Remove", () => remove(p));
+    act(shared(p) ? "Remove from this household…" : "Remove", () => remove(ctx, p, ctx.reload));
   const actions = (p: Account) => {
     if (visiting) return [];
-    if (p.present) return [act("Remove from this household…", () => remove(p))];
+    if (p.present) return [act("Remove from this household…", () => remove(ctx, p, ctx.reload))];
     const owned = isOwner && p.id !== ownerId;
+    // A kid's Share, Make adult and Remove are on their Edit.
     if (p.kind === "kid")
-      return [
-        h("a.btn.s", { href: `#/preferences/household/kid/${p.id}` }, "Edit"),
-        share(p),
-        owned && act("Change to adult", () => toAdult(p)),
-        removeAct(p),
-      ];
+      return [h("a.btn.s", { href: `#/preferences/household/kid/${p.id}` }, "Edit")];
     if (!owned) return [share(p)];
     return [p.pending && act("Resend code", () => resend(p)), share(p), removeAct(p)];
   };
   const label = (p: Account) =>
     [
-      p.id === ownerId ? "Owner" : p.pending ? "Invited" : p.kind === "kid" ? "Kid" : "Adult",
+      p.id === ownerId ? "Owner" : p.pending ? "Invited" : p.kind === "kid" ? null : "Adult",
       p.pending &&
         (p.inviteExpiresAt
           ? `Code expires ${new Date(p.inviteExpiresAt).toLocaleDateString()}`
@@ -196,7 +249,7 @@ async function household(ctx: Ctx): Promise<Node[]> {
       p.kind === "kid" &&
         (p.filterMode === "allow_list"
           ? "Only titles you choose"
-          : `Movies up to ${p.movieCeiling}, TV up to ${p.tvCeiling}`),
+          : `${p.movieCeiling} / ${p.tvCeiling}`),
       p.hasPin && "PIN",
       p.revokedAt && "Revoked",
     ]

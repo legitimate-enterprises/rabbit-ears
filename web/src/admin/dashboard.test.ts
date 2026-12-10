@@ -117,7 +117,7 @@ const fetch = (extra: Record<string, Handler | unknown> = {}) => {
 };
 
 const rows = () =>
-  [...root.querySelectorAll("[aria-label='Running tasks'] > div")].map((r) => [
+  [...root.querySelectorAll("[aria-label='Running tasks'] > .card > div")].map((r) => [
     r.firstElementChild?.textContent,
     r.querySelector("[role=progressbar]")?.getAttribute("aria-valuenow"),
   ]);

@@ -10,7 +10,7 @@ export { attention } from "./pages/attention";
 export { libraries } from "./pages/libraries";
 export { stations } from "./pages/stations";
 export { occasions } from "./pages/occasions";
-export { users } from "./pages/users";
+export { households } from "./pages/households";
 export { sso } from "./pages/sso";
 export { tasks } from "./pages/tasks";
 export { logs } from "./pages/logs";
@@ -67,7 +67,12 @@ export function mount(
         "aside.side",
         mark,
         nav,
-        h("div.foot", h("div", h("span.dot"), "Online"), sub(`Rabbit Ears ${base.health.version}`)),
+        h(
+          "div.foot",
+          h("div", h("span.dot"), "Online"),
+          base.health.development ? h("div", tag("DEVELOPMENT", "warn")) : null,
+          sub(`Rabbit Ears ${base.health.version}`),
+        ),
         h(
           "button.ib",
           {

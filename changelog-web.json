@@ -2,7 +2,24 @@
   {
     "date": "2026-12-10",
     "changes": [
-      "An episode's page has a Cast row of its guest stars, above Crew."
+      "An episode's page has a Cast row of its guest stars, above Crew.",
+      "Admin Users & profiles is now Households: households, profiles and devices in three tables, each sortable by column and counted beside its title, with a household picker on servers with more than one.",
+      "Admin edits a household's name or deletes it from its own side sheet, and signs an adult out everywhere from theirs; destructive controls sit last in a side sheet, and deleting a profile is labeled Delete.",
+      "Clicking outside a dialog or side sheet, or pressing Escape wherever focus is, closes it without saving; Escape closes only the topmost.",
+      "The admin sidebar marks a development server.",
+      "Admin cards carry their titles above them, with a table's row count beside the title.",
+      "Admin adds a profile to any household from the Profiles title, or to a new household named there with its adult as owner; Add adult is gone.",
+      "A profile's Edit has Move, for an admin to make another household its own; Delete on a household says it deletes every account whose primary household it is.",
+      "Admin makes a kid an adult from their Edit, with the warning, email and join code the household owner sees; both say Make adult and warn that it cannot be undone.",
+      "Admin Delete on a profile is labeled Delete account or Delete profile, and its confirmation lists what is permanently deleted and which devices are signed out.",
+      "Admin Stations, Awaiting sign-in, API keys, Single sign-on, Occasions and Scheduled tasks sort by a click on a column header, a refreshing page keeping the sort chosen; Stations has the household picker; API keys and single sign-on providers edit in a side sheet with their destructive actions last; Delete occasion sits last on its page.",
+      "Admin Scheduled tasks list Next run before Last run, with the last run's time and summary in a Details column.",
+      "Kid rating ceilings read Max movie rating and Max TV rating, in admin and on Preferences.",
+      "Admin hides a kid's rating ceilings while their Filter is Allow list.",
+      "A kid sets their own Autoplay and skip amounts in Preferences, which shows them Playback alone; the kid form no longer sets skips, and says only what it needs.",
+      "A kid on Household shows just their ratings, such as PG-13 / TV-14, and only Edit: Share is on their Edit, with Make adult and Remove last, below a rule.",
+      "Add an adult says Adult accounts have no content restrictions and can manage kid profiles.",
+      "Admin Logs shows the objects an entry names, such as profiles, households and sessions, marked, with each one's kind and id on hover."
     ]
   },
   {

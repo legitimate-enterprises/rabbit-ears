@@ -4,11 +4,13 @@ import {
   card,
   confirming,
   copy,
+  dangers,
   formEnd,
+  grid,
   header,
   saveSwitch,
   setting,
-  table,
+  sheet,
   when,
 } from "../common";
 import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
@@ -579,40 +581,54 @@ function newKeyDialog(ctx: Ctx, reload: () => Promise<void>) {
   );
 }
 
-function keyRow(ctx: Ctx, k: ApiKey, reload: () => Promise<void>) {
+function keySheet(ctx: Ctx, k: ApiKey, reload: () => Promise<void>) {
   const [, access] = ACCESS.find(([v]) => v === k.access) ?? [k.access, k.access];
   const path = { params: { path: { apiKeyId: k.id } } };
   const gone = expired(k);
-  return [
-    h("b", k.name),
-    tag(access, k.access === "admin" ? "warn" : ""),
-    k.accountName,
-    k.expiresAt ? (gone ? `Expired ${day(k.expiresAt)}` : day(k.expiresAt)) : "Never",
-    when(k.lastUsedAt),
-    h(
-      "span",
+  const { box, close } = sheet(`Edit ${k.name}`);
+  box.append(
+    setting("Access", null, tag(access, k.access === "admin" ? "warn" : "")),
+    setting("Created by", null, sub(k.accountName)),
+    setting(
+      "Expires",
+      null,
+      sub(k.expiresAt ? (gone ? `Expired ${day(k.expiresAt)}` : day(k.expiresAt)) : "Never"),
+    ),
+    setting("Last used", null, when(k.lastUsedAt)),
+    h("div.end", h("button.ib.p", { type: "button", onclick: close }, "Close")),
+    dangers(
       gone
         ? null
-        : confirming(
-            "Rotate",
-            `${k.name} gets a new key and the current one stops working at once. Its name, access and expiry stay the same.`,
-            async () => {
-              secretDialog((await ok(ctx.api.POST("/api-keys/{apiKeyId}/rotate", path))).secret);
-              await reload();
-            },
-            false,
+        : setting(
+            "Rotate this key",
+            "It gets a new secret and the current one stops working at once. Its name, access and expiry stay the same.",
+            confirming(
+              "Rotate",
+              `${k.name} gets a new key and the current one stops working at once. Its name, access and expiry stay the same.`,
+              async () => {
+                const made = await ok(ctx.api.POST("/api-keys/{apiKeyId}/rotate", path));
+                close();
+                secretDialog(made.secret);
+                await reload();
+              },
+              false,
+            ),
           ),
-      " ",
-      confirming(
-        gone ? "Delete" : "Revoke",
-        gone ? `Delete ${k.name}?` : `Revoke ${k.name}? Anything using it stops working at once.`,
-        async () => {
-          await ok(ctx.api.DELETE("/api-keys/{apiKeyId}", path));
-          await reload();
-        },
+      setting(
+        gone ? "Delete this key" : "Revoke this key",
+        gone ? "Remove the expired key." : "Anything using it stops working at once.",
+        confirming(
+          gone ? "Delete" : "Revoke",
+          gone ? `Delete ${k.name}?` : `Revoke ${k.name}? Anything using it stops working at once.`,
+          async () => {
+            await ok(ctx.api.DELETE("/api-keys/{apiKeyId}", path));
+            close();
+            await reload();
+          },
+        ),
       ),
     ),
-  ];
+  );
 }
 
 async function apiKeysCard(ctx: Ctx) {
@@ -621,15 +637,52 @@ async function apiKeysCard(ctx: Ctx) {
     const keys = await paged((offset) =>
       ok(ctx.api.GET("/api-keys", { params: { query: { limit: 200, offset } } })),
     );
-    const t = table(
-      ["Name", "Access", "Created by", "Expires", "Last used", ""],
-      keys.map((k) => keyRow(ctx, k, reload)),
+    const names = new Map<ApiKey, HTMLElement>();
+    const t = grid<ApiKey>(
+      [
+        {
+          name: "Name",
+          cell: (k) => {
+            const b = h("b", k.name);
+            names.set(k, b);
+            return b;
+          },
+        },
+        {
+          name: "Access",
+          cell: (k) =>
+            tag(
+              ACCESS.find(([v]) => v === k.access)?.[1] ?? k.access,
+              k.access === "admin" ? "warn" : "",
+            ),
+          sort: (k) => ACCESS.findIndex(([v]) => v === k.access),
+        },
+        { name: "Created by", cell: (k) => k.accountName },
+        {
+          name: "Expires",
+          cell: (k) =>
+            k.expiresAt ? (expired(k) ? `Expired ${day(k.expiresAt)}` : day(k.expiresAt)) : "Never",
+          sort: (k) => (k.expiresAt ? Date.parse(k.expiresAt) : Number.MAX_SAFE_INTEGER),
+        },
+        {
+          name: "Last used",
+          cell: (k) => when(k.lastUsedAt),
+          sort: (k) => (k.lastUsedAt ? Date.parse(k.lastUsedAt) : 0),
+        },
+        {
+          name: "",
+          cell: (k) =>
+            h(
+              "span",
+              h("button.ib", { type: "button", onclick: () => keySheet(ctx, k, reload) }, "Edit"),
+            ),
+        },
+      ],
+      keys,
       "No API keys yet.",
     );
-    t.querySelectorAll("tbody tr").forEach((tr, i) =>
-      tr.classList.toggle("expired", expired(keys[i])),
-    );
-    list.replaceChildren(t);
+    for (const [k, b] of names) b.closest("tr")?.classList.toggle("expired", expired(k));
+    list.replaceChildren(t.el);
   };
   await reload();
   const c = card(

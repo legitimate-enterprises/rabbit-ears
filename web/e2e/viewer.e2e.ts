@@ -293,7 +293,7 @@ test("the owner adds a kid from the Household preferences, sets the kid's PIN an
   await page.getByRole("button", { name: `Add ${name}` }).click();
   await expect(page.getByRole("heading", { name: "Household" })).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: name });
-  await expect(row).toContainText("Kid · Movies up to");
+  await expect(row).toContainText(" / ");
   await expect(row).not.toContainText("PIN");
 
   await row.getByRole("link", { name: "Edit" }).click();
@@ -303,8 +303,10 @@ test("the owner adds a kid from the Household preferences, sets the kid's PIN an
   await page.getByRole("button", { name: "Save" }).click();
   await expect(row).toContainText("PIN");
 
-  await row.getByRole("button", { name: "Remove" }).click();
+  await row.getByRole("link", { name: "Edit" }).click();
+  await page.getByRole("button", { name: "Remove…" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Household" })).toBeVisible();
   await expect(row).toHaveCount(0);
 });
 

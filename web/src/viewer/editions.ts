@@ -61,5 +61,5 @@ export const askEdition = (eds: Edition[]) =>
       ),
       h("div.end", h("button.btn.s", { type: "button", onclick: () => pick() }, "Cancel")),
     );
-    d.box.parentElement!.addEventListener("keydown", (e) => e.key === "Escape" && done(undefined));
+    d.box.parentElement!.addEventListener("dismiss", () => done(undefined));
   });

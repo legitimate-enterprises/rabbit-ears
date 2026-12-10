@@ -1,7 +1,7 @@
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
-import { card, header, saveSwitch, table } from "../common";
+import { card, grid, header, saveSwitch, type Col } from "../common";
 import { errorLine, h, sub, tag } from "../../shared/dom";
 import {
   describeWindow,
@@ -65,7 +65,8 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
       : s.inSeason
         ? tag("In season", "ok")
         : sub(s.window ? `Starts ${shortDate(s.window.first, today)}` : noDate);
-  const cells = (r: (typeof rows)[number]) => {
+  type Row = (typeof rows)[number];
+  const mk = (r: Row) => {
     const { o, count, s } = r;
     const now = h("span", todayOf(r));
     const sw = saveSwitch(`${o.name} active`, o.active, err, async (on) => {
@@ -80,28 +81,49 @@ async function list(ctx: Ctx): Promise<HTMLElement[]> {
       now.replaceChildren(todayOf(r));
       head.querySelector(".sub")!.textContent = caption();
     });
-    return [
-      h(
-        "span.named",
-        h("span.swatches", ...(o.colors ?? []).map((c) => h("i", { style: `background:${c}` }))),
-        h("b", o.name),
-      ),
-      s.window
-        ? h(
-            "span",
-            `${longDate(s.window.anchor, far(s.window.anchor, today))} (${describeWindow(o.daysBefore, o.daysAfter)})`,
-            sub(range(s.window, today)),
-          )
-        : h("span", noDate),
-      h("span.num", String(count)),
-      now,
-      sw,
-      h("a.ib", { href: `#/admin/occasions/${o.id}`, "aria-label": `Edit ${o.name}` }, "Edit"),
-    ];
+    return { now, sw, count, o, s };
   };
-  const body = rows.length
-    ? table(["Name", "When", "Titles", "Today", "Active", ""], rows.map(cells), "")
-    : undefined;
+  const built = new Map(rows.map((r) => [r, mk(r)]));
+  // Missing values sort last when ascending.
+  const NONE = 1e15;
+  const cols: Col<Row>[] = [
+    {
+      name: "Name",
+      cell: ({ o }) =>
+        h(
+          "span.named",
+          h("span.swatches", ...(o.colors ?? []).map((c) => h("i", { style: `background:${c}` }))),
+          h("b", o.name),
+        ),
+      sort: (r) => r.o.name,
+    },
+    {
+      name: "When",
+      cell: ({ o, s }) =>
+        s.window
+          ? h(
+              "span",
+              `${longDate(s.window.anchor, far(s.window.anchor, today))} (${describeWindow(o.daysBefore, o.daysAfter)})`,
+              sub(range(s.window, today)),
+            )
+          : h("span", noDate),
+      sort: (r) => r.s.window?.anchor.getTime() ?? NONE,
+    },
+    { name: "Titles", cell: (r) => h("span.num", String(r.count)), sort: (r) => r.count },
+    {
+      name: "Today",
+      cell: (r) => built.get(r)!.now,
+      sort: (r) =>
+        !r.o.active ? 2 * NONE : r.s.inSeason ? -1 : (r.s.window?.first.getTime() ?? NONE),
+    },
+    { name: "Active", cell: (r) => built.get(r)!.sw, sort: (r) => Number(r.o.active) },
+    {
+      name: "",
+      cell: ({ o }) =>
+        h("a.ib", { href: `#/admin/occasions/${o.id}`, "aria-label": `Edit ${o.name}` }, "Edit"),
+    },
+  ];
+  const body = rows.length ? grid(cols, rows, "").el : undefined;
   body
     ?.querySelectorAll("tbody tr")
     .forEach((tr, i) => tr.classList.toggle("off", !rows[i].o.active));

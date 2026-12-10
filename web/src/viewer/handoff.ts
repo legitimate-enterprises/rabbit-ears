@@ -32,7 +32,7 @@ export const askHandoff = (s: Session) =>
         choice("Cancel"),
       ),
     );
-    d.box.parentElement!.addEventListener("keydown", (e) => e.key === "Escape" && done(undefined));
+    d.box.parentElement!.addEventListener("dismiss", () => done(undefined));
   });
 
 /** Ends s where it plays; the answer holds the position to start here at. */

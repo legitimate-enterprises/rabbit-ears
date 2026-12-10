@@ -35,11 +35,14 @@ test("first run, add a library, scan it, add an adult and see the join code", as
     timeout: 60_000,
   });
 
-  await page.getByRole("link", { name: "Users & profiles" }).click();
-  await page.getByRole("button", { name: "Add adult" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Helga");
-  await page.getByLabel("Email").fill("helga@example.com");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("link", { name: "Households" }).click();
+  await page.getByRole("button", { name: "Add profile" }).click();
+  const add = page.getByRole("dialog", { name: "Add profile" });
+  await add.getByLabel("Household", { exact: true }).selectOption("new");
+  await add.getByLabel("Household name").fill("Helga's");
+  await add.getByLabel("Name", { exact: true }).fill("Helga");
+  await add.getByLabel("Email").fill("helga@example.com");
+  await add.getByRole("button", { name: "Add profile" }).click();
   await expect(page.getByRole("dialog", { name: "Helga's account is ready" })).toBeVisible();
   await expect(page.locator(".code")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   await expect(page.getByLabel("Join link")).toHaveValue(/\/join\/[A-Z0-9]{4}-[A-Z0-9]{4}$/);

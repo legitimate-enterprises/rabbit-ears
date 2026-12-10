@@ -1928,6 +1928,30 @@
   .btn.danger {
     color: var(--err);
   }
+  /* A kid's Edit: its form, then Share and what cannot be taken back, in the form's column. */
+  .pane .kid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 360px;
+  }
+  .pane .kid > .row {
+    margin-top: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .pane .kid .row > .btn {
+    flex: none;
+    white-space: nowrap;
+  }
+  /* What cannot be taken back, last on a page, below a rule. */
+  .pane .dangers {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
 
   /* Selection mode: picked tiles and rows ringed in amber; the bar floats over the page's foot. */
   .selecting [aria-selected="true"] .art,

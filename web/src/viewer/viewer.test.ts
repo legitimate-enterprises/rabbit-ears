@@ -746,7 +746,9 @@ describe("who's watching", () => {
     const b = r.querySelector<HTMLInputElement>("#kb")!;
     b.value = "2017-08-19";
     b.dispatchEvent(new Event("change"));
-    await until(() => r.textContent!.includes("Suggested: movies up to PG, TV up to TV-PG."));
+    await until(() =>
+      r.textContent!.includes("Suggested: max movie rating PG, max TV rating TV-PG."),
+    );
     expect(r.querySelector<HTMLSelectElement>("#tc")!.value).toBe("TV-PG");
   });
 
@@ -912,6 +914,7 @@ describe("device lock", () => {
       r.querySelector<HTMLElement>("header .profile")!.click();
       expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
         "Switch profile",
+        "Preferences",
         "Sign out",
       ]);
     });
@@ -3393,7 +3396,7 @@ describe("household", () => {
     expect(await links(me(2))).toEqual([]);
   });
 
-  it("sends a kid who types an adult's form to Home", async () => {
+  it("sends a kid who types an adult's form to their Playback preferences", async () => {
     for (const hash of [
       "#/password",
       "#/add-kid",
@@ -3417,8 +3420,8 @@ describe("household", () => {
           [`GET /profiles/${uid(2)}/watch-state`]: page([]),
         }),
       });
-      await until(() => location.hash === "#/");
-      await until(() => r.querySelector("header .profile"));
+      await until(() => location.hash === "#/preferences/playback");
+      await until(() => r.querySelector(".prefs"));
       expect(r.querySelector("main form")).toBeNull();
     }
   });
@@ -3440,7 +3443,7 @@ describe("household", () => {
       Helga: ["Share with another household…"],
       Bea: ["Share with another household…", "Remove"],
       Cy: ["Resend code", "Remove"],
-      Jason: ["Edit", "Share with another household…", "Change to adult", "Remove"],
+      Jason: ["Edit"],
     });
     expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids"]);
     expect(texts(r, "[aria-label=Adults] li b")).toEqual(["Helga", "Bea", "Cy"]);
@@ -3449,7 +3452,7 @@ describe("household", () => {
       "Owner · PIN",
       "Adult",
       `Invited · Code expires ${new Date(later).toLocaleDateString()}`,
-      "Kid · Movies up to PG, TV up to TV-PG",
+      "PG / TV-PG",
     ]);
     expect(texts(r, ".household .end a")).toEqual(["Add adult", "Add kid"]);
     expect(r.querySelector("a[href='#/preferences/household/add-adult']")).not.toBeNull();
@@ -3460,7 +3463,71 @@ describe("household", () => {
     await until(() => r.textContent!.includes("7KQ4-MNP2"));
   });
 
-  it("lets another adult edit and remove kids only", async () => {
+  describe("a kid's Edit", () => {
+    const jason = members[3];
+    const editing = async (active: number, extra: Record<string, unknown> = {}, kid = jason) => {
+      await at(`#/preferences/household/kid/${uid(2)}`);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          "GET /health": health,
+          "GET /me": me(active, true, [members[1]]),
+          [`GET /profiles/${uid(2)}`]: kid,
+          "GET /profiles": page(members),
+          "GET /household/offers": noOffers,
+          ...extra,
+        }),
+      });
+      await until(() => r.querySelector(".pane .dangers"));
+      return r;
+    };
+    const labels = (r: Element) => texts(r, ".pane .dangers .row b");
+
+    it("holds Share, and Make adult for the owner and Remove in its dangerous section", async () => {
+      let r = await editing(1);
+      expect(button(r.querySelector(".pane")!, "Share…")).toBeTruthy();
+      expect(labels(r)).toEqual(["Make Jason an adult", "Remove Jason"]);
+      document.body.replaceChildren();
+      window.onhashchange = null;
+      r = await editing(3);
+      expect(labels(r)).toEqual(["Remove Jason"]);
+    });
+
+    it("removes the kid and goes back to the household", async () => {
+      const r = await editing(3, {
+        [`DELETE /profiles/${uid(2)}`]: () => new Response(null, { status: 204 }),
+      });
+      button(r.querySelector(".pane .dangers")!, "Remove…").click();
+      const dlg = document.querySelector("[role=dialog]")!;
+      expect(dlg.textContent).toContain("Remove Jason?");
+      button(dlg, "Remove").click();
+      await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(2)}`));
+      await until(() => location.hash === "#/preferences/household");
+    });
+
+    it("only takes a shared kid out of this household", async () => {
+      const r = await editing(1, {}, { ...jason, households: 2 } as typeof jason);
+      expect(labels(r)).toContain("Remove Jason from this household");
+      button(r.querySelector(".pane .dangers")!, "Remove…").click();
+      expect(document.querySelector("[role=dialog] h1")!.textContent).toBe(
+        "Remove Jason from this household?",
+      );
+    });
+
+    it("makes the kid an adult and shows their join code", async () => {
+      const r = await editing(1, {
+        [`POST /profiles/${uid(2)}/make-adult`]: { account: members[3], joinCode: code },
+      });
+      button(r.querySelector(".pane .dangers")!, "Make adult…").click();
+      const dlg = document.querySelector("[role=dialog]")!;
+      expect(dlg.textContent).toContain("This can't be undone.");
+      dlg.querySelector<HTMLInputElement>("input[type=email]")!.value = "jason@example.test";
+      dlg.querySelector("form")!.requestSubmit();
+      await until(() => r.textContent!.includes("7KQ4-MNP2"));
+    });
+  });
+
+  it("lets another adult edit kids only", async () => {
     await at("#/preferences/household");
     const r = root();
     await boot(r, {
@@ -3477,15 +3544,9 @@ describe("household", () => {
     expect(rows(r)).toEqual({
       Helga: [share],
       Bea: [share],
-      Jason: ["Edit", share, "Remove"],
+      Jason: ["Edit"],
     });
     expect(texts(r, ".household .end a")).toEqual(["Add kid"]);
-    button(r, "Remove").click();
-    const dlg = document.querySelector("[role=dialog]")!;
-    expect(dlg.textContent).toContain("Remove Jason?");
-    button(dlg, "Remove").click();
-    await until(() => calls.filter((c) => c.key === "GET /me").length === 2);
-    expect(calls.some((c) => c.key === `DELETE /profiles/${uid(2)}`)).toBe(true);
   });
 
   it.each([
@@ -3542,30 +3603,6 @@ describe("household", () => {
     expect(calls.map((c) => c.key)).toContain(`POST /profiles/${uid(3)}/unlock`);
     expect(location.hash).toBe(H);
     expect(texts(r, ".prefs nav a[aria-current=page]")).toEqual(["Household"]);
-  });
-
-  it("changes a kid to an adult with an email", async () => {
-    await at("#/preferences/household");
-    const r = root();
-    await boot(r, {
-      fetch: mockFetch({
-        "GET /health": health,
-        "GET /me": me(1, true, [members[1]]),
-        "GET /profiles": page(members),
-        "GET /household/offers": noOffers,
-        [`POST /profiles/${uid(2)}/make-adult`]: { account: members[3], joinCode: code },
-      }),
-    });
-    await until(() => r.querySelector(".members li"));
-    button(r.querySelectorAll(".members li")[3], "Change to adult").click();
-    const dlg = document.querySelector("[role=dialog]")!;
-    dlg.querySelector<HTMLInputElement>("input[type=email]")!.value = "jason@example.test";
-    dlg.querySelector("form")!.requestSubmit();
-    await until(() => r.textContent!.includes("7KQ4-MNP2"));
-    expect(calls.find((c) => c.key === `POST /profiles/${uid(2)}/make-adult`)!.body).toEqual({
-      email: "jason@example.test",
-      expiresInDays: 7,
-    });
   });
 
   it("edits a kid: name, PIN cleared, and titles added to and removed from the allow list", async () => {
@@ -3644,66 +3681,23 @@ describe("household", () => {
     await until(() => location.hash === "#/preferences/household");
   });
 
-  it("shows a kid's skip amounts on Edit and saves them with the form", async () => {
-    await at(`#/preferences/household/kid/${uid(2)}`);
-    const r = root();
-    const kid = acct(2, "Jason", "kid", { birthday: "2017-08-19", skipForwardSeconds: 30 });
-    await boot(r, {
-      fetch: mockFetch({
-        "GET /health": health,
-        "GET /me": me(1),
-        [`GET /profiles/${uid(2)}`]: kid,
-        [`PUT /profiles/${uid(2)}`]: kid,
-        [`PUT /profiles/${uid(2)}/preferences`]: (b: unknown) => ({ ...kid, ...(b as object) }),
-        "GET /profiles": page(members),
-      }),
-    });
-    await until(() => r.querySelector('select[aria-label="Skip back"]'));
-    const forward = r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!;
-    const back = r.querySelector<HTMLSelectElement>('select[aria-label="Skip back"]')!;
-    expect([...back.options].map((o) => o.textContent)).toEqual([
-      "10 seconds",
-      "20 seconds",
-      "30 seconds",
-      "60 seconds",
-    ]);
-    expect([forward.value, back.value]).toEqual(["30", "10"]);
-    back.value = "60";
-    expect(calls.some((c) => c.key.endsWith("/preferences"))).toBe(false);
-    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
-    await until(() => location.hash === "#/preferences/household");
-    expect(calls.find((c) => c.key === `PUT /profiles/${uid(2)}/preferences`)!.body).toEqual({
-      skipForwardSeconds: 30,
-      skipBackSeconds: 60,
-    });
-  });
-
-  it("saves the skip amounts chosen on Add a kid to the new kid", async () => {
+  it("leaves a kid's skips to the kid, and says only what the form needs", async () => {
     await at("#/preferences/household/add-kid");
     const r = root();
-    await boot(r, {
-      fetch: mockFetch({
-        "GET /health": health,
-        "GET /me": me(1),
-        "POST /profiles": acct(9, "Joan", "kid"),
-        [`PUT /profiles/${uid(9)}/preferences`]: acct(9, "Joan", "kid"),
-      }),
-    });
-    await until(() => r.querySelector('select[aria-label="Skip forward"]'));
-    expect(r.querySelector<HTMLSelectElement>('select[aria-label="Skip back"]')!.value).toBe("10");
-    r.querySelector<HTMLInputElement>("#kn")!.value = "Joan";
-    r.querySelector<HTMLInputElement>("#kb")!.value = "2017-08-19";
-    r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!.value = "20";
-    r.querySelector<HTMLFormElement>(".pane form")!.requestSubmit();
-    await until(() => location.hash === "#/preferences/household");
-    expect(calls.filter((c) => /^(POST|PUT) \/profiles/.test(c.key)).map((c) => c.key)).toEqual([
-      "POST /profiles",
-      `PUT /profiles/${uid(9)}/preferences`,
-    ]);
-    expect(calls.find((c) => c.key === `PUT /profiles/${uid(9)}/preferences`)!.body).toEqual({
-      skipForwardSeconds: 20,
-      skipBackSeconds: 10,
-    });
+    await boot(r, { fetch: mockFetch({ "GET /health": health, "GET /me": me(1) }) });
+    await until(() => r.querySelector(".pane form"));
+    const form = r.querySelector(".pane form")!;
+    expect(form.querySelector('select[aria-label="Skip forward"]')).toBeNull();
+    expect(form.querySelector('select[aria-label="Skip back"]')).toBeNull();
+    const text = form.textContent!;
+    for (const gone of [
+      "Watch history is kept separately",
+      "Leave off for a young kid",
+      "Pick the highest rating",
+    ])
+      expect(text).not.toContain(gone);
+    const fieldset = form.querySelector("fieldset")!;
+    expect(fieldset.nextElementSibling?.textContent).toBe("Explicit songs are hidden from kids.");
   });
 
   it("keeps the allow list on screen through an add and a remove, without asking for any title again", async () => {
@@ -3833,52 +3827,38 @@ describe("household", () => {
       expect(texts(r, ".pane h3")).toEqual(["Adults", "Kids"]);
     });
 
-    it("marks shared and visiting profiles, and removing a shared one only takes it out of here", async () => {
+    it("marks shared and visiting profiles", async () => {
       const r = await open({
         [`DELETE /profiles/${uid(2)}`]: () => new Response(null, { status: 204 }),
       });
       expect(texts(r, ".members li .sub")).toEqual([
         "Owner · PIN",
         "Adult · Visiting from another household",
-        "Kid · Movies up to PG, TV up to TV-PG · In 2 households",
+        "PG / TV-PG · In 2 households",
       ]);
       expect(r.querySelectorAll(".members li .sub svg")).toHaveLength(2);
       expect(rows(r)).toEqual({
         Helga: ["Share with another household…"],
-        Jason: [
-          "Edit",
-          "Share with another household…",
-          "Change to adult",
-          "Remove from this household…",
-        ],
+        Jason: ["Edit"],
         Jo: ["Remove from this household…"],
       });
       expect(r.textContent).toContain(
         "A shared profile is the same in every household it is in: one watch history, one set of playlists and limits. Adults in each of its households can change a kid's settings.",
       );
-      button(r.querySelectorAll(".members li")[2], "Remove from this household…").click();
-      const dlg = document.querySelector("[role=dialog]")!;
-      expect(dlg.querySelector("h1")!.textContent).toBe("Remove Jason from this household?");
-      expect(dlg.textContent).toContain(
-        "Jason stays in their other household. Nothing of theirs is deleted.",
-      );
-      button(dlg, "Remove").click();
-      await until(() => calls.some((c) => c.key === `DELETE /profiles/${uid(2)}`));
     });
 
-    it("keeps today's removal wording and no caption for a profile in this household only", async () => {
+    it("has no caption for a profile in this household only", async () => {
       const r = await open({ "GET /profiles": page([members[0], members[3]]) });
-      expect(rows(r).Jason).toContain("Remove");
       expect(r.textContent).not.toContain("A shared profile");
     });
 
     it("offers a profile by email from the Share sheet, saying nothing of who holds it", async () => {
       const r = await open({ "POST /household/offers": () => json(offer(13), 202) });
-      button(r.querySelectorAll(".members li")[2], "Share with another household…").click();
+      button(r.querySelectorAll(".members li")[0], "Share with another household…").click();
       const dlg = document.querySelector("[role=dialog]")!;
-      expect(dlg.querySelector("h1")!.textContent).toBe("Share Jason");
+      expect(dlg.querySelector("h1")!.textContent).toBe("Share Helga");
       expect(dlg.textContent).toContain(
-        "Offer Jason to an adult in another household by their email. Once they accept, Jason appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Jason's settings as you can.",
+        "Offer Helga to an adult in another household by their email. Once they accept, Helga appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Helga's settings as you can.",
       );
       const send = button(dlg, "Send Offer") as HTMLButtonElement;
       expect(send.disabled).toBe(true);
@@ -3889,7 +3869,7 @@ describe("household", () => {
       send.click();
       await until(() => calls.some((c) => c.key === "POST /household/offers"));
       expect(calls.find((c) => c.key === "POST /household/offers")!.body).toEqual({
-        profileId: uid(2),
+        profileId: uid(1),
         email: "marcus@example.com",
       });
       await until(() => !document.querySelector("[role=dialog]"));
@@ -3909,7 +3889,7 @@ describe("household", () => {
       [409, "conflict", "not joined yet", "not joined yet"],
     ])("shows a refused offer (%i) in the Share sheet", async (status, code, message, shown) => {
       const r = await open({ "POST /household/offers": () => json({ code, message }, status) });
-      button(r.querySelectorAll(".members li")[2], "Share with another household…").click();
+      button(r.querySelectorAll(".members li")[0], "Share with another household…").click();
       const dlg = document.querySelector("[role=dialog]")!;
       const email = dlg.querySelector<HTMLInputElement>("input[type=email]")!;
       email.value = "marcus@example.com";
@@ -4680,11 +4660,12 @@ describe("profile menu and preferences", () => {
     await until(() => location.hash.startsWith("#/who"));
   });
 
-  it("offers a kid only Switch profile and Sign out", async () => {
+  it("offers a kid Switch profile, Preferences and Sign out", async () => {
     await at("#/");
     const r = await menuOf(me(2));
     expect(texts(r, "header [role=menu][aria-label=Profile] [role=menuitem]")).toEqual([
       "Switch profile",
+      "Preferences",
       "Sign out",
     ]);
   });
@@ -4989,26 +4970,37 @@ describe("preferences sections", () => {
     }
   });
 
-  it("sends a kid who types any Preferences address to Home", async () => {
+  it("gives a kid Preferences with Playback alone, where they set their own skips", async () => {
+    let r = root();
     for (const hash of ["#/preferences", "#/preferences/account", "#/friends"]) {
       document.body.replaceChildren();
       window.onhashchange = null;
       calls.length = 0;
       await at(hash);
-      const r = root();
+      r = root();
       await boot(r, {
         fetch: mockFetch({
           "GET /health": health,
           "GET /me": me(2),
-          "GET /items": page([]),
-          "GET /genres": page([]),
-          [`GET /profiles/${uid(2)}/watch-state`]: page([]),
+          [`PUT /profiles/${uid(2)}/preferences`]: (b: unknown) => ({
+            ...acct(2, "Jason", "kid"),
+            ...(b as object),
+          }),
         }),
       });
-      await until(() => location.hash === "#/" && r.querySelector("header .profile"));
-      expect(r.querySelector(".prefs")).toBeNull();
+      await until(() => r.querySelector('.prefs select[aria-label="Skip forward"]'));
+      expect(location.hash).toBe("#/preferences/playback");
+      expect(texts(r, ".prefs nav a.cat")).toEqual(["Playback"]);
+      expect(r.querySelector(".prefs nav .swatches")).toBeNull();
       expect(calls.map((c) => c.key).filter((k) => k.includes("/friend"))).toEqual([]);
     }
+    const forward = r.querySelector<HTMLSelectElement>('select[aria-label="Skip forward"]')!;
+    forward.value = "30";
+    forward.dispatchEvent(new Event("change"));
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(2)}/preferences`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(2)}/preferences`)!.body).toEqual({
+      skipForwardSeconds: 30,
+    });
   });
 
   it("at phone width opens a chosen section on its own, with a way back to the list", async () => {

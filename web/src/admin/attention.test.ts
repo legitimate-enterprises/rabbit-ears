@@ -257,7 +257,7 @@ describe("needs attention nav", () => {
     expect(navLinks()).not.toContain("Needs attention");
     expect(navLinks().some((t) => t?.startsWith("Needs attention"))).toBe(false);
     expect(root.querySelector("main")?.textContent).toContain("Nothing needs attention.");
-    expect(root.querySelectorAll("main section.card")).toHaveLength(0);
+    expect(root.querySelectorAll("main section.group")).toHaveLength(0);
   });
 
   it("shows second with the count, and follows it on the poll", async () => {
@@ -296,14 +296,15 @@ describe("needs attention page", () => {
       "",
     ]);
     const tags = [...idn.querySelectorAll(".tag")].map((t) => t.textContent);
-    expect(tags).toEqual(["3", "Conflicting ID", "Tied match", "Ambiguous move"]);
+    expect(idn.querySelector("h2 .count")?.textContent).toBe("3");
+    expect(tags).toEqual(["Conflicting ID", "Tied match", "Ambiguous move"]);
     expect(idn.textContent).toContain("TVDB 78107");
     const play = cardOf("Cannot be streamed")!;
     expect([...play.querySelectorAll("td .tag")].map((t) => t.textContent)).toEqual([
       "No duration",
       "Unreadable",
     ]);
-    expect(play.querySelector("h2 .tag")?.textContent).toBe("2");
+    expect(play.querySelector("h2 .count")?.textContent).toBe("2");
     const why = [...play.querySelectorAll("td .sub")].at(-1)!;
     expect(why.textContent).toBe("Invalid data found when processing input");
     expect(why.getAttribute("title")).toContain("header parsing failed");

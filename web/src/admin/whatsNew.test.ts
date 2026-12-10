@@ -70,7 +70,7 @@ describe("what's new", () => {
     const main = root.querySelector("main")!;
     expect(main.querySelector(".head h1")!.textContent).toBe("What's new");
     expect(main.querySelector(".head .sub")!.textContent).toBe("This server is 1.2.3");
-    const cards = [...main.querySelectorAll("section.card")];
+    const cards = [...main.querySelectorAll("section.group")];
     expect(cards.map((c) => c.querySelector("h2")!.textContent)).toEqual([
       "December 5, 2026",
       "November 20, 2026",
@@ -86,7 +86,7 @@ describe("what's new", () => {
   it("says nothing is here yet for an empty changelog", async () => {
     await open();
     const main = root.querySelector("main")!;
-    expect(main.querySelector("section.card")).toBeNull();
+    expect(main.querySelector("section.group")).toBeNull();
     expect(main.querySelector("p.sub")!.textContent).toBe("Nothing here yet.");
   });
 });

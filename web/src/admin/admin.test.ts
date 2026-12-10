@@ -960,7 +960,7 @@ describe("library stats", () => {
   });
 });
 
-describe("users", () => {
+describe("households", () => {
   const users = {
     "GET /households": page([{ id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" }]),
     "GET /accounts": page([adult]),
@@ -970,53 +970,69 @@ describe("users", () => {
   it.each([
     ["the address in the browser", undefined, location.origin],
     ["the server's public address", "https://media.example.com", "https://media.example.com"],
-  ])("adding an adult ends on the code and a join link at %s", async (_, publicUrl, base) => {
-    location.hash = "#/admin/users";
-    const acct = {
-      ...adult,
-      id: uid(2),
-      name: "Helga",
-      email: "h@example.com",
-      isAdmin: false,
-      householdId: undefined,
-      pending: true,
-    };
-    const jc = {
-      id: uid(3),
-      code: "7KQ4-MNP2",
-      link: "/join/7KQ4-MNP2",
-      accountId: uid(2),
-      expiresAt: "2026-12-01T00:00:00Z",
-      createdAt: "",
-    };
-    await boot(root, {
-      fetch: signedIn({
-        ...users,
-        "GET /health": { ...health(), publicUrl },
-        "POST /accounts": acct,
-        "POST /join-codes": jc,
-      }),
-    });
-    await settle();
-    click(byText("button", "Add adult"));
-    type("Name", "Helga");
-    type("Email", "h@example.com");
-    document
-      .querySelector(".dialog form")!
-      .dispatchEvent(new Event("submit", { cancelable: true }));
-    await settle();
-    expect(document.querySelector("[role=dialog] h1")?.textContent).toBe(
-      "Helga's account is ready",
-    );
-    expect(document.querySelector<HTMLInputElement>("input[aria-label='Join link']")!.value).toBe(
-      `${base}/join/7KQ4-MNP2`,
-    );
-    expect(document.querySelector(".code")?.textContent).toBe("7KQ4-MNP2");
-    expect(calls.find((c) => c.key === "POST /join-codes")?.body).toEqual({
-      accountId: uid(2),
-      expiresInDays: 7,
-    });
-  });
+  ])(
+    "adding a profile in a new household names it and ends on its owner's code and a join link at %s",
+    async (_, publicUrl, base) => {
+      location.hash = "#/admin/households";
+      const acct = {
+        ...adult,
+        id: uid(2),
+        name: "Helga",
+        email: "h@example.com",
+        isAdmin: false,
+        householdId: undefined,
+        pending: true,
+      };
+      const jc = {
+        id: uid(3),
+        code: "7KQ4-MNP2",
+        link: "/join/7KQ4-MNP2",
+        accountId: uid(2),
+        expiresAt: "2026-12-01T00:00:00Z",
+        createdAt: "",
+      };
+      await boot(root, {
+        fetch: signedIn({
+          ...users,
+          "GET /health": { ...health(), publicUrl },
+          "POST /accounts": acct,
+          "POST /households": { id: uid(4), name: "The Helgas", adultId: uid(2), createdAt: "" },
+          "POST /join-codes": jc,
+        }),
+      });
+      await settle();
+      click(byText("button", "Add profile"));
+      const where = document.querySelector<HTMLSelectElement>("[role=dialog] select")!;
+      where.value = "new";
+      where.dispatchEvent(new Event("change"));
+      const shown = [...document.querySelectorAll<HTMLElement>("[role=dialog] .field")]
+        .filter((f) => !f.closest("[hidden]"))
+        .map((f) => f.querySelector("label")!.textContent);
+      expect(shown).toEqual(["Household", "Household name", "Name", "Email"]);
+      type("Household name", "The Helgas");
+      type("Name", "Helga");
+      type("Email", "h@example.com");
+      document
+        .querySelector(".dialog form")!
+        .dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(document.querySelector("[role=dialog] h1")?.textContent).toBe(
+        "Helga's account is ready",
+      );
+      expect(document.querySelector<HTMLInputElement>("input[aria-label='Join link']")!.value).toBe(
+        `${base}/join/7KQ4-MNP2`,
+      );
+      expect(document.querySelector(".code")?.textContent).toBe("7KQ4-MNP2");
+      expect(calls.find((c) => c.key === "POST /households")?.body).toEqual({
+        name: "The Helgas",
+        adultId: uid(2),
+      });
+      expect(calls.find((c) => c.key === "POST /join-codes")?.body).toEqual({
+        accountId: uid(2),
+        expiresInDays: 7,
+      });
+    },
+  );
 
   const kid = {
     ...adult,
@@ -1030,14 +1046,28 @@ describe("users", () => {
     tvCeiling: "TV-Y7",
   };
   const edit = async (name: string, extra: Record<string, Handler | unknown> = {}) => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     await boot(root, {
       fetch: signedIn({ ...users, "GET /accounts": page([adult, kid]), ...extra }),
     });
     await settle();
-    const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes(name))!;
+    const row = [...root.querySelectorAll("[aria-label=Profiles] tr")].find((r) =>
+      r.textContent?.includes(name),
+    )!;
     click([...row.querySelectorAll("button")].find((b) => b.textContent === "Edit"));
     return document.querySelector<HTMLElement>(".sheet")!;
+  };
+  /** Sign out everywhere, from the named profile's Edit sheet. */
+  const signOutAll = (name: string) => {
+    const row = [...root.querySelectorAll("[aria-label=Profiles] tr")].find(
+      (r) => r.querySelector("b")?.textContent === name,
+    )!;
+    click([...row.querySelectorAll("button")].find((b) => b.textContent === "Edit"));
+    click(
+      [...document.querySelectorAll(".sheet button")].find(
+        (b) => b.textContent === "Sign out everywhere",
+      ),
+    );
   };
   const choose = (sheet: HTMLElement, label: string, value: string) => {
     const el = [...sheet.querySelectorAll("label")].find((l) => l.textContent === label)!
@@ -1059,7 +1089,7 @@ describe("users", () => {
     choose(sheet, "Birthday", "2017-08-19");
     await settle();
     expect((calls.find((c) => c.key === "GET /ratings/suggestion") ?? {}).key).toBeTruthy();
-    choose(sheet, "TV up to", "TV-G");
+    choose(sheet, "Max TV rating", "TV-G");
     submit(sheet);
     await settle();
     expect(calls.find((c) => c.key === `PUT /accounts/${uid(2)}`)?.body).toEqual({
@@ -1097,6 +1127,27 @@ describe("users", () => {
     );
   });
 
+  it("a kid's Edit sheet shows the rating ceilings only while Filter is Ratings", async () => {
+    const sheet = await edit("Mary");
+    const shown = (label: string) =>
+      !(
+        [...sheet.querySelectorAll(".field")].find(
+          (f) => f.querySelector("label")?.textContent === label,
+        ) as HTMLElement
+      ).hidden;
+    const filter = [...sheet.querySelectorAll(".field")]
+      .find((f) => f.querySelector("label")?.textContent === "Filter")!
+      .querySelector("select")!;
+    expect(sheet.textContent).not.toContain("Ratings hide anything");
+    expect(shown("Max movie rating") && shown("Max TV rating")).toBe(true);
+    filter.value = "allow_list";
+    filter.dispatchEvent(new Event("change"));
+    expect(shown("Max movie rating") || shown("Max TV rating")).toBe(false);
+    filter.value = "ratings";
+    filter.dispatchEvent(new Event("change"));
+    expect(shown("Max movie rating") && shown("Max TV rating")).toBe(true);
+  });
+
   it("Reset password in the Edit sheet sets and shows a temporary password", async () => {
     await edit("Ada", { [`PUT /accounts/${uid(1)}/password`]: noContent });
     click(byText("button", "Reset password"));
@@ -1109,25 +1160,63 @@ describe("users", () => {
     expect(document.querySelector("[role=dialog] .code")?.textContent).toBe(sent.password);
   });
 
-  it("Remove in the Edit sheet asks in the page, then deletes the account", async () => {
+  it("Delete in the Edit sheet asks in the page, then deletes the account", async () => {
     const confirm = vi.spyOn(window, "confirm");
-    await edit("Mary", { [`DELETE /accounts/${uid(2)}`]: noContent });
-    click(byText("button", "Remove"));
+    const sheet = await edit("Mary", { [`DELETE /accounts/${uid(2)}`]: noContent });
+    click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
     expect(calls.find((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBeUndefined();
-    expect(asked()).toContain("Remove Mary and their watch history?");
+    const items = () =>
+      [...[...document.querySelectorAll(".dialog")].at(-1)!.querySelectorAll("li")].map(
+        (li) => li.textContent,
+      );
+    expect(asked()).toContain("This permanently deletes Mary's:");
+    expect(items()).toEqual([
+      "Profile",
+      "Watch history and favorites",
+      "Playlists, with their shares",
+      "Allow list",
+      "Downloads",
+    ]);
+    expect(asked()).toContain("Devices acting as Mary go back to Who's watching.");
     answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("the owner's Edit sheet offers no Remove", async () => {
+  it("Delete account lists what goes with an adult and signs out their devices", async () => {
+    const cy = { ...adult, id: uid(3), name: "Cy", email: "cy@example.com", isAdmin: false };
+    const sheet = await edit("Cy", { "GET /accounts": page([adult, kid, cy]) });
+    const labels = [...sheet.querySelectorAll(".dangers .set b")].map((b) => b.textContent);
+    expect(labels).toContain("Delete account");
+    click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
+    expect(asked()).toContain("This permanently deletes Cy's:");
+    expect(
+      [...[...document.querySelectorAll(".dialog")].at(-1)!.querySelectorAll("li")].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual([
+      "Account and profile",
+      "Watch history and favorites",
+      "Playlists and stations, with their shares",
+      "Downloads",
+      "Single sign-on links and API keys",
+    ]);
+    expect(asked()).toContain("Every device Cy is signed in on is signed out.");
+  });
+
+  it("the owner's Edit sheet offers no Delete, and keeps its dangerous controls last", async () => {
     const sheet = await edit("Ada");
-    expect([...sheet.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("Remove");
+    expect([...sheet.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("Delete");
+    expect(sheet.lastElementChild?.classList.contains("dangers")).toBe(true);
+    expect([...sheet.querySelectorAll(".dangers button")].map((b) => b.textContent)).toEqual([
+      "Sign out everywhere",
+      "Reset password",
+    ]);
   });
 
   it("Revoke on a device asks in the page, then revokes it", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     const confirm = vi.spyOn(window, "confirm");
     await boot(root, { fetch: signedIn({ ...users, [`PUT /devices/${uid(10)}`]: device }) });
     await settle();
@@ -1148,7 +1237,7 @@ describe("users", () => {
   });
 
   it("lists each device's name, model and client in columns of their own", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     const roku = {
       ...device,
       id: uid(10),
@@ -1167,13 +1256,9 @@ describe("users", () => {
     )!;
     const cells = (r: Element) =>
       [...r.querySelectorAll("td")].slice(0, 3).map((c) => c.textContent);
-    expect([...table.querySelectorAll("th")].map((c) => c.textContent)).toEqual([
-      "Name",
-      "Model",
-      "Client",
-      "Last seen",
-      "",
-    ]);
+    expect(
+      [...table.querySelectorAll("thead tr:first-child th")].map((c) => c.textContent),
+    ).toEqual(["Name", "Model", "Client", "Household", "Profile", "Last seen", "Added", ""]);
     const [web, tv] = table.querySelectorAll("tbody tr");
     expect(cells(web)).toEqual(["Admin webThis browser", "-", "Web"]);
     expect(cells(tv)).toEqual(["Family Room", '50" HiSense', "Roku 0.9.2"]);
@@ -1184,13 +1269,33 @@ describe("users", () => {
     expect(sent.at(-1)?.headers.get("X-Client-Version")).toBe("1.2.3");
   });
 
+  it.each([
+    [true, "DEVELOPMENT"],
+    [undefined, null],
+  ])("marks a development server in the sidebar (development: %s)", async (development, label) => {
+    location.hash = "#/admin/households";
+    await boot(root, {
+      fetch: signedIn({ ...users, "GET /health": { ...health(), development } }),
+    });
+    await settle();
+    expect(root.querySelector(".foot .tag")?.textContent ?? null).toBe(label);
+  });
+
+  it("offers no household picker on a server with one household", async () => {
+    location.hash = "#/admin/households";
+    await boot(root, { fetch: signedIn(users) });
+    await settle();
+    expect(root.querySelector("[aria-label=Profiles] table")).not.toBeNull();
+    expect(root.querySelector("select[aria-label=Household]")).toBeNull();
+  });
+
   it("closes a dialog left open when the admin goes to another page", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     await boot(root, {
       fetch: signedIn({ ...users, "GET /tasks": page([]), "GET /settings": serverSettings }),
     });
     await settle();
-    click(byText("button", "Add adult"));
+    click(byText("button", "Add profile"));
     expect(document.querySelector(".scrim")).not.toBeNull();
     location.hash = "#/admin/tasks";
     await settle();
@@ -1199,7 +1304,7 @@ describe("users", () => {
   });
 
   it("a failed Revoke shows the error in the page", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     await boot(root, {
       fetch: signedIn({
         ...users,
@@ -1216,8 +1321,8 @@ describe("users", () => {
     expect(row.querySelector("[role=alert]")?.textContent).toBe("database is locked");
   });
 
-  it("reads every page of devices, so a long-idle one is listed and signed out with its household", async () => {
-    location.hash = "#/admin/users";
+  it("reads every page of devices, so a long-idle one is listed and signed out with its adult", async () => {
+    location.hash = "#/admin/households";
     const oldest = { ...device, id: uid(11), name: "Attic TV" };
     await boot(root, {
       fetch: signedIn({
@@ -1232,7 +1337,7 @@ describe("users", () => {
     });
     await settle();
     expect(root.textContent).toContain("Attic TV");
-    click(byText("button", "Sign out everywhere"));
+    signOutAll("Ada");
     answer("Yes");
     await settle();
     expect(calls.filter((c) => c.key.startsWith("PUT /devices/")).map((c) => c.key)).toEqual([
@@ -1242,7 +1347,7 @@ describe("users", () => {
   });
 
   it("Sign out everywhere revokes this browser's own device after the others have answered, then signs out", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     const inner = signedIn({
@@ -1258,7 +1363,7 @@ describe("users", () => {
       },
     });
     await settle();
-    click(byText("button", "Sign out everywhere"));
+    signOutAll("Ada");
     answer("Yes");
     await settle();
     expect(calls.some((c) => c.key === `PUT /devices/${uid(10)}`)).toBe(true);
@@ -1273,7 +1378,7 @@ describe("users", () => {
   });
 
   it("Revoke on this browser's own device signs out instead of reloading the page", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     await boot(root, { fetch: signedIn({ ...users, [`PUT /devices/${uid(9)}`]: device }) });
     await settle();
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Admin web"))!;
@@ -1304,7 +1409,7 @@ describe("users", () => {
     };
     const ada = { ...adult, householdIds: [uid(1)] };
     const open = async (extra: Record<string, Handler | unknown> = {}) => {
-      location.hash = "#/admin/users";
+      location.hash = "#/admin/households";
       await boot(root, {
         fetch: signedIn({
           ...users,
@@ -1319,40 +1424,494 @@ describe("users", () => {
     const row = (el: Element, name: string) =>
       [...el.querySelectorAll("tbody tr")].find((r) => r.querySelector("b")?.textContent === name)!;
     const cells = (r: Element) => [...r.querySelectorAll("td")].map((c) => c.textContent);
-    const buttons = (r: Element) => [...r.querySelectorAll("button")].map((b) => b.textContent);
+    const shown = (el: Element) =>
+      [...el.querySelectorAll("tbody tr")].map((r) => r.querySelector("b")?.textContent);
 
-    it("lists every profile a household holds, with its other households and Visiting", async () => {
+    it("lists each profile once, with its household, the others it is in, and its role", async () => {
       await open();
-      const ours = card("Household of Ada");
-      expect([...ours.querySelectorAll("th")].map((t) => t.textContent)).toContain("Also in");
-      expect(cells(row(ours, "Joan")).slice(0, 3)).toEqual(["JJoan", "Kid", "Mark's household"]);
-      expect(cells(row(ours, "Mark")).slice(0, 3)).toEqual([
-        "MMark",
-        "AdultVisiting",
-        "Mark's household",
+      const profiles = card("Profiles");
+      expect(cells(row(profiles, "Joan")).slice(0, 5)).toEqual([
+        "JJoan",
+        "-",
+        "Kid",
+        "Ada",
+        "Mark",
       ]);
-      expect(cells(row(ours, "Ada")).slice(0, 3)).toEqual(["AAda", "OwnerAdmin", "-"]);
-      expect(buttons(row(ours, "Joan"))).toEqual(["Edit", "Remove from household"]);
-      expect(buttons(row(ours, "Mark"))).toEqual(["Remove from household"]);
-      expect(buttons(row(ours, "Ada"))).toEqual(["Edit"]);
-      const theirs = card("Household of Mark");
-      expect(cells(row(theirs, "Mark")).slice(0, 3)).toEqual(["MMark", "Owner", "Ada's household"]);
-      expect(buttons(row(theirs, "Mark"))).toEqual(["Edit"]);
+      expect(cells(row(profiles, "Mark")).slice(1, 5)).toEqual([
+        "c@example.com",
+        "Owner",
+        "Mark",
+        "Ada",
+      ]);
+      expect(cells(row(profiles, "Ada")).slice(2, 5)).toEqual(["OwnerAdmin", "Ada", "-"]);
+      expect(row(profiles, "Ada").querySelector(".tag.warn")?.textContent).toBe("Admin");
+      expect(row(profiles, "Joan").querySelector(".tag")).toBeNull();
+      const hhs = card("Households");
+      expect(cells(row(hhs, "Ada")).slice(0, 4)).toEqual(["Ada", "Ada", "2", "1"]);
+      expect(cells(row(hhs, "Mark")).slice(0, 4)).toEqual(["Mark", "Mark", "1", "1"]);
     });
 
-    it("Remove from household asks, then takes the profile out of that household only", async () => {
-      await open({ [`DELETE /households/${uid(1)}/members/${uid(2)}`]: noContent });
-      const r = row(card("Household of Ada"), "Joan");
+    it("lists profiles by household, adults first, then the eldest kid, then by name", async () => {
+      const zoe = { ...ada, id: uid(5), name: "Zoe", isAdmin: false, householdIds: [uid(1)] };
+      const bo = { ...kid, id: uid(6), name: "Bo", birthday: "2015-03-01", householdIds: [uid(1)] };
+      const al = { ...kid, id: uid(7), name: "Al", birthday: "2019-03-01", householdIds: [uid(1)] };
+      await open({ "GET /accounts": page([mark, al, zoe, joan, bo, ada]) });
+      expect(shown(card("Profiles"))).toEqual(["Ada", "Zoe", "Bo", "Al", "Joan", "Mark"]);
+      expect(row(card("Profiles"), "Bo").querySelectorAll("td")[5].textContent).toMatch(/^\d+$/);
+    });
+
+    it("Edit on a household renames it from a side sheet", async () => {
+      await open({
+        [`PUT /households/${uid(2)}`]: (b: unknown) => ({
+          ...(b as object),
+          id: uid(2),
+          createdAt: "",
+        }),
+      });
+      expect(
+        [...row(card("Households"), "Mark").querySelectorAll("button")].map((b) => b.textContent),
+      ).toEqual(["Add existing profile…", "Edit"]);
       click(
-        [...r.querySelectorAll("button")].find((b) => b.textContent === "Remove from household"),
+        [...row(card("Households"), "Mark").querySelectorAll("button")].find(
+          (b) => b.textContent === "Edit",
+        ),
       );
-      expect(asked()).toContain("Remove Joan from Ada's household?");
+      const sheet = document.querySelector<HTMLElement>(".sheet")!;
+      type("Name", "The Marks");
+      sheet.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(calls.find((c) => c.key === `PUT /households/${uid(2)}`)?.body).toEqual({
+        name: "The Marks",
+        adultId: uid(3),
+      });
+      expect(document.querySelector(".sheet")).toBeNull();
+    });
+
+    it("marks the signed-in admin's own profile You", async () => {
+      await open();
+      expect(row(card("Profiles"), "Ada").querySelector(".tag.ok")?.textContent).toBe("You");
+      expect(row(card("Profiles"), "Mark").querySelector(".tag.ok")).toBeNull();
+      expect(root.querySelector(".head")?.textContent).toContain(
+        "2 households · 3 profiles · 2 devices",
+      );
+    });
+
+    it("puts Add profile on its card's title line, and a row count beside each title", async () => {
+      await open();
+      const title = (name: string) => card(name).querySelector("h2")!;
+      expect(title("Households").textContent).toBe("Households2");
+      expect(title("Profiles").textContent).toBe("Profiles3Add profile");
+      expect(title("Devices").textContent).toBe("Devices2");
+      expect(root.querySelector(".head button")).toBeNull();
+    });
+
+    it("Add profile invites an adult into the chosen household, or adds a kid there", async () => {
+      const bea = { ...adult, id: uid(8), name: "Bea", pending: true, householdId: uid(2) };
+      await open({
+        [`POST /households/${uid(2)}/adults`]: {
+          account: bea,
+          joinCode: {
+            id: uid(9),
+            code: "7KQ4-MNP2",
+            link: "/join/7KQ4-MNP2",
+            accountId: uid(8),
+            expiresAt: "2026-12-01T00:00:00Z",
+            createdAt: "",
+          },
+        },
+        [`POST /households/${uid(2)}/kids`]: { ...kid, id: uid(7), name: "Kit" },
+        "GET /ratings/suggestion": { age: 8, movieCeiling: "PG", tvCeiling: "TV-Y7" },
+        "GET /join-codes": page([]),
+      });
+      const add = () => {
+        click(byText("button", "Add profile"));
+        return document.querySelector<HTMLElement>("[role=dialog]")!;
+      };
+      const set = (dlg: HTMLElement, label: string, value: string) => {
+        const el = [...dlg.querySelectorAll("label")].find((l) => l.textContent === label)!
+          .control as HTMLInputElement | HTMLSelectElement;
+        el.value = value;
+        el.dispatchEvent(new Event("change"));
+      };
+      let dlg = add();
+      set(dlg, "Household", uid(2));
+      set(dlg, "Name", "Bea");
+      set(dlg, "Email", "bea@example.test");
+      dlg.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(calls.find((c) => c.key === `POST /households/${uid(2)}/adults`)?.body).toEqual({
+        name: "Bea",
+        email: "bea@example.test",
+        expiresInDays: 7,
+      });
+      expect(document.querySelector("[role=dialog] h1")?.textContent).toBe(
+        "Bea's account is ready",
+      );
+      document.querySelector<HTMLElement>("[role=dialog] .end button")!.click();
+
+      dlg = add();
+      set(dlg, "Household", uid(2));
+      set(dlg, "Kind", "kid");
+      expect(
+        [...dlg.querySelectorAll<HTMLElement>(".field")]
+          .filter((f) => !f.closest("[hidden]"))
+          .map((f) => f.querySelector("label")!.textContent),
+      ).toEqual([
+        "Household",
+        "Kind",
+        "Name",
+        "Birthday",
+        "Filter",
+        "Max movie rating",
+        "Max TV rating",
+      ]);
+      set(dlg, "Name", "Kit");
+      set(dlg, "Birthday", "2018-05-01");
+      await settle();
+      // The suggestion fills both ceilings; the admin overrides one.
+      set(dlg, "Max TV rating", "TV-G");
+      dlg.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(calls.find((c) => c.key === `POST /households/${uid(2)}/kids`)?.body).toEqual({
+        name: "Kit",
+        birthday: "2018-05-01",
+        filterMode: "ratings",
+        movieCeiling: "PG",
+        tvCeiling: "TV-G",
+      });
+      expect(document.querySelector("[role=dialog]")).toBeNull();
+    });
+
+    it("the household picker narrows all three tables to one household", async () => {
+      await open({
+        "GET /devices": page([
+          device,
+          { ...device, id: uid(10), name: "Den", householdId: uid(2) },
+        ]),
+      });
+      const pick = root.querySelector<HTMLSelectElement>("select[aria-label=Household]")!;
+      expect([...pick.options].map((o) => o.textContent)).toEqual([
+        "All households",
+        "Ada",
+        "Mark",
+      ]);
+      expect(pick.closest("label")?.textContent).toMatch(/^Visible:/);
+      pick.value = uid(2);
+      pick.dispatchEvent(new Event("change"));
+      expect(shown(card("Households"))).toEqual(["Mark"]);
+      expect(shown(card("Profiles"))).toEqual(["Joan", "Mark"]);
+      expect(shown(card("Devices"))).toEqual(["Den"]);
+      pick.value = "";
+      pick.dispatchEvent(new Event("change"));
+      expect(shown(card("Devices"))).toEqual(["Admin web", "Den"]);
+    });
+
+    it("Awaiting sign-in sorts by header, follows the household picker, and keeps its actions", async () => {
+      const dee = {
+        ...adult,
+        id: uid(4),
+        name: "Dee",
+        email: "d@e.com",
+        pending: true,
+        householdId: uid(2),
+      };
+      const eve = {
+        ...adult,
+        id: uid(5),
+        name: "Eve",
+        email: "e@e.com",
+        pending: true,
+        householdId: uid(1),
+      };
+      const jc = {
+        id: uid(6),
+        code: "AAAA-BBBB",
+        link: "/join/AAAA-BBBB",
+        accountId: uid(4),
+        expiresAt: "2999-01-01T00:00:00Z",
+        createdAt: "",
+      };
+      await open({
+        "GET /accounts": page([ada, joan, mark, dee, eve]),
+        "GET /join-codes": page([jc]),
+        [`DELETE /join-codes/${uid(6)}`]: noContent,
+        [`DELETE /accounts/${uid(4)}`]: noContent,
+      });
+      const pend = card("Awaiting sign-in");
+      const first = (el: Element) =>
+        [...el.querySelectorAll("tbody tr")].map((r) => r.querySelector("td")?.textContent);
+      const head = (name: string) =>
+        [...pend.querySelectorAll<HTMLButtonElement>("th button")].find(
+          (b) => b.textContent === name,
+        )!;
+      expect([...pend.querySelectorAll("th button")].map((b) => b.textContent)).toEqual([
+        "Name",
+        "Email",
+        "Role",
+        "Created",
+        "Expires",
+      ]);
+      click(head("Name"));
+      expect(first(pend)).toEqual(["Dee", "Eve"]);
+      click(head("Name"));
+      expect(first(pend)).toEqual(["Eve", "Dee"]);
+      const pick = root.querySelector<HTMLSelectElement>("select[aria-label=Household]")!;
+      pick.value = uid(2);
+      pick.dispatchEvent(new Event("change"));
+      expect(first(pend)).toEqual(["Dee"]);
+      pick.value = "";
+      pick.dispatchEvent(new Event("change"));
+      expect(first(pend)).toEqual(["Eve", "Dee"]);
+      pick.value = uid(2);
+      pick.dispatchEvent(new Event("change"));
+      click(byText("button", "Copy link"));
+      await settle();
+      expect(document.querySelector("[role=dialog]")).not.toBeNull();
+      document.querySelector("[role=dialog]")!.remove();
+      click([...pend.querySelectorAll("button")].find((b) => b.textContent === "Revoke"));
+      answer("Yes");
+      await settle();
+      expect(calls.some((c) => c.key === `DELETE /accounts/${uid(4)}`)).toBe(true);
+    });
+
+    it("sorts by a clicked header, reversed on a second click", async () => {
+      await open();
+      const profiles = card("Profiles");
+      const head = (name: string) =>
+        [...profiles.querySelectorAll<HTMLButtonElement>("th button")].find(
+          (b) => b.textContent === name,
+        )!;
+      click(head("Name"));
+      expect(shown(profiles)).toEqual(["Ada", "Joan", "Mark"]);
+      expect(head("Name").parentElement!.getAttribute("aria-sort")).toBe("ascending");
+      click(head("Name"));
+      expect(shown(profiles)).toEqual(["Mark", "Joan", "Ada"]);
+      // Kids sort under adults by their ceiling, which no adult has.
+      click(head("Max movie rating"));
+      expect(shown(profiles)[0]).toBe("Joan");
+    });
+
+    it("Sign out everywhere on an adult revokes only the devices signed in as them; kids have none", async () => {
+      await open({
+        "GET /devices": page([
+          { ...device, id: uid(10), name: "Den", profileId: uid(2) },
+          { ...device, id: uid(11), name: "Lounge", accountId: uid(3), householdId: uid(2) },
+        ]),
+        [`PUT /devices/${uid(11)}`]: device,
+      });
+      const profiles = card("Profiles");
+      expect([...profiles.querySelectorAll("tbody button")].map((b) => b.textContent)).toEqual([
+        "Edit",
+        "Edit",
+        "Edit",
+      ]);
+      const sheetButtons = (name: string) => {
+        click(
+          [...row(profiles, name).querySelectorAll("button")].find((b) => b.textContent === "Edit"),
+        );
+        const sheet = document.querySelector(".sheet")!;
+        const out = [...sheet.querySelectorAll("button")].map((b) => b.textContent);
+        click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "Cancel"));
+        return out;
+      };
+      expect(sheetButtons("Joan")).not.toContain("Sign out everywhere");
+      signOutAll("Mark");
+      expect(asked()).toContain("Sign out every device Mark is signed in on?");
+      answer("Yes");
+      await settle();
+      expect(calls.filter((c) => c.key.startsWith("PUT /devices/")).map((c) => c.key)).toEqual([
+        `PUT /devices/${uid(11)}`,
+      ]);
+    });
+
+    it("Delete on a household asks, deletes it, and signs out when it is this browser's", async () => {
+      await open({
+        [`DELETE /households/${uid(2)}`]: noContent,
+        [`DELETE /households/${uid(1)}`]: noContent,
+      });
+      const del = (name: string) => {
+        click(
+          [...row(card("Households"), name).querySelectorAll("button")].find(
+            (b) => b.textContent === "Edit",
+          ),
+        );
+        click(
+          [...document.querySelectorAll(".sheet .dangers button")].find(
+            (b) => b.textContent === "Delete",
+          ),
+        );
+      };
+      del("Mark");
+      expect(asked()).toContain("Delete Mark?");
+      answer("Yes");
+      await settle();
+      expect(calls.some((c) => c.key === `DELETE /households/${uid(2)}`)).toBe(true);
+      expect(localStorage.length).not.toBe(0);
+      del("Ada");
+      answer("Yes");
+      await settle();
+      expect(calls.some((c) => c.key === `DELETE /households/${uid(1)}`)).toBe(true);
+      expect(localStorage.length).toBe(0);
+    });
+
+    it("Move in a profile's Edit makes another household its own, never an owner's", async () => {
+      await open({ [`PUT /accounts/${uid(2)}/household`]: noContent });
+      const edit = (name: string) =>
+        click(
+          [...row(card("Profiles"), name).querySelectorAll("button")].find(
+            (b) => b.textContent === "Edit",
+          ),
+        );
+      const moveButton = () =>
+        [...document.querySelectorAll<HTMLButtonElement>(".sheet button")].find(
+          (b) => b.textContent === "Move…",
+        );
+      edit("Mark");
+      expect(moveButton()).toBeUndefined();
+      document.querySelector<HTMLElement>(".scrim")!.remove();
+      edit("Joan");
+      click(moveButton());
+      const form = [...document.querySelectorAll<HTMLFormElement>("[role=dialog] form")].at(-1)!;
+      const to = form.querySelector("select")!;
+      expect([...to.options].map((o) => o.textContent)).toEqual(["Mark"]);
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(calls.find((c) => c.key === `PUT /accounts/${uid(2)}/household`)?.body).toEqual({
+        householdId: uid(2),
+      });
+      expect(document.querySelector(".scrim")).toBeNull();
+    });
+
+    it("Move says which households a profile stays in besides the chosen one", async () => {
+      const three = page([
+        { id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" },
+        { id: uid(2), name: "Mark", adultId: uid(3), createdAt: "" },
+        { id: uid(3), name: "Zed", adultId: uid(4), createdAt: "" },
+        { id: uid(4), name: "Bo", adultId: uid(5), createdAt: "" },
+      ]);
+      const notice = async (householdIds: string[]) => {
+        await open({
+          "GET /households": three,
+          "GET /accounts": page([ada, mark, { ...joan, householdIds }]),
+        });
+        click(
+          [...row(card("Profiles"), "Joan").querySelectorAll("button")].find(
+            (b) => b.textContent === "Edit",
+          ),
+        );
+        click(
+          [...document.querySelectorAll<HTMLButtonElement>(".sheet button")].find(
+            (b) => b.textContent === "Move…",
+          ),
+        );
+        const form = [...document.querySelectorAll<HTMLFormElement>("[role=dialog] form")].at(-1)!;
+        const to = form.querySelector("select")!;
+        const say = (id: string) => {
+          to.value = id;
+          to.dispatchEvent(new Event("change"));
+          return form.querySelector(".notice")!.textContent;
+        };
+        return say;
+      };
+      let say = await notice([uid(1)]);
+      expect(say(uid(2))).toBe("Move Joan to Mark.");
+      say = await notice([]);
+      expect(say(uid(2))).toBe("Move Joan to Mark.");
+      say = await notice([uid(1), uid(3), uid(4)]);
+      expect(say(uid(2))).toBe("Move Joan to Mark. Joan will remain a member of Zed and Bo.");
+      expect(say(uid(3))).toBe("Move Joan to Zed. Joan will remain a member of Bo.");
+      say = await notice([uid(1), uid(2), uid(3), uid(4)]);
+      expect(say(uid(2))).toBe("Move Joan to Mark. Joan will remain a member of Zed and Bo.");
+      expect(say(uid(4))).toBe("Move Joan to Bo. Joan will remain a member of Mark and Zed.");
+    });
+
+    it("Make adult in a kid's Edit warns, asks for an email and shows the join code", async () => {
+      await open({
+        [`POST /accounts/${uid(2)}/make-adult`]: {
+          account: { ...joan, kind: "adult", pending: true },
+          joinCode: { id: uid(9), code: "7KQ4-MNP2", link: "/join/7KQ4-MNP2", expiresAt: "" },
+        },
+      });
+      const edit = (name: string) =>
+        click(
+          [...row(card("Profiles"), name).querySelectorAll("button")].find(
+            (b) => b.textContent === "Edit",
+          ),
+        );
+      const make = () =>
+        [...document.querySelectorAll<HTMLButtonElement>(".sheet .dangers button")].find(
+          (b) => b.textContent === "Make adult…",
+        );
+      edit("Mark");
+      expect(make()).toBeUndefined();
+      document.querySelector<HTMLElement>(".scrim")!.remove();
+      edit("Joan");
+      click(make());
+      const form = [...document.querySelectorAll<HTMLFormElement>("[role=dialog] form")].at(-1)!;
+      expect(form.closest("[role=dialog]")!.textContent).toContain("Make Joan an adult?");
+      expect(form.textContent).toContain("This can't be undone.");
+      form.querySelector<HTMLInputElement>("input[type=email]")!.value = "joan@example.test";
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+      await settle();
+      expect(calls.find((c) => c.key === `POST /accounts/${uid(2)}/make-adult`)?.body).toEqual({
+        email: "joan@example.test",
+        expiresInDays: 7,
+      });
+      expect(
+        document.querySelector<HTMLInputElement>("input[aria-label='Join link']")?.value,
+      ).toContain("/join/7KQ4-MNP2");
+    });
+
+    it("a profile is last seen when a device last acted as it", async () => {
+      const at = (days: number) => new Date(Date.now() - days * 86400e3 - 5000).toISOString();
+      await open({
+        "GET /devices": page([
+          { ...device, lastSeenAt: at(3) },
+          { ...device, id: uid(10), name: "Den", lastSeenAt: at(1), profileId: uid(2) },
+        ]),
+      });
+      const profiles = card("Profiles");
+      const seen = (name: string) => row(profiles, name).querySelectorAll("td")[8].textContent;
+      expect(seen("Ada")).toBe("3d ago");
+      expect(seen("Joan")).toBe("1d ago");
+      expect(seen("Mark")).toBe("Never");
+      expect(row(card("Devices"), "Den").querySelectorAll("td")[4].textContent).toBe("Joan");
+    });
+
+    it("Remove from household in the Edit sheet asks, then takes the profile out of that household only", async () => {
+      await open({ [`DELETE /households/${uid(1)}/members/${uid(2)}`]: noContent });
+      click(
+        [...row(card("Profiles"), "Joan").querySelectorAll("button")].find(
+          (b) => b.textContent === "Edit",
+        ),
+      );
+      const sheet = document.querySelector<HTMLElement>(".sheet")!;
+      const ada = [...sheet.querySelectorAll(".row")].find(
+        (r) => r.querySelector("b")?.textContent === "Ada",
+      )!;
+      click(
+        [...ada.querySelectorAll("button")].find((b) => b.textContent === "Remove from household"),
+      );
+      expect(asked()).toContain("Remove Joan from Ada?");
       answer("Yes");
       await settle();
       expect(calls.some((c) => c.key === `DELETE /households/${uid(1)}/members/${uid(2)}`)).toBe(
         true,
       );
       expect(calls.some((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBe(false);
+    });
+
+    it("an owner's Edit sheet lists their own household without Remove", async () => {
+      await open();
+      click(
+        [...row(card("Profiles"), "Mark").querySelectorAll("button")].find(
+          (b) => b.textContent === "Edit",
+        ),
+      );
+      const rows = [...document.querySelectorAll(".sheet .row")].filter((r) =>
+        ["Ada", "Mark"].includes(r.querySelector("b")?.textContent ?? ""),
+      );
+      expect(rows.map((r) => r.textContent)).toEqual(["MarkOwner", "AdaRemove from household"]);
     });
 
     it("Add existing profile puts a joined profile not yet there into the household", async () => {
@@ -1363,14 +1922,12 @@ describe("users", () => {
         [`PUT /households/${uid(2)}/members/${uid(1)}`]: noContent,
       });
       click(
-        [...card("Household of Mark").querySelectorAll("button")].find(
+        [...row(card("Households"), "Mark").querySelectorAll("button")].find(
           (b) => b.textContent === "Add existing profile…",
         ),
       );
       const dlg = document.querySelector<HTMLElement>("[role=dialog]")!;
-      expect(dlg.querySelector("h1")!.textContent).toBe(
-        "Add an existing profile to Mark's household",
-      );
+      expect(dlg.querySelector("h1")!.textContent).toBe("Add an existing profile to Mark");
       const pick = dlg.querySelector("select")!;
       expect([...pick.options].map((o) => o.textContent)).toEqual(["Ada"]);
       dlg.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -1489,6 +2046,103 @@ describe("tasks", () => {
     expect(root.textContent).toContain("TMDB 429");
   });
 
+  it("sorts Scheduled by a clicked header, chronologically with never-run and disabled last", async () => {
+    const t = (id: number, name: string, extra: Record<string, unknown>) => ({
+      id: uid(id),
+      name,
+      kind: "metadata",
+      enabled: true,
+      intervalSeconds: 3600,
+      nextRunAt: "2099-01-01T00:00:00Z",
+      createdAt: "",
+      ...extra,
+    });
+    const ran = (at: string) => ({
+      id: uid(1),
+      taskId: uid(1),
+      status: "succeeded",
+      progress: 1,
+      startedAt: at,
+    });
+    const list = [
+      t(1, "Bravo", { lastRun: ran("2026-03-01T00:00:00Z"), nextRunAt: "2099-03-01T00:00:00Z" }),
+      t(2, "Alpha", { intervalSeconds: 86400, enabled: false }),
+      t(3, "Charlie", { lastRun: ran("2026-02-01T00:00:00Z"), nextRunAt: "2099-02-01T00:00:00Z" }),
+    ];
+    location.hash = "#/admin/tasks";
+    await boot(root, {
+      fetch: signedIn({
+        "GET /tasks": page(list),
+        ...Object.fromEntries(list.map((x) => [`GET /tasks/${x.id}/runs`, page([])])),
+        "GET /settings": serverSettings,
+      }),
+    });
+    await settle();
+    const order = () =>
+      [...root.querySelectorAll("[aria-label='Scheduled'] tbody tr")].map(
+        (r) => r.querySelector("b")?.textContent,
+      );
+    const sortBy = (n: string) => click(byText("th button", n));
+    expect(
+      [...root.querySelectorAll("[aria-label='Scheduled'] th")].map((th) => th.textContent),
+    ).toEqual(
+      ["Task", "Schedule", "Next run", "Last run", "Details", ""].map((n) =>
+        expect.stringContaining(n),
+      ),
+    );
+    sortBy("Task");
+    expect(order()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    sortBy("Schedule");
+    expect(order()).toEqual(["Bravo", "Charlie", "Alpha"]);
+    sortBy("Details");
+    expect(order()).toEqual(["Charlie", "Bravo", "Alpha"]);
+    sortBy("Next run");
+    expect(order()).toEqual(["Charlie", "Bravo", "Alpha"]);
+    sortBy("Next run");
+    expect(order()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(byText("button", "Run now")).toBeTruthy();
+  });
+
+  it("keeps the Scheduled sort through the page's refresh", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const t = (id: number, name: string) => ({
+        id: uid(id),
+        name,
+        kind: "metadata",
+        enabled: true,
+        intervalSeconds: 3600,
+        nextRunAt: "2099-01-01T00:00:00Z",
+        createdAt: "",
+      });
+      const list = [t(1, "Alpha"), t(2, "Bravo")];
+      location.hash = "#/admin/tasks";
+      await boot(root, {
+        fetch: signedIn({
+          "GET /tasks": page(list),
+          ...Object.fromEntries(list.map((x) => [`GET /tasks/${x.id}/runs`, page([])])),
+          "GET /settings": serverSettings,
+        }),
+      });
+      await settle();
+      const order = () =>
+        [...root.querySelectorAll("[aria-label='Scheduled'] tbody tr")].map(
+          (r) => r.querySelector("b")?.textContent,
+        );
+      click(byText("th button", "Task"));
+      click(byText("th button", "Task"));
+      expect(order()).toEqual(["Bravo", "Alpha"]);
+      vi.advanceTimersByTime(5000);
+      await settle();
+      expect(order()).toEqual(["Bravo", "Alpha"]);
+      expect(byText("th button", "Task")!.closest("th")!.getAttribute("aria-sort")).toBe(
+        "descending",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("says the time a running task has left beside its bar, and nothing without an estimate", async () => {
     const run = (id: number, extra: Record<string, unknown>) => ({
       id: uid(id),
@@ -1519,7 +2173,7 @@ describe("tasks", () => {
       }),
     });
     await settle();
-    const running = [...root.querySelectorAll("[aria-label='Running'] > div")].map(
+    const running = [...root.querySelectorAll("[aria-label='Running'] > .card > div")].map(
       (r) => r.firstElementChild?.textContent,
     );
     expect(running).toEqual(["Seek previews about 2 h 10 min left", "Local metadata"]);
@@ -1621,6 +2275,36 @@ describe("logs", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     click(toggle);
     expect(root.querySelector("pre")).toBeNull();
+  });
+
+  it("names the objects an entry refers to, and never reads its text or names as HTML", async () => {
+    const forged = '<img src=x onerror="alert(1)"> [profile ' + uid(5) + "]";
+    await boot_({
+      "GET /logs": page([
+        {
+          ...entries[1],
+          message: "flattened",
+          parts: [
+            { text: "Moved " },
+            { ref: { kind: "profile", id: uid(4), name: forged } },
+            { text: " to household " + forged + " in session " },
+            { ref: { kind: "session", id: "0193abcd-0000-7000-8000-000000000001", name: "" } },
+          ],
+        },
+        entries[2],
+      ]),
+    });
+    const [ref, legacy] = [...root.querySelectorAll("tbody tr")].map((r) => r.lastElementChild!);
+    const spans = ref.querySelectorAll("span.ref");
+    expect(spans).toHaveLength(2);
+    expect(spans[0].textContent).toBe(forged);
+    expect(spans[0].getAttribute("title")).toBe(`Profile · ${uid(4)}`);
+    expect(spans[1].textContent).toBe("0193abcd");
+    expect(spans[1].getAttribute("title")).toBe("Session · 0193abcd-0000-7000-8000-000000000001");
+    expect(ref.textContent).toBe(`Moved ${forged} to household ${forged} in session 0193abcd`);
+    expect(ref.querySelector("img")).toBeNull();
+    expect(legacy.textContent).toBe("Task failed");
+    expect(legacy.querySelector("span.ref")).toBeNull();
   });
 
   it("dates the rows of a window longer than a day, and only times the shorter ones", async () => {
@@ -1824,7 +2508,7 @@ describe("settings", () => {
 
   it("orders the cards, ending with the server's facts, none of them editable", async () => {
     await open();
-    expect([...root.querySelectorAll("main section.card")].map((c) => c.ariaLabel)).toEqual([
+    expect([...root.querySelectorAll("main section.group")].map((c) => c.ariaLabel)).toEqual([
       "Server",
       "Profiles",
       "Transcoding",
@@ -2268,20 +2952,68 @@ describe("settings", () => {
     const buttons = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.textContent);
     const dialogBox = () => [...document.querySelectorAll<HTMLElement>(".dialog")].at(-1)!;
 
-    it("lists keys with their access and who made them, an expired one greyed with Delete only", async () => {
+    const edit = (name: string) => click(rowOf(name).querySelector("button"));
+    const sheetBox = () => document.querySelector<HTMLElement>(".dialog.sheet")!;
+
+    it("lists keys with their access and who made them, an expired one greyed, each with Edit only", async () => {
       await open({
         "GET /api-keys": page([live, { ...key(13, "Provisioning", { access: "admin" }) }, lapsed]),
       });
       const cells = [...rowOf("Home Assistant").querySelectorAll("td")].map((c) => c.textContent);
       expect(cells.slice(0, 5)).toEqual(["Home Assistant", "Read only", "Ada", "Never", "4m ago"]);
       expect(rowOf("Home Assistant").querySelector("time")?.title).toBeTruthy();
-      expect(buttons(rowOf("Home Assistant"))).toEqual(["Rotate", "Revoke"]);
+      expect(buttons(rowOf("Home Assistant"))).toEqual(["Edit"]);
       expect(rowOf("Provisioning").querySelector(".tag.warn")?.textContent).toBe("Admin");
       const old = rowOf("Old importer");
       expect(old.classList.contains("expired")).toBe(true);
       expect(rowOf("Home Assistant").classList.contains("expired")).toBe(false);
       expect(old.textContent).toContain("Expired ");
-      expect(buttons(old)).toEqual(["Delete"]);
+      expect(buttons(old)).toEqual(["Edit"]);
+    });
+
+    it("sorts by a clicked header, dates chronologically and never-expiring last", async () => {
+      await open({
+        "GET /api-keys": page([
+          key(21, "Bravo", {
+            expiresAt: "2099-02-01T00:00:00Z",
+            lastUsedAt: "2026-03-01T00:00:00Z",
+          }),
+          key(22, "Alpha"),
+          key(23, "Charlie", {
+            expiresAt: "2099-01-01T00:00:00Z",
+            lastUsedAt: "2026-02-01T00:00:00Z",
+          }),
+        ]),
+      });
+      const order = () =>
+        [...keysCard().querySelectorAll("tbody tr")].map((r) => r.querySelector("b")?.textContent);
+      const sortBy = (n: string) => click(byText("th button", n));
+      sortBy("Name");
+      expect(order()).toEqual(["Alpha", "Bravo", "Charlie"]);
+      sortBy("Expires");
+      expect(order()).toEqual(["Charlie", "Bravo", "Alpha"]);
+      sortBy("Last used");
+      expect(order()).toEqual(["Alpha", "Charlie", "Bravo"]);
+    });
+
+    it("opens a side sheet titled for the key, showing its details and closing without changes", async () => {
+      await open({ "GET /api-keys": page([live]) });
+      edit("Home Assistant");
+      expect(sheetBox().querySelector("h1")?.textContent).toBe("Edit Home Assistant");
+      expect(sheetBox().textContent).toContain("Read only");
+      expect(sheetBox().textContent).toContain("Ada");
+      expect(buttons(sheetBox())).toEqual(expect.arrayContaining(["Rotate", "Revoke"]));
+      expect(sheetBox().querySelector(".dangers")).not.toBeNull();
+      click(byText(".dialog.sheet button", "Close"));
+      expect(document.querySelector(".dialog")).toBeNull();
+    });
+
+    it("offers an expired key only Delete", async () => {
+      await open({ "GET /api-keys": page([lapsed]) });
+      edit("Old importer");
+      expect(sheetBox().querySelector("h1")?.textContent).toBe("Edit Old importer");
+      const acts = [...sheetBox().querySelectorAll(".dangers button")].map((b) => b.textContent);
+      expect(acts).toEqual(["Delete"]);
     });
 
     it("creates a key from the dialog and shows its secret once", async () => {
@@ -2350,6 +3082,7 @@ describe("settings", () => {
         "GET /api-keys": page([live]),
         [`POST /api-keys/${uid(11)}/rotate`]: { apiKey: live, secret: "re_rotated" },
       });
+      edit("Home Assistant");
       click(byText("button", "Rotate"));
       expect(asked()).toContain(
         "Home Assistant gets a new key and the current one stops working at once. Its name, access and expiry stay the same.",
@@ -2362,6 +3095,7 @@ describe("settings", () => {
       expect(calls.find((c) => c.key === `POST /api-keys/${uid(11)}/rotate`)).toBeTruthy();
       expect(dialogBox().querySelector("h1")?.textContent).toBe("Copy your key now");
       expect(dialogBox().textContent).toContain("re_rotated");
+      expect(document.querySelector(".dialog.sheet")).toBeNull();
     });
 
     it("revokes a live key and deletes an expired one after asking", async () => {
@@ -2377,6 +3111,7 @@ describe("settings", () => {
           return noContent();
         },
       });
+      edit("Home Assistant");
       click(byText("button", "Revoke"));
       expect(asked()).toContain("Revoke Home Assistant?");
       answer("No");
@@ -2386,6 +3121,7 @@ describe("settings", () => {
       await settle();
       expect(calls.find((c) => c.key === `DELETE /api-keys/${uid(11)}`)).toBeTruthy();
       expect(keysCard().textContent).not.toContain("Home Assistant");
+      edit("Old importer");
       click(byText("button", "Delete"));
       expect(asked()).toContain("Delete Old importer?");
       answer("Yes");
@@ -2485,6 +3221,66 @@ describe("stations", () => {
     });
     expect(root.querySelector("tbody tr")!.textContent).toContain("Server");
   });
+
+  it("sorts by any header and narrows to the household the picker chooses", async () => {
+    location.hash = "#/admin/stations";
+    await boot(root, {
+      fetch: signedIn({
+        "GET /admin/stations": page([
+          st(4, "Beta", { rating: "R" }),
+          st(5, "Alpha", { rating: "G", householdId: uid(2) }),
+          st(6, "Gamma", { rating: "PG", visibility: "server" }),
+        ]),
+        "GET /accounts": page([adult]),
+        "GET /households": page([
+          { id: uid(1), name: "Ada's household", adultId: uid(1), createdAt: "" },
+          { id: uid(2), name: "Mark's household", adultId: uid(1), createdAt: "" },
+        ]),
+      }),
+    });
+    await settle();
+    const names = () =>
+      [...root.querySelectorAll("tbody tr")].map((r) => r.querySelector("td")?.textContent);
+    const head = (n: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>("th button")].find((b) => b.textContent === n)!;
+    expect([...root.querySelectorAll("th button")].map((b) => b.textContent)).toEqual([
+      "Station",
+      "Type",
+      "Owner",
+      "Household",
+      "Rating",
+      "Visibility",
+      "Server wide",
+    ]);
+    click(head("Station"));
+    expect(names()).toEqual(["Alpha", "Beta", "Gamma"]);
+    click(head("Rating"));
+    expect(names()).toEqual(["Alpha", "Gamma", "Beta"]);
+    click(head("Server wide"));
+    expect(names()).toEqual(["Beta", "Alpha", "Gamma"]);
+    const pick = root.querySelector<HTMLSelectElement>("select[aria-label=Household]")!;
+    pick.value = uid(2);
+    pick.dispatchEvent(new Event("change"));
+    expect(names()).toEqual(["Alpha"]);
+    pick.value = "";
+    pick.dispatchEvent(new Event("change"));
+    expect(names()).toHaveLength(3);
+  });
+
+  it("offers no household picker with one household", async () => {
+    location.hash = "#/admin/stations";
+    await boot(root, {
+      fetch: signedIn({
+        "GET /admin/stations": page([st(4, "Beta")]),
+        "GET /accounts": page([adult]),
+        "GET /households": page([
+          { id: uid(1), name: "Ada's household", adultId: uid(1), createdAt: "" },
+        ]),
+      }),
+    });
+    await settle();
+    expect(root.querySelector("select[aria-label=Household]")).toBeNull();
+  });
 });
 
 describe("single sign-on", () => {
@@ -2546,7 +3342,7 @@ describe("single sign-on", () => {
   it("lists the providers and shows the callback URL to register", async () => {
     await open();
     const nav = [...root.querySelectorAll("nav a")].map((a) => a.textContent);
-    expect(nav.indexOf("Single sign-on")).toBe(nav.indexOf("Users & profiles") + 1);
+    expect(nav.indexOf("Single sign-on")).toBe(nav.indexOf("Households") + 1);
     expect(root.querySelector<HTMLInputElement>("input[aria-label='Callback URL']")!.value).toBe(
       `${location.origin}/api/v2/auth/sso/callback`,
     );
@@ -2558,6 +3354,11 @@ describe("single sign-on", () => {
     const rows = [...root.querySelectorAll("tbody tr")].map((tr) => tr.textContent);
     expect(rows[0]).toContain("Keyhole");
     expect(rows[0]).toContain("media");
+    const heads = [...root.querySelectorAll("th")].map((th) => th.textContent);
+    expect(heads).toEqual(["Provider", "Issuer", "Required group", "Linking", "Enabled", ""]);
+    click(byText("button", "Provider"));
+    expect(root.querySelector("th")!.getAttribute("aria-sort")).toBe("ascending");
+    expect(root.querySelector("tbody tr")!.textContent).toContain("Attic");
     expect(
       root.querySelector<HTMLInputElement>("[role=switch][aria-label='Enabled: Attic']")!.checked,
     ).toBe(false);
@@ -2603,6 +3404,7 @@ describe("single sign-on", () => {
     });
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Keyhole"))!;
     click([...row.querySelectorAll("button")].find((b) => b.textContent === "Edit"));
+    expect(document.querySelector(".dialog.sheet")).toBeTruthy();
     expect(document.querySelector<HTMLInputElement>(".dialog input[type=password]")!.value).toBe(
       "",
     );
@@ -2640,14 +3442,19 @@ describe("single sign-on", () => {
     expect(put.enabled).toBe(true);
     expect(put).not.toHaveProperty("clientSecret");
     const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Attic"))!;
-    click([...row.querySelectorAll("button")].find((b) => b.textContent === "Delete"));
+    expect([...row.querySelectorAll("button")].map((x) => x.textContent)).toEqual(["Edit"]);
+    click(row.querySelector("button"));
+    expect(document.querySelector(".dialog.sheet .dangers")!.textContent).toContain(
+      "Delete provider",
+    );
+    click(document.querySelector(".dangers")!.querySelector("button"));
     answer("Yes");
     await settle();
     expect(calls.find((c) => c.key === `DELETE /admin/sso-providers/${uid(4)}`)).toBeTruthy();
   });
 
   it("unlinks an adult's single sign-on identity from their Edit sheet", async () => {
-    location.hash = "#/admin/users";
+    location.hash = "#/admin/households";
     await boot(root, {
       fetch: signedIn({
         "GET /households": page([{ id: uid(1), name: "Ada", adultId: uid(1), createdAt: "" }]),
@@ -2668,7 +3475,9 @@ describe("single sign-on", () => {
       }),
     });
     await settle();
-    const row = [...root.querySelectorAll("tr")].find((r) => r.textContent?.includes("Ada"))!;
+    const row = [...root.querySelectorAll("[aria-label=Profiles] tr")].find((r) =>
+      r.textContent?.includes("Ada"),
+    )!;
     click([...row.querySelectorAll("button")].find((b) => b.textContent === "Edit"));
     await settle();
     const sheet = document.querySelector<HTMLElement>(".sheet")!;

@@ -41,13 +41,6 @@ const PROVIDER: Record<NonNullable<Evidence["provider"]>, string> = {
 
 const base = (path?: string) => path?.split("/").pop() ?? "";
 
-/** A card whose heading carries how many rows it lists. */
-function counted(title: string, n: number, body: HTMLElement) {
-  const c = card(title, body);
-  c.querySelector("h2")!.append(" ", tag(String(n)));
-  return c;
-}
-
 /** The reason ffprobe gave, which ends its output after the path it could not read. */
 const reason = (error: string) => error.trim().split("\n").pop()!.replace(/^.*: /, "");
 
@@ -204,9 +197,8 @@ async function fill(ctx: Ctx, root: HTMLElement) {
     .join(" · ");
   const cards = [
     d.reviews.length &&
-      counted(
+      card(
         "Identity",
-        d.reviews.length,
         table(
           ["Title", "Library", "Problem", "What was found", ""],
           d.reviews.map((rv) => [
@@ -224,9 +216,8 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         ),
       ),
     d.unstreamable.length &&
-      counted(
+      card(
         "Cannot be streamed",
-        d.unstreamable.length,
         table(
           ["File", "Library", "Problem", "What it means", ""],
           d.unstreamable.map((f) => [
@@ -259,9 +250,8 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         ),
       ),
     d.missing.length &&
-      counted(
+      card(
         "Missing",
-        d.missing.length,
         table(
           ["What", "Library", "Missing since", "Where it was", ""],
           d.missing.map((f) => {
@@ -290,9 +280,8 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         ),
       ),
     d.tasks.length + d.converted.length &&
-      counted(
+      card(
         "Failed",
-        d.tasks.length + d.converted.length,
         table(
           ["What", "When", "Error", ""],
           [

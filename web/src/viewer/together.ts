@@ -250,7 +250,7 @@ export const askLeave = (names: string[], title: string) =>
         choice("s.danger", "End for all", "everyone"),
       ),
     );
-    d.box.parentElement!.addEventListener("keydown", (e) => e.key === "Escape" && done(undefined));
+    d.box.parentElement!.addEventListener("dismiss", () => done(undefined));
   });
 
 /**

@@ -1,5 +1,5 @@
 import { ApiError, ok } from "../../shared/api";
-import { errorLine, h, input, showError } from "../../shared/dom";
+import { dismissable, errorLine, h, input, showError } from "../../shared/dom";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
 import { title, type Ctx } from "../data";
 import { avatar, brand, icon, swatches } from "../ui";
@@ -127,8 +127,8 @@ function pinDialog(ctx: Ctx, p: Schemas["Account"], to?: string) {
     h("button.btn.s.wide", { type: "button", onclick: () => scrim.remove() }, "Cancel"),
   );
   scrim.append(box);
-  scrim.addEventListener("keydown", (e) => e.key === "Escape" && scrim.remove());
-  scrim.addEventListener("click", () => field.focus());
+  dismissable(scrim, () => scrim.remove());
+  box.addEventListener("click", () => field.focus());
   document.body.append(scrim);
   field.focus();
 }
@@ -137,7 +137,7 @@ export const addKid = (ctx: Ctx) => kidForm(ctx);
 
 export async function editKid(ctx: Ctx, profileId: string) {
   const kid = await ok(ctx.api.GET("/profiles/{profileId}", { params: { path: { profileId } } }));
-  return { name: kid.name, form: kidForm(ctx, kid) };
+  return { name: kid.name, account: kid, form: kidForm(ctx, kid) };
 }
 
 /** Add a kid, or edit one when given; either returns to Preferences' Household. */
@@ -165,7 +165,11 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
   ) as HTMLSelectElement;
   if (kid?.movieCeiling) movie.value = kid.movieCeiling;
   if (kid?.tvCeiling) tv.value = kid.tvCeiling;
-  const ratings = h("div.row", h("label", "Movies up to", movie), h("label", "TV up to", tv));
+  const ratings = h(
+    "div.row",
+    h("label", "Max movie rating", movie),
+    h("label", "Max TV rating", tv),
+  );
   ratings.hidden = mode !== "ratings";
   // Allow-list changes apply at once; a new kid gets one after it is saved.
   const allowed = kid ? allowList(ctx, kid.id) : h("div");
@@ -191,8 +195,6 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
     if (!needPin.checked) pin.value = "";
     pin.required = needPin.checked && !kid?.hasPin;
   };
-  const ahead = skipSelect("Skip forward", kid?.skipForwardSeconds);
-  const behind = skipSelect("Skip back", kid?.skipBackSeconds);
   // A kid added before a later step failed; the next try saves that kid again.
   let saved = kid;
   const err = errorLine();
@@ -208,7 +210,7 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
         (allowed.hidden = v !== "allow_list")
       ),
     }) as HTMLInputElement;
-    return h("label.opt", r, h("span", h("b", title), h("span.sub", text), extra));
+    return h("label.opt", r, h("span", h("b", title), text ? h("span.sub", text) : null, extra));
   };
   if (!kid)
     name.addEventListener(
@@ -223,7 +225,7 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
       );
       movie.value = s.movieCeiling;
       tv.value = s.tvCeiling;
-      help.textContent = `${name.value || "They"} ${name.value ? "is" : "are"} ${s.age}. Suggested: movies up to ${s.movieCeiling}, TV up to ${s.tvCeiling}.`;
+      help.textContent = `${name.value || "They"} ${name.value ? "is" : "are"} ${s.age}. Suggested: max movie rating ${s.movieCeiling}, max TV rating ${s.tvCeiling}.`;
     } catch (e) {
       help.textContent = (e as Error).message;
     }
@@ -255,14 +257,6 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
               : ctx.api.POST("/profiles", { body }),
           );
           const path = { profileId: saved.id };
-          const skips = { skipForwardSeconds: skipped(ahead), skipBackSeconds: skipped(behind) };
-          if (
-            skips.skipForwardSeconds !== (kid?.skipForwardSeconds ?? 10) ||
-            skips.skipBackSeconds !== (kid?.skipBackSeconds ?? 10)
-          )
-            await ok(
-              ctx.api.PUT("/profiles/{profileId}/preferences", { params: { path }, body: skips }),
-            );
           if (needPin.checked && (pin.value || !kid?.hasPin))
             await ok(
               ctx.api.PUT("/profiles/{profileId}/pin", {
@@ -291,50 +285,17 @@ function kidForm(ctx: Ctx, kid?: Schemas["Account"]): HTMLElement[] {
     h(
       "fieldset",
       h("legend", "Filter"),
-      radio(
-        "ratings",
-        "Ratings",
-        "Pick the highest rating for movies and TV. Suggested from the birthday.",
-        ratings,
-      ),
+      radio("ratings", "Ratings", "", ratings),
       radio("allow_list", "Only titles I choose", "Nothing shows until you add it."),
     ),
+    h("p.sub", "Explicit songs are hidden from kids."),
     allowed,
     h(
       "div.row",
-      h(
-        "span",
-        h("b", "Require a PIN"),
-        h("br"),
-        h("span.sub", "Only you can set or change it. Leave off for a young kid."),
-      ),
+      h("span", h("b", "Require a PIN"), h("br"), h("span.sub", "Only you can set or change it.")),
       needPin,
     ),
     pin,
-    h(
-      "div.row",
-      h(
-        "span",
-        h("b", "Skip forward"),
-        h("br"),
-        h("span.sub", "How far the player's forward button and → jump."),
-      ),
-      ahead,
-    ),
-    h(
-      "div.row",
-      h(
-        "span",
-        h("b", "Skip back"),
-        h("br"),
-        h("span.sub", "How far the player's back button and ← jump."),
-      ),
-      behind,
-    ),
-    h(
-      "p.sub",
-      "Explicit songs are hidden from kids. Watch history is kept separately for each kid.",
-    ),
     err,
     h("div.end", h("a.btn.s", { href: back }, "Cancel"), submit),
   );
@@ -462,10 +423,7 @@ export function addAdult(ctx: Ctx): HTMLElement[] {
         }
       },
     },
-    h(
-      "p.sub",
-      "They get their own sign-in to this household and can look after the kids. Only you can add or remove adults.",
-    ),
+    h("p.sub", "Adult accounts have no content restrictions and can manage kid profiles."),
     h("div.field", h("label", { htmlFor: "an" }, "Name"), name),
     h("div.field", h("label", { htmlFor: "ae" }, "Email"), email),
     err,

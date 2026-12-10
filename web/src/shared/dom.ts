@@ -37,6 +37,41 @@ export function field(label: string, input: HTMLInputElement | HTMLSelectElement
 export const input = (type: string, props: Props = {}) =>
   h(type === "checkbox" ? "input" : "input.in", { type, ...props }) as HTMLInputElement;
 
+/**
+ * Dismisses a modal, without saving, on Escape wherever focus is or on a click on its overlay,
+ * never on one that began inside it, as a text selection dragged out of a field does. Only
+ * the topmost modal answers Escape, so one press closes one, and a menu open in it takes its
+ * own. A "dismiss" event on the overlay comes first, for a caller that must answer it.
+ */
+export function dismissable(scrim: HTMLElement, close: () => void) {
+  const dismiss = () => {
+    scrim.dispatchEvent(new Event("dismiss"));
+    close();
+  };
+  let down: EventTarget | null = null;
+  scrim.addEventListener("pointerdown", (e) => (down = e.target));
+  scrim.addEventListener("click", (e) => {
+    if (e.target === scrim && down === scrim) dismiss();
+  });
+  // Callers attach the overlay in the same task; one closed before any keypress still lets go.
+  let shown = false;
+  queueMicrotask(() => (shown = scrim.isConnected));
+  const onKey = (e: KeyboardEvent) => {
+    if (!scrim.isConnected) {
+      if (shown) document.removeEventListener("keydown", onKey);
+      return;
+    }
+    shown = true;
+    if (e.key !== "Escape" || [...document.querySelectorAll(".scrim")].at(-1) !== scrim) return;
+    if ((e.target as Element).closest?.(".menu")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    document.removeEventListener("keydown", onKey);
+    dismiss();
+  };
+  document.addEventListener("keydown", onKey);
+}
+
 export function dialog(title: string, ...body: Child[]) {
   const titleId = `d-${Math.random().toString(36).slice(2, 8)}`;
   const scrim = h("div.scrim");
@@ -48,7 +83,7 @@ export function dialog(title: string, ...body: Child[]) {
   );
   scrim.append(box);
   const close = () => scrim.remove();
-  scrim.addEventListener("keydown", (e) => e.key === "Escape" && close());
+  dismissable(scrim, close);
   document.body.append(scrim);
   (box.querySelector("input, button") as HTMLElement | null)?.focus();
   return { box, close };

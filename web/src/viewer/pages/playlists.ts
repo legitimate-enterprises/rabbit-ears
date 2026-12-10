@@ -759,7 +759,7 @@ async function shareDialog(ctx: Ctx, pl: Playlist) {
   );
   // Closing either way redraws the page beneath, so its Shared badge follows the changes.
   const done = () => (d.close(), refresh());
-  d.box.addEventListener("keydown", (ev) => ev.key === "Escape" && refresh());
+  d.box.parentElement!.addEventListener("dismiss", refresh);
   // A control holds still while its write is out, so writes never overlap; a failed one shows why
   // and puts the control back on the access the server still holds.
   const control = (name: string, value: Access | undefined, kid: boolean, w: Writes) => {

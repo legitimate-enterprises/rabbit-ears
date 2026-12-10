@@ -221,6 +221,41 @@ describe("occasions list", () => {
     expect(byText("a", "Add occasion")!.getAttribute("href")).toBe("#/admin/occasions/new");
   });
 
+  it("sorts by a clicked header: When by next date, Titles by number, Active by state", async () => {
+    members[1] = Array.from({ length: 3 }, (_, i) => member(10 + i, `Film ${i}`));
+    members[6] = [member(20, "Carved")];
+    occasions = [...six.slice(0, 5), { ...christmas, active: false }];
+    await open("#/admin/occasions");
+    const names = () =>
+      [...root.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("b")!.textContent);
+    const sortBy = (n: string) => click(byText("th button", n));
+    sortBy("Name");
+    expect(names()).toEqual([
+      "Christmas",
+      "Halloween",
+      "New Year's Eve",
+      "Snow days",
+      "Thanksgiving",
+      "Valentine's Day",
+    ]);
+    sortBy("Titles");
+    expect(names()[5]).toBe("Christmas");
+    expect(names()[4]).toBe("Halloween");
+    sortBy("When");
+    expect(names()).toEqual([
+      "Thanksgiving",
+      "Christmas",
+      "New Year's Eve",
+      "Snow days",
+      "Valentine's Day",
+      "Halloween",
+    ]);
+    sortBy("Active");
+    expect(names()[0]).toBe("Christmas");
+    sortBy("Today");
+    expect(names()[5]).toBe("Christmas");
+  });
+
   it("counts every page of members", async () => {
     extra[`GET /occasions/${uid(1)}/members`] = (_: unknown, url: URL) =>
       url.searchParams.get("offset") === "0"
@@ -864,7 +899,11 @@ describe("edit occasion", () => {
   it("deletes after asking in the page, then returns to the list", async () => {
     extra[`DELETE /occasions/${uid(1)}`] = () => null;
     await open(`#/admin/occasions/${uid(1)}`);
-    click(byText("button", "Delete occasion"));
+    const danger = root.querySelector(".dangers")!;
+    expect(danger.textContent).toContain("Delete occasion");
+    expect(danger.textContent).toContain("forgotten");
+    expect(danger.parentElement!.lastElementChild).toBe(danger);
+    click(byText("button", "Delete"));
     expect(asked()).toContain("Delete Christmas?");
     expect(calls.some((c) => c.key === `DELETE /occasions/${uid(1)}`)).toBe(false);
     answer("Yes");
@@ -875,7 +914,8 @@ describe("edit occasion", () => {
 
   it("offers no delete or titles for a new occasion, and fails on one that is missing", async () => {
     await open("#/admin/occasions/new");
-    expect(byText("button", "Delete occasion")).toBeUndefined();
+    expect(byText("button", "Delete")).toBeUndefined();
+    expect(root.querySelector(".dangers")).toBeNull();
     await open(`#/admin/occasions/${uid(99)}`);
     expect(root.querySelector("[role=alert]")).not.toBeNull();
   });

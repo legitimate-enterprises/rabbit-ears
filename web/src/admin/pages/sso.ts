@@ -1,7 +1,19 @@
 import { API_BASE, type Schemas } from "../../api/client";
 import type { Ctx } from "../app";
 import { ApiError, ok } from "../../shared/api";
-import { card, confirming, copy, formEnd, header, saveSwitch, table } from "../common";
+import {
+  card,
+  type Col,
+  confirming,
+  dangers,
+  copy,
+  formEnd,
+  grid,
+  header,
+  saveSwitch,
+  setting,
+  sheet,
+} from "../common";
 import { dialog, errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 
 type Provider = Schemas["SsoProvider"];
@@ -26,7 +38,7 @@ function editDialog(ctx: Ctx, p: Provider | undefined, reload: () => void) {
   const links = input("checkbox", { checked: p?.linksByEmail ?? false });
   const enabled = input("checkbox", { checked: p?.enabled ?? true });
   const err = errorLine();
-  const { box, close } = dialog(p ? `Edit ${p.name}` : "Add provider");
+  const { box, close } = (p ? sheet : dialog)(p ? `Edit ${p.name}` : "Add provider");
   box.append(
     h(
       "form",
@@ -81,6 +93,27 @@ function editDialog(ctx: Ctx, p: Provider | undefined, reload: () => void) {
       err,
       formEnd(close, p ? "Save" : "Add provider"),
     ),
+    p
+      ? dangers(
+          setting(
+            "Delete provider",
+            "Its accounts keep their passwords.",
+            confirming(
+              "Delete",
+              `Delete ${p.name}? Its accounts keep their passwords.`,
+              async () => {
+                await ok(
+                  ctx.api.DELETE("/admin/sso-providers/{providerId}", {
+                    params: { path: { providerId: p.id } },
+                  }),
+                );
+                close();
+                reload();
+              },
+            ),
+          ),
+        )
+      : "",
   );
 }
 
@@ -103,38 +136,41 @@ async function fill(ctx: Ctx, root: HTMLElement) {
     copyBtn.textContent = "Copied";
     setTimeout(() => (copyBtn.textContent = "Copy"), 2000);
   };
-  const row = (p: Provider) => {
-    const sw = saveSwitch(`Enabled: ${p.name}`, p.enabled, err, async (enabled) =>
-      Object.assign(
-        p,
-        await ok(
-          api.PUT("/admin/sso-providers/{providerId}", {
-            params: { path: { providerId: p.id } },
-            body: { ...inputOf(p), enabled },
-          }),
+  const cols: Col<Provider>[] = [
+    { name: "Provider", cell: (p) => h("b", p.name), sort: (p) => p.name },
+    { name: "Issuer", cell: (p) => sub(p.issuer), sort: (p) => p.issuer },
+    {
+      name: "Required group",
+      cell: (p) => p.requiredGroup ?? sub("None"),
+      sort: (p) => p.requiredGroup ?? "",
+    },
+    {
+      name: "Linking",
+      cell: (p) => (p.linksByEmail ? tag("By email", "warn") : sub("Linked accounts only")),
+      sort: (p) => Number(p.linksByEmail),
+    },
+    {
+      name: "Enabled",
+      cell: (p) =>
+        saveSwitch(`Enabled: ${p.name}`, p.enabled, err, async (enabled) =>
+          Object.assign(
+            p,
+            await ok(
+              api.PUT("/admin/sso-providers/{providerId}", {
+                params: { path: { providerId: p.id } },
+                body: { ...inputOf(p), enabled },
+              }),
+            ),
+          ),
         ),
-      ),
-    );
-    return [
-      h("b", p.name),
-      sub(p.issuer),
-      p.requiredGroup ?? sub("None"),
-      p.linksByEmail ? tag("By email", "warn") : sub("Linked accounts only"),
-      sw,
-      h(
-        "span",
+      sort: (p) => Number(p.enabled),
+    },
+    {
+      name: "",
+      cell: (p) =>
         h("button.ib", { type: "button", onclick: () => editDialog(ctx, p, reload) }, "Edit"),
-        confirming("Delete", `Delete ${p.name}? Its accounts keep their passwords.`, async () => {
-          await ok(
-            api.DELETE("/admin/sso-providers/{providerId}", {
-              params: { path: { providerId: p.id } },
-            }),
-          );
-          reload();
-        }),
-      ),
-    ];
-  };
+    },
+  ];
   root.replaceChildren(
     header(
       "Single sign-on",
@@ -151,13 +187,6 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         copyBtn,
       ),
     ),
-    card(
-      "Providers",
-      table(
-        ["Provider", "Issuer", "Required group", "Linking", "Enabled", ""],
-        list.map(row),
-        "No providers yet.",
-      ),
-    ),
+    card("Providers", grid(cols, list, "No providers yet.").el),
   );
 }

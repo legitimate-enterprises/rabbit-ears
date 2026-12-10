@@ -1,15 +1,16 @@
 import type { Ctx } from "../app";
 import { ok } from "../../shared/api";
-import { bar, card, header, table, when } from "../common";
+import { bar, card, grid, header, when, type Col, type Order } from "../common";
 import { h, sub, tag } from "../../shared/dom";
 import { every, local, timeLeft } from "../format";
 import { runNow } from "../scan";
 
 export async function tasks(ctx: Ctx): Promise<HTMLElement[]> {
   const root = h("div.stack");
-  await fill(ctx, root);
+  const order: Order = { by: -1, dir: 1 };
+  await fill(ctx, root, order);
   ctx.every(() => {
-    if (!document.hidden) void fill(ctx, root).catch(() => {});
+    if (!document.hidden) void fill(ctx, root, order).catch(() => {});
   }, 5000);
   return [root];
 }
@@ -17,7 +18,7 @@ export async function tasks(ctx: Ctx): Promise<HTMLElement[]> {
 // Only the newest request may draw: an older answer can land after a newer one.
 let latest = 0;
 
-async function fill(ctx: Ctx, root: HTMLElement) {
+async function fill(ctx: Ctx, root: HTMLElement, order: Order) {
   const mine = ++latest;
   const { api } = ctx;
   const [{ items: list }, settings] = await Promise.all([
@@ -29,7 +30,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
     await ok(
       api.PUT("/settings", { body: { serverName: settings.serverName, tasksPaused: !paused } }),
     );
-    void fill(ctx, root);
+    void fill(ctx, root, order);
   };
   const runs = (
     await Promise.all(
@@ -51,7 +52,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
   const failed = list.filter((t) => t.lastRun?.status === "failed");
   const go = (t: (typeof list)[number]) => async () => {
     await runNow(api, t);
-    void fill(ctx, root);
+    void fill(ctx, root, order);
   };
   const status = (t: (typeof list)[number]) =>
     !t.lastRun
@@ -61,6 +62,53 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         : t.lastRun.status === "succeeded"
           ? tag("OK", "ok")
           : tag("Failed", "err");
+  // Missing values sort last when ascending.
+  const NONE = 1e15;
+  const cols: Col<(typeof list)[number]>[] = [
+    {
+      name: "Task",
+      cell: (t) =>
+        h("div", h("b", t.name), t.lastRun?.error ? h("div.sub", t.lastRun.error) : null),
+      sort: (t) => t.name,
+    },
+    {
+      name: "Schedule",
+      cell: (t) => sub(every(t.intervalSeconds)),
+      sort: (t) => t.intervalSeconds ?? NONE,
+    },
+    {
+      name: "Next run",
+      cell: (t) => sub(t.runRequestedAt ? "Queued" : t.enabled ? local(t.nextRunAt) : "Disabled"),
+      sort: (t) =>
+        t.runRequestedAt ? 0 : t.enabled && t.nextRunAt ? Date.parse(t.nextRunAt) : NONE,
+    },
+    {
+      name: "Last run",
+      cell: status,
+      sort: (t) => t.lastRun?.status ?? "~",
+    },
+    {
+      name: "Details",
+      cell: (t) =>
+        t.lastRun
+          ? h(
+              "div",
+              h("span", when(t.lastRun.startedAt)),
+              t.lastRun.summary ? h("div.sub", t.lastRun.summary) : null,
+            )
+          : null,
+      sort: (t) => (t.lastRun ? Date.parse(t.lastRun.startedAt) : NONE),
+    },
+    {
+      name: "",
+      cell: (t) =>
+        h(
+          "button.ib",
+          { disabled: t.lastRun?.status === "running", onclick: go(t) },
+          t.lastRun?.status === "failed" ? "Retry" : "Run now",
+        ),
+    },
+  ];
   if (mine !== latest) return;
   root.replaceChildren(
     header(
@@ -84,33 +132,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
           })
         : [h("p.sub", "Nothing running.")]),
     ),
-    card(
-      "Scheduled",
-      table(
-        ["Task", "Schedule", "Last run", "Next run", ""],
-        list.map((t) => [
-          h("div", h("b", t.name), t.lastRun?.error ? h("div.sub", t.lastRun.error) : null),
-          sub(every(t.intervalSeconds)),
-          h(
-            "div",
-            h(
-              "span",
-              status(t),
-              t.lastRun ? " " : null,
-              t.lastRun ? when(t.lastRun.startedAt) : null,
-            ),
-            t.lastRun?.summary ? h("div.sub", t.lastRun.summary) : null,
-          ),
-          sub(t.runRequestedAt ? "Queued" : t.enabled ? local(t.nextRunAt) : "Disabled"),
-          h(
-            "button.ib",
-            { disabled: t.lastRun?.status === "running", onclick: go(t) },
-            t.lastRun?.status === "failed" ? "Retry" : "Run now",
-          ),
-        ]),
-        "No tasks.",
-      ),
-    ),
+    card("Scheduled", grid(cols, list, "No tasks.", order).el),
     card(
       "History",
       ...(runs.length

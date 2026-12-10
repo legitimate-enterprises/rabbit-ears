@@ -119,6 +119,10 @@
     color: var(--muted);
     font-size: 12px;
   }
+  .foot .tag {
+    display: inline-block;
+    margin: 4px 0 2px;
+  }
   .dot {
     display: inline-block;
     width: 8px;
@@ -145,6 +149,11 @@
     display: flex;
     gap: 8px;
   }
+  .visible {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
   .card {
     background: var(--card);
     border-radius: 10px;
@@ -154,7 +163,25 @@
     gap: 12px;
     overflow-x: auto;
   }
-  .card h2 .link {
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .group > h2 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    color: var(--text);
+    padding: 0 2px;
+  }
+  .group > h2 .count {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+  }
+  .group > h2 .link {
     margin-left: auto;
     font-size: 12px;
     font-weight: 500;
@@ -251,8 +278,43 @@
   td .path {
     overflow-wrap: anywhere;
   }
+  /* An object a log message names; its kind and id are in the tooltip. */
+  .ref {
+    font-weight: 500;
+    border-bottom: 1px dotted var(--muted);
+    cursor: help;
+  }
   td.act .ib + .ib {
     margin-left: 6px;
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  td .tag {
+    margin-left: 6px;
+  }
+  td > .tag:only-child {
+    margin-left: 0;
+  }
+  .dangers {
+    margin-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  /* Pinned to the foot of a side sheet, which spans the window's height. */
+  .sheet .dangers {
+    margin-top: auto;
+    border-top: 1px solid var(--line);
+  }
+  th .sort {
+    all: unset;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  th[aria-sort="ascending"] .sort::after {
+    content: " ▲";
+  }
+  th[aria-sort="descending"] .sort::after {
+    content: " ▼";
   }
   .bar {
     height: 6px;
@@ -325,6 +387,21 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+  .field[hidden],
+  .fresh[hidden] {
+    display: none;
+  }
+  .fresh {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fresh hr {
+    width: 100%;
+    margin: 2px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
   }
   .field label,
   .field .lb {
@@ -591,10 +668,10 @@
   .ib.danger {
     border-color: rgba(255, 107, 107, 0.5);
   }
-  .card.danger {
+  .group.danger > .card {
     border: 1px solid rgba(255, 107, 107, 0.35);
   }
-  .card.danger h2 {
+  .group.danger > h2 {
     color: var(--err);
   }
   .dialog.sheet {
@@ -823,7 +900,7 @@
     gap: 8px;
     align-items: center;
   }
-  .card h2 > .ib {
+  .group > h2 > .ib {
     margin-left: auto;
   }
   /* An API key past its expiry, which no longer works. */

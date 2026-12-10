@@ -1,6 +1,6 @@
 // Keyboard shortcuts: one table for the keys the app answers and the sheet
 // that lists them. A Mac browser takes Cmd where every other takes Ctrl.
-import { h } from "../shared/dom";
+import { dismissable, h } from "../shared/dom";
 
 export type Command =
   | "search"
@@ -102,8 +102,7 @@ export function helpSheet(mac = isMac()): HTMLElement {
       done,
     ),
   );
-  scrim.addEventListener("click", (e) => e.target === scrim && close());
-  scrim.addEventListener("keydown", (e) => e.key === "Escape" && (e.stopPropagation(), close()));
+  dismissable(scrim, close);
   queueMicrotask(() => done.focus());
   return scrim;
 }

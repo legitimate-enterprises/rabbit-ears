@@ -4,7 +4,7 @@ import { API_BASE, type Api, type Schemas } from "../api/client";
 import { ok, setToken } from "../shared/api";
 import { h } from "../shared/dom";
 
-// The page a sign-on began on, such as /link?code= or #/admin/users, kept for
+// The page a sign-on began on, such as /link?code= or #/admin/households, kept for
 // the trip to the provider: the server's callback returns only to /.
 const FROM = "rabbit-ears.sso.from";
 

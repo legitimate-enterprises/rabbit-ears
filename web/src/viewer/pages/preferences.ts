@@ -387,28 +387,35 @@ function pin(ctx: Ctx): Node[] {
  * a section is picked, then that section alone.
  */
 export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement[]> {
+  // A kid sets only their own playback; any other address is that section.
+  const kid = ctx.profile.kind === "kid";
+  if (kid && (args[0] !== "playback" || args.length > 1)) {
+    history.replaceState(null, "", "#/preferences/playback");
+    args = ["playback"];
+  }
   const { section, picked, id, ...r } = prefsRoute(args);
   // A visiting adult has no PIN here and manages nothing; such an address shows its section.
   const sub = ctx.profile.present && r.sub !== "password" ? undefined : r.sub;
   const err = errorLine();
   const count = h("span.n", { "aria-hidden": "true", hidden: true });
-  const cats = Object.entries(SECTIONS).map(([key, label]) =>
-    h(
-      "a.cat",
-      {
-        href: `#/preferences/${key}`,
-        "aria-current": key === section ? "page" : undefined,
-      },
-      label,
-      key === "friends" ? count : null,
-    ),
+  const cats = Object.entries(kid ? { playback: SECTIONS.playback } : SECTIONS).map(
+    ([key, label]) =>
+      h(
+        "a.cat",
+        {
+          href: `#/preferences/${key}`,
+          "aria-current": key === section ? "page" : undefined,
+        },
+        label,
+        key === "friends" ? count : null,
+      ),
   );
-  const friendsLink = cats[Object.keys(SECTIONS).indexOf("friends")];
+  const friendsLink = cats.find((c) => c.getAttribute("href") === "#/preferences/friends");
   const badge = (n: number) => {
     count.textContent = n ? String(n) : "";
     count.hidden = !n;
-    if (n) friendsLink.setAttribute("aria-label", `Friends, ${n} request${n === 1 ? "" : "s"}`);
-    else friendsLink.removeAttribute("aria-label");
+    if (n) friendsLink?.setAttribute("aria-label", `Friends, ${n} request${n === 1 ? "" : "s"}`);
+    else friendsLink?.removeAttribute("aria-label");
   };
   const title =
     sub === "password"
@@ -437,7 +444,7 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
                   : sub === "pin"
                     ? pin(ctx)
                     : account(ctx);
-  if (section !== "friends")
+  if (section !== "friends" && !kid)
     ok(ctx.api.GET("/friend-requests")).then(
       (q) => badge(q.incoming.length),
       () => {},
@@ -455,7 +462,7 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
     h("h1", "Preferences"),
     h("div.ident", avatar(ctx.profile, 40), h("b", ctx.profile.name)),
     // A Gravatar picture stands in for the color, which stays stored.
-    ctx.profile.avatarUrl
+    ctx.profile.avatarUrl || kid
       ? null
       : swatches(ctx.profile.color, (color) => void saver(ctx, err)({ color })),
     ...cats,

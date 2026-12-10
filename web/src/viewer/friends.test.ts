@@ -111,8 +111,9 @@ describe("friends", () => {
     await boot(kid, {
       fetch: mockFetch(routes({ "GET /me": me(2), "GET /items": { items: [] } })),
     });
-    await until(() => kid.querySelector("[role=menu][aria-label=Profile]"));
-    expect(location.hash).toBe("#/");
+    await until(() => kid.querySelector(".prefs"));
+    expect(location.hash).toBe("#/preferences/playback");
+    expect(kid.querySelector("a[href='#/preferences/friends']")).toBeNull();
     expect(text(kid.querySelectorAll("[role=menuitem]"))).not.toContain("Friends");
     expect(calls.map((c) => c.key).filter((k) => k.includes("/friend"))).toEqual([]);
   });

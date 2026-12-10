@@ -3,7 +3,7 @@ import { artOf, watchArt } from "../../viewer/artwork";
 import { washBackground } from "../../viewer/wash";
 import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
-import { confirming, table } from "../common";
+import { card, confirming, dangers, setting, table } from "../common";
 import { errorLine, field, h, input, showError, sub, tag } from "../../shared/dom";
 import { far, longDate, range, season, startOfDay } from "../occasionDates";
 
@@ -448,10 +448,8 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
   const form = h(
     "form.stack",
     { noValidate: true, onsubmit: submit },
-    h(
-      "section.card",
-      { "aria-label": "Occasion" },
-      h("h2", "Occasion"),
+    card(
+      "Occasion",
       h(
         "div.occgrid",
         h(
@@ -492,24 +490,27 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
       h("div.field", h("span.lb", "Colors"), swatches, washBox),
     ),
     saved && titlesCard(api, saved.id, found),
-    h(
-      "div.row.actions",
-      saved &&
-        confirming(
-          "Delete occasion",
-          `Delete ${current!.name}? Its titles added or removed by hand are forgotten with it.`,
-          async () => {
-            await ok(
-              api.DELETE("/occasions/{occasionId}", { params: { path: { occasionId: saved.id } } }),
-            );
-            location.hash = "#/admin/occasions";
-          },
-        ),
-      note,
-      h("a.ib", { href: "#/admin/occasions" }, "Cancel"),
-      save,
-    ),
+    h("div.row.actions", note, h("a.ib", { href: "#/admin/occasions" }, "Cancel"), save),
     err,
+    saved &&
+      dangers(
+        setting(
+          "Delete occasion",
+          "Its titles added or removed by hand are forgotten with it.",
+          confirming(
+            "Delete",
+            `Delete ${current!.name}? Its titles added or removed by hand are forgotten with it.`,
+            async () => {
+              await ok(
+                api.DELETE("/occasions/{occasionId}", {
+                  params: { path: { occasionId: saved.id } },
+                }),
+              );
+              location.hash = "#/admin/occasions";
+            },
+          ),
+        ),
+      ),
   );
   form.addEventListener("input", update);
   form.addEventListener("change", update);
@@ -664,5 +665,10 @@ function titlesCard(api: Api, occasionId: string, first: Member[]) {
   }) as HTMLInputElement;
 
   draw();
-  return h("section.card", { "aria-label": "Titles" }, heading, search, results, err, body);
+  return h(
+    "section.group",
+    { "aria-label": "Titles" },
+    heading,
+    h("div.card", search, results, err, body),
+  );
 }

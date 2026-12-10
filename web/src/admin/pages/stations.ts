@@ -1,8 +1,9 @@
 import type { Schemas } from "../../api/client";
 import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
-import { card, saveSwitch, table } from "../common";
+import { card, grid, householdPicker, saveSwitch } from "../common";
 import { errorLine, h, sub, tag } from "../../shared/dom";
+import { MOVIE_RATINGS, TV_RATINGS } from "../../api/client";
 import { KIND, VIS } from "../../viewer/format";
 
 type Station = Schemas["Station"];
@@ -24,7 +25,7 @@ export async function stations(ctx: Ctx): Promise<HTMLElement[]> {
     } server wide`);
   count();
   const err = errorLine();
-  const row = (s: Station) => {
+  const switchFor = (s: Station) => {
     const vis = h("span", tag(VIS[s.visibility], s.visibility === "server" ? "warn" : ""));
     const sw = saveSwitch(
       `Server wide: ${s.name}`,
@@ -42,26 +43,36 @@ export async function stations(ctx: Ctx): Promise<HTMLElement[]> {
         count();
       },
     );
-    return [
-      h("b", s.name),
-      KIND[s.kind],
-      owner.get(s.ownerId) ?? "",
-      household.get(s.householdId) ?? "",
-      s.rating ?? sub("None"),
-      vis,
-      sw,
-    ];
+    return { vis, sw };
   };
+  const cells = new Map(list.map((s) => [s, switchFor(s)]));
+  const rank = (s: Station) => {
+    const i = [...MOVIE_RATINGS, ...TV_RATINGS].indexOf(s.rating as never);
+    return s.rating ? i : -1;
+  };
+  const table = grid<Station>(
+    [
+      { name: "Station", cell: (s) => h("b", s.name) },
+      { name: "Type", cell: (s) => KIND[s.kind] },
+      { name: "Owner", cell: (s) => owner.get(s.ownerId) ?? "" },
+      { name: "Household", cell: (s) => household.get(s.householdId) ?? "" },
+      { name: "Rating", cell: (s) => s.rating ?? sub("None"), sort: rank },
+      { name: "Visibility", cell: (s) => cells.get(s)!.vis },
+      {
+        name: "Server wide",
+        cell: (s) => cells.get(s)!.sw,
+        sort: (s) => (s.visibility === "server" ? 1 : 0),
+      },
+    ],
+    list,
+    "No stations yet.",
+  );
+  const { el: picker } = householdPicker(households, (id) =>
+    table.only((s) => !id || s.householdId === id),
+  );
   return [
-    h("div.head", h("h1", "Stations"), caption),
+    h("div.head", h("h1", "Stations"), caption, h("div.actions", ...(picker ? [picker] : []))),
     err,
-    card(
-      "Every station",
-      table(
-        ["Station", "Type", "Owner", "Household", "Rating", "Visibility", "Server wide"],
-        list.map(row),
-        "No stations yet.",
-      ),
-    ),
+    card("Every station", table.el),
   ];
 }
