@@ -356,7 +356,7 @@ test("an occasion's wash fills the viewport, and the admin editor previews and s
     )
     .toBe(3);
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved")).toBeVisible();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   const saved = await (await request.get(path, { headers })).json();
   expect(saved.wash).toEqual({ strength: 320, brightness: 15, sharpness: 0, reach: 100 });
 });
