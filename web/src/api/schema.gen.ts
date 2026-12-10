@@ -2279,6 +2279,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{accountId}/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Makes a household a profile's own, as `householdId`, in place of the one it had, which it leaves as deleteHouseholdMember does; another household it is in stays. A kid and a joined, unrevoked adult move; a household's owner, a pending adult and a revoked one answer 409. A profile whose own household it is already is left as it is. */
+        put: operations["moveAccountHousehold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{accountId}/make-adult": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turns a kid of any household into a pending adult of their own household (`householdId`), as makeProfileAdult does: they keep their watch state, leave every other household, and join with the code like any added adult. An adult answers 409. */
+        post: operations["makeAccountAdult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/identities": {
         parameters: {
             query?: never;
@@ -2353,6 +2391,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/households/{householdId}/adults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds an adult to any household, as its owner does with addHouseholdAdult. They join with the code, then sign in to this household with their email and password. */
+        post: operations["createHouseholdAdult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/households/{householdId}/kids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a kid to any household, as createProfile does to the device household. Missing ceilings under ratings are suggested from the birthday. */
+        post: operations["createHouseholdKid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/households/{householdId}/members/{accountId}": {
         parameters: {
             query?: never;
@@ -2367,7 +2443,7 @@ export interface paths {
         /** Puts a kid or a joined, unrevoked adult into a household besides those it is in, as an accepted offer does. A kid stands in it as in any other; an adult is only present there and manages nothing. A profile in it already is left as it is. Anyone else answers 409. */
         put: operations["putHouseholdMember"];
         post?: never;
-        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one, as their household's deletion leaves its owner. A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. */
+        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one. A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. */
         delete: operations["deleteHouseholdMember"];
         options?: never;
         head?: never;
@@ -4509,6 +4585,8 @@ export interface components {
             setupFromHere?: boolean;
             /** @description Set at first run. */
             serverName?: string;
+            /** @description True for a development server, started with RABBIT_EARS_DEVELOPMENT=1 as make run does; absent otherwise. */
+            development?: boolean;
             /** @description Whether requestPasswordReset mails links: the server sends email and has a publicUrl to link to. */
             passwordReset: boolean;
             /**
@@ -4574,9 +4652,8 @@ export interface components {
              *     owns the household, which passes to `newOwnerName`, its adult
              *     who joined it earliest; its kids stay. household: the account is
              *     the household's only adult, so the household goes too, with its
-             *     kids, the adults invited to it and everything of theirs, but for
-             *     the kids and adults another household holds too, who stay with
-             *     all of theirs.
+             *     kids, the adults invited to it and everything of theirs, those
+             *     another household holds too among them.
              *     refused: the account is the server's only admin and stays until
              *     another account is made an admin.
              * @enum {string}
@@ -4584,7 +4661,7 @@ export interface components {
             outcome: "account" | "transfer" | "household" | "refused";
             /** @description The adult the household passes to, on transfer. */
             newOwnerName?: string;
-            /** @description The kids deleted with the household, never one another household holds; empty unless the household goes. */
+            /** @description The kids deleted with the household; empty unless the household goes. */
             kidNames: string[];
         };
         PasswordResetRequest: {
@@ -4947,6 +5024,8 @@ export interface components {
             platform: components["schemas"]["Platform"];
             accountId: components["schemas"]["Id"];
             householdId: components["schemas"]["Id"];
+            /** @description The household profile in use; absent when the device acts as its adult (accountId). */
+            profileId?: components["schemas"]["Id"];
             /** Format: date-time */
             lastSeenAt?: string;
             /** @description As the device last reported it in X-Device-Model; absent when never reported. */
@@ -12095,6 +12174,66 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    moveAccountHousehold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceHouseholdInput"];
+            };
+        };
+        responses: {
+            /** @description Moved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    makeAccountAdult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeAdultInput"];
+            };
+        };
+        responses: {
+            /** @description The pending adult and the code to hand them. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdInvite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
     listAccountIdentities: {
         parameters: {
             query?: {
@@ -12269,7 +12408,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted with its devices and the kids and adults only it holds. Its adult stays, without a household, as do the profiles another household holds: a kid among them takes another of its households as `householdId`. */
+            /** @description Deleted with its devices and everyone whose own household (`householdId`) it is, its adult among them, with their places in other households. A profile whose own household is another only leaves it. Move a profile first with moveAccountHousehold to keep it. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -12279,6 +12418,68 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    createHouseholdAdult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdAdultInput"];
+            };
+        };
+        responses: {
+            /** @description The pending adult and the code to hand them. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdInvite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createHouseholdKid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                householdId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Created kid. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     putHouseholdMember: {
