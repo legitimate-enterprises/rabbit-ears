@@ -5,7 +5,8 @@
 set -euo pipefail
 tag="${1:?usage: release-notes.sh <tag>}"
 prev="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$tag^" 2>/dev/null || true)"
-mapfile -t files < <(git ls-tree --name-only "$tag" | grep -E '^changelog-.+\.json$')
+files=()
+while IFS= read -r f; do files+=("$f"); done < <(git ls-tree --name-only "$tag" | grep -E '^changelog-.+\.json$')
 [ "${#files[@]}" -gt 0 ] || { echo "$tag has no changelog-*.json" >&2; exit 1; }
 
 title() {
