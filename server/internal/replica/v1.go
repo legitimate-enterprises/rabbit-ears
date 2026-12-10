@@ -382,7 +382,7 @@ var V1 = Schema{
 	},
 	NotSynced: []string{
 		"account_identity", "client_log_entry", "conversion", "device_link", "identity_evidence", "identity_review", "join_code",
-		"library_folder", "log_entry", "playback_session", "seek_preview", "session_plan_entry", "song_release",
+		"library_folder", "log_entry", "log_part", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
 		"play", "default_playlist_given", "password_reset", "api_key",

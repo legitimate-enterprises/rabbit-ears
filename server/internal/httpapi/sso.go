@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sso"
 )
@@ -136,7 +137,7 @@ func (s *Server) CreateSsoProvider(ctx context.Context, r api.CreateSsoProviderR
 	if err := s.svc.SSO.Repo().Create(p, actor(ctx)); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Added the single sign-on provider "+p.Name)
+	audit(ctx, "Added the single sign-on provider ", logstore.SSOProvider.Of(p.ID, p.Name))
 	return api.CreateSsoProvider201JSONResponse(toSSOProvider(p)), nil
 }
 
@@ -164,7 +165,7 @@ func (s *Server) ReplaceSsoProvider(ctx context.Context, r api.ReplaceSsoProvide
 	if err := s.svc.SSO.Repo().Update(p, actor(ctx)); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Changed the single sign-on provider "+p.Name)
+	audit(ctx, "Changed the single sign-on provider ", logstore.SSOProvider.Of(p.ID, p.Name))
 	return api.ReplaceSsoProvider200JSONResponse(toSSOProvider(p)), nil
 }
 
@@ -177,7 +178,7 @@ func (s *Server) DeleteSsoProvider(ctx context.Context, r api.DeleteSsoProviderR
 	if err := s.svc.SSO.Repo().Delete(p.ID); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Removed the single sign-on provider "+p.Name)
+	audit(ctx, "Removed the single sign-on provider ", logstore.SSOProvider.Of(p.ID, p.Name))
 	return api.DeleteSsoProvider204Response{}, nil
 }
 
@@ -209,6 +210,6 @@ func (s *Server) DeleteAccountIdentity(ctx context.Context, r api.DeleteAccountI
 	if err := s.svc.SSO.Repo().DeleteIdentity(a.ID, r.IdentityId); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Unlinked a single sign-on identity from "+a.Name)
+	audit(ctx, "Unlinked a single sign-on identity from ", logstore.Profile.Of(a.ID, a.Name))
 	return api.DeleteAccountIdentity204Response{}, nil
 }

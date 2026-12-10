@@ -8975,12 +8975,36 @@ components:
         at: { type: string, format: date-time }
         level: { $ref: "#/components/schemas/LogLevel" }
         source: { type: string, description: "Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported." }
-        message: { type: string }
+        message: { type: string, description: "The message as plain text, with the objects it names by name, or by id when they have none." }
+        parts:
+          type: array
+          description: "The message as text and references to the objects it names, in order, when the server logged it so. References come only from the server; names and text are never parsed for them."
+          items: { $ref: "#/components/schemas/LogPart" }
         sessionId: { $ref: "#/components/schemas/Id" }
         itemId: { $ref: "#/components/schemas/Id" }
         ffmpegCommand: { type: string, description: The exact command line an encoder was started with. }
         transcodeReason: { type: string, description: Why the playback decision was not direct play. }
         client: { $ref: "#/components/schemas/ClientErrorOrigin" }
+
+    LogPart:
+      type: object
+      description: Exactly one of text and ref.
+      properties:
+        text: { type: string }
+        ref: { $ref: "#/components/schemas/LogRef" }
+
+    LogRef:
+      type: object
+      description: An object a log message names, as it was when logged; it may since be gone.
+      required: [kind, id, name]
+      properties:
+        kind: { $ref: "#/components/schemas/LogRefKind" }
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string, description: "Its name when logged; empty for an object without one, such as a session." }
+
+    LogRefKind:
+      type: string
+      enum: [profile, household, device, device_link, library, session, task, conversion, sso_provider, api_key]
 
     ClientErrorOrigin:
       type: object

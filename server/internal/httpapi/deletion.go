@@ -7,6 +7,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 )
 
@@ -73,6 +74,6 @@ func (s *Server) DeleteOwnAccount(ctx context.Context, r api.DeleteOwnAccountReq
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Deleted their own account "+a.Name)
+	audit(ctx, "Deleted their own account ", logstore.Profile.Of(a.ID, a.Name))
 	return api.DeleteOwnAccount204Response{}, nil
 }

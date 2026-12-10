@@ -372,17 +372,17 @@ func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64))
 			return "", false, err
 		}
 		log := logstore.Log("scan")
-		log.Info("Scan started: " + lib.Name)
+		logstore.Msg("Scan started: ", logstore.Library.Of(lib.ID, lib.Name)).Info(log)
 		sum, err := r.S.Scan(ctx, lib, progress)
 		// A scan that fails partway may still have changed the library.
 		if sum.changed() {
 			r.Events.Publish(live.Event{Kind: live.Library, LibraryID: &id})
 		}
 		if err != nil {
-			log.Error("Scan of "+lib.Name+" failed: "+sum.String(), "err", err)
+			logstore.Msg("Scan of ", logstore.Library.Of(lib.ID, lib.Name), " failed: "+sum.String()).Error(log, "err", err)
 			return sum.String(), false, err
 		}
-		log.Info("Scan of " + lib.Name + " finished: " + sum.String())
+		logstore.Msg("Scan of ", logstore.Library.Of(lib.ID, lib.Name), " finished: "+sum.String()).Info(log)
 		return sum.String(), false, errors.Join(r.S.Libraries.MarkScanned(id, r.S.Now().UTC()),
 			r.makeDue(MetadataKind), r.makeDue(LocalKind), r.makeDue(PreviewsKind))
 	}
@@ -424,7 +424,7 @@ func (r *Runner) Run(ctx context.Context) {
 	for _, id := range ids {
 		if t, err := r.Tasks.Get(id); err == nil && phase(t.Kind) > 0 {
 			if err := r.makeDue(t.Kind); err != nil {
-				logstore.Log("task").Error("Could not resume "+t.Name, "err", err)
+				logstore.Msg("Could not resume ", logstore.Task.Of(t.ID, t.Name)).Error(logstore.Log("task"), "err", err)
 			}
 		}
 	}

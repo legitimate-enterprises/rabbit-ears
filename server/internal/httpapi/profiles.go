@@ -556,7 +556,7 @@ func (s *Server) ResendProfileJoinCode(ctx context.Context, r api.ResendProfileJ
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Resent the join code of "+a.Name)
+	audit(ctx, "Resent the join code of ", logstore.Profile.Of(a.ID, a.Name))
 	return api.ResendProfileJoinCode201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
 }
 
@@ -571,7 +571,7 @@ func (s *Server) MakeProfileAdult(ctx context.Context, r api.MakeProfileAdultReq
 	if err := s.signedOut(out, err); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Made "+a.Name+" an adult")
+	audit(ctx, "Made ", logstore.Profile.Of(a.ID, a.Name), " an adult")
 	return api.MakeProfileAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
 }
 
@@ -587,7 +587,7 @@ func (s *Server) AddHouseholdAdult(ctx context.Context, r api.AddHouseholdAdultR
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Added adult "+a.Name+" to household "+h.Name)
+	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
 	return api.AddHouseholdAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
 }
 
@@ -888,7 +888,7 @@ func (s *Server) ResetPassword(ctx context.Context, r api.ResetPasswordRequestOb
 	if err := s.signedOut(out, err); err != nil {
 		return nil, err
 	}
-	logstore.Log("auth").Info("Reset the password of " + sg.Adult.Name + " by a mailed link")
+	logstore.Msg("Reset the password of ", logstore.Profile.Of(sg.Adult.ID, sg.Adult.Name), " by a mailed link").Info(logstore.Log("auth"))
 	res, err := s.signedIn(sg)
 	return api.ResetPassword201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
 }

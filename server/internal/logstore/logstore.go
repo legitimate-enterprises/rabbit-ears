@@ -5,6 +5,7 @@ package logstore
 
 import (
 	"database/sql"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -32,11 +33,14 @@ var levels = []string{"debug", "info", "warn", "error"}
 // Entry is one log line. The optional columns carry what the Logs page
 // expands: the ffmpeg argv and why a transcode was needed.
 type Entry struct {
-	ID              uid.ID
-	At              time.Time
-	Level           string
-	Source          string
-	Message         string
+	ID      uid.ID
+	At      time.Time
+	Level   string
+	Source  string
+	Message string
+	// Parts is the message as text and references when it was logged as a
+	// Message; Message is then its plain text.
+	Parts           []Part
 	SessionID       *uid.ID
 	ItemID          *uid.ID
 	FFmpegCommand   string
@@ -79,17 +83,36 @@ type Repo struct{ d db.DBTX }
 // New returns a repository over d.
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
-// Insert stores e, minting its ID unless set.
+// Insert stores e with its parts, minting its ID unless set. A reference of
+// a kind not in the set refuses the whole entry.
 func (r *Repo) Insert(e *Entry) error {
+	for _, p := range e.Parts {
+		if p.Ref != nil && !p.Ref.Kind.Valid() {
+			return fmt.Errorf("log part kind %q", p.Ref.Kind)
+		}
+	}
 	if e.ID.IsZero() {
 		e.ID = uid.New()
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	e.CreatedAt, e.ModifiedAt = now, now
-	_, err := r.d.Exec(`INSERT INTO log_entry (id, at, level, source, message, session_id, item_id, ffmpeg_command, transcode_reason, created_at, modified_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, e.ID, db.Ms(e.At), e.Level, e.Source, e.Message, e.SessionID, e.ItemID,
-		db.NullStr(e.FFmpegCommand), db.NullStr(e.TranscodeReason), db.Ms(now), db.Ms(now))
-	return db.Wrap(err)
+	return db.InTx(r.d, func(tx db.DBTX) error {
+		_, err := tx.Exec(`INSERT INTO log_entry (id, at, level, source, message, session_id, item_id, ffmpeg_command, transcode_reason, created_at, modified_at)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?)`, e.ID, db.Ms(e.At), e.Level, e.Source, e.Message, e.SessionID, e.ItemID,
+			db.NullStr(e.FFmpegCommand), db.NullStr(e.TranscodeReason), db.Ms(now), db.Ms(now))
+		for i, p := range e.Parts {
+			if err != nil {
+				break
+			}
+			if p.Ref == nil {
+				_, err = tx.Exec(`INSERT INTO log_part (log_entry_id, ordinal, text) VALUES (?,?,?)`, e.ID, i, p.Text)
+			} else {
+				_, err = tx.Exec(`INSERT INTO log_part (log_entry_id, ordinal, kind, ref_id, name) VALUES (?,?,?,?,?)`,
+					e.ID, i, p.Ref.Kind, p.Ref.ID, p.Ref.Name)
+			}
+		}
+		return db.Wrap(err)
+	})
 }
 
 // InsertClient stores e, which carries Client and its own ID, unless an
@@ -113,7 +136,7 @@ func (r *Repo) InsertClient(e *Entry) error {
 	})
 }
 
-// List returns matching entries, newest first.
+// List returns matching entries, newest first, each with its parts.
 func (r *Repo) List(f Filter) ([]*Entry, error) {
 	if f.Limit <= 0 {
 		f.Limit = 100
@@ -122,32 +145,50 @@ func (r *Repo) List(f Filter) ([]*Entry, error) {
 	if i := slices.Index(levels, f.MinLevel); i > 0 {
 		allowed = levels[i:]
 	}
-	q := `SELECT l.id, l.at, l.level, l.source, l.message, l.session_id, l.item_id, l.ffmpeg_command, l.transcode_reason, l.created_at, l.modified_at,
-		c.platform, c.app_version, c.os_version, c.context, c.detail, c.device_id, d.name, c.profile_id, a.name
+	q := `WITH e AS (SELECT l.id, l.at, l.level, l.source, l.message, l.session_id, l.item_id, l.ffmpeg_command, l.transcode_reason, l.created_at, l.modified_at,
+		c.platform, c.app_version, c.os_version, c.context, c.detail, c.device_id, d.name AS device_name, c.profile_id, a.name AS profile_name
 		FROM log_entry l LEFT JOIN client_log_entry c ON c.log_entry_id = l.id
 		LEFT JOIN device d ON d.id = c.device_id LEFT JOIN account a ON a.id = c.profile_id
 		WHERE l.level IN ('` + strings.Join(allowed, `','`) + `') AND (?1 = '' OR l.source = ?1) AND (?7 = '' OR c.platform = ?7)
 		AND (?2 IS NULL OR l.at >= ?2) AND (?3 IS NULL OR l.at <= ?3) AND (?4 = '' OR instr(lower(l.message), lower(?4)) > 0)
-		ORDER BY l.at DESC, l.id DESC LIMIT ?5 OFFSET ?6`
+		ORDER BY l.at DESC, l.id DESC LIMIT ?5 OFFSET ?6)
+		SELECT e.*, p.text, p.kind, p.ref_id, p.name FROM e LEFT JOIN log_part p ON p.log_entry_id = e.id
+		ORDER BY e.at DESC, e.id DESC, p.ordinal`
 	rows, err := r.d.Query(q, f.Source, db.NullMs(f.Since), db.NullMs(f.Until), f.Q, f.Limit, f.Offset, f.Platform)
-	return db.Collect(rows, err, func(s db.Scanner) (*Entry, error) {
+	if err != nil {
+		return nil, db.Wrap(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*Entry
+	for rows.Next() {
 		var e Entry
 		var at, created, modified int64
-		var cmd, reason, platform, app, os, context, detail, device, profile sql.NullString
+		var cmd, reason, platform, app, os, context, detail, device, profile, text, kind, name sql.NullString
 		var c Client
-		if err := s.Scan(&e.ID, &at, &e.Level, &e.Source, &e.Message, &e.SessionID, &e.ItemID, &cmd, &reason, &created, &modified,
-			&platform, &app, &os, &context, &detail, &c.DeviceID, &device, &c.ProfileID, &profile); err != nil {
+		var refID *uid.ID
+		if err := rows.Scan(&e.ID, &at, &e.Level, &e.Source, &e.Message, &e.SessionID, &e.ItemID, &cmd, &reason, &created, &modified,
+			&platform, &app, &os, &context, &detail, &c.DeviceID, &device, &c.ProfileID, &profile, &text, &kind, &refID, &name); err != nil {
 			return nil, db.Wrap(err)
 		}
-		e.At, e.FFmpegCommand, e.TranscodeReason = db.FromMs(at), cmd.String, reason.String
-		e.CreatedAt, e.ModifiedAt = db.FromMs(created), db.FromMs(modified)
-		if platform.Valid {
-			c.Platform, c.AppVersion, c.OSVersion, c.Context, c.Detail = platform.String, app.String, os.String, context.String, detail.String
-			c.DeviceName, c.ProfileName = device.String, profile.String
-			e.Client = &c
+		if n := len(out); n == 0 || out[n-1].ID != e.ID {
+			e.At, e.FFmpegCommand, e.TranscodeReason = db.FromMs(at), cmd.String, reason.String
+			e.CreatedAt, e.ModifiedAt = db.FromMs(created), db.FromMs(modified)
+			if platform.Valid {
+				c.Platform, c.AppVersion, c.OSVersion, c.Context, c.Detail = platform.String, app.String, os.String, context.String, detail.String
+				c.DeviceName, c.ProfileName = device.String, profile.String
+				e.Client = &c
+			}
+			out = append(out, &e)
 		}
-		return &e, nil
-	})
+		last := out[len(out)-1]
+		switch {
+		case text.Valid:
+			last.Parts = append(last.Parts, Part{Text: text.String})
+		case kind.Valid:
+			last.Parts = append(last.Parts, Part{Ref: &Ref{Kind: Kind(kind.String), ID: *refID, Name: name.String}})
+		}
+	}
+	return out, db.Wrap(rows.Err())
 }
 
 // Prune deletes entries older than cutoff, then the oldest of the server's

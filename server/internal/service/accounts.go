@@ -765,10 +765,10 @@ func (s *AuthService) checkPIN(id uid.ID, pin *string) error {
 	}
 	log := logstore.Log("auth")
 	if n >= PINMaxFailures {
-		log.Warn(fmt.Sprintf("Failed PIN attempt for %s: locked for %s after %d wrong PINs", a.Name, PINLockout, n))
+		logstore.Msg("Failed PIN attempt for ", logstore.Profile.Of(a.ID, a.Name), fmt.Sprintf(": locked for %s after %d wrong PINs", PINLockout, n)).Warn(log)
 		return ErrPINLocked
 	}
-	log.Warn(fmt.Sprintf("Failed PIN attempt for %s: %d of %d before lockout", a.Name, n, PINMaxFailures))
+	logstore.Msg("Failed PIN attempt for ", logstore.Profile.Of(a.ID, a.Name), fmt.Sprintf(": %d of %d before lockout", n, PINMaxFailures)).Warn(log)
 	return ErrPINWrong
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/apikey"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -51,7 +52,7 @@ func (s *Server) CreateApiKey(ctx context.Context, r api.CreateApiKeyRequestObje
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Created API key "+k.Name)
+	audit(ctx, "Created API key ", logstore.APIKey.Of(k.ID, k.Name))
 	v, err := s.toAPIKey(k)
 	return api.CreateApiKey201JSONResponse{ApiKey: v, Secret: secret}, err
 }
@@ -75,7 +76,7 @@ func (s *Server) RotateApiKey(ctx context.Context, r api.RotateApiKeyRequestObje
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Rotated API key "+k.Name)
+	audit(ctx, "Rotated API key ", logstore.APIKey.Of(k.ID, k.Name))
 	v, err := s.toAPIKey(k)
 	return api.RotateApiKey200JSONResponse{ApiKey: v, Secret: secret}, err
 }
@@ -89,6 +90,6 @@ func (s *Server) DeleteApiKey(ctx context.Context, r api.DeleteApiKeyRequestObje
 	if err := s.svc.APIKeys.Repo().Delete(k.ID); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Revoked API key "+k.Name)
+	audit(ctx, "Revoked API key ", logstore.APIKey.Of(k.ID, k.Name))
 	return api.DeleteApiKey204Response{}, nil
 }

@@ -20,6 +20,15 @@ func logFilter(level *api.LogLevel, source *string, platform *api.Platform, sinc
 func toLogEntry(e *logstore.Entry) api.LogEntry {
 	out := api.LogEntry{Id: e.ID, At: e.At, Level: api.LogLevel(e.Level), Source: e.Source, Message: e.Message,
 		SessionId: e.SessionID, ItemId: e.ItemID, FfmpegCommand: optStr(e.FFmpegCommand), TranscodeReason: optStr(e.TranscodeReason)}
+	if e.Parts != nil {
+		parts := mapAll(e.Parts, func(p logstore.Part) api.LogPart {
+			if p.Ref == nil {
+				return api.LogPart{Text: &p.Text}
+			}
+			return api.LogPart{Ref: &api.LogRef{Kind: api.LogRefKind(p.Ref.Kind), Id: p.Ref.ID, Name: p.Ref.Name}}
+		})
+		out.Parts = &parts
+	}
 	if c := e.Client; c != nil {
 		out.Client = &api.ClientErrorOrigin{Platform: api.Platform(c.Platform), AppVersion: c.AppVersion, OsVersion: c.OSVersion,
 			Context: c.Context, Detail: optStr(c.Detail), DeviceId: c.DeviceID, DeviceName: optStr(c.DeviceName),
@@ -43,7 +52,9 @@ func (s *Server) ListLogs(_ context.Context, r api.ListLogsRequestObject) (api.L
 }
 
 // DownloadLogs returns every matching entry as text, oldest first, one line
-// each; the ffmpeg command and transcode reason follow the message, as do a
+// each, a reference in the message as its name and then its kind and id,
+// or its id alone when it has no name;
+// the ffmpeg command and transcode reason follow the message, as do a
 // client entry's origin and detail.
 func (s *Server) DownloadLogs(_ context.Context, r api.DownloadLogsRequestObject) (api.DownloadLogsResponseObject, error) {
 	p := r.Params
@@ -56,7 +67,7 @@ func (s *Server) DownloadLogs(_ context.Context, r api.DownloadLogsRequestObject
 	slices.Reverse(rows)
 	var b strings.Builder
 	for _, e := range rows {
-		fmt.Fprintf(&b, "%s %s %s %s", e.At.Format(time.RFC3339), strings.ToUpper(e.Level), e.Source, oneLine(e.Message))
+		fmt.Fprintf(&b, "%s %s %s %s", e.At.Format(time.RFC3339), strings.ToUpper(e.Level), e.Source, oneLine(downloadMessage(e)))
 		if e.TranscodeReason != "" {
 			fmt.Fprintf(&b, " | reason: %s", oneLine(e.TranscodeReason))
 		}
@@ -77,3 +88,21 @@ func (s *Server) DownloadLogs(_ context.Context, r api.DownloadLogsRequestObject
 }
 
 func oneLine(s string) string { return strings.ReplaceAll(strings.ReplaceAll(s, "\r", " "), "\n", " ") }
+
+func downloadMessage(e *logstore.Entry) string {
+	if e.Parts == nil {
+		return e.Message
+	}
+	var b strings.Builder
+	for _, p := range e.Parts {
+		switch r := p.Ref; {
+		case r == nil:
+			b.WriteString(p.Text)
+		case r.Name == "": // the message's wording names the kind
+			b.WriteString(r.ID.String())
+		default:
+			fmt.Fprintf(&b, "%s [%s %s]", r.Name, r.Kind, r.ID)
+		}
+	}
+	return b.String()
+}

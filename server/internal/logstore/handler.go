@@ -24,7 +24,8 @@ func Log(source string) *slog.Logger { return slog.Default().With("source", sour
 // Handler writes every record to next and to a Sink, with secrets removed
 // from both. The attributes source, session_id, item_id, ffmpeg_command and
 // transcode_reason fill the entry's columns; the rest are appended to the
-// message as key=value.
+// message as key=value. A Message logged with its own methods gives the
+// entry its parts.
 type Handler struct {
 	next  slog.Handler
 	sink  Sink
@@ -170,12 +171,23 @@ func (h *Handler) Handle(ctx context.Context, r slog.Record) error {
 	for _, a := range h.attrs {
 		take(a)
 	}
+	var parts Message
 	r.Attrs(func(a slog.Attr) bool {
+		if m, ok := a.Value.Any().(Message); ok && a.Key == partsKey {
+			parts = m.cleaned()
+			return true
+		}
 		clean2.AddAttrs(clean(a))
 		take(a)
 		return true
 	})
 	e.Message = oneLine(strings.Join(append([]string{clean2.Message}, rest...), " "))
+	if parts != nil {
+		if len(rest) > 0 {
+			parts = parts.text(" " + oneLine(strings.Join(rest, " ")))
+		}
+		e.Parts, e.Message = parts, parts.String()
+	}
 	h.sink.Write(e)
 	return h.next.Handle(ctx, clean2)
 }

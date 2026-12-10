@@ -5960,7 +5960,10 @@ export interface components {
             level: components["schemas"]["LogLevel"];
             /** @description Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported. */
             source: string;
+            /** @description The message as plain text, with the objects it names by name, or by id when they have none. */
             message: string;
+            /** @description The message as text and references to the objects it names, in order, when the server logged it so. References come only from the server; names and text are never parsed for them. */
+            parts?: components["schemas"]["LogPart"][];
             sessionId?: components["schemas"]["Id"];
             itemId?: components["schemas"]["Id"];
             /** @description The exact command line an encoder was started with. */
@@ -5969,6 +5972,20 @@ export interface components {
             transcodeReason?: string;
             client?: components["schemas"]["ClientErrorOrigin"];
         };
+        /** @description Exactly one of text and ref. */
+        LogPart: {
+            text?: string;
+            ref?: components["schemas"]["LogRef"];
+        };
+        /** @description An object a log message names, as it was when logged; it may since be gone. */
+        LogRef: {
+            kind: components["schemas"]["LogRefKind"];
+            id: components["schemas"]["Id"];
+            /** @description Its name when logged; empty for an object without one, such as a session. */
+            name: string;
+        };
+        /** @enum {string} */
+        LogRefKind: "profile" | "household" | "device" | "device_link" | "library" | "session" | "task" | "conversion" | "sso_provider" | "api_key";
         /** @description With source client, what reported the entry. */
         ClientErrorOrigin: {
             platform: components["schemas"]["Platform"];

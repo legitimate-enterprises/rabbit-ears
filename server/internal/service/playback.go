@@ -190,7 +190,7 @@ func (p *PlaybackService) logDecision(s *session.Session, what string, snap play
 	if err != nil {
 		return
 	}
-	logstore.Log("playback").Info(fmt.Sprintf("Session %s %s: %s", s.ID, what, e.Verdict),
+	logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), " "+what+": "+e.Verdict).Info(logstore.Log("playback"),
 		"session_id", s.ID, "item_id", s.ItemID, "transcode_reason", playback.Reason(m, snap, sel, e))
 }
 
@@ -379,8 +379,8 @@ func (p *PlaybackService) ClientFailed(s *session.Session, reason string) error 
 	}
 	p.mu.Unlock()
 	if moved {
-		logstore.Log("playback").Info(fmt.Sprintf("Session %s: client failure on plan entry %d, which the server already left for plan entry %d", s.ID, from, s.CurrentEntry),
-			"session_id", s.ID, "item_id", s.ItemID, "device_id", s.DeviceID, "reason", reason)
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), fmt.Sprintf(": client failure on plan entry %d, which the server already left for plan entry %d", from, s.CurrentEntry)).
+			Info(logstore.Log("playback"), "session_id", s.ID, "item_id", s.ItemID, "device_id", s.DeviceID, "reason", reason)
 		return nil
 	}
 	plan, err := p.sessions.Plan(s.ID)
@@ -391,12 +391,13 @@ func (p *PlaybackService) ClientFailed(s *session.Session, reason string) error 
 	if s.CurrentEntry < len(plan) {
 		verdict = plan[s.CurrentEntry].Verdict
 	}
-	model := "unknown"
+	model := []any{"unknown"}
 	if d, err := p.devices.Get(s.DeviceID); err == nil {
-		model = d.Platform + " " + d.Name
+		model = []any{d.Platform + " ", logstore.Device.Of(d.ID, d.Name)}
 	}
 	log := logstore.Log("playback").With("session_id", s.ID, "item_id", s.ItemID)
-	log.Warn(fmt.Sprintf("Session %s: client failed on %s (%s)", s.ID, verdict, model), "device_id", s.DeviceID, "reason", reason)
+	logstore.Msg(slices.Concat([]any{"Session ", logstore.Session.Of(s.ID, ""), ": client failed on " + verdict + " ("}, model, []any{")"})...).
+		Warn(log, "device_id", s.DeviceID, "reason", reason)
 	if p.channels != nil && p.channels.Tuned(s.ID) {
 		return p.channels.failed(s)
 	}
@@ -408,10 +409,10 @@ func (p *PlaybackService) ClientFailed(s *session.Session, reason string) error 
 		return nil
 	}
 	if err != nil {
-		log.Warn(fmt.Sprintf("Session %s: no entries left to fall back to", s.ID))
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": no entries left to fall back to").Warn(log)
 		return err
 	}
-	log.Info(fmt.Sprintf("Session %s: falling back to plan entry %d", s.ID, next))
+	logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": falling back to plan entry ", next).Info(log)
 	s.CurrentEntry = next
 	p.Engine.Stop(s.ID)
 	return p.activate(s)
@@ -430,13 +431,13 @@ func (p *PlaybackService) ServerFailed(s *session.Session, entry int, cause erro
 	}
 	log := logstore.Log("playback").With("session_id", s.ID, "item_id", s.ItemID)
 	if errors.Is(cause, context.DeadlineExceeded) {
-		log.Warn(fmt.Sprintf("Session %s: keyframes not ready for plan entry %d; converting instead", s.ID, entry), "err", cause)
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), fmt.Sprintf(": keyframes not ready for plan entry %d; converting instead", entry)).Warn(log, "err", cause)
 	} else {
-		log.Error(fmt.Sprintf("Session %s: encoder failure on plan entry %d", s.ID, entry), "err", cause)
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": encoder failure on plan entry ", entry).Error(log, "err", cause)
 	}
 	p.Engine.Stop(s.ID)
 	if errors.Is(err, db.ErrNotFound) {
-		log.Error(fmt.Sprintf("Session %s: no entries left to fall back to", s.ID))
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": no entries left to fall back to").Error(log)
 		_ = p.End(s.ID)
 		return
 	}
@@ -453,7 +454,7 @@ func (p *PlaybackService) ServerFailed(s *session.Session, entry int, cause erro
 	p.mu.Unlock()
 	s.CurrentEntry = next
 	if err := p.activate(s); err != nil {
-		log.Error(fmt.Sprintf("Session %s: no fallback available", s.ID), "err", err)
+		logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": no fallback available").Error(log, "err", err)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/devicelink"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 )
 
@@ -99,7 +100,7 @@ func (s *Server) ApproveDeviceLink(ctx context.Context, r api.ApproveDeviceLinkR
 	if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Approved device link "+l.Code+" for "+l.DeviceName)
+	audit(ctx, "Approved device link ", logstore.DeviceLink.Of(l.ID, l.Code), " for ", l.DeviceName)
 	return api.ApproveDeviceLink200JSONResponse(s.deviceLink(l)), nil
 }
 
@@ -145,6 +146,6 @@ func (s *Server) DeleteDeviceLink(ctx context.Context, r api.DeleteDeviceLinkReq
 	if err := s.svc.DeviceLinks.Repo().Delete(r.LinkId); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Deleted device link "+r.LinkId.String())
+	audit(ctx, "Deleted device link ", logstore.DeviceLink.Of(r.LinkId, ""))
 	return api.DeleteDeviceLink204Response{}, nil
 }

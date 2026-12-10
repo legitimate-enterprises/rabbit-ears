@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -501,7 +500,7 @@ func (s *DownloadService) convert(ctx context.Context, c *download.Conversion) {
 }
 
 func (s *DownloadService) failed(c *download.Conversion, cause error, log *slog.Logger) {
-	log.Warn(fmt.Sprintf("Conversion %s failed", c.ID), "err", cause)
+	logstore.Msg("Conversion ", logstore.Conversion.Of(c.ID, ""), " failed").Warn(log, "err", cause)
 	if err := s.repo.Fail(c.ID, cause.Error(), time.Now()); err != nil && !errors.Is(err, db.ErrNotFound) {
 		log.Error("Conversion failure not recorded", "err", err)
 	}

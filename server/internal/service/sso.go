@@ -357,7 +357,7 @@ func (s *SSOService) account(p *sso.Provider, subject, email string) (*account.A
 	if err != nil {
 		return nil, err
 	}
-	logstore.Log("auth").Info("Linked " + a.Name + " to " + p.Name + " by email")
+	logstore.Msg("Linked ", logstore.Profile.Of(a.ID, a.Name), " to ", logstore.SSOProvider.Of(p.ID, p.Name), " by email").Info(logstore.Log("auth"))
 	return a, nil
 }
 

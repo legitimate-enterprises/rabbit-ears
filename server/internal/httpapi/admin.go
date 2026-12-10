@@ -22,9 +22,20 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-// audit logs an admin action with who took it.
-func audit(ctx context.Context, msg string) {
-	logstore.Log("auth").Info(msg + " by " + caller(ctx).account.Name)
+// audit logs an admin action, built as logstore.Msg builds a message, with
+// who took it.
+func audit(ctx context.Context, parts ...any) {
+	by := caller(ctx).account
+	logstore.Msg(append(parts, " by ", logstore.Profile.Of(by.ID, by.Name))...).Info(logstore.Log("auth"))
+}
+
+// householdRef names household id, or only by its id if it cannot be read.
+func (s *Server) householdRef(id uid.ID) logstore.Ref {
+	h, err := s.svc.Households.Repo().Get(id)
+	if err != nil {
+		return logstore.Household.Of(id, "")
+	}
+	return logstore.Household.Of(h.ID, h.Name)
 }
 
 // accountFrom applies an admin edit. Kind decides which fields may be set;
@@ -100,7 +111,7 @@ func (s *Server) CreateAccount(ctx context.Context, r api.CreateAccountRequestOb
 	if err := s.svc.Accounts.Repo().Create(&a, actor(ctx)); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Added adult "+a.Name)
+	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name))
 	out, err := s.withHouseholds(&a)
 	return api.CreateAccount201JSONResponse(out), err
 }
@@ -160,7 +171,7 @@ func (s *Server) ReplaceAccount(ctx context.Context, r api.ReplaceAccountRequest
 	if revoke {
 		what = "Revoked account "
 	}
-	audit(ctx, what+a.Name)
+	audit(ctx, what, logstore.Profile.Of(a.ID, a.Name))
 	out, err := s.withHouseholds(a)
 	return api.ReplaceAccount200JSONResponse(out), err
 }
@@ -174,7 +185,7 @@ func (s *Server) DeleteAccount(ctx context.Context, r api.DeleteAccountRequestOb
 	if err := s.deleteAccount(a, actor(ctx)); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Deleted account "+a.Name)
+	audit(ctx, "Deleted account ", logstore.Profile.Of(a.ID, a.Name))
 	return api.DeleteAccount204Response{}, nil
 }
 
@@ -359,7 +370,7 @@ func (s *Server) PutHouseholdMember(ctx context.Context, r api.PutHouseholdMembe
 		return nil, err
 	}
 	s.householdChanged(r.HouseholdId)
-	audit(ctx, "Put "+a.Name+" into household "+r.HouseholdId.String())
+	audit(ctx, "Put ", logstore.Profile.Of(a.ID, a.Name), " into household ", s.householdRef(r.HouseholdId))
 	return api.PutHouseholdMember204Response{}, nil
 }
 
@@ -373,7 +384,7 @@ func (s *Server) DeleteHouseholdMember(ctx context.Context, r api.DeleteHousehol
 		return nil, err
 	}
 	s.householdChanged(r.HouseholdId)
-	audit(ctx, "Took "+a.Name+" out of household "+r.HouseholdId.String())
+	audit(ctx, "Took ", logstore.Profile.Of(a.ID, a.Name), " out of household ", s.householdRef(r.HouseholdId))
 	return api.DeleteHouseholdMember204Response{}, nil
 }
 
@@ -437,7 +448,7 @@ func (s *Server) ReplaceDevice(ctx context.Context, r api.ReplaceDeviceRequestOb
 			return nil, err
 		}
 	}
-	audit(ctx, what+d.Name)
+	audit(ctx, what, logstore.Device.Of(d.ID, d.Name))
 	return api.ReplaceDevice200JSONResponse(toDevice(d)), nil
 }
 
@@ -445,7 +456,8 @@ func (s *Server) ReplaceDevice(ctx context.Context, r api.ReplaceDeviceRequestOb
 // token stops working. The sign-out comes first so the device leaves Watch
 // together before the delete removes its membership.
 func (s *Server) DeleteDevice(ctx context.Context, r api.DeleteDeviceRequestObject) (api.DeleteDeviceResponseObject, error) {
-	if _, err := s.device(r.DeviceId); err != nil {
+	d, err := s.device(r.DeviceId)
+	if err != nil {
 		return nil, err
 	}
 	if err := s.signedOut(s.svc.Accounts.SignOutDevice(r.DeviceId)); err != nil {
@@ -454,7 +466,7 @@ func (s *Server) DeleteDevice(ctx context.Context, r api.DeleteDeviceRequestObje
 	if err := s.svc.Devices.Repo().Delete(r.DeviceId); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Deleted device "+r.DeviceId.String())
+	audit(ctx, "Deleted device ", logstore.Device.Of(d.ID, d.Name))
 	return api.DeleteDevice204Response{}, nil
 }
 
@@ -813,7 +825,7 @@ func (s *Server) stop(ctx context.Context, id uid.ID, message string) (*session.
 	} else if err != nil {
 		return nil, err
 	}
-	audit(ctx, "Stopped session "+id.String())
+	audit(ctx, "Stopped session ", logstore.Session.Of(id, ""))
 	return s.svc.Sessions.Repo().Get(id)
 }
 
@@ -827,6 +839,6 @@ func (s *Server) SetAccountPassword(ctx context.Context, r api.SetAccountPasswor
 	if err := s.signedOut(s.svc.Auth.SetPassword(a, r.Body.Password, &caller(ctx).device.ID, actor(ctx))); err != nil {
 		return nil, err
 	}
-	audit(ctx, "Set a new password for "+a.Name)
+	audit(ctx, "Set a new password for ", logstore.Profile.Of(a.ID, a.Name))
 	return api.SetAccountPassword204Response{}, nil
 }

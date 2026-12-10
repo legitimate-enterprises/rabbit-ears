@@ -57,7 +57,7 @@ func (h *streams) live(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, service.ErrNotTuned):
 		http.NotFound(w, r)
 	case err != nil:
-		logstore.Log("playback").Warn(fmt.Sprintf("Session %s: no station playlist", sess.ID), "session_id", sess.ID, "err", err)
+		logstore.Msg("Session ", logstore.Session.Of(sess.ID, ""), ": no station playlist").Warn(logstore.Log("playback"), "session_id", sess.ID, "err", err)
 		http.Error(w, "stream unavailable", http.StatusServiceUnavailable)
 	default:
 		w.Header().Set("Content-Type", playlistType)
@@ -81,7 +81,7 @@ func (h *streams) piece(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		if r.Context().Err() == nil {
-			logstore.Log("playback").Error(fmt.Sprintf("Session %s: station stream failed", sess.ID), "session_id", sess.ID, "err", err)
+			logstore.Msg("Session ", logstore.Session.Of(sess.ID, ""), ": station stream failed").Error(logstore.Log("playback"), "session_id", sess.ID, "err", err)
 		}
 		http.Error(w, "stream unavailable", http.StatusServiceUnavailable)
 		return

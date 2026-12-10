@@ -123,7 +123,7 @@ var (
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
-		"client_log_entry", "play", "default_playlist_given", "home_row"}
+		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -134,7 +134,7 @@ var (
 		"server_info", "station", "station_day", "station_loop", "station_program", "station_time", "track",
 		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
-	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "station_loop.entry_id",
+	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "log_part.ref_id", "station_loop.entry_id",
 		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
 	notIDBlobs = []string{"cover.jpeg", "server_info.tls_key", "server_info.tls_certificate", "sync_tombstone.k1", "sync_tombstone.k2", "sync_tombstone.k3"}
 	// Columns named like ids that hold something else.

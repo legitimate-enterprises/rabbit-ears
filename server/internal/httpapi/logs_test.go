@@ -1,6 +1,8 @@
 package httpapi_test
 
 import (
+	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -66,5 +68,46 @@ func TestLogsAreAdminOnly(t *testing.T) {
 	for _, path := range []string{"/logs", "/logs/download"} {
 		e.expect(403, "GET", path, e.plain.token, nil, nil)
 		e.expect(401, "GET", path, "", nil, nil)
+	}
+}
+
+// An admin action names the objects it touched and who took it by
+// reference; the download writes each reference as its name and id.
+func TestAuditLinesNameObjectsByReference(t *testing.T) {
+	e := newEnv(t)
+	logs := logstore.NewWriter(e.svc.Logs)
+	defer slog.SetDefault(slog.Default())
+	slog.SetDefault(slog.New(logstore.NewHandler(slog.DiscardHandler, logs, slog.LevelInfo)))
+	plain, admin, hh := e.plain.account, e.admin.account, e.admin.household
+	e.expect(204, "PUT", "/households/"+hh.ID.String()+"/members/"+plain.ID.String(), e.admin.token, nil, nil)
+	sid := uid.N(7)
+	logstore.Msg("Session ", logstore.Session.Of(sid, ""), ": falling back").Info(logstore.Log("playback"))
+	logs.Close()
+
+	var page api.LogEntryPage
+	e.expect(200, "GET", "/logs?source=auth", e.admin.token, nil, &page)
+	if len(page.Items) != 1 {
+		t.Fatalf("%+v", page.Items)
+	}
+	ref := func(k api.LogRefKind, id uid.ID, name string) api.LogPart {
+		return api.LogPart{Ref: &api.LogRef{Kind: k, Id: id, Name: name}}
+	}
+	txt := func(s string) api.LogPart { return api.LogPart{Text: &s} }
+	got := page.Items[0]
+	want := []api.LogPart{txt("Put "), ref(api.LogRefKindProfile, plain.ID, plain.Name), txt(" into household "),
+		ref(api.LogRefKindHousehold, hh.ID, hh.Name), txt(" by "), ref(api.LogRefKindProfile, admin.ID, admin.Name)}
+	if got.Parts == nil || !reflect.DeepEqual(*got.Parts, want) || got.Message != "Put "+plain.Name+" into household "+hh.Name+" by "+admin.Name {
+		t.Fatalf("%+v %+v", got.Message, got.Parts)
+	}
+
+	_, raw := e.do("GET", "/logs/download?source=auth", e.admin.token, nil, nil)
+	wantLine := " INFO auth Put " + plain.Name + " [profile " + plain.ID.String() + "] into household " + hh.Name + " [household " + hh.ID.String() +
+		"] by " + admin.Name + " [profile " + admin.ID.String() + "]\n"
+	if !strings.HasSuffix(string(raw), wantLine) {
+		t.Errorf("download %q", raw)
+	}
+	_, raw = e.do("GET", "/logs/download?source=playback", e.admin.token, nil, nil)
+	if !strings.HasSuffix(string(raw), " INFO playback Session "+sid.String()+": falling back\n") {
+		t.Errorf("nameless download %q", raw)
 	}
 }

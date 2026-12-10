@@ -48,6 +48,30 @@ const LEVEL_TAG: Record<string, [string, string]> = {
   error: ["Error", "err"],
 };
 const PAGE = 100;
+const KINDS: Record<Schemas["LogRefKind"], string> = {
+  profile: "Profile",
+  household: "Household",
+  device: "Device",
+  device_link: "Device link",
+  library: "Library",
+  session: "Session",
+  task: "Task",
+  conversion: "Conversion",
+  sso_provider: "Single sign-on provider",
+  api_key: "API key",
+};
+
+// The parts are text and references the server made; text is only ever text.
+const message = (e: Entry): (Node | string)[] =>
+  e.parts?.map((p) =>
+    p.ref
+      ? h(
+          "span.ref",
+          { title: `${KINDS[p.ref.kind] ?? p.ref.kind} · ${p.ref.id}` },
+          p.ref.name || p.ref.id.slice(0, 8),
+        )
+      : (p.text ?? ""),
+  ) ?? [e.message];
 
 const select = (label: string, options: [string, string][], onchange: () => void) =>
   h(
@@ -124,7 +148,7 @@ export async function logs(ctx: Ctx): Promise<HTMLElement[]> {
         ),
         h("td", tag(label, kind)),
         h("td", c ? `${platformName(c.platform)} app` : e.source),
-        h("td", e.message, detail ? " " : null, detail ? toggle : null),
+        h("td", ...message(e), detail ? " " : null, detail ? toggle : null),
       ),
       ...(detail && expanded
         ? [
