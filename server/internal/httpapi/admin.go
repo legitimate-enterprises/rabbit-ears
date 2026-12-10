@@ -343,8 +343,8 @@ func (s *Server) RenameHousehold(ctx context.Context, r api.RenameHouseholdReque
 	return api.RenameHousehold200JSONResponse(toHousehold(h)), nil
 }
 
-// DeleteHousehold removes a household with its other members and devices;
-// the owner stays.
+// DeleteHousehold removes a household with its devices and everyone whose
+// own household it is.
 func (s *Server) DeleteHousehold(ctx context.Context, r api.DeleteHouseholdRequestObject) (api.DeleteHouseholdResponseObject, error) {
 	h, err := s.svc.Households.Repo().Get(r.HouseholdId)
 	if err != nil {
@@ -357,7 +357,45 @@ func (s *Server) DeleteHousehold(ctx context.Context, r api.DeleteHouseholdReque
 	if err := s.notLastAdmin(gone...); err != nil {
 		return nil, err
 	}
-	return api.DeleteHousehold204Response{}, s.signedOut(s.svc.Households.Delete(r.HouseholdId, actor(ctx)))
+	return api.DeleteHousehold204Response{}, s.removed(gone, func() (*service.SignedOut, error) {
+		return s.svc.Households.Delete(r.HouseholdId, actor(ctx))
+	})
+}
+
+// CreateHouseholdAdult invites an adult into any household.
+func (s *Server) CreateHouseholdAdult(ctx context.Context, r api.CreateHouseholdAdultRequestObject) (api.CreateHouseholdAdultResponseObject, error) {
+	h, err := s.svc.Households.Repo().Get(r.HouseholdId)
+	if err != nil {
+		return nil, err
+	}
+	a, j, err := s.svc.Auth.InviteAdult(h.ID, r.Body.Name, string(r.Body.Email), int(or(r.Body.ExpiresInDays, api.HouseholdAdultInputExpiresInDaysN7)),
+		r.Body.Id, r.Body.JoinCodeId, actor(ctx))
+	if err != nil {
+		return nil, err
+	}
+	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
+	return api.CreateHouseholdAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+}
+
+// CreateHouseholdKid adds a kid to any household.
+func (s *Server) CreateHouseholdKid(ctx context.Context, r api.CreateHouseholdKidRequestObject) (api.CreateHouseholdKidResponseObject, error) {
+	h, err := s.svc.Households.Repo().Get(r.HouseholdId)
+	if err != nil {
+		return nil, err
+	}
+	a := account.Account{Kind: account.Kid, HouseholdID: &h.ID}
+	if err := kidFrom(r.Body, &a); err != nil {
+		return nil, err
+	}
+	if r.Body.Id != nil {
+		a.ID = *r.Body.Id
+	}
+	if err := s.svc.Accounts.Repo().Create(&a, actor(ctx)); err != nil {
+		return nil, err
+	}
+	s.householdChanged(h.ID)
+	audit(ctx, "Added kid ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
+	return api.CreateHouseholdKid201JSONResponse(toAccount(&a)), nil
 }
 
 // PutHouseholdMember puts a profile into a household besides its others.
@@ -386,6 +424,49 @@ func (s *Server) DeleteHouseholdMember(ctx context.Context, r api.DeleteHousehol
 	s.householdChanged(r.HouseholdId)
 	audit(ctx, "Took ", logstore.Profile.Of(a.ID, a.Name), " out of household ", s.householdRef(r.HouseholdId))
 	return api.DeleteHouseholdMember204Response{}, nil
+}
+
+// MoveAccountHousehold makes a household a profile's own.
+func (s *Server) MoveAccountHousehold(ctx context.Context, r api.MoveAccountHouseholdRequestObject) (api.MoveAccountHouseholdResponseObject, error) {
+	a, err := s.svc.Accounts.Repo().Get(r.AccountId)
+	if err != nil {
+		return nil, err
+	}
+	from := a.HouseholdID
+	if err := s.signedOut(s.svc.Households.Move(a, r.Body.HouseholdId, actor(ctx))); err != nil {
+		return nil, err
+	}
+	if from != nil {
+		s.householdChanged(*from)
+	}
+	s.householdChanged(r.Body.HouseholdId)
+	audit(ctx, "Moved ", logstore.Profile.Of(a.ID, a.Name), " to household ", s.householdRef(r.Body.HouseholdId))
+	return api.MoveAccountHousehold204Response{}, nil
+}
+
+// MakeAccountAdult makes a kid of any household a pending adult of their own.
+func (s *Server) MakeAccountAdult(ctx context.Context, r api.MakeAccountAdultRequestObject) (api.MakeAccountAdultResponseObject, error) {
+	a, err := s.svc.Accounts.Repo().Get(r.AccountId)
+	if err != nil {
+		return nil, err
+	}
+	if a.Kind != account.Kid {
+		return nil, service.ErrSameKind
+	}
+	hs, err := s.svc.Accounts.Repo().Households(a)
+	if err != nil {
+		return nil, err
+	}
+	j, out, err := s.svc.Auth.MakeAdult(a, *a.HouseholdID, string(r.Body.Email),
+		int(or(r.Body.ExpiresInDays, api.MakeAdultInputExpiresInDaysN7)), r.Body.JoinCodeId, actor(ctx))
+	if err := s.signedOut(out, err); err != nil {
+		return nil, err
+	}
+	for _, h := range hs {
+		s.householdChanged(h)
+	}
+	audit(ctx, "Made ", logstore.Profile.Of(a.ID, a.Name), " an adult")
+	return api.MakeAccountAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
 }
 
 // ListDevices pages devices, optionally of one adult.

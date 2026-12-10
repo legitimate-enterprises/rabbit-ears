@@ -222,17 +222,18 @@ func TestJoiningAndSigningInAreTheAdultsWrites(t *testing.T) {
 		t.Fatalf("the redeemed code was last written by %+v: %v", code, err)
 	}
 
-	if _, err := s.Households.Delete(*owner.HouseholdID, &owner.ID); err != nil {
+	// An adult left without a household gets one at sign-in.
+	if err := s.Accounts.Repo().Rehome(got, nil, &owner.ID); err != nil {
 		t.Fatal(err)
 	}
-	signed, err := s.Auth.SignIn("10.0.0.11", "o@example.test", "right-password", "Tablet", "ios")
+	signed, err := s.Auth.SignIn("10.0.0.11", "bea@example.test", "right-password", "Tablet", "ios")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err = s.Accounts.Repo().Get(owner.ID); err != nil || got.ModifiedBy == nil || *got.ModifiedBy != owner.ID {
+	if got, err = s.Accounts.Repo().Get(bea.ID); err != nil || got.ModifiedBy == nil || *got.ModifiedBy != bea.ID {
 		t.Fatalf("the adult given a household was last written by %v: %v", got.ModifiedBy, err)
 	}
-	if h, err := s.Households.Repo().Get(*signed.Adult.HouseholdID); err != nil || h.CreatedBy == nil || *h.CreatedBy != owner.ID {
+	if h, err := s.Households.Repo().Get(*signed.Adult.HouseholdID); err != nil || h.CreatedBy == nil || *h.CreatedBy != bea.ID {
 		t.Fatalf("the household made at sign-in %+v: %v", h, err)
 	}
 }

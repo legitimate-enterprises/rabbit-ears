@@ -343,30 +343,18 @@ func (r *Repo) leastUsedColor(householdID *uid.ID) (string, error) {
 	return best, nil
 }
 
-// elsewhere holds when another household than account.household_id's holds
-// the account too.
-const elsewhere = `EXISTS (SELECT 1 FROM household_member m WHERE m.account_id = account.id)`
-
 // DeletedWith lists the accounts deleting id removes: the account and, when
-// it owns a household, everyone only that household holds, since
+// it owns a household, everyone whose own household that is, since
 // account.household_id cascades.
 func (r *Repo) DeletedWith(id uid.ID) ([]*Account, error) {
 	return r.query(`SELECT `+cols+` FROM account WHERE id = ?1
-		OR household_id = (SELECT id FROM household WHERE adult_id = ?1) AND NOT `+elsewhere+` ORDER BY created_at, id`, id)
+		OR household_id = (SELECT id FROM household WHERE adult_id = ?1) ORDER BY created_at, id`, id)
 }
 
 // DeletedWithHousehold lists the accounts deleting a household removes:
-// everyone only it holds but its owner.
+// everyone whose own household it is, its owner among them.
 func (r *Repo) DeletedWithHousehold(householdID uid.ID) ([]*Account, error) {
-	return r.query(`SELECT `+cols+` FROM account WHERE household_id = ?1 AND id <> (SELECT adult_id FROM household WHERE id = ?1)
-		AND NOT `+elsewhere+` ORDER BY created_at, id`, householdID)
-}
-
-// Staying lists those account.household_id puts in a household that its
-// deletion must not take: its owner and those another household holds.
-func (r *Repo) Staying(householdID uid.ID) ([]*Account, error) {
-	return r.query(`SELECT `+cols+` FROM account WHERE household_id = ?1
-		AND (id = (SELECT adult_id FROM household WHERE id = ?1) OR `+elsewhere+`) ORDER BY created_at, id`, householdID)
+	return r.query(`SELECT `+cols+` FROM account WHERE household_id = ? ORDER BY created_at, id`, householdID)
 }
 
 // EarliestJoined returns the adult of a household other than except who

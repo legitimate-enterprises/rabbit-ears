@@ -344,7 +344,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	k := e.kid(e.plain, "Mia")
 	e.kidDevice(e.plain, k.Id)
 	e.expect(204, "PUT", "/profiles/"+itoa(k.Id)+"/allowed-items/"+itoa(m), e.plain.token, nil, nil)
-	// A kid the admin's household holds too outlives the household.
+	// A kid the admin's household holds too goes with its own household.
 	ava := e.kid(e.plain, "Ava")
 	e.putIn(ava.Id, e.admin.household)
 	e.kidDevice(e.plain, ava.Id)
@@ -439,7 +439,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	e.expect(204, "DELETE", "/household/offers/"+itoa(rex.Id), e.plain.token, nil, nil)
 	e.expect(201, "POST", admins+"/"+itoa(given.Id)+"/shares", e.admin.token, map[string]any{"profileId": owner, "access": "read"}, nil)
 
-	doomed := []uid.ID{owner, k.Id, inv.Account.Id}
+	doomed := []uid.ID{owner, k.Id, inv.Account.Id, ava.Id}
 	rs := refs(t, e)
 	// Whoever made or last changed a row is named by it: the owner is, on
 	// a row of every such table.
@@ -482,9 +482,30 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 		t.Fatalf("a conversion another claims goes: %v", err)
 	}
 	e.expect(200, "GET", admins+"/"+itoa(given.Id), e.admin.token, nil, nil)
-	var al api.AllowList
-	e.expect(200, "GET", "/profiles/"+itoa(ava.Id)+"/allowed-items", e.admin.token, nil, &al)
-	if !slices.Equal(al.ItemIds, []uid.ID{m}) {
-		t.Fatalf("the shared kid lost their allow list: %+v", al)
+	e.expect(404, "GET", "/profiles/"+itoa(ava.Id)+"/allowed-items", e.admin.token, nil, nil)
+}
+
+// Deleting a household finishes for the profiles it deletes, its owner
+// among them, what deleting each account does, such as forgetting their
+// Gravatar copies.
+func TestDeletingAHouseholdFinishesItsDeletedProfiles(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Avatars = gravatar.New(t.TempDir())
+	cy := e.member(e.plain, "Cy", "cy@example.test")
+	k := e.kid(e.plain, "Mia")
+	picture := filepath.Join(e.svc.Avatars.Dir, gravatar.Hash(cy.account.Email))
+	must(t, os.MkdirAll(e.svc.Avatars.Dir, 0o750))
+	must(t, os.WriteFile(picture, []byte("jpeg"), 0o600))
+
+	e.expect(204, "DELETE", "/households/"+itoa(e.plain.household.ID), e.admin.token, nil, nil)
+	for _, id := range []uid.ID{e.plain.account.ID, cy.account.ID, k.Id} {
+		if !e.accountGone(id) {
+			t.Fatalf("%v outlived its household", id)
+		}
+	}
+	e.expect(401, "GET", "/me", cy.token, nil, nil)
+	e.expect(401, "GET", "/me", e.plain.token, nil, nil)
+	if _, err := os.Stat(picture); !os.IsNotExist(err) {
+		t.Fatalf("the Gravatar copy is kept: %v", err)
 	}
 }

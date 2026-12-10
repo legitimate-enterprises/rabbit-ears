@@ -106,7 +106,7 @@ func TestCreateForTakesTheChosenIDAndTheActor(t *testing.T) {
 	}
 }
 
-func TestDeletingAHouseholdKeepsItsAdult(t *testing.T) {
+func TestDeletingAHouseholdDeletesItsAdult(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
 	kid := &account.Account{Kind: account.Kid, Name: "K", HouseholdID: &h.ID}
@@ -114,8 +114,8 @@ func TestDeletingAHouseholdKeepsItsAdult(t *testing.T) {
 	if _, err := s.Households.Delete(h.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.Accounts.Repo().Get(a.ID); err != nil || got.HouseholdID != nil {
-		t.Fatalf("adult must survive without a household: %+v %v", got, err)
+	if _, err := s.Accounts.Repo().Get(a.ID); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("the adult goes with the household: %v", err)
 	}
 	if _, err := s.Accounts.Repo().Get(kid.ID); err == nil {
 		t.Fatal("kids go with the household")

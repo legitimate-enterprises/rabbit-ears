@@ -500,7 +500,7 @@ func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut, by *uid.ID) error {
 	// Deleting a household's owner deletes the household.
 	switch h, err := household.New(d).OwnedBy(id); {
 	case err == nil:
-		if err := vacate(d, h.ID, out, by); err != nil {
+		if err := vacate(d, h.ID, out); err != nil {
 			return err
 		}
 	case !errors.Is(err, db.ErrNotFound):

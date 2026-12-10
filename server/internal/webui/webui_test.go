@@ -45,7 +45,7 @@ func TestServesPagesForPathsAndFilesAsTheyAre(t *testing.T) {
 
 // The admin pages are the app's #/admin routes, which /admin/ opens.
 func TestRedirectsTheAdminAddressToTheAdminRoute(t *testing.T) {
-	for _, path := range []string{"/admin", "/admin/", "/admin/users"} {
+	for _, path := range []string{"/admin", "/admin/", "/admin/households"} {
 		res, _ := get(t, Handler(built), "GET", path)
 		if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/#/admin" {
 			t.Errorf("GET %s = %d to %q, want 302 to /#/admin", path, res.StatusCode, res.Header.Get("Location"))

@@ -340,6 +340,7 @@ Environment:
   RABBIT_EARS_URL       Address reached from outside the network, such as https://media.example.com (default none).
                         A reverse proxy on this host must set X-Forwarded-For to the visitor's address.
   RABBIT_EARS_TMDB_KEY  TMDB API key used while none is saved in Settings (default none)
+  RABBIT_EARS_DEVELOPMENT  1 marks a development server, as make run does, in its apps (default unset)
 `
 
 // command acts on args, the arguments after the program name, and returns
@@ -473,6 +474,7 @@ func run() error {
 	client := tmdb.New(tmdb.Config{CacheDir: filepath.Join(data, "cache", "tmdb")})
 	svc.DataDir, svc.TMDB.Client, svc.TMDB.FallbackKey = data, client, os.Getenv("RABBIT_EARS_TMDB_KEY")
 	svc.Port, svc.DatabasePath, svc.PublicURL = ln.Addr().(*net.TCPAddr).Port, path, public
+	svc.Development = os.Getenv("RABBIT_EARS_DEVELOPMENT") == "1"
 	if err := svc.TMDB.Load(); err != nil {
 		return err
 	}

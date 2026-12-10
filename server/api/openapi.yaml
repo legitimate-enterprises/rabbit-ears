@@ -3420,6 +3420,70 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /accounts/{accountId}/household:
+    parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    put:
+      operationId: moveAccountHousehold
+      tags: [admin]
+      summary: >-
+        Makes a household a profile's own, as `householdId`, in place of the
+        one it had, which it leaves as deleteHouseholdMember does; another
+        household it is in stays. A kid and a joined, unrevoked adult move;
+        a household's owner, a pending adult and a revoked one answer 409.
+        A profile whose own household it is already is left as it is.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceHouseholdInput" }
+      responses:
+        "204": { description: Moved. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /accounts/{accountId}/make-adult:
+    parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: makeAccountAdult
+      x-no-api-key: true
+      tags: [admin]
+      summary: >-
+        Turns a kid of any household into a pending adult of their own
+        household (`householdId`), as makeProfileAdult does: they keep their
+        watch state, leave every other household, and join with the code like
+        any added adult. An adult answers 409.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MakeAdultInput" }
+      responses:
+        "201":
+          description: The pending adult and the code to hand them.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HouseholdInvite" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /accounts/{accountId}/identities:
     parameters:
       - $ref: "#/components/parameters/AccountId"
@@ -3551,13 +3615,78 @@ paths:
       responses:
         "204":
           description: >-
-            Deleted with its devices and the kids and adults only it holds.
-            Its adult stays, without a household, as do the profiles another
-            household holds: a kid among them takes another of its
-            households as `householdId`.
+            Deleted with its devices and everyone whose own household
+            (`householdId`) it is, its adult among them, with their places in
+            other households. A profile whose own household is another only
+            leaves it. Move a profile first with moveAccountHousehold to keep
+            it.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /households/{householdId}/adults:
+    parameters:
+      - name: householdId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: createHouseholdAdult
+      tags: [admin]
+      summary: >-
+        Adds an adult to any household, as its owner does with
+        addHouseholdAdult. They join with the code, then sign in to this
+        household with their email and password.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HouseholdAdultInput" }
+      responses:
+        "201":
+          description: The pending adult and the code to hand them.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HouseholdInvite" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /households/{householdId}/kids:
+    parameters:
+      - name: householdId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: createHouseholdKid
+      tags: [admin]
+      summary: >-
+        Adds a kid to any household, as createProfile does to the device
+        household. Missing ceilings under ratings are suggested from the
+        birthday.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileInput" }
+      responses:
+        "201":
+          description: Created kid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /households/{householdId}/members/{accountId}:
     parameters:
@@ -3590,8 +3719,8 @@ paths:
         there acting as it go back to Who's watching, and an adult's own
         devices there sign out. A kid leaving the household its
         `householdId` names gets another it is in as that; an adult leaving
-        their own household is left without one, as their household's
-        deletion leaves its owner. A profile's only household answers 409;
+        their own household is left without one. A profile's only household
+        answers 409;
         deleting the profile is deleteAccount. A profile not in it is 404.
       security:
         - device: [admin]
@@ -6988,6 +7117,7 @@ components:
             own network, from which alone setup is taken;
             absent once set up.
         serverName: { type: string, description: Set at first run. }
+        development: { type: boolean, description: "True for a development server, started with RABBIT_EARS_DEVELOPMENT=1 as make run does; absent otherwise." }
         passwordReset:
           type: boolean
           description: >-
@@ -7086,15 +7216,14 @@ components:
             owns the household, which passes to `newOwnerName`, its adult
             who joined it earliest; its kids stay. household: the account is
             the household's only adult, so the household goes too, with its
-            kids, the adults invited to it and everything of theirs, but for
-            the kids and adults another household holds too, who stay with
-            all of theirs.
+            kids, the adults invited to it and everything of theirs, those
+            another household holds too among them.
             refused: the account is the server's only admin and stays until
             another account is made an admin.
         newOwnerName: { type: string, description: "The adult the household passes to, on transfer." }
         kidNames:
           type: array
-          description: The kids deleted with the household, never one another household holds; empty unless the household goes.
+          description: The kids deleted with the household; empty unless the household goes.
           items: { type: string }
 
     PasswordResetRequest:
@@ -7657,6 +7786,7 @@ components:
         platform: { $ref: "#/components/schemas/Platform" }
         accountId: { $ref: "#/components/schemas/Id" }
         householdId: { $ref: "#/components/schemas/Id" }
+        profileId: { $ref: "#/components/schemas/Id", description: "The household profile in use; absent when the device acts as its adult (accountId)." }
         lastSeenAt: { type: string, format: date-time }
         model: { type: string, description: "As the device last reported it in X-Device-Model; absent when never reported." }
         appVersion: { type: string, description: "As the device last reported it in X-Client-Version; absent when never reported." }

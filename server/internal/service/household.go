@@ -69,6 +69,46 @@ func leave(d db.DBTX, a *account.Account, householdID uid.ID, out *SignedOut, by
 	if err := rehomeOut(d, a, householdID, hs, by); err != nil {
 		return err
 	}
+	return departed(d, a, householdID, out)
+}
+
+// Move makes householdID a's own household in place of the one it had,
+// which a leaves as leave does; its other households stay. A household's
+// owner never moves.
+func (s *HouseholdService) Move(a *account.Account, householdID uid.ID, by *uid.ID) (*SignedOut, error) {
+	out := &SignedOut{}
+	return out, db.InTx(s.d, func(d db.DBTX) error {
+		if _, err := household.New(d).Get(householdID); err != nil {
+			return err
+		}
+		if a.Pending() || a.RevokedAt != nil {
+			return ErrNotJoined
+		}
+		from := a.HouseholdID
+		if from != nil && *from == householdID {
+			return nil
+		}
+		if from != nil {
+			if _, err := household.New(d).OwnedBy(a.ID); err == nil {
+				return ErrOwnerStays
+			} else if !errors.Is(err, db.ErrNotFound) {
+				return err
+			}
+		}
+		if err := join(d, a, householdID); err != nil {
+			return err
+		}
+		if err := account.New(d).Rehome(a, &householdID, by); err != nil || from == nil {
+			return err
+		}
+		return departed(d, a, *from, out)
+	})
+}
+
+// departed finishes a's leaving a household: devices there acting as a go
+// back to Who's watching, a's own devices there sign out, and what only
+// that household gave a goes.
+func departed(d db.DBTX, a *account.Account, householdID uid.ID, out *SignedOut) error {
 	if err := station.New(d).DeleteUnseen(nil, &a.ID); err != nil {
 		return err
 	}
@@ -139,10 +179,10 @@ func newHousehold(d db.DBTX, name string, adult *account.Account, id, by *uid.ID
 	return h, account.New(d).Update(adult, by)
 }
 
-// Delete removes a household with its devices and everyone only it holds
-// but its adult, signing out the devices acting as them; who stays is as
-// vacate leaves them. Deleting the last active admin with it is
-// ErrLastAdmin. by is who moves out those who stay.
+// Delete removes a household with its devices and everyone whose own
+// household it is, signing out the devices acting as them; those it holds
+// whose own household is another only leave it. Deleting the last active
+// admin with it is ErrLastAdmin.
 func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 	out := &SignedOut{}
 	return out, db.InTx(s.d, func(d db.DBTX) error {
@@ -156,7 +196,7 @@ func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 		if err := removing(d, gone, out); err != nil {
 			return err
 		}
-		if err := vacate(d, id, out, by); err != nil {
+		if err := vacate(d, id, out); err != nil {
 			return err
 		}
 		return keepingAnAdmin(d, func() error {
@@ -168,36 +208,12 @@ func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 	})
 }
 
-// vacate readies a household for deleting in the same transaction, since
-// account.household_id cascades: its devices sign out, and those it names
-// there that stay move out first. A kid another household holds takes that
-// one as account.household_id; its owner, and an adult of it present
-// elsewhere, are left without a household.
-func vacate(d db.DBTX, householdID uid.ID, out *SignedOut, by *uid.ID) error {
+// vacate signs out a household's devices before it is deleted in the same
+// transaction.
+func vacate(d db.DBTX, householdID uid.ID, out *SignedOut) error {
 	devs, err := device.New(d).InHousehold(householdID)
 	if err != nil {
 		return err
 	}
-	if err := signOutDevices(d, devs, out); err != nil {
-		return err
-	}
-	accounts := account.New(d)
-	staying, err := accounts.Staying(householdID)
-	if err != nil {
-		return err
-	}
-	for _, a := range staying {
-		var to *uid.ID
-		if a.Kind == account.Kid {
-			hs, err := accounts.Households(a)
-			if err != nil {
-				return err
-			}
-			to = &hs[1]
-		}
-		if err := accounts.Rehome(a, to, by); err != nil {
-			return err
-		}
-	}
-	return nil
+	return signOutDevices(d, devs, out)
 }

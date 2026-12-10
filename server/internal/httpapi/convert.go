@@ -213,7 +213,7 @@ func toHousehold(h *household.Household) api.Household {
 
 func toDevice(d *device.Device) api.Device {
 	return api.Device{Id: d.ID, Name: d.Name, Platform: api.Platform(d.Platform), AccountId: d.AccountID, HouseholdId: d.HouseholdID,
-		LastSeenAt: d.LastSeenAt, Model: optStr(d.Model), AppVersion: optStr(d.AppVersion), RevokedAt: d.RevokedAt, CreatedAt: d.CreatedAt,
+		ProfileId: d.ProfileID, LastSeenAt: d.LastSeenAt, Model: optStr(d.Model), AppVersion: optStr(d.AppVersion), RevokedAt: d.RevokedAt, CreatedAt: d.CreatedAt,
 		ModifiedAt: d.ModifiedAt}
 }
 

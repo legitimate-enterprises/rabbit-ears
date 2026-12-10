@@ -113,8 +113,10 @@ type Services struct {
 	// network, as scheme://host with no trailing slash; empty when none is
 	// set.
 	PublicURL string
-	TMDB      *TMDBService
-	Mail      *MailService
+	// Development is RABBIT_EARS_DEVELOPMENT=1: a server for development, never production.
+	Development bool
+	TMDB        *TMDBService
+	Mail        *MailService
 	// Avatars keeps adults' Gravatar pictures; nil shows none.
 	Avatars *gravatar.Cache
 }

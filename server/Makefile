@@ -57,7 +57,7 @@ dist: build ## Release archives into build/dist/ (CODESIGN_IDENTITY signs the ma
 	cd build/dist && shasum -a 256 *.tar.gz > SHA256SUMS
 
 run: ## Run the server on PORT (default 8477)
-	RABBIT_EARS_PORT=$(PORT) go run ./cmd/rabbit-ears
+	RABBIT_EARS_PORT=$(PORT) RABBIT_EARS_DEVELOPMENT=1 go run ./cmd/rabbit-ears
 
 test: test-integration ## Every tier
 

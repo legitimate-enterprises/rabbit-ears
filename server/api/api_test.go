@@ -152,7 +152,7 @@ func TestNoAPIKeyOperations(t *testing.T) {
 		"listApiKeys", "createApiKey", "getApiKey", "rotateApiKey", "deleteApiKey",
 		"changePassword", "setAccountPassword", "setProfilePin", "clearProfilePin",
 		"approveDeviceLink", "denyDeviceLink", "deleteAccount", "deleteOwnAccount",
-		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "addHouseholdAdult",
+		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "makeAccountAdult", "addHouseholdAdult",
 		"getMe", "moveDevice", "lockDevice", "signOut", "unlockProfile", "startLocalCheck",
 		"startPlayback", "movePlaybackSession", "startStationPlayback", "openWatchTogether", "joinWatchTogether",
 		"createDownload", "createDownloads", "listDownloads", "getDownload", "deleteDownload",

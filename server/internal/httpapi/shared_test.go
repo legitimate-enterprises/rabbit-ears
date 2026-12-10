@@ -199,9 +199,10 @@ func TestDeletingASharedProfileOnlyTakesItOutOfTheHousehold(t *testing.T) {
 	}
 }
 
-// Deleting a household, or the only adult of one, deletes only the
-// profiles no other household holds.
-func TestDeletingAHouseholdKeepsProfilesHeldElsewhere(t *testing.T) {
+// Deleting a household, or the only adult of one, deletes everyone whose
+// own household it is, with their places in other households; those it
+// holds whose own household is another only leave it.
+func TestDeletingAHouseholdDeletesThoseItIsHomeTo(t *testing.T) {
 	for name, del := range map[string]func(e *env, owner user) []api.AccountDeletion{
 		"an admin deletes the household": func(e *env, owner user) []api.AccountDeletion {
 			e.expect(204, "DELETE", "/households/"+itoa(owner.household.ID), e.admin.token, nil, nil)
@@ -226,25 +227,24 @@ func TestDeletingAHouseholdKeepsProfilesHeldElsewhere(t *testing.T) {
 			e.putIn(e.admin.account.ID, owner.household)
 			visiting := e.presentDevice(e.admin, owner.household)
 			for _, plan := range del(e, owner) {
-				if plan.Outcome != api.AccountDeletionOutcomeHousehold || !slices.Equal(plan.KidNames, []string{"Ivy"}) {
-					t.Fatalf("only the kid no other household holds is named: %+v", plan)
+				if plan.Outcome != api.AccountDeletionOutcomeHousehold || !slices.Equal(plan.KidNames, []string{"Ivy", "Ava"}) {
+					t.Fatalf("every kid it is home to is named: %+v", plan)
 				}
 			}
-			if !e.accountGone(alone.Id) {
-				t.Fatal("a kid only that household held stays")
+			for _, id := range []uid.ID{owner.account.ID, alone.Id, shared.Id} {
+				if !e.accountGone(id) {
+					t.Fatalf("%v outlived its own household", id)
+				}
 			}
-			if e.accountGone(shared.Id) || e.accountGone(e.admin.account.ID) {
-				t.Fatal("a profile another household holds was deleted")
-			}
-			if got := e.adminAccount(shared.Id); got.HouseholdId == nil || *got.HouseholdId != e.admin.household.ID {
-				t.Fatalf("the shared kid's other household is not its own: %+v", got)
+			if e.accountGone(e.admin.account.ID) {
+				t.Fatal("an adult whose own household is another was deleted")
 			}
 			if got := *e.adminAccount(e.admin.account.ID).HouseholdIds; !slices.Equal(got, []uid.ID{e.admin.household.ID}) {
 				t.Fatalf("the present adult keeps only their own household: %v", got)
 			}
 			e.expect(401, "GET", "/me", visiting, nil, nil)
-			if !slices.Contains(profileIDs(e, e.admin.token), shared.Id) {
-				t.Fatal("the shared kid left its other household")
+			if slices.Contains(profileIDs(e, e.admin.token), shared.Id) {
+				t.Fatal("the shared kid stays in its other household")
 			}
 		})
 	}
@@ -381,4 +381,74 @@ func TestAnAdminPutsAProfileIntoAHouseholdAndTakesItOut(t *testing.T) {
 	e.expect(204, "DELETE", into(e.admin.household, e.plain.account.ID), e.admin.token, nil, nil)
 	e.expect(401, "GET", "/me", there, nil, nil)
 	e.expect(200, "GET", "/me", e.plain.token, nil, nil)
+}
+
+// An admin moves a kid or a joined adult to another household as its own:
+// it leaves the one it had, as leaving does, and is in the new one once.
+// An owner, a pending adult and a revoked one stay where they are.
+func TestAnAdminMovesAProfileToAnotherHousehold(t *testing.T) {
+	e := newEnv(t)
+	move := func(want int, token string, id uid.ID, to uid.ID) {
+		e.t.Helper()
+		e.expect(want, "PUT", "/accounts/"+itoa(id)+"/household", token, map[string]any{"householdId": to}, nil)
+	}
+	k := e.kid(e.plain, "Mia")
+	e.putIn(k.Id, e.admin.household)
+	tablet := e.kidDevice(e.plain, k.Id)
+	move(403, e.plain.token, k.Id, e.admin.household.ID)
+	move(404, e.admin.token, k.Id, uid.N(999))
+	move(404, e.admin.token, uid.N(999), e.admin.household.ID)
+
+	move(204, e.admin.token, k.Id, e.admin.household.ID)
+	if got := e.adminAccount(k.Id); got.HouseholdId == nil || *got.HouseholdId != e.admin.household.ID ||
+		!slices.Equal(*got.HouseholdIds, []uid.ID{e.admin.household.ID}) {
+		t.Fatalf("the kid's own household is the new one alone: %+v", got)
+	}
+	var me api.Me
+	e.expect(200, "GET", "/me", tablet, nil, &me)
+	if me.ActiveProfileId == k.Id {
+		t.Fatal("a device of the old household still acts as the kid")
+	}
+	if slices.Contains(profileIDs(e, e.plain.token), k.Id) || !slices.Contains(profileIDs(e, e.admin.token), k.Id) {
+		t.Fatal("the kid did not move")
+	}
+	move(204, e.admin.token, k.Id, e.admin.household.ID)
+
+	cy := e.member(e.plain, "Cy", "cy@example.test")
+	move(204, e.admin.token, cy.account.ID, e.admin.household.ID)
+	if got := e.adminAccount(cy.account.ID); got.HouseholdId == nil || *got.HouseholdId != e.admin.household.ID {
+		t.Fatalf("the adult's own household is the new one: %+v", got)
+	}
+	e.expect(401, "GET", "/me", cy.token, nil, nil)
+
+	move(409, e.admin.token, e.plain.account.ID, e.admin.household.ID)
+	var inv api.HouseholdInvite
+	e.expect(201, "POST", "/household/adults", e.plain.token, map[string]any{"name": "Dee", "email": "dee@example.test"}, &inv)
+	move(409, e.admin.token, inv.Account.Id, e.admin.household.ID)
+}
+
+// An admin makes a kid of any household a pending adult of the kid's own
+// household, which they join with the code; they leave the others.
+func TestAnAdminMakesAnyKidAnAdult(t *testing.T) {
+	e := newEnv(t)
+	k := e.kid(e.plain, "Mia")
+	e.putIn(k.Id, e.admin.household)
+	tablet := e.kidDevice(e.plain, k.Id)
+	path := "/accounts/" + itoa(k.Id) + "/make-adult"
+	body := map[string]any{"email": "mia@example.test"}
+	e.expect(403, "POST", path, e.plain.token, body, nil)
+	e.expect(404, "POST", "/accounts/"+itoa(uid.N(999))+"/make-adult", e.admin.token, body, nil)
+
+	var inv api.HouseholdInvite
+	e.expect(201, "POST", path, e.admin.token, body, &inv)
+	if inv.JoinCode.Code == "" || inv.Account.Kind != api.Adult {
+		t.Fatalf("not a pending adult with a code: %+v", inv)
+	}
+	got := e.adminAccount(k.Id)
+	if got.Kind != api.Adult || got.HouseholdId == nil || *got.HouseholdId != e.plain.household.ID ||
+		!slices.Equal(*got.HouseholdIds, []uid.ID{e.plain.household.ID}) {
+		t.Fatalf("not an adult of their own household alone: %+v", got)
+	}
+	e.expect(401, "GET", "/me", tablet, nil, nil)
+	e.expect(409, "POST", path, e.admin.token, body, nil)
 }

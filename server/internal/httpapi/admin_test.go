@@ -170,6 +170,24 @@ func TestDevicesShowTheReportedModelAndVersion(t *testing.T) {
 	}
 }
 
+func TestDevicesShowTheProfileInUse(t *testing.T) {
+	e := newEnv(t)
+	id := "/devices/" + itoa(e.plain.deviceID)
+	var d api.Device
+	e.expect(200, "GET", id, e.admin.token, nil, &d)
+	if d.ProfileId != nil {
+		t.Fatalf("a device acting as its adult names a profile: %+v", d)
+	}
+	k := e.kid(e.plain, "Kit")
+	if st, raw := e.unlock(e.plain, k.Id, ""); st != 204 {
+		t.Fatalf("%d %s", st, raw)
+	}
+	e.expect(200, "GET", id, e.admin.token, nil, &d)
+	if d.ProfileId == nil || *d.ProfileId != k.Id || d.AccountId != e.plain.account.ID {
+		t.Fatalf("%+v", d)
+	}
+}
+
 func TestDevicesCRUD(t *testing.T) {
 	e := newEnv(t)
 	var page api.DevicePage
@@ -361,4 +379,40 @@ func TestTaskRunSecondsLeft(t *testing.T) {
 	if tk.LastRun.SecondsLeft != nil {
 		t.Fatalf("finished: %v", *tk.LastRun.SecondsLeft)
 	}
+}
+
+func TestHealthSaysWhenTheServerIsForDevelopment(t *testing.T) {
+	e := newEnv(t)
+	var h api.Health
+	e.expect(200, "GET", "/health", "", nil, &h)
+	if h.Development != nil {
+		t.Fatalf("a production server says development: %+v", h)
+	}
+	e.svc.Development = true
+	e.expect(200, "GET", "/health", "", nil, &h)
+	if h.Development == nil || !*h.Development {
+		t.Fatalf("%+v", h)
+	}
+}
+
+// An admin adds profiles to any household: an adult invited into it, who
+// joins it with the code, and a kid made in it with ceilings for its age.
+func TestAdminAddsProfilesToAnyHousehold(t *testing.T) {
+	e := newEnv(t)
+	hh := "/households/" + itoa(e.plain.household.ID)
+	var inv api.HouseholdInvite
+	e.expect(201, "POST", hh+"/adults", e.admin.token, map[string]any{"name": "Bea", "email": "bea@example.test"}, &inv)
+	if !inv.Account.Pending || inv.Account.HouseholdId == nil || *inv.Account.HouseholdId != e.plain.household.ID || inv.JoinCode.Code == "" {
+		t.Fatalf("%+v", inv)
+	}
+	var k api.Account
+	e.expect(201, "POST", hh+"/kids", e.admin.token, map[string]any{"name": "Kit", "birthday": "2018-05-01"}, &k)
+	if k.Kind != api.Kid || k.HouseholdId == nil || *k.HouseholdId != e.plain.household.ID || k.MovieCeiling == nil {
+		t.Fatalf("%+v", k)
+	}
+	e.expect(403, "POST", hh+"/kids", e.plain.token, map[string]any{"name": "Kat", "birthday": "2018-05-01"}, nil)
+	e.expect(403, "POST", hh+"/adults", e.plain.token, map[string]any{"name": "Cy", "email": "cy@example.test"}, nil)
+	missing := "/households/" + itoa(uid.New())
+	e.expect(404, "POST", missing+"/kids", e.admin.token, map[string]any{"name": "Kat", "birthday": "2018-05-01"}, nil)
+	e.expect(404, "POST", missing+"/adults", e.admin.token, map[string]any{"name": "Cy", "email": "cy@example.test"}, nil)
 }
