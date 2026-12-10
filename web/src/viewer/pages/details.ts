@@ -636,6 +636,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
         ["Video", await videoLine(ctx, e.id, f)],
       ]),
     ),
+    castRow(cr.cast),
     crewRow(cr.crew),
     upNext.length
       ? h(

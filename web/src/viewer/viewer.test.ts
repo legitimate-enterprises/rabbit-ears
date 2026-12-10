@@ -4352,26 +4352,58 @@ describe("related titles and neighbors on details", () => {
       seasonNumber: season,
       episodeNumber: n,
     });
-  const tvRoutes = (related: unknown) =>
-    mockFetch({
-      "GET /health": health,
-      "GET /me": me(1),
-      [`GET /items/${uid(10)}`]: item(10, "show"),
-      [`GET /items/${uid(11)}`]: item(11, "season", { parentId: uid(10), seasonNumber: 1 }),
-      [`GET /items/${uid(22)}`]: ep(22, 1, 2),
-      [`GET /items/${uid(23)}`]: ep(23, 0, 1),
-      "GET /items": (_: unknown, u: URL) =>
-        page(
-          u.searchParams.get("kind") === "season"
-            ? [item(11, "season", { parentId: uid(10), seasonNumber: 1 })]
-            : u.searchParams.get("kind") === "episode"
-              ? [ep(21, 1, 1), ep(22, 1, 2)]
-              : [],
-        ),
-      "GET /media-files": page([]),
-      [`GET /profiles/${uid(1)}/watch-state`]: page([]),
-      [`GET /items/${uid(22)}/related`]: related,
+  const tvMocks = (related: unknown) => ({
+    "GET /health": health,
+    "GET /me": me(1),
+    [`GET /items/${uid(10)}`]: item(10, "show"),
+    [`GET /items/${uid(11)}`]: item(11, "season", { parentId: uid(10), seasonNumber: 1 }),
+    [`GET /items/${uid(22)}`]: ep(22, 1, 2),
+    [`GET /items/${uid(23)}`]: ep(23, 0, 1),
+    "GET /items": (_: unknown, u: URL) =>
+      page(
+        u.searchParams.get("kind") === "season"
+          ? [item(11, "season", { parentId: uid(10), seasonNumber: 1 })]
+          : u.searchParams.get("kind") === "episode"
+            ? [ep(21, 1, 1), ep(22, 1, 2)]
+            : [],
+      ),
+    "GET /media-files": page([]),
+    [`GET /profiles/${uid(1)}/watch-state`]: page([]),
+    [`GET /items/${uid(22)}/related`]: related,
+  });
+  const tvRoutes = (related: unknown) => mockFetch(tvMocks(related));
+
+  it("gives an episode its guest stars as a Cast row above Crew, and none when empty", async () => {
+    await at(`#/episode/${uid(22)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...tvMocks({ collections: [] }),
+        [`GET /items/${uid(22)}/credits`]: {
+          cast: [{ personId: uid(7), name: "Ann", character: "Guest" }],
+          crew: [{ personId: uid(8), name: "Bo", job: "Director" }],
+        },
+      }),
     });
+    await until(() => r.querySelector("[aria-label=Cast]"));
+    expect(r.querySelector("[aria-label=Cast] a")!.textContent).toBe("AnnGuest");
+    expect(
+      r.querySelector("[aria-label=Cast]")!.nextElementSibling!.getAttribute("aria-label"),
+    ).toBe("Crew");
+  });
+
+  it("shows no Cast row on an episode without guest stars", async () => {
+    await at(`#/episode/${uid(22)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...tvMocks({ collections: [] }),
+        [`GET /items/${uid(22)}/credits`]: { cast: [], crew: [] },
+      }),
+    });
+    await until(() => r.querySelector("[aria-label=Details]"));
+    expect(r.querySelector("[aria-label=Cast]")).toBeNull();
+  });
 
   it("names an episode's neighbors by season and episode and goes in place of the page", async () => {
     await at(`#/season/${uid(11)}`);
