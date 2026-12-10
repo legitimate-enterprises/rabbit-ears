@@ -54,6 +54,7 @@ test: ## Every gate CI enforces; every group runs even when one fails
 
 test-unit: ## Unit suites in every stack
 	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s test-unit || exit $$?; done
+	scripts/release-notes-test.sh
 
 test-integration: ## The server against ffmpeg and fixtures/
 	$(MAKE) --no-print-directory -C server test-integration

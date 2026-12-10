@@ -45,6 +45,11 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
-          server/build/dist/*.tar.gz server/build/dist/SHA256SUMS
+        run: |
+          # release-notes.sh needs bash 4; macOS ships 3.2.
+          brew list bash >/dev/null 2>&1 || brew install bash
+          export PATH="$(brew --prefix)/bin:$PATH"
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            server/build/dist/*.tar.gz server/build/dist/SHA256SUMS
