@@ -565,3 +565,27 @@ func TestARefusedStationWriteChangesNothing(t *testing.T) {
 		"times": []map[string]any{{"id": slot, "from": "16:00", "to": "02:00"}}}, nil)
 	e.expect(404, "GET", "/profiles/"+itoa(me)+"/playlists/"+itoa(own), tok, nil, nil)
 }
+
+// A server-wide station names who made and changed it only to those who
+// see them; an admin operation names them always.
+func TestAServerWideStationHidesEditorsFromStrangers(t *testing.T) {
+	e := newEnv(t)
+	e.stationClock()
+	pl := e.nightsPlaylist(map[uid.ID]int64{e.film(e.library("movies"), "Lantern", "2001-01-01", "PG"): 90})
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Nights", "playlistId": pl}, &st)
+	e.expect(200, "PUT", "/admin/stations/"+itoa(st.Id)+"/server-wide", e.admin.token, map[string]any{"serverWide": true}, nil)
+	e.expect(200, "GET", "/stations/"+itoa(st.Id), e.admin.token, nil, &st)
+	if st.CreatedBy != nil || st.ModifiedBy == nil || *st.ModifiedBy != e.admin.account.ID {
+		t.Fatalf("a stranger learns who made it: %+v", st)
+	}
+	var page api.StationPage
+	e.expect(200, "GET", "/admin/stations", e.admin.token, nil, &page)
+	if len(page.Items) != 1 || page.Items[0].CreatedBy == nil || *page.Items[0].CreatedBy != e.plain.account.ID {
+		t.Fatalf("%+v", page)
+	}
+	e.expect(200, "GET", "/stations/"+itoa(st.Id), e.plain.token, nil, &st)
+	if st.CreatedBy == nil || *st.CreatedBy != e.plain.account.ID {
+		t.Fatalf("%+v", st)
+	}
+}

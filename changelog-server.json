@@ -9,7 +9,8 @@
       "A device that joins a Watch together while it plays, or joins it again, catches up on its own: the others play on and no hold starts.",
       "A profile finds a Watch together, and may join it or hear of it, only as a member or by seeing every one of its members through a household or a friendship; the device's household and seeing its first member no longer count. One whose last member leaves ends with its members kept, so they still read it ended.",
       "A playlist shared with someone stops being shared with them when its owner and they no longer share a household and are not friends, and one shared with a household stops when its owner leaves it; their stations playing it go with it.",
-      "A shared playlist and its entries, in the API and the sync, name who made or last changed them only to those who see that profile; a household's sync carries a card only for those its members see, not for everyone else a playlist reaching it is shared with."
+      "A shared playlist and its entries, in the API and the sync, name who made or last changed them only to those who see that profile; a household's sync carries a card only for those its members see, not for everyone else a playlist reaching it is shared with.",
+      "A server-wide station, in the API and the sync, names who made or last changed it, its playlist and that playlist's entries only to those who see that profile, outside admin operations."
     ]
   },
   {

@@ -205,9 +205,9 @@ func (e *env) replicaCount(token, q string, args ...any) int {
 	return n
 }
 
-// A household syncs who made or changed a shared playlist and its entries
-// only when one of its members sees them, and holds no card of a stranger
-// the playlist is shared with too.
+// A household syncs who made or changed a shared playlist, its entries and
+// a server-wide station only when one of its members sees them, and holds
+// no card of a stranger the playlist is shared with too.
 func TestSyncHidesEditorsNoMemberSees(t *testing.T) {
 	e := synced(t)
 	s := e.sharedSetup()
@@ -217,15 +217,23 @@ func TestSyncHidesEditorsNoMemberSees(t *testing.T) {
 	e.share(s, e.admin.account.ID, "write")
 	e.share(s, third.account.ID, "read")
 	e.expect(201, "POST", s.under(e.admin.account.ID)+"/entries", e.admin.token, map[string]any{"itemId": s.g}, nil)
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Nights", "playlistId": s.pl.Id}, &st)
+	e.expect(200, "PUT", "/admin/stations/"+itoa(st.Id)+"/server-wide", e.admin.token, map[string]any{"serverWide": true}, nil)
+	stranger := e.adult("stranger@example.test", false)
 
 	named := func(token string, id uid.ID) int {
 		t.Helper()
 		return e.replicaCount(token, `SELECT (SELECT COUNT(*) FROM playlist_entry WHERE ?1 IN (created_by, modified_by))
 			+ (SELECT COUNT(*) FROM playlist WHERE ?1 IN (created_by, modified_by))
+			+ (SELECT COUNT(*) FROM station WHERE ?1 IN (created_by, modified_by))
 			+ (SELECT COUNT(*) FROM account_card WHERE id = ?1)`, id)
 	}
 	if named(third.token, e.admin.account.ID) != 0 {
 		t.Fatal("a reader's household learns of an editor none of it sees")
+	}
+	if named(stranger.token, e.plain.account.ID) != 0 {
+		t.Fatal("a household learns who made a server-wide station")
 	}
 	if named(e.plain.token, e.admin.account.ID) == 0 || named(third.token, e.plain.account.ID) == 0 {
 		t.Fatal("a household is not told of an editor a member sees")

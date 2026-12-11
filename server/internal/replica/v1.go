@@ -318,10 +318,10 @@ var V1 = Schema{
 		// household_id is the owner's, whose account another household's
 		// replica lacks; a change to it changes scope, so it reaches
 		// clients by snapshot.
-		{Name: "station", Source: "station", Key: []string{"id"}, Cols: append(plain("id", "account_id", "playlist_id", "name", "shuffled",
-			"visibility", "rating", "loop", "created_at", "modified_at", "created_by", "modified_by", "timing"),
-			Col{Name: "household_id", Expr: `(SELECT o.household_id FROM account o WHERE o.id = station.account_id)`, Watch: []string{"account_id"},
-				Type: "BLOB"}),
+		{Name: "station", Source: "station", Key: []string{"id"}, Cols: slices.Concat(plain("id", "account_id", "playlist_id", "name", "shuffled",
+			"visibility", "rating", "loop", "created_at", "modified_at"), editors, plain("timing"),
+			[]Col{{Name: "household_id", Expr: `(SELECT o.household_id FROM account o WHERE o.id = station.account_id)`, Watch: []string{"account_id"},
+				Type: "BLOB"}}),
 			Scope: `id IN (` + stations + `)`},
 		{Name: "station_day", Source: "station_day", Key: []string{"station_id", "weekday"}, Cols: plain("station_id", "weekday"),
 			Scope: `station_id IN (` + stations + `)`, TombScope: `k1 IN (` + stations + `) OR ` + gone("k1", "station")},

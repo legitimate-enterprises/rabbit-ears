@@ -255,8 +255,11 @@ func (s *Server) stationAiring(ctx context.Context, st *station.Station, a item.
 	out := api.Station{Id: st.ID, Name: st.Name, Kind: api.PlaylistKind(st.Kind), Smart: &st.Smart, OwnerId: st.AccountID,
 		PlaylistId: st.PlaylistID, Order: api.StationOrderPlaylist, Visibility: api.StationVisibility(st.Visibility), Timing: api.StationTiming(st.Timing),
 		Rating: optStr(st.Rating),
-		Days:   []api.Weekday{}, Times: []api.StationTimeRange{}, CreatedAt: st.CreatedAt, ModifiedAt: st.ModifiedAt, CreatedBy: st.CreatedBy,
-		ModifiedBy: st.ModifiedBy}
+		Days:   []api.Weekday{}, Times: []api.StationTimeRange{}, CreatedAt: st.CreatedAt, ModifiedAt: st.ModifiedAt}
+	var err error
+	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, st.CreatedBy, st.ModifiedBy); err != nil {
+		return out, err
+	}
 	// An owner is always in a household; a zero id fails to encode rather than misstate one.
 	if st.HouseholdID != nil {
 		out.HouseholdId = *st.HouseholdID
