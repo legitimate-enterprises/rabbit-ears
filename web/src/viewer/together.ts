@@ -114,6 +114,8 @@ export class Sync {
   private settled = 0;
   /** The hold and status last told to the server. */
   private told = "";
+  /** Set while this player waits to play from the shared position once it can. */
+  private catching = false;
 
   constructor(
     private api: Api,
@@ -200,8 +202,17 @@ export class Sync {
   }
 
   private apply() {
-    if (this.wt.playing && this.port.paused()) this.port.play();
-    else if (!this.wt.playing && !this.port.paused()) this.port.pause();
+    if (this.wt.playing && this.port.paused()) {
+      // Catching up on one that plays with no hold: only this player waits, at the shared position, until it can play at once.
+      // It seeks there once, not after the moving position, so it can finish loading; the seek on play is within what it loaded.
+      if (!this.wt.hold && (this.port.loaded?.() ?? "ready") !== "ready") {
+        if (!this.catching) this.correct(true);
+        this.catching = true;
+        return;
+      }
+      this.port.play();
+    } else if (!this.wt.playing && !this.port.paused()) this.port.pause();
+    this.catching = false;
     this.correct(true);
     this.ready();
   }
@@ -214,7 +225,12 @@ export class Sync {
   /** Call when the player's loading changes: tells the server this device's status in the hold in progress, once per change. */
   ready() {
     const hold = this.wt.hold;
-    if (this.stopped || this.due || !hold) return;
+    if (this.stopped || this.due) return;
+    if (this.catching && !hold) {
+      if ((this.port.loaded?.() ?? "ready") === "ready") this.apply();
+      return;
+    }
+    if (!hold) return;
     const loaded = this.port.loaded?.() ?? "ready";
     const there = this.port.paused() && Math.abs(this.port.ms() - hold.positionMs) <= DRIFT_MS;
     const status: Readiness = loaded === "starting" || there ? loaded : "buffering";
@@ -235,7 +251,7 @@ export class Sync {
 
   private correct(now = false) {
     if (this.stopped || this.due || this.busy) return;
-    if (!now && (!this.wt.playing || Date.now() < this.settled)) return;
+    if (!now && (this.catching || !this.wt.playing || Date.now() < this.settled)) return;
     const to = this.expected();
     const off = this.port.ms() - to;
     if (Math.abs(off) <= this.allowance()) return;
@@ -246,7 +262,8 @@ export class Sync {
 
   /** Call when the viewer played, paused or seeked; a change that only follows the shared state sends nothing. */
   local() {
-    if (this.stopped || this.busy || this.due) return;
+    // Paused while catching up is this player's own wait, not the viewer's pause.
+    if (this.stopped || this.busy || this.due || (this.catching && this.port.paused())) return;
     const hold = this.wt.hold;
     if (hold) {
       const ms = this.port.ms();

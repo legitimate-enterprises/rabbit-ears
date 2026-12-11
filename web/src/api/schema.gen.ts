@@ -3777,9 +3777,9 @@ export interface paths {
          *     title see it; others get 404. A member who may no longer see the
          *     title gets 404 too, and has left it.
          *
-         *     Waiting for everyone. A play from paused, a seek while playing, and
-         *     a device that waits joining one that plays each start a hold
-         *     rather than playing: `hold` appears, every player sits paused on
+         *     Waiting for everyone. A play from paused (the first play from the
+         *     lobby included) and a seek while playing each start a hold rather
+         *     than playing: `hold` appears, every player sits paused on
          *     `hold.positionMs` (the state reads paused there, so a client that
          *     knows nothing of holds pauses too) and loads, and once every
          *     device in `hold.devices` is `ready`, everyone plays from that
@@ -3840,14 +3840,16 @@ export interface paths {
         put?: never;
         /**
          * The active profile joins on this device.
-         * @description Any number may join, in the lobby or once it plays; a member who
-         *     joins one that plays opens its player at the shared position. One
-         *     that has ended answers 409, as does a device that is already a
-         *     member. A member's profile on another device may join. Joining
-         *     takes the active profile out of any other Watch together it is in.
-         *     One on a title the active profile may not see answers 404. With
-         *     `waits=true`, joining one that plays holds everyone at the shared
-         *     position until this device is ready, as getWatchTogether has it.
+         * @description Any number may join, in the lobby or once it plays. One that has
+         *     ended answers 409, as does a device that is already a member. A
+         *     member's profile on another device may join. Joining takes the
+         *     active profile out of any other Watch together it is in. One on a
+         *     title the active profile may not see answers 404. A device that
+         *     joins one that plays, or joins it again, catches up on its own: the
+         *     others play on and no hold starts; its player opens at the shared
+         *     position, loads, and plays from the shared position once it can.
+         *     With `waits=true`, the holds that start after it joins wait for it,
+         *     as getWatchTogether has it.
          */
         post: operations["joinWatchTogether"];
         delete?: never;

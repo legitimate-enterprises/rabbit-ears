@@ -213,6 +213,29 @@ describe("Sync", () => {
     expect(port.pos).toBe(60_000);
   });
 
+  it("catches up on one that plays: waits paused at the shared position until it can play at once, then plays there", async () => {
+    const port = new FakePort();
+    let loaded: "starting" | "buffering" | "ready" = "buffering";
+    port.loaded = () => loaded;
+    port.pos = 50_000;
+    const { s } = sync(wt({ playing: true, positionMs: 60_000, version: 2 }), {}, port);
+    s.follow();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks.length).toBe(1);
+    expect(Math.abs(port.seeks[0] - 60_000)).toBeLessThan(200);
+    s.ready();
+    s.follow();
+    s.local();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks.length).toBe(1);
+    await wait(600);
+    loaded = "ready";
+    s.ready();
+    expect(port.isPaused).toBe(false);
+    expect(Math.abs(port.pos - 60_600)).toBeLessThan(200);
+    expect(calls).toEqual([]);
+  });
+
   it("cancels a hold with a pause for the viewer's play, and holds again for the viewer's seek", async () => {
     const { s, port } = sync(held(), {
       [`PUT /watch-together/${uid(3)}/state`]: () => held({ version: 3 }),

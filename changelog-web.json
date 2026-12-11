@@ -6,7 +6,8 @@
       "A movie's, episode's or YouTube video's page ends with the next and the previous title, a card each; More no longer has Previous and Next.",
       "Home's Show details button beside Resume is now Details, and opens an episode's own page rather than its show's.",
       "In Watch together, a transcoded stream seeks back into sync only when more than 3 seconds off, and tells the server of each sync jump, so a slow link is not sent into a stall by each small correction.",
-      "Watch together waits for everyone: starting together, after a seek, and on resume, every player stays paused until each device is ready, and a card names whoever is still opening, starting, buffering or not responding when the wait passes a second. Play or pause during the wait cancels the start."
+      "Watch together waits for everyone: starting together, after a seek, and on resume, every player stays paused until each device is ready, and a card names whoever is still opening, starting, buffering or not responding when the wait passes a second. Play or pause during the wait cancels the start.",
+      "Joining a Watch together while it plays opens the player at the shared position, where it waits until it can play at once and then plays in sync; the others play on and see no card."
     ]
   },
   {
