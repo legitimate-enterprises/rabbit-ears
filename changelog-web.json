@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-11",
+    "changes": [
+      "A movie's or episode's More has Audio when its file has more than one audio track: playback, Start over and Watch together start with the track picked, and choosing another edition drops the pick."
+    ]
+  },
+  {
     "date": "2026-12-10",
     "changes": [
       "An episode's page has a Cast row of its guest stars, above Crew.",

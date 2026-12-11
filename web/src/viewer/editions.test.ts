@@ -723,3 +723,178 @@ describe("player", () => {
     expect(r.querySelector(".fail .err")!.textContent).toBe("No way to play this on this device.");
   });
 });
+
+describe("audio choice in More", () => {
+  // The Standard plays file 1, of two audio tracks, English the default; the Extended file 3, of one.
+  const file = (id: number, audio: [string, boolean][]) => ({
+    id: uid(id),
+    itemId: uid(30),
+    path: `/media/${id}.mkv`,
+    sizeBytes: 1e9,
+    fileModifiedAt: ts,
+    tracks: audio.map(([language, isDefault], n) => ({
+      id: uid(id * 10 + n),
+      index: n,
+      kind: "audio",
+      codec: "aac",
+      channelLayout: "5.1",
+      language,
+      isDefault,
+    })),
+    chapters: [],
+  });
+  const files = page([
+    file(1, [
+      ["French", false],
+      ["English", true],
+    ]),
+    file(3, [["German", true]]),
+  ]);
+  const group = (r: HTMLElement, cap = "Audio") =>
+    [
+      ...r.querySelectorAll<HTMLElement>("[role=menu][aria-label=More] div[role=presentation]"),
+    ].find((d) => d.querySelector(".cap")?.textContent === cap && !d.hidden);
+  const row = (g: Element, label: string) => radios(g).find((o) => o.textContent === label)!;
+  const ticked = (g: Element) =>
+    radios(g)
+      .filter((o) => o.getAttribute("aria-checked") === "true")
+      .map((o) => o.textContent);
+  const show = async (editions: unknown[], watch: unknown[] = [], extra = {}) => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+    await at(`#/movie/${uid(30)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch(details(editions, watch, { "GET /media-files": files, ...extra })),
+    });
+    await until(() => playLink(r));
+    return r;
+  };
+
+  it("offers the chosen file's tracks, the default checked, and sends nothing until picked", async () => {
+    const r = await show([STANDARD, EXTENDED], [position(401)]);
+    const g = group(r)!;
+    expect(text(radios(g))).toEqual(["French - AAC 5.1", "English - AAC 5.1"]);
+    expect(ticked(g)).toEqual(["English - AAC 5.1"]);
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
+    row(g, "French - AAC 5.1").click();
+    expect(ticked(g)).toEqual(["French - AAC 5.1"]);
+    expect(playLink(r).getAttribute("href")).toBe(
+      `#/play/${uid(30)}?edition=${uid(401)}&audio=${uid(10)}`,
+    );
+    expect(button(r, "Start over").getAttribute("href")).toBe(
+      `#/play/${uid(30)}?edition=${uid(401)}&audio=${uid(10)}&pos=0`,
+    );
+  });
+
+  it("offers no choice for a file of one audio track", async () => {
+    const r = await show([EXTENDED]);
+    expect(group(r)).toBeUndefined();
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}`);
+  });
+
+  it("drops the pick when the edition changes", async () => {
+    const r = await show([STANDARD, EXTENDED]);
+    row(group(r)!, "French - AAC 5.1").click();
+    choose(edition(r)!, 402);
+    expect(group(r)).toBeUndefined();
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}`);
+    choose(edition(r)!, 401);
+    expect(ticked(group(r)!)).toEqual(["English - AAC 5.1"]);
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
+  });
+
+  it("starts playback with the picked track", async () => {
+    HTMLMediaElement.prototype.play = async () => {};
+    HTMLMediaElement.prototype.pause = () => {};
+    Object.defineProperty(navigator, "mediaCapabilities", {
+      configurable: true,
+      value: { decodingInfo: async () => ({ supported: false }) },
+    });
+    const r = await show([STANDARD, EXTENDED], [], {
+      "POST /playback/sessions": json({ code: "conflict", message: "nothing playable" }, 409),
+    });
+    row(group(r)!, "French - AAC 5.1").click();
+    location.hash = playLink(r).getAttribute("href")!;
+    await until(() => calls.find((c) => c.key === "POST /playback/sessions"));
+    expect(calls.find((c) => c.key === "POST /playback/sessions")!.body).toMatchObject({
+      itemId: uid(30),
+      editionId: uid(401),
+      audioTrackId: uid(10),
+    });
+  });
+
+  it("plays the pick on the default edition's file in a Watch together", async () => {
+    const host = {
+      accountId: uid(1),
+      name: "Helga",
+      role: "host",
+      deviceName: "Web",
+      platform: "web",
+      present: true,
+      joinedAt: ts,
+    };
+    const waiting = {
+      id: uid(3),
+      itemId: uid(30),
+      status: "waiting",
+      members: [host],
+      joinBy: ts,
+      joinMsLeft: 252_000,
+      playing: false,
+      positionMs: 0,
+      version: 1,
+      serverTime: ts,
+      openedAt: ts,
+      serverTimeMs: Date.now(),
+      effectiveAtMs: Date.now(),
+      effectivePositionMs: 0,
+    };
+    const r = await show([STANDARD, EXTENDED], [position(402)], {
+      "GET /watch-together": page([waiting]),
+      [`GET /watch-together/${uid(3)}`]: () => new Promise(() => {}),
+      [`PUT /watch-together/${uid(3)}/state`]: { ...waiting, playing: true, version: 2 },
+    });
+    await until(() => playLink(r).textContent === "Play together");
+    const g = group(r)!;
+    expect(ticked(g)).toEqual(["English - AAC 5.1"]);
+    row(g, "French - AAC 5.1").click();
+    playLink(r).click();
+    await until(() => location.hash.startsWith(`#/play/`));
+    expect(location.hash).toBe(`#/play/${uid(30)}?audio=${uid(10)}`);
+  });
+
+  it("offers an episode's tracks and sends the pick", async () => {
+    const ep = {
+      id: uid(21),
+      libraryId: uid(2),
+      kind: "episode",
+      parentId: uid(11),
+      seasonNumber: 1,
+      episodeNumber: 1,
+      parsedTitle: "Pilot",
+      addedAt: ts,
+      modifiedAt: ts,
+    };
+    await at(`#/episode/${uid(21)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base([{ ...position(), itemId: uid(21) }]),
+        "GET /items": (_: unknown, u: URL) =>
+          page(u.searchParams.get("kind") === "episode" ? [ep] : []),
+        [`GET /items/${uid(21)}`]: ep,
+        [`GET /items/${uid(21)}/credits`]: { cast: [], crew: [] },
+        [`GET /items/${uid(11)}`]: { ...ep, id: uid(11), kind: "season", parentId: uid(10) },
+        [`GET /items/${uid(10)}`]: { ...ep, id: uid(10), kind: "show" },
+        "GET /media-files": files,
+      }),
+    });
+    await until(() => group(r));
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(21)}`);
+    row(group(r)!, "French - AAC 5.1").click();
+    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(21)}?audio=${uid(10)}`);
+    expect(button(r, "Start over").getAttribute("href")).toBe(
+      `#/play/${uid(21)}?pos=0&audio=${uid(10)}`,
+    );
+  });
+});

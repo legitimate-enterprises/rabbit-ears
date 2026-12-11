@@ -94,12 +94,9 @@ async function files(ctx: Ctx, id: string): Promise<File[]> {
     .items as File[];
 }
 const lang = (t: Schemas["Track"]) => t.title || t.language || "Unknown";
-const audioList = (audio: Schemas["Track"][]) =>
-  audio
-    .map(
-      (t) => `${lang(t)} - ${t.codec.toUpperCase()}${t.channelLayout ? " " + t.channelLayout : ""}`,
-    )
-    .join(", ");
+const audioLabel = (t: Schemas["Track"]) =>
+  `${lang(t)} - ${t.codec.toUpperCase()}${t.channelLayout ? " " + t.channelLayout : ""}`;
+const audioList = (audio: Schemas["Track"][]) => audio.map(audioLabel).join(", ");
 const credits = (ctx: Ctx, itemId: string) =>
   ok(ctx.api.GET("/items/{itemId}/credits", { params: { path: { itemId } } }));
 const genres = (i: Item) => i.genres?.map((g) => g.name).join(", ");
@@ -185,37 +182,78 @@ const together = (tg: { actions: HTMLElement }) => h("div", { role: "presentatio
 const actionRow = (play: Row, watch: Row, fav: Row, more: Row) =>
   h("div.actions", play, h("div.icons", watch, fav, more));
 
-/** An Edition radio group for More. A pick runs on and leaves the menu open, the pick checked. */
-function editionRows(
-  eds: NonNullable<Item["editions"]>,
+/** A radio group for More, filling into. A pick runs on and leaves the menu open, the pick checked. */
+function radioRows(
+  cap: string,
+  choices: [id: string, label: string][],
   current: string,
   on: (id: string) => void,
+  into = h("div", { role: "presentation" }),
 ) {
-  const rows = eds.map((e) => {
+  const rows = choices.map(([id, label]) => {
     const r = opt(
-      editionLabel(e),
+      label,
       () => {
-        on(e.id);
+        on(id);
         rows.forEach((x, n) => {
-          x.setAttribute("aria-checked", String(eds[n].id === e.id));
+          x.setAttribute("aria-checked", String(choices[n][0] === id));
           x.querySelector(".chk")!.replaceChildren(
-            ...(eds[n].id === e.id ? [icon("check", 14)] : []),
+            ...(choices[n][0] === id ? [icon("check", 14)] : []),
           );
         });
       },
-      e.id === current,
+      id === current,
     );
     r.setAttribute("role", "menuitemradio");
     r.setAttribute("data-keep", "");
     return r;
   });
-  return h(
-    "div",
-    { role: "presentation" },
-    h("div.cap", { role: "presentation" }, "Edition"),
-    ...rows,
+  into.replaceChildren(h("div.cap", { role: "presentation" }, cap), ...rows);
+  return into;
+}
+
+const editionRows = (
+  eds: NonNullable<Item["editions"]>,
+  current: string,
+  on: (id: string) => void,
+) =>
+  radioRows(
+    "Edition",
+    eds.map((e) => [e.id, editionLabel(e)]),
+    current,
+    on,
+  );
+
+/**
+ * Fills into with an Audio group of f's audio tracks, picked checked, else the file's default;
+ * hidden for a file of fewer than two. Without a pick nothing is sent and the server plays the default.
+ */
+function audioRows(
+  into: HTMLElement,
+  f: File | undefined,
+  picked: string | undefined,
+  on: (id: string) => void,
+) {
+  const a = f?.tracks.filter((t) => t.kind === "audio") ?? [];
+  into.hidden = a.length < 2;
+  if (into.hidden) return into.replaceChildren();
+  const current = picked ?? (a.find((t) => t.isDefault) ?? a[0]).id;
+  radioRows(
+    "Audio",
+    a.map((t) => [t.id, audioLabel(t)]),
+    current,
+    on,
+    into,
   );
 }
+
+/** href with audio set in its query. */
+const withAudio = (href: string, audio: string) => {
+  const [path, query] = href.split("?");
+  const q = new URLSearchParams(query);
+  q.set("audio", audio);
+  return `${path}?${q}`;
+};
 
 /**
  * A movie's or show's More: lead, then for an adult who it is for and the kids' allow lists, then
@@ -259,6 +297,8 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   ]);
   const eds = m.editions ?? [];
   let editionId = eds.length > 1 ? preselect(eds, w)?.id : undefined;
+  // A track of the selected edition's file, so another edition drops it.
+  let audioId: string | undefined;
   // Track ids, lines and file come from the copy the selected edition plays; the server
   // ignores an audio id that is not in the file it picks.
   const fileOf = () => {
@@ -275,6 +315,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const update = () => {
     const q = new URLSearchParams();
     if (editionId) q.set("edition", editionId);
+    if (audioId) q.set("audio", audioId);
     play.setAttribute("href", `#/play/${m.id}${q.size ? `?${q}` : ""}`);
     q.set("pos", "0");
     startOver?.setAttribute("href", `#/play/${m.id}?${q}`);
@@ -304,8 +345,15 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   };
   let list = await rows();
   let fmt = formatLine(fileOf()?.tracks ?? []);
+  const audio = h("div", { role: "presentation" });
+  const pickAudio = (id: string) => ((audioId = id), update());
+  audioRows(audio, fileOf(), audioId, pickAudio);
   const choose = async (id: string) => {
-    editionId = id;
+    if (id !== editionId) {
+      audioId = undefined;
+      editionId = id;
+      audioRows(audio, fileOf(), audioId, pickAudio);
+    }
     update();
     const next = await rows();
     // A later pick has already moved on.
@@ -318,7 +366,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   };
   const edition = editionId ? editionRows(eds, editionId, (id) => void choose(id)) : undefined;
   // A Watch together plays the default edition, so the choice goes while inside one.
-  const tg = await watchTogether(ctx, { id: m.id }, play, (yes) => {
+  const tg = await watchTogether(ctx, { id: m.id, audio: () => audioId }, play, (yes) => {
     if (startOver) startOver.hidden = yes;
     if (!edition || edition.hidden === yes) return;
     edition.hidden = yes;
@@ -352,6 +400,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
             [
               startOver,
               edition ?? null,
+              audio,
               neighbor("Previous", "film", rel.previous),
               neighbor("Next", "film", rel.next),
               inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, m.id), refresh())),
@@ -579,7 +628,15 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     icon("play", 16),
     inProgress(w) ? "Resume" : "Play",
   );
-  const tg = await watchTogether(ctx, { id: e.id }, play);
+  const startOver = inProgress(w) && opt("Start over", `#/play/${e.id}?pos=0`);
+  let audioId: string | undefined;
+  const audio = h("div", { role: "presentation" });
+  audioRows(audio, f, undefined, (id) => {
+    audioId = id;
+    play.setAttribute("href", withAudio(resumeHref(e.id, w), id));
+    if (startOver) startOver.setAttribute("href", withAudio(`#/play/${e.id}?pos=0`, id));
+  });
+  const tg = await watchTogether(ctx, { id: e.id, audio: () => audioId }, play);
   return [
     back(seasonName(se), `#/season/${se.id}`),
     h(
@@ -614,7 +671,8 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           watchToggle(watchStatus(w), (watched) => put(ctx, e.id, watched)),
           star(ctx, "episode", e.id),
           moreMenu([
-            inProgress(w) && opt("Start over", `#/play/${e.id}?pos=0`),
+            startOver,
+            audio,
             neighbor("Previous", "episode", rel.previous),
             neighbor("Next", "episode", rel.next),
             addToPlaylist(ctx, e.id, "tv"),

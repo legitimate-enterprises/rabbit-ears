@@ -3990,7 +3990,7 @@ describe("More on details", () => {
       [`POST /profiles/${uid(1)}/playlists/${uid(40)}/entries`]: { id: uid(1) },
     });
   const rows = (r: Element) =>
-    [...r.querySelectorAll("[role=menu][aria-label=More] > *")].map((e) =>
+    [...r.querySelectorAll("[role=menu][aria-label=More] > :not([hidden])")].map((e) =>
       e.getAttribute("role") === "separator"
         ? "---"
         : e.getAttribute("aria-checked")

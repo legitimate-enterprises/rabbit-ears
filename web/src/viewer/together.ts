@@ -262,7 +262,8 @@ export const askLeave = (names: string[], title: string) =>
  */
 export async function watchTogether(
   ctx: Ctx,
-  item: { id: string },
+  /** audio names the track a play starts with; absent plays the default. */
+  item: { id: string; audio?: () => string | undefined },
   play: HTMLElement,
   /** Told on every redraw whether this device is in one. */
   inside?: (yes: boolean) => void,
@@ -365,7 +366,10 @@ export async function watchTogether(
     wt = next;
     const member = !!next && isMember(next, me);
     // Another member's play, or joining one that plays, takes this member into the player.
-    if (member && next!.playing && !gone) return ctx.go(`#/play/${item.id}`);
+    if (member && next!.playing && !gone) {
+      const audio = item.audio?.();
+      return ctx.go(`#/play/${item.id}${audio ? `?audio=${audio}` : ""}`);
+    }
     const k = next
       ? `${next.id}:${next.started}:${next.members.map((m) => `${m.accountId}${m.deviceName}${m.thisDevice}`).join()}`
       : "";
