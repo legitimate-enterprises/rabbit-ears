@@ -3163,6 +3163,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/youtube/videos/{videoId}/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                videoId: components["parameters"]["VideoId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The videos before and after one in its channel, as the active profile browses.
+         * @description Not found while a kid is active who may not see its channel.
+         */
+        get: operations["getYouTubeVideoRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profiles/{profileId}/youtube/channels/{channelId}/watch-state": {
         parameters: {
             query?: never;
@@ -6958,6 +6980,12 @@ export interface components {
             posterUrl?: string;
             /** @description Server-relative URL of the channel's poster, as that channel's posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none. */
             channelPosterUrl?: string;
+        };
+        YouTubeVideoRelated: {
+            /** @description The channel's video just before it as sort oldest orders them; absent when none. */
+            previous?: components["schemas"]["YouTubeVideo"];
+            /** @description The video just after it, as previous; absent when none. */
+            next?: components["schemas"]["YouTubeVideo"];
         };
         YouTubeVideoPage: {
             items: components["schemas"]["YouTubeVideo"][];
@@ -13792,6 +13820,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["YouTubeVideo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getYouTubeVideoRelated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                videoId: components["parameters"]["VideoId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neighbors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeVideoRelated"];
                 };
             };
             401: components["responses"]["Unauthorized"];
