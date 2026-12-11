@@ -159,6 +159,20 @@ export class Playback {
     );
   }
 
+  /** A Watch together sync jump to positionMs, driftMs off before it, for the server's log and its stall grace. */
+  async syncJumped(positionMs: number, driftMs: number) {
+    await ok(
+      this.api.POST("/playback/sessions/{sessionId}/events", {
+        ...this.path,
+        body: {
+          kind: "sync_jump",
+          positionMs: Math.max(0, Math.round(positionMs)),
+          driftMs: Math.round(driftMs),
+        },
+      }),
+    );
+  }
+
   /**
    * A client failure marks this entry bad; undefined when the plan has no entry left.
    * A session the server ended starts again at positionMs, once until the new one answers,

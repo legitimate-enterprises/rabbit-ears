@@ -960,6 +960,8 @@ export async function player(
             .catch(() => {}),
         pause: () => video.pause(),
         seek: (ms) => (video.currentTime = ms / 1000),
+        transcoding: () => ["video_transcode", "audio_transcode"].includes(pb.stream.entry.verdict),
+        jumped: (ms, driftMs) => void pb.syncJumped(ms, driftMs).catch(() => {}),
       },
       paintTogether,
     );

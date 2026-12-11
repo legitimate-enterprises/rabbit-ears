@@ -85,6 +85,10 @@ class FakePort implements Port {
   play = () => (this.isPaused = false);
   pause = () => (this.isPaused = true);
   seek = (ms: number) => (this.pos = ms) && this.seeks.push(ms);
+  isTranscoding = false;
+  jumps: [number, number][] = [];
+  transcoding = () => this.isTranscoding;
+  jumped = (ms: number, driftMs: number) => this.jumps.push([ms, driftMs]);
 }
 const sync = (
   state: Together,
@@ -129,6 +133,33 @@ describe("Sync", () => {
     await s.poll();
     expect(port.isPaused).toBe(true);
     expect(port.seeks.length).toBe(1);
+  });
+
+  it("allows a transcode 3 s of drift either way, and tells of each jump with how far off it was", async () => {
+    const shared = wt({ playing: true, positionMs: 10_000, version: 2 });
+    const { s, port } = sync(wt(), { [`GET /watch-together/${uid(3)}`]: () => shared });
+    port.isTranscoding = true;
+    for (const pos of [7_100, 12_900]) {
+      port.pos = pos;
+      await s.poll();
+    }
+    expect(port.seeks).toEqual([]);
+    port.pos = 6_000;
+    await s.poll();
+    expect(port.seeks.length).toBe(1);
+    expect(port.jumps.length).toBe(1);
+    expect(Math.abs(port.jumps[0][0] - 10_000)).toBeLessThan(200);
+    expect(Math.abs(port.jumps[0][1] + 4_000)).toBeLessThan(200);
+  });
+
+  it("takes a transcode that lags under 3 s for one catching up, not the viewer's seek", async () => {
+    const { s, port } = sync(wt({ playing: true, positionMs: 10_000 }), {});
+    port.isPaused = false;
+    port.isTranscoding = true;
+    port.pos = 7_500;
+    s.local();
+    await wait(30);
+    expect(calls).toEqual([]);
   });
 
   it("holds each poll with the version it has", async () => {

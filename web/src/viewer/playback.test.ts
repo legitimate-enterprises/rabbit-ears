@@ -117,6 +117,17 @@ describe("Playback", () => {
     expect(pb.stream.streamUrl).toBe("/api/v2/streams/k2/0/master.m3u8");
   });
 
+  it("tells the server of a Watch together sync jump, rounded, and keeps the stream", async () => {
+    const { pb, calls } = setup({
+      "POST /playback/sessions": json(stream(), 201),
+      [`POST /playback/sessions/${uid(7)}/events`]: json({ action: "continue", stream: stream() }),
+    });
+    await pb.start();
+    await pb.syncJumped(60_000.4, -4_199.6);
+    expect(calls[1].body).toEqual({ kind: "sync_jump", positionMs: 60_000, driftMs: -4_200 });
+    expect(pb.stream.sessionId).toBe(uid(7));
+  });
+
   it("moves down the plan on a client failure and gives up on 409", async () => {
     const down = setup({
       "POST /playback/sessions": json(stream(), 201),

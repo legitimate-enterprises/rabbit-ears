@@ -15,6 +15,8 @@ type Member = Together["members"][number];
 
 /** A playing client more than this far from the shared position seeks to it. */
 const DRIFT_MS = 500;
+/** DRIFT_MS on a transcode, where each seek can cost the encoder a restart and the player a stall. */
+const TRANSCODE_DRIFT_MS = 3000;
 /** A viewer's own seek is one at least this far; nearer is the player catching up. */
 const SEEK_MS = 2000;
 /** After a correcting seek, the player is left this long to buffer before the next. */
@@ -75,6 +77,10 @@ export interface Port {
   play(): void;
   pause(): void;
   seek(ms: number): void;
+  /** Whether the stream in play is a transcode; absent, it is not. */
+  transcoding?(): boolean;
+  /** Told of each seek to the shared position, with how far off the player was, positive ahead. */
+  jumped?(ms: number, driftMs: number): void;
 }
 
 /** Keeps a player and the shared state of one Watch together in step. */
@@ -181,11 +187,19 @@ export class Sync {
     this.correct(true);
   }
 
+  /** How far a playing player may drift before it seeks to the shared position. */
+  private allowance() {
+    return this.port.transcoding?.() ? TRANSCODE_DRIFT_MS : DRIFT_MS;
+  }
+
   private correct(now = false) {
     if (this.stopped || this.due || this.busy) return;
     if (!now && (!this.wt.playing || Date.now() < this.settled)) return;
-    if (Math.abs(this.port.ms() - this.expected()) <= DRIFT_MS) return;
-    this.port.seek(this.expected());
+    const to = this.expected();
+    const off = this.port.ms() - to;
+    if (Math.abs(off) <= this.allowance()) return;
+    this.port.seek(to);
+    this.port.jumped?.(to, off);
     this.settled = Date.now() + SETTLE_MS;
   }
 
@@ -193,8 +207,9 @@ export class Sync {
   local() {
     if (this.stopped || this.busy || this.due) return;
     const playing = !this.port.paused();
-    if (playing === this.wt.playing && Math.abs(this.port.ms() - this.expected()) <= SEEK_MS)
-      return;
+    // A lag the drift allowance lets stand is no seek of the viewer's.
+    const seek = Math.max(SEEK_MS, this.allowance());
+    if (playing === this.wt.playing && Math.abs(this.port.ms() - this.expected()) <= seek) return;
     const ms = this.port.ms();
     // A play waits for the instant every member starts at.
     if (playing && !this.wt.playing) this.port.pause();
