@@ -3702,10 +3702,14 @@ export interface paths {
         };
         /**
          * Open Watch togethers the active profile finds, newest first, for the Join banner and a details screen.
-         * @description Those of the device household, and those whose earliest member the
-         *     active profile sees (a friend; a member of another household of a
-         *     shared kid), that have not ended, started or not. Others answer
-         *     404 throughout Watch together. Only titles the active profile may
+         * @description Those the active profile is a member of, and those every one of
+         *     whose members it sees (someone of a household it is in, a shared
+         *     profile's other households included, or a friend), that have not
+         *     ended, started or not. The device's household counts for nothing:
+         *     one with a member the profile does not see is not found, even on a
+         *     device of its opener's household. Others answer 404 throughout
+         *     Watch together, joining included, so nobody joins one with someone
+         *     in it they do not see. Only titles the active profile may
          *     see count: a kid is never told of one on a title their filters
          *     keep from them. A client asks when it hears a watch_together
          *     event, and shows a banner with Join and Dismiss on every screen
