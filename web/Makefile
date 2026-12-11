@@ -40,9 +40,10 @@ style: ## Prettier in checking mode
 format: ## Prettier in place
 	npm run format
 
-lint: ## ESLint and API client drift against the spec
-	npm run lint
+lint: ## API client drift against the spec, ESLint, then type checking; cheapest first
 	npm run -s drift
+	npm run lint
+	npm run typecheck
 
 clean: ## Remove build products and node_modules
 	rm -rf dist node_modules
