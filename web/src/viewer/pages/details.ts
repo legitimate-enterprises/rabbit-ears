@@ -107,20 +107,35 @@ const related = (ctx: Ctx, itemId: string): Promise<Related> =>
     collections: [],
   }));
 
-/** A neighbor's details, taking the current page's place in history so Back skips it. */
-function neighbor(dir: "Previous" | "Next", noun: "film" | "episode", i?: Item) {
-  if (!i) return null;
-  const to = `#/${i.kind}/${i.id}`;
-  const name = noun === "film" ? title(i) : epCode(i);
-  return h(
-    "a.btn.s",
-    {
-      href: to,
-      "aria-label": `${dir} ${noun}, ${name}`,
-      onclick: (e: Event) => (e.preventDefault(), location.replace(to)),
-    },
-    `${dir}: ${name}`,
-  );
+/**
+ * The sections that end a title's page, one card each: what is next, then what came before. A card
+ * takes the current page's place in history so Back skips it.
+ */
+function neighbors<T>(
+  noun: "film" | "episode" | "video",
+  { next, previous }: { next?: T; previous?: T },
+  card: (x: T) => HTMLElement,
+) {
+  return (
+    [
+      ["Next", next],
+      ["Previous", previous],
+    ] as const
+  ).map(([dir, x]) => {
+    if (!x) return null;
+    const a = card(x);
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      location.replace(a.getAttribute("href")!);
+    });
+    const name = `${dir} ${noun}`;
+    return h(
+      "section",
+      { "aria-label": name },
+      h("h2.sec", name),
+      h(noun === "episode" ? "div.eps" : "div.strip", a),
+    );
+  });
 }
 
 const collectionRows = async (ctx: Ctx, r: Related) => {
@@ -343,6 +358,10 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
       ["File", f ? `${f.path.split("/").pop()} - ${bytes(f.sizeBytes)}` : undefined],
     ]);
   };
+  const mark = await marksOf(
+    ctx,
+    [rel.next, rel.previous].filter((i): i is Item => !!i),
+  );
   let list = await rows();
   let fmt = formatLine(fileOf()?.tracks ?? []);
   const audio = h("div", { role: "presentation" });
@@ -401,8 +420,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
               startOver,
               edition ?? null,
               audio,
-              neighbor("Previous", "film", rel.previous),
-              neighbor("Next", "film", rel.next),
               inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, m.id), refresh())),
               together(tg),
             ],
@@ -420,6 +437,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     castRow(cr.cast),
     crewRow(cr.crew),
     h("section", { "aria-label": "Details" }, h("h2.sec", "Details"), list),
+    ...neighbors("film", rel, (i) => tile(i, captionOf(i), mark(i))),
   ].filter((e): e is HTMLElement => !!e);
 }
 
@@ -598,19 +616,12 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     credits(ctx, id).catch(() => ({ cast: [], crew: [] })),
   ]);
   const se = await itemOf(ctx, e.parentId!, "season");
-  const [sh, t] = await Promise.all([
-    itemOf(ctx, se.parentId!, "show"),
-    seasonsOf(ctx, se.parentId!),
-  ]);
+  const sh = await itemOf(ctx, se.parentId!, "show");
   const f = fs[0];
-  const eps = [...t.episodes.values()].flat();
-  const upNext = eps.slice(
-    eps.findIndex((x) => x.id === e.id) + 1,
-    eps.findIndex((x) => x.id === e.id) + 3,
-  );
   const ws = new Map<string, WatchState>();
   await Promise.all(
-    [e, ...upNext].map(async (x) => {
+    [e, rel.next, rel.previous].map(async (x) => {
+      if (!x) return;
       const s = await watchState(ctx, x.id);
       if (s) ws.set(x.id, s);
     }),
@@ -673,8 +684,6 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           moreMenu([
             startOver,
             audio,
-            neighbor("Previous", "episode", rel.previous),
-            neighbor("Next", "episode", rel.next),
             addToPlaylist(ctx, e.id, "tv"),
             addToStation(ctx, e.id, "tv"),
             inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, e.id), refresh())),
@@ -696,22 +705,18 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     ),
     castRow(cr.cast),
     crewRow(cr.crew),
-    upNext.length
-      ? h(
-          "section",
-          { "aria-label": "Next episode" },
-          h("h2.sec", "Next episode"),
-          h("div.eps", ...upNext.map((x) => episodeRow(x, ws))),
-        )
-      : null,
+    ...neighbors("episode", rel, (x) => episodeRow(x, ws)),
   ].filter((e): e is HTMLElement => !!e);
 }
 
 export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const videoId = id;
-  const [v, fs] = await Promise.all([
+  const [v, fs, rel] = await Promise.all([
     ok(ctx.api.GET("/youtube/videos/{videoId}", { params: { path: { videoId } } })),
     files(ctx, videoId).catch(() => [] as File[]),
+    ok(ctx.api.GET("/youtube/videos/{videoId}/related", { params: { path: { videoId } } })).catch(
+      (): Schemas["YouTubeVideoRelated"] => ({}),
+    ),
   ]);
   const more = (
     await ok(
@@ -800,5 +805,6 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           h("div.strip", ...more.map((x) => videoTile(x, false))),
         )
       : null,
+    ...neighbors("video", rel, (x) => videoTile(x, false)),
   ].filter((e): e is HTMLElement => !!e);
 }

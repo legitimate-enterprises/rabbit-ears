@@ -474,9 +474,18 @@ describe("Video details", () => {
           },
         ]),
         [`POST /items/${uid(60)}/playability`]: { verdict: "direct_play", negotiated: {} },
+        [`GET /youtube/videos/${uid(60)}/related`]: {
+          next: video(61, "How CRTs actually work"),
+          previous: video(59, "Toasters"),
+        },
       }),
     });
     await until(() => r.querySelector("[aria-label^='More from'] a"));
+    expect(
+      ["Next video", "Previous video"].map((n) =>
+        r.querySelector(`section[aria-label='${n}'] a`)!.getAttribute("href"),
+      ),
+    ).toEqual([`#/video/${uid(61)}`, `#/video/${uid(59)}`]);
     expect(r.querySelector(".back")!.getAttribute("href")).toBe(`#/channel/${uid(40)}`);
     expect(r.querySelector("h1")!.textContent).toBe("The dishwasher video");
     expect(r.querySelector(".tag")).toBeNull();

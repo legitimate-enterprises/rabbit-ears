@@ -4275,7 +4275,7 @@ describe("related titles and neighbors on details", () => {
       await until(() => r.querySelector("[aria-label=Cast]"));
       expect(rowsAbove(r)).toEqual([]);
       expect(r.querySelector(".err")).toBeNull();
-      expect(actions(r)).toEqual([]);
+      expect(r.querySelector("[aria-label$=' film']")).toBeNull();
     }
   });
 
@@ -4299,7 +4299,16 @@ describe("related titles and neighbors on details", () => {
     await until(() => r.querySelector("section[aria-label=Heists]"));
   });
 
-  it("names a film's franchise neighbors by title among the secondary actions", async () => {
+  // The sections after Details: each one's heading and the cards in it.
+  const neighborRows = (r: Element) =>
+    [...r.querySelectorAll("section")]
+      .filter((s) => /^(Next|Previous) /.test(s.getAttribute("aria-label") ?? ""))
+      .map((s) => [
+        s.querySelector("h2")!.textContent,
+        [...s.querySelectorAll("a")].map((a) => a.getAttribute("href")),
+      ]);
+
+  it("ends a film's page with its franchise neighbors, next first, and none in More", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
@@ -4309,21 +4318,21 @@ describe("related titles and neighbors on details", () => {
         next: film(52, "The Return of the King"),
       }),
     });
-    await until(() => actions(r).length);
+    await until(() => neighborRows(r).length);
     expect(
       rowOf(r).map((e) =>
         e.classList.contains("dropwrap") ? "More" : (e.getAttribute("aria-label") ?? e.textContent),
       ),
     ).toEqual(["Play", "Mark as watched", "Favorite", "More"]);
     expect(rowsAbove(r)).toEqual([]);
-    expect(actions(r)).toEqual([
-      [
-        "Previous: The Fellowship of the Ring",
-        "Previous film, The Fellowship of the Ring",
-        `#/movie/${uid(41)}`,
-      ],
-      ["Next: The Return of the King", "Next film, The Return of the King", `#/movie/${uid(52)}`],
+    expect(actions(r)).toEqual([]);
+    expect(neighborRows(r)).toEqual([
+      ["Next film", [`#/movie/${uid(52)}`]],
+      ["Previous film", [`#/movie/${uid(41)}`]],
     ]);
+    expect(r.querySelector("[aria-label=Details]")!.nextElementSibling!.textContent).toContain(
+      "The Return of the King",
+    );
   });
 
   const ep = (id: number, season: number, n: number) =>
@@ -4385,27 +4394,34 @@ describe("related titles and neighbors on details", () => {
     expect(r.querySelector("[aria-label=Cast]")).toBeNull();
   });
 
-  it("names an episode's neighbors by season and episode and goes in place of the page", async () => {
+  it("ends an episode's page with one episode either side, which opens in place of the page", async () => {
     await at(`#/season/${uid(11)}`);
     await at(`#/episode/${uid(22)}`);
     const r = root();
     await boot(r, {
       fetch: tvRoutes({ collections: [], previous: ep(21, 1, 1), next: ep(23, 0, 1) }),
     });
-    await until(() => actions(r).length > 1);
+    await until(() => neighborRows(r).length);
     expect(rowOf(r)).toHaveLength(4);
-    expect(actions(r).filter(([t]) => /^(Previous|Next)/.test(t!))).toEqual([
-      ["Previous: S1 E1", "Previous episode, S1 E1", `#/episode/${uid(21)}`],
-      ["Next: S0 E1", "Next episode, S0 E1", `#/episode/${uid(23)}`],
+    expect(actions(r).filter(([t]) => /^(Previous|Next)/.test(t!))).toEqual([]);
+    expect(neighborRows(r)).toEqual([
+      ["Next episode", [`#/episode/${uid(23)}`]],
+      ["Previous episode", [`#/episode/${uid(21)}`]],
     ]);
     const depth = history.length;
-    [...r.querySelectorAll<HTMLElement>(".actions a")]
-      .find((a) => a.textContent === "Next: S0 E1")!
-      .click();
+    r.querySelector<HTMLElement>("[aria-label='Next episode'] a")!.click();
     await until(() => location.hash === `#/episode/${uid(23)}`);
     expect(history.length).toBe(depth);
     history.back();
     await until(() => location.hash === `#/season/${uid(11)}`);
+  });
+
+  it("leaves out the section on the side with no episode", async () => {
+    await at(`#/episode/${uid(22)}`);
+    const r = root();
+    await boot(r, { fetch: tvRoutes({ collections: [], previous: ep(21, 1, 1) }) });
+    await until(() => neighborRows(r).length);
+    expect(neighborRows(r)).toEqual([["Previous episode", [`#/episode/${uid(21)}`]]]);
   });
 
   it("gives a show a row of each in-season occasion's other members, above its cast", async () => {

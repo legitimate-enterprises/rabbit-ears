@@ -2,7 +2,8 @@
   {
     "date": "2026-12-11",
     "changes": [
-      "A movie's or episode's More has Audio when its file has more than one audio track: playback, Start over and Watch together start with the track picked, and choosing another edition drops the pick."
+      "A movie's or episode's More has Audio when its file has more than one audio track: playback, Start over and Watch together start with the track picked, and choosing another edition drops the pick.",
+      "A movie's, episode's or YouTube video's page ends with the next and the previous title, a card each; More no longer has Previous and Next."
     ]
   },
   {
