@@ -37,6 +37,22 @@ const (
 	LinkMargin = 200 * time.Millisecond
 	// Hold is the longest a poll waits for a change.
 	Hold = 25 * time.Second
+	// CheckIn is the longest a poll waits while a hold is in progress, so a
+	// device that polls on checks in at least that often.
+	CheckIn = 2 * time.Second
+	// Unresponsive is how long a device that waits may go without
+	// checking in before a hold shows it NotResponding.
+	Unresponsive = 5 * time.Second
+)
+
+// A device's status in a hold. A device reports every one but
+// NotResponding, which the server decides.
+const (
+	Opening       = "opening"
+	Starting      = "starting"
+	Buffering     = "buffering"
+	Ready         = "ready"
+	NotResponding = "not_responding"
 )
 
 var (
@@ -67,11 +83,19 @@ type WatchTogetherService struct {
 	// poll said it needs to hear of an action and act on it; a device with
 	// none is taken to need Lead.
 	needs map[uid.ID]map[uid.ID]time.Duration
+	// waits holds, per Watch together, the devices that wait for everyone,
+	// with each one's latest check-in.
+	waits map[uid.ID]map[uid.ID]time.Time
+	// holds holds the hold in progress of each Watch together that has one.
+	// shortcut: holds and waits live in memory, so a restart leaves a held one paused with no hold; persist them if that shows.
+	holds map[uid.ID]*hold
 	// Now is the clock for quiet, presence and the shared position;
 	// tests replace it.
 	Now func() time.Time
 	// Hold is how long Wait waits; tests shorten it.
 	Hold time.Duration
+	// CheckIn is how long Wait waits during a hold; tests shorten it.
+	CheckIn time.Duration
 	// Events hears of each one opened, joined, left and ended; play, pause
 	// and seek are the held poll's to tell.
 	Events *live.Hub
@@ -86,7 +110,31 @@ func (s *WatchTogetherService) announce(v Shared, change string, sessionID *uid.
 // titles are in items and profiles in accounts.
 func NewWatchTogetherService(repo *together.Repo, items *item.Repo, accounts *account.Repo) *WatchTogetherService {
 	return &WatchTogetherService{repo: repo, items: items, accounts: accounts, changed: map[uid.ID]chan struct{}{},
-		needs: map[uid.ID]map[uid.ID]time.Duration{}, Now: time.Now, Hold: Hold}
+		needs: map[uid.ID]map[uid.ID]time.Duration{}, waits: map[uid.ID]map[uid.ID]time.Time{}, holds: map[uid.ID]*hold{},
+		Now: time.Now, Hold: Hold, CheckIn: CheckIn}
+}
+
+// hold keeps everyone paused on positionMs until every device that waits
+// is ready, then starts them together; status is what each device reported
+// for it.
+type hold struct {
+	id         uid.ID
+	positionMs int64
+	status     map[uid.ID]string
+}
+
+// HoldState is a hold in progress as members see it: a row per present member
+// device, the earliest to join first.
+type HoldState struct {
+	ID         uid.ID
+	PositionMs int64
+	Devices    []HoldDevice
+}
+
+// HoldDevice is one member device's status in a hold.
+type HoldDevice struct {
+	Member *together.Member
+	Status string
 }
 
 // name is a profile's name, empty if it is gone.
@@ -133,10 +181,11 @@ func (s *WatchTogetherService) save(w *together.Together) error {
 // round trip it measured and the least its player takes to start on time;
 // both nil, or no round trip, is nothing, which needs Lead. Called with
 // every poll and action, so a client that stops reporting stops being
-// believed. Values are clamped to Lead, the most that is ever waited. Only
-// a member device of one still open is believed, so a stranger's call
-// stores nothing.
-func (s *WatchTogetherService) Report(id, deviceID uid.ID, rttMs, floorMs *int64) {
+// believed. Values are clamped to Lead, the most that is ever waited.
+// waits says the device waits for everyone, which holds from then on; each
+// call of a device that waits is its check-in. Only a member device of one
+// still open is believed, so a stranger's call stores nothing.
+func (s *WatchTogetherService) Report(id, deviceID uid.ID, rttMs, floorMs *int64, waits bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w, err := s.repo.Get(id)
@@ -146,6 +195,7 @@ func (s *WatchTogetherService) Report(id, deviceID uid.ID, rttMs, floorMs *int64
 	if ms, err := s.repo.Members(id); err != nil || !slices.ContainsFunc(ms, func(m *together.Member) bool { return m.DeviceID == deviceID }) {
 		return
 	}
+	s.checkIn(id, deviceID, waits)
 	need := Lead
 	if rttMs != nil {
 		need = min(Lead, max(time.Duration(max(0, *rttMs))*time.Millisecond+LinkMargin, MinLead))
@@ -157,6 +207,91 @@ func (s *WatchTogetherService) Report(id, deviceID uid.ID, rttMs, floorMs *int64
 		s.needs[id] = map[uid.ID]time.Duration{}
 	}
 	s.needs[id][deviceID] = need
+}
+
+// checkIn records a check-in of a device that waits, or that says it
+// does. Callers hold mu.
+func (s *WatchTogetherService) checkIn(id, deviceID uid.ID, waits bool) {
+	if _, ok := s.waits[id][deviceID]; !ok && !waits {
+		return
+	}
+	if s.waits[id] == nil {
+		s.waits[id] = map[uid.ID]time.Time{}
+	}
+	s.waits[id][deviceID] = s.now()
+}
+
+// held is the hold in progress on v as of v.At, nil with none.
+// Callers hold mu.
+func (s *WatchTogetherService) held(v Shared) *HoldState {
+	h := s.holds[v.W.ID]
+	if h == nil {
+		return nil
+	}
+	out := &HoldState{ID: h.id, PositionMs: h.positionMs}
+	for _, m := range v.Members {
+		seen, waits := s.waits[v.W.ID][m.DeviceID]
+		status := Ready
+		switch {
+		case !waits && !v.Present(m), waits && v.At.Sub(seen) >= Present:
+			continue
+		case !waits:
+		case v.At.Sub(seen) >= Unresponsive:
+			status = NotResponding
+		default:
+			status = cmp.Or(h.status[m.DeviceID], Opening)
+		}
+		out.Devices = append(out.Devices, HoldDevice{m, status})
+	}
+	return out
+}
+
+// settleHold starts v playing if its hold has every device ready, else
+// sets v.Hold. Callers hold mu.
+func (s *WatchTogetherService) settleHold(v *Shared) error {
+	v.Hold = s.held(*v)
+	if v.Hold == nil || v.W.EndedAt != nil {
+		return nil
+	}
+	for _, d := range v.Hold.Devices {
+		if d.Status != Ready {
+			return nil
+		}
+	}
+	w := v.W
+	delete(s.holds, w.ID)
+	v.Hold = nil
+	w.Playing, w.PositionAt, w.PausedBy = true, v.At.Add(s.lead(*v)), nil
+	if w.StartedAt == nil {
+		w.StartedAt = &v.At
+	}
+	w.Version++
+	logstore.Msg(fmt.Sprintf("Watch together starts at %s, everyone ready", time.Duration(w.PositionMs)*time.Millisecond)).
+		Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
+	return s.save(w)
+}
+
+// hold pauses everyone on positionMs until every device that waits is
+// ready, when any does; it reports whether it held. Callers hold mu and
+// save v.W.
+func (s *WatchTogetherService) hold(v *Shared, positionMs int64) bool {
+	waiting := false
+	for _, m := range v.Members {
+		if seen, ok := s.waits[v.W.ID][m.DeviceID]; ok && v.At.Sub(seen) < Present {
+			waiting = true
+		}
+	}
+	if !waiting {
+		return false
+	}
+	s.holds[v.W.ID] = &hold{id: uid.New(), positionMs: positionMs, status: map[uid.ID]string{}}
+	w := v.W
+	w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, v.At, nil
+	w.Version++
+	v.Hold = s.held(*v)
+	logstore.Msg(fmt.Sprintf("Watch together waits for everyone at %s", time.Duration(positionMs)*time.Millisecond)).
+		Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
+	return true
 }
 
 // lead is how far ahead an action takes effect: what the slowest present
@@ -192,6 +327,9 @@ type Shared struct {
 	W       *together.Together
 	Members []*together.Member
 	At      time.Time
+	// Hold is the hold in progress, nil with none; set by the calls that
+	// answer members.
+	Hold *HoldState
 }
 
 // Status is ended, joined with two or more members, or waiting with one.
@@ -253,7 +391,7 @@ func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Au
 	if err != nil {
 		return Shared{}, err
 	}
-	if ok, err := s.finds(where, accountID, Shared{w, ms, now}); err != nil || !ok {
+	if ok, err := s.finds(where, accountID, Shared{W: w, Members: ms, At: now}); err != nil || !ok {
 		return Shared{}, cmp.Or(err, db.ErrNotFound)
 	}
 	v, err := s.settle(w, now)
@@ -273,7 +411,7 @@ func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Au
 
 func (s *WatchTogetherService) settle(w *together.Together, now time.Time) (Shared, error) {
 	ms, err := s.repo.Members(w.ID)
-	v := Shared{w, ms, now}
+	v := Shared{W: w, Members: ms, At: now}
 	if err != nil || w.EndedAt != nil {
 		return v, err
 	}
@@ -296,6 +434,8 @@ func (s *WatchTogetherService) end(v Shared, at time.Time, by *uid.ID) error {
 	w.EndedAt, w.EndedBy = &at, by
 	w.Version++
 	delete(s.needs, w.ID)
+	delete(s.waits, w.ID)
+	delete(s.holds, w.ID)
 	if err := s.save(w); err != nil {
 		return err
 	}
@@ -323,6 +463,7 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 			return err
 		}
 		delete(s.needs[v.W.ID], m.DeviceID)
+		delete(s.waits[v.W.ID], m.DeviceID)
 		s.logged(*v, m.AccountID, "left Watch together", "device_id", m.DeviceID)
 	}
 	if len(rest) == len(v.Members) {
@@ -337,7 +478,7 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 		return err
 	}
 	s.announce(*v, live.Left, nil)
-	return nil
+	return s.settleHold(v)
 }
 
 // leaveAll takes the members gone picks out of every open Watch together in
@@ -381,7 +522,7 @@ func (s *WatchTogetherService) Open(householdID, itemID uid.ID, host together.Me
 	if err := s.repo.Create(w, &host); err != nil {
 		return Shared{}, err
 	}
-	v := Shared{w, []*together.Member{&host}, now}
+	v := Shared{W: w, Members: []*together.Member{&host}, At: now}
 	s.announce(v, live.Opened, fromSessionID)
 	s.logged(v, host.AccountID, "opened Watch together", "device_id", host.DeviceID)
 	return v, nil
@@ -404,7 +545,7 @@ func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.I
 		if err != nil {
 			return nil, err
 		}
-		if ok, err := s.finds(where, accountID, Shared{w, ms, now}); err != nil {
+		if ok, err := s.finds(where, accountID, Shared{W: w, Members: ms, At: now}); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
@@ -439,6 +580,9 @@ func (s *WatchTogetherService) poll(where Where, accountID, id uid.ID, a item.Au
 		m.LastSeenAt = now
 		err = s.repo.Touch(id, accountID, now)
 	}
+	if err == nil {
+		err = s.settleHold(&v)
+	}
 	return v, err
 }
 
@@ -447,12 +591,15 @@ func (s *WatchTogetherService) poll(where Where, accountID, id uid.ID, a item.Au
 func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID, id uid.ID, after int, a item.Audience) (Shared, error) {
 	timeout := time.NewTimer(s.Hold)
 	defer timeout.Stop()
-	for {
+	for first := true; ; first = false {
 		s.mu.Lock()
 		v, err := s.poll(where, accountID, id, a)
 		if err != nil || v.W.Version > after || v.W.EndedAt != nil {
 			s.mu.Unlock()
 			return v, err
+		}
+		if first && v.Hold != nil {
+			timeout.Reset(s.CheckIn)
 		}
 		next := s.next(id)
 		s.mu.Unlock()
@@ -467,8 +614,9 @@ func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID,
 }
 
 // Join adds guest as a member on its device; the profile leaves any other
-// Watch together it is in.
-func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Member, a item.Audience) (Shared, error) {
+// Watch together it is in. A device that waits for everyone, joining one
+// that plays, holds it at the shared position until it is ready.
+func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Member, a item.Audience, waits bool) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -496,12 +644,16 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 	}
 	v.Members = append(v.Members, &guest)
 	v.W.Version++
+	s.checkIn(id, guest.DeviceID, waits)
+	if waits && v.W.Playing && s.holds[id] == nil {
+		s.hold(&v, v.W.SharedAt(now))
+	}
 	if err := s.save(v.W); err != nil {
 		return v, err
 	}
 	s.announce(v, live.Joined, nil)
 	s.logged(v, guest.AccountID, "joined Watch together", "device_id", guest.DeviceID)
-	return v, nil
+	return v, s.settleHold(&v)
 }
 
 // SetState applies a member's play, pause or seek to every member at one
@@ -527,6 +679,9 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 		return v, err
 	}
 	w := v.W
+	if h := s.holds[id]; h != nil {
+		return v, s.during(&v, h, accountID, playing, positionMs)
+	}
 	if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
 		return v, nil
 	}
@@ -537,6 +692,11 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 	case !playing && w.Playing:
 		what = "paused Watch together at"
 	}
+	what = fmt.Sprintf("%s %s", what, time.Duration(positionMs)*time.Millisecond)
+	if playing && s.hold(&v, positionMs) {
+		s.logged(v, accountID, what)
+		return v, s.save(w)
+	}
 	switch {
 	case playing:
 		w.PausedBy = nil
@@ -544,7 +704,7 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 		w.PausedBy = ref(accountID)
 	}
 	lead := s.lead(v)
-	s.logged(v, accountID, fmt.Sprintf("%s %s", what, time.Duration(positionMs)*time.Millisecond), "lead_ms", lead.Milliseconds())
+	s.logged(v, accountID, what, "lead_ms", lead.Milliseconds())
 	at := now.Add(lead)
 	if w.Playing && playing {
 		positionMs += at.Sub(now).Milliseconds()
@@ -555,6 +715,54 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 	}
 	w.Version++
 	return v, s.save(w)
+}
+
+// during applies a member's action to v while hold h is in progress: a
+// play within Drift of its position changes nothing, another play is a
+// seek that starts a new hold, and a pause, as a press of play or pause
+// is, cancels the start and leaves everyone paused. Callers hold mu.
+func (s *WatchTogetherService) during(v *Shared, h *hold, accountID uid.ID, playing bool, positionMs int64) error {
+	w := v.W
+	if off := h.positionMs - positionMs; playing && max(off, -off) <= Drift.Milliseconds() {
+		return s.settleHold(v)
+	}
+	delete(s.holds, w.ID)
+	if playing {
+		s.hold(v, positionMs)
+		s.logged(*v, accountID, fmt.Sprintf("seeked Watch together to %s", time.Duration(positionMs)*time.Millisecond))
+		return s.save(w)
+	}
+	v.Hold = nil
+	w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, v.At.Add(s.lead(*v)), ref(accountID)
+	w.Version++
+	s.logged(*v, accountID, fmt.Sprintf("paused Watch together at %s, before everyone was ready", time.Duration(positionMs)*time.Millisecond))
+	return s.save(w)
+}
+
+// Ready records a member device's status in the hold holdID, which checks
+// it in and says it waits for everyone; a status for a hold no longer in
+// progress changes nothing. The last device to be ready starts everyone.
+func (s *WatchTogetherService) Ready(where Where, accountID, deviceID, id, holdID uid.ID, status string, a item.Audience) (Shared, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, err := s.poll(where, accountID, id, a)
+	switch {
+	case err != nil:
+		return v, err
+	case v.member(func(m *together.Member) bool { return m.DeviceID == deviceID && m.AccountID == accountID }) == nil:
+		return v, ErrNotMember
+	case v.Status() == "ended":
+		return v, conflict("it has ended")
+	}
+	s.checkIn(id, deviceID, true)
+	if h := s.holds[id]; h != nil && h.id == holdID && h.status[deviceID] != status {
+		h.status[deviceID] = status
+		v.W.Version++
+		if err := s.save(v.W); err != nil {
+			return v, err
+		}
+	}
+	return v, s.settleHold(&v)
 }
 
 // Leave takes the profile's member on a device out of a Watch together,

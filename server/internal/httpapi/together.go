@@ -57,6 +57,8 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 		JoinBy: joinBy, JoinMsLeft: left, Playing: w.Playing, PositionMs: v.PositionMs(), Version: w.Version,
 		ServerTime: v.At, OpenedAt: w.OpenedAt, EndedAt: w.EndedAt, ServerTimeMs: v.At.UnixMilli(), EffectiveAtMs: w.PositionAt.UnixMilli(),
 		EffectivePositionMs: w.PositionMs}
+	names := map[uid.ID]string{}
+	devices := map[uid.ID]string{}
 	for i, m := range v.Members {
 		a, err := s.svc.Accounts.Repo().Get(m.AccountID)
 		if err != nil {
@@ -67,8 +69,23 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 			return out, err
 		}
 		here := d.ID == caller(ctx).device.ID
+		names[m.AccountID], devices[m.DeviceID] = a.Name, d.Name
 		out.Members = append(out.Members, api.WatchTogetherMember{AccountId: a.ID, Name: a.Name, Role: role(i),
 			DeviceName: d.Name, Platform: api.Platform(d.Platform), Present: v.Present(m), JoinedAt: m.JoinedAt, ThisDevice: &here})
+	}
+	if v.Hold != nil {
+		out.Hold = &api.WatchTogetherHold{Id: v.Hold.ID, PositionMs: v.Hold.PositionMs, Devices: []api.WatchTogetherHoldDevice{}}
+		for _, d := range v.Hold.Devices {
+			row := api.WatchTogetherHoldDevice{AccountId: d.Member.AccountID, Name: names[d.Member.AccountID],
+				Status: api.WatchTogetherHoldStatus(d.Status), ThisDevice: d.Member.DeviceID == caller(ctx).device.ID}
+			// A profile on two devices is told apart by device.
+			if slices.ContainsFunc(v.Members, func(o *together.Member) bool {
+				return o.AccountID == d.Member.AccountID && o.DeviceID != d.Member.DeviceID
+			}) {
+				row.DeviceName = new(devices[d.Member.DeviceID])
+			}
+			out.Hold.Devices = append(out.Hold.Devices, row)
+		}
 	}
 	if w.PausedBy != nil && !w.Playing {
 		a, err := s.svc.Accounts.Repo().Get(*w.PausedBy)
@@ -149,8 +166,9 @@ func (s *Server) ListWatchTogethers(ctx context.Context, r api.ListWatchTogether
 	return out, nil
 }
 
-// reportNeeds hands the service what the calling device says it needs.
-func (s *Server) reportNeeds(id uid.ID, me together.Member, rttMs, floorMs *int) {
+// reportNeeds hands the service what the calling device says it needs,
+// and whether it waits for everyone.
+func (s *Server) reportNeeds(id uid.ID, me together.Member, rttMs, floorMs *int, waits *bool) {
 	conv := func(n *int) *int64 {
 		if n == nil {
 			return nil
@@ -158,13 +176,13 @@ func (s *Server) reportNeeds(id uid.ID, me together.Member, rttMs, floorMs *int)
 		v := int64(*n)
 		return &v
 	}
-	s.svc.Together.Report(id, me.DeviceID, conv(rttMs), conv(floorMs))
+	s.svc.Together.Report(id, me.DeviceID, conv(rttMs), conv(floorMs), waits != nil && *waits)
 }
 
 // GetWatchTogether is the members' poll, held for a change with after.
 func (s *Server) GetWatchTogether(ctx context.Context, r api.GetWatchTogetherRequestObject) (api.GetWatchTogetherResponseObject, error) {
 	household, me := togetherCaller(ctx)
-	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs)
+	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs, r.Params.Waits)
 	var v service.Shared
 	var err error
 	if r.Params.After != nil {
@@ -189,7 +207,7 @@ func (s *Server) LeaveWatchTogether(ctx context.Context, r api.LeaveWatchTogethe
 // JoinWatchTogether makes the caller a member on this device.
 func (s *Server) JoinWatchTogether(ctx context.Context, r api.JoinWatchTogetherRequestObject) (api.JoinWatchTogetherResponseObject, error) {
 	household, me := togetherCaller(ctx)
-	v, err := s.svc.Together.Join(household, r.WatchTogetherId, me, audience(ctx))
+	v, err := s.svc.Together.Join(household, r.WatchTogetherId, me, audience(ctx), r.Params.Waits != nil && *r.Params.Waits)
 	if err != nil {
 		return nil, togetherError(err)
 	}
@@ -200,11 +218,23 @@ func (s *Server) JoinWatchTogether(ctx context.Context, r api.JoinWatchTogetherR
 // SetWatchTogetherState applies a member's play, pause or seek to all.
 func (s *Server) SetWatchTogetherState(ctx context.Context, r api.SetWatchTogetherStateRequestObject) (api.SetWatchTogetherStateResponseObject, error) {
 	household, me := togetherCaller(ctx)
-	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs)
+	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs, r.Params.Waits)
 	v, err := s.svc.Together.SetState(household, me.AccountID, r.WatchTogetherId, r.Body.Playing, r.Body.PositionMs, audience(ctx))
 	if err != nil {
 		return nil, togetherError(err)
 	}
 	out, err := s.toWatchTogether(ctx, v)
 	return api.SetWatchTogetherState200JSONResponse(out), err
+}
+
+// ReportWatchTogetherReadiness records the calling device's status in a
+// hold.
+func (s *Server) ReportWatchTogetherReadiness(ctx context.Context, r api.ReportWatchTogetherReadinessRequestObject) (api.ReportWatchTogetherReadinessResponseObject, error) {
+	household, me := togetherCaller(ctx)
+	v, err := s.svc.Together.Ready(household, me.AccountID, me.DeviceID, r.WatchTogetherId, r.Body.HoldId, string(r.Body.Status), audience(ctx))
+	if err != nil {
+		return nil, togetherError(err)
+	}
+	out, err := s.toWatchTogether(ctx, v)
+	return api.ReportWatchTogetherReadiness200JSONResponse(out), err
 }

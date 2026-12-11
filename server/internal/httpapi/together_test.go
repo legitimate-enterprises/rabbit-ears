@@ -725,3 +725,66 @@ func TestWatchTogetherLeadFollowsReportedNeeds(t *testing.T) {
 	}
 	p.e.expect(400, "GET", togetherPath(w)+"?rttMs=-1", p.joan, nil, nil)
 }
+
+// rows is each hold row as "name[·device] status[ here]", earliest first.
+func rows(w api.WatchTogether) []string {
+	var out []string
+	for _, d := range w.Hold.Devices {
+		r := d.Name
+		if d.DeviceName != nil {
+			r += "·" + *d.DeviceName
+		}
+		r += " " + string(d.Status)
+		if d.ThisDevice {
+			r += " here"
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// Over the wire: a device that waits holds a play until it reports ready,
+// a device that does not wait is listed ready, a profile on two devices is
+// told apart by device, and a stale or malformed report changes nothing.
+func TestWatchTogetherWaitsForEveryone(t *testing.T) {
+	p := newPair(t)
+	e := p.e
+	w := p.open(p.helga, p.movie)
+	tablet, _ := e.secondDevice(e.plain, "Tablet", "ios")
+	e.expect(200, "POST", togetherPath(w)+"/join?waits=true", tablet, nil, nil)
+	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
+	var held api.WatchTogether
+	e.expect(200, "PUT", togetherPath(w)+"/state?waits=true", p.helga, map[string]any{"playing": true, "positionMs": 7_000}, &held)
+	if held.Hold == nil || held.Playing || held.PositionMs != 7_000 || held.Hold.PositionMs != 7_000 || held.Started {
+		t.Fatalf("held: %+v %+v", held, held.Hold)
+	}
+	me := held.Members[0].Name
+	if got, want := rows(held), []string{me + "·Laptop opening here", me + "·Tablet opening", "Joan ready"}; !slices.Equal(got, want) {
+		t.Fatalf("rows %v, want %v", got, want)
+	}
+	if got := rows(p.poll(p.joan, w)); got[0] != me+"·Laptop opening" || got[2] != "Joan ready here" {
+		t.Fatalf("as Joan sees it: %v", got)
+	}
+
+	report := func(token string, hold uid.ID, status string) (got api.WatchTogether) {
+		e.expect(200, "PUT", togetherPath(w)+"/readiness", token, map[string]any{"holdId": hold, "status": status}, &got)
+		return got
+	}
+	e.expect(400, "PUT", togetherPath(w)+"/readiness", tablet, map[string]any{"holdId": held.Hold.Id, "status": "not_responding"}, nil)
+	if got := report(tablet, uid.New(), "ready"); got.Hold == nil || rows(got)[1] != me+"·Tablet opening here" {
+		t.Fatalf("a report on another hold: %v", rows(got))
+	}
+	report(p.helga, held.Hold.Id, "ready")
+	if got := report(tablet, held.Hold.Id, "buffering"); rows(got)[1] != me+"·Tablet buffering here" || got.Version <= held.Version {
+		t.Fatalf("buffering: %v %d", rows(got), got.Version)
+	}
+	got := report(tablet, held.Hold.Id, "ready")
+	if got.Hold != nil || !got.Playing || got.EffectivePositionMs != 7_000 || !got.Started {
+		t.Fatalf("all ready, all play: %+v", got)
+	}
+
+	outsider := e.householdAdult(e.plain, "Wren", "wren@example.test")
+	e.expect(403, "PUT", togetherPath(w)+"/readiness", outsider.Token, map[string]any{"holdId": held.Hold.Id, "status": "ready"}, nil)
+	p.leave(204, p.helga, w, "everyone")
+	e.expect(409, "PUT", togetherPath(w)+"/readiness", tablet, map[string]any{"holdId": held.Hold.Id, "status": "ready"}, nil)
+}

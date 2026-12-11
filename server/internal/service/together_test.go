@@ -62,14 +62,14 @@ func newJoinedPair(t *testing.T, start time.Time) joinedPair {
 	s.Now = func() time.Time { return now }
 	v, err := s.Open(h.ID, movie.ID, members[0], 0, nil)
 	must(err)
-	_, err = s.Join(service.Where{HouseholdID: h.ID}, v.W.ID, members[1], item.Audience{})
+	_, err = s.Join(service.Where{HouseholdID: h.ID}, v.W.ID, members[1], item.Audience{}, false)
 	must(err)
 	return joinedPair{s, service.Where{HouseholdID: h.ID}, v.W.ID, members[0], members[1], members[2], &now}
 }
 
 // report is one poll by who, carrying a round trip and a floor, or nothing.
 func (p joinedPair) report(r [2]*int64, who together.Member) {
-	p.s.Report(p.id, who.DeviceID, r[0], r[1])
+	p.s.Report(p.id, who.DeviceID, r[0], r[1], false)
 	if _, err := p.s.Poll(p.household, who.AccountID, p.id, item.Audience{}); err != nil {
 		panic(err)
 	}
@@ -276,11 +276,11 @@ func TestWatchTogetherIsALobbyOfAnyNumber(t *testing.T) {
 	if v := p.set(t, p.guest, true, 0); v.W.StartedAt == nil {
 		t.Fatal("the first play starts it")
 	}
-	v, err := p.s.Join(p.household, p.id, p.third, none)
+	v, err := p.s.Join(p.household, p.id, p.third, none, false)
 	if err != nil || len(v.Members) != 3 || v.Members[2].DeviceID != p.third.DeviceID {
 		t.Fatalf("a third joins one that plays: %+v %v", v.Members, err)
 	}
-	if _, err := p.s.Join(p.household, p.id, p.third, none); !errors.Is(err, service.ErrTogetherConflict) {
+	if _, err := p.s.Join(p.household, p.id, p.third, none, false); !errors.Is(err, service.ErrTogetherConflict) {
 		t.Fatalf("a device twice: %v", err)
 	}
 	before := v.W.Version
