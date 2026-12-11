@@ -351,3 +351,23 @@ func TestAFileOfUnknownLengthIsOnlyHandedOver(t *testing.T) {
 		t.Fatalf("a device that can: %+v %v", plan, err)
 	}
 }
+
+// A Watch together sync jump the player reports is logged on its session,
+// with how far off it was and where it went.
+func TestSyncJumpIsLogged(t *testing.T) {
+	logs := captureLogs(t)
+	p := newPlayed(t, 1)
+	sess := p.sess()
+	if err := p.s.Playback.Start(sess, p.snap, playback.Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	drift := int64(-4_200)
+	p.s.Playback.SyncJumped(sess, 60_000, &drift)
+	if got := logs.with("Watch together sync jump to 1m0s, 4.2s behind", "source=playback", "session_id="+sess.ID.String()); len(got) != 1 {
+		t.Fatalf("logged %d times", len(got))
+	}
+	p.s.Playback.SyncJumped(sess, 61_000, nil)
+	if got := logs.with("Watch together sync jump to 1m1s"); len(got) != 1 || strings.Contains(got[0], "behind") {
+		t.Fatalf("without the drift: %q", got)
+	}
+}

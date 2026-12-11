@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -296,7 +297,8 @@ func (r *Repo) end(id uid.ID, movedTo *uid.ID, reason, message string, at time.T
 			WHERE id = ?5 AND ended_at IS NULL`, db.Ms(at), movedTo, db.NullStr(reason), db.NullStr(message), id); err != nil {
 			return err
 		}
-		_, err := d.Exec(`DELETE FROM throughput_sample WHERE session_id = ?`, id)
+		// Samples outlive their session, for diagnosis, as long as the log keeps its entries.
+		_, err := d.Exec(`DELETE FROM throughput_sample WHERE at < ?`, db.Ms(at.Add(-logstore.Retention)))
 		return db.Wrap(err)
 	})
 }

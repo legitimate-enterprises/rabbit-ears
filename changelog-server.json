@@ -2,7 +2,9 @@
   {
     "date": "2026-12-11",
     "changes": [
-      "The API gives a YouTube video's previous and next video in its channel."
+      "The API gives a YouTube video's previous and next video in its channel.",
+      "Auto's 240p floor rung ignores stalls in the first 6 seconds after the encoder starts or a Watch together sync jump, and is lifted once three reports in a row measure twice the bottom standard rung's bitrate with no new stall.",
+      "Throughput reports are kept after their session ends, as long as log entries are, and every Watch together open, join, play, pause, seek, leave, end and sync jump is logged."
     ]
   },
   {

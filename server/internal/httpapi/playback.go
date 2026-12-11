@@ -439,7 +439,7 @@ func (s *Server) SelectPlaybackTracks(ctx context.Context, r api.SelectPlaybackT
 	return api.SelectPlaybackTracks200JSONResponse{PlaybackUpdatedJSONResponse: api.PlaybackUpdatedJSONResponse(u)}, err
 }
 
-// ReportPlaybackEvent continues after a stall; a client failure marks the
+// ReportPlaybackEvent continues after a stall or a sync jump; a client failure marks the
 // entry in use bad and restarts on the next one at the reported position.
 func (s *Server) ReportPlaybackEvent(ctx context.Context, r api.ReportPlaybackEventRequestObject) (api.ReportPlaybackEventResponseObject, error) {
 	v, err := s.owned(ctx, r.SessionId)
@@ -453,6 +453,9 @@ func (s *Server) ReportPlaybackEvent(ctx context.Context, r api.ReportPlaybackEv
 	action := api.Continue
 	if r.Body.Kind == api.Stall {
 		s.svc.Playback.Signal(v.ID, live.Stalled)
+	}
+	if r.Body.Kind == api.SyncJump {
+		s.svc.Playback.SyncJumped(v, r.Body.PositionMs, r.Body.DriftMs)
 	}
 	if r.Body.Kind == api.ClientFailure {
 		err := s.svc.Playback.ClientFailed(v, or(r.Body.Reason, "client failure"))

@@ -335,6 +335,18 @@ func dirSize(p string) int64 {
 	return size
 }
 
+// Started is when the session's latest encoder run began, to the second,
+// whether or not it still runs; false if it never had one.
+func (m *Manager) Started(sessionID uid.ID) (time.Time, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.encoders[sessionID]
+	if e == nil {
+		return time.Time{}, false
+	}
+	return e.begun, true
+}
+
 // Rest frees the slot of a session whose encoder ran to the end of its
 // input, and reports whether it did. As after an idle stop, the session's
 // segments stay and it takes a slot again to start another encoder.

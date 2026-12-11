@@ -13,6 +13,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/together"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -86,6 +87,20 @@ func (s *WatchTogetherService) announce(v Shared, change string, sessionID *uid.
 func NewWatchTogetherService(repo *together.Repo, items *item.Repo, accounts *account.Repo) *WatchTogetherService {
 	return &WatchTogetherService{repo: repo, items: items, accounts: accounts, changed: map[uid.ID]chan struct{}{},
 		needs: map[uid.ID]map[uid.ID]time.Duration{}, Now: time.Now, Hold: Hold}
+}
+
+// name is a profile's name, empty if it is gone.
+func (s *WatchTogetherService) name(accountID uid.ID) string {
+	if a, err := s.accounts.Get(accountID); err == nil {
+		return a.Name
+	}
+	return ""
+}
+
+// logged logs what a member's profile did in v.
+func (s *WatchTogetherService) logged(v Shared, accountID uid.ID, what string, args ...any) {
+	logstore.Msg(logstore.Profile.Of(accountID, s.name(accountID)), " "+what).
+		Info(logstore.Log("playback"), append([]any{"watch_together_id", v.W.ID, "item_id", v.W.ItemID}, args...)...)
 }
 
 // Where is the device a profile acts on: its household.
@@ -285,6 +300,12 @@ func (s *WatchTogetherService) end(v Shared, at time.Time, by *uid.ID) error {
 		return err
 	}
 	s.announce(v, live.Ended, nil)
+	if by != nil {
+		logstore.Msg("Watch together ended by ", logstore.Profile.Of(*by, s.name(*by))).
+			Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
+	} else {
+		logstore.Msg("Watch together ended").Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
+	}
 	return nil
 }
 
@@ -302,6 +323,7 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 			return err
 		}
 		delete(s.needs[v.W.ID], m.DeviceID)
+		s.logged(*v, m.AccountID, "left Watch together", "device_id", m.DeviceID)
 	}
 	if len(rest) == len(v.Members) {
 		return nil
@@ -361,6 +383,7 @@ func (s *WatchTogetherService) Open(householdID, itemID uid.ID, host together.Me
 	}
 	v := Shared{w, []*together.Member{&host}, now}
 	s.announce(v, live.Opened, fromSessionID)
+	s.logged(v, host.AccountID, "opened Watch together", "device_id", host.DeviceID)
 	return v, nil
 }
 
@@ -477,6 +500,7 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 		return v, err
 	}
 	s.announce(v, live.Joined, nil)
+	s.logged(v, guest.AccountID, "joined Watch together", "device_id", guest.DeviceID)
 	return v, nil
 }
 
@@ -506,13 +530,22 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 	if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
 		return v, nil
 	}
+	what := "seeked Watch together to"
+	switch {
+	case playing && !w.Playing:
+		what = "played Watch together at"
+	case !playing && w.Playing:
+		what = "paused Watch together at"
+	}
 	switch {
 	case playing:
 		w.PausedBy = nil
 	case w.Playing:
 		w.PausedBy = ref(accountID)
 	}
-	at := now.Add(s.lead(v))
+	lead := s.lead(v)
+	s.logged(v, accountID, fmt.Sprintf("%s %s", what, time.Duration(positionMs)*time.Millisecond), "lead_ms", lead.Milliseconds())
+	at := now.Add(lead)
 	if w.Playing && playing {
 		positionMs += at.Sub(now).Milliseconds()
 	}

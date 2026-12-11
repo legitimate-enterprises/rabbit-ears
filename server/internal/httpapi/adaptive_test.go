@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 )
 
 // awayWeb is sdrWeb() away from home; a zero maxBitrate leaves the cap out.
@@ -101,7 +102,7 @@ func throughput(rungHeight, stalls int) map[string]any {
 }
 
 // The slow loop: three samples in a row on Auto's bottom rung with stalls
-// rising restart the stream once, with a 240p floor rung under the ladder.
+// rising restart the stream with a 240p floor rung under the ladder.
 func TestFloorRungRestart(t *testing.T) {
 	e := newEnv(t)
 	m := e.probed("h264-high41.mp4", "")
@@ -122,7 +123,7 @@ func TestFloorRungRestart(t *testing.T) {
 		{360, 4, api.Restart},
 		{360, 5, api.Continue},
 		{360, 6, api.Continue},
-		{360, 7, api.Continue}, // once per session
+		{360, 7, api.Continue}, // once while the floor rung is in
 	} {
 		e.expect(200, "PUT", sid+"/throughput", e.plain.token, throughput(c.height, c.stalls), &up)
 		if up.Action != c.want {
@@ -144,6 +145,84 @@ func TestFloorRungRestart(t *testing.T) {
 			t.Fatal("an explicit pick is never overridden")
 		}
 	}
+}
+
+// measured is a throughput report on a rung, at a measured bitrate.
+func measured(rungHeight, stalls int, bps int64) map[string]any {
+	t := throughput(rungHeight, stalls)
+	t["measuredBitrate"] = bps
+	return t
+}
+
+// Once the floor rung is in, three samples in a row measuring at least twice
+// the bottom standard rung's bitrate, with no new stall, restart the stream
+// without it.
+func TestFloorRungLiftsOnRecovery(t *testing.T) {
+	e := newEnv(t)
+	m := e.probed("h264-high41.mp4", "")
+	st := e.start(m, awayWeb(true, 0))
+	sid := "/playback/sessions/" + itoa(st.SessionId)
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 4000}, nil)
+	var up api.PlaybackUpdate
+	for i, c := range []struct {
+		body map[string]any
+		want api.PlaybackUpdateAction
+	}{
+		{throughput(360, 0), api.Continue},
+		{throughput(360, 1), api.Continue},
+		{throughput(360, 2), api.Restart}, // the floor rung goes in
+		{measured(240, 2, 1_599_999), api.Continue},
+		{measured(240, 2, 1_600_000), api.Continue},
+		{measured(240, 2, 1_600_000), api.Continue}, // one of the three fell short
+		{measured(240, 3, 1_600_000), api.Continue},
+		{measured(240, 3, 1_600_000), api.Continue}, // a stall rose across the three
+		{measured(240, 3, 1_600_000), api.Restart},
+	} {
+		e.expect(200, "PUT", sid+"/throughput", e.plain.token, c.body, &up)
+		if up.Action != c.want {
+			t.Fatalf("sample %d: %s, want %s", i, up.Action, c.want)
+		}
+	}
+	if v := e.variants(up.Stream); len(v) != 1 || v[0] != "640x360" || up.Stream.PositionMs != 4000 {
+		t.Fatalf("lifted, the ladder is the standard one again at the same position: %v %+v", v, up.Stream)
+	}
+}
+
+// Stalls in the moments after the encoder starts, as at a start or a seek
+// that restarts it, or after a Watch together sync jump, are the player
+// filling its buffer: they never earn the floor rung.
+func TestFloorWaitsOutStallsAfterAStartOrSyncJump(t *testing.T) {
+	e := newEnv(t)
+	m := e.probed("h264-high41.mp4", "")
+	var up api.PlaybackUpdate
+	rising := func(sid string, what string) {
+		t.Helper()
+		for stalls := range 4 {
+			e.expect(200, "PUT", sid+"/throughput", e.plain.token, throughput(360, stalls), &up)
+			if up.Action != api.Continue {
+				t.Fatalf("sample %d right after %s: %s", stalls, what, up.Action)
+			}
+		}
+	}
+
+	st := e.start(m, awayWeb(true, 0))
+	sid := "/playback/sessions/" + itoa(st.SessionId)
+	e.firstSegment(st)
+	rising(sid, "the encoder started")
+	e.svc.Playback.StallGrace = 0
+	e.expect(200, "PUT", sid+"/throughput", e.plain.token, throughput(360, 4), &up)
+	if up.Action != api.Restart {
+		t.Fatalf("past the grace, rising stalls earn the floor: %s", up.Action)
+	}
+	e.svc.Playback.StallGrace = service.StallGrace
+
+	st = e.start(m, awayWeb(true, 0))
+	sid = "/playback/sessions/" + itoa(st.SessionId)
+	e.expect(200, "POST", sid+"/events", e.plain.token, map[string]any{"kind": "sync_jump", "positionMs": 60_000, "driftMs": -4_200}, &up)
+	if up.Action != api.Continue {
+		t.Fatalf("a sync jump is only told: %s", up.Action)
+	}
+	rising(sid, "a sync jump")
 }
 
 // roku plays H.264 and AAC, AC-3 or E-AC-3 in MPEG-TS HLS only.

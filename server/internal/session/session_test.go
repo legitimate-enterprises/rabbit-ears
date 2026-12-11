@@ -12,6 +12,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -251,20 +252,34 @@ func TestThroughputSamples(t *testing.T) {
 	}
 }
 
-// Telemetry serves only the live slow loop, so a session's samples go when
-// it ends; the session and its plan stay as history.
-func TestEndDropsTelemetry(t *testing.T) {
+// A session's telemetry outlives it, for diagnosis, as long as the log
+// keeps its entries: ending any session drops every session's samples
+// older than that, and keeps the rest.
+func TestEndKeepsTelemetryWithinLogRetention(t *testing.T) {
 	r, s := setup(t)
 	_ = r.Create(s, plan())
-	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: time.Now().UTC()})
-	if err := r.End(s.ID, time.Now().UTC()); err != nil {
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	stale := now.Add(-logstore.Retention - time.Hour)
+	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: stale})
+	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: now})
+	if err := r.End(s.ID, now); err != nil {
 		t.Fatal(err)
 	}
-	if out, _ := r.Samples(s.ID, 100); len(out) != 0 {
-		t.Fatalf("%d samples kept", len(out))
+	if out, _ := r.Samples(s.ID, 100); len(out) != 1 || !out[0].At.Equal(now) {
+		t.Fatalf("kept %+v, want only the sample within retention", out)
 	}
 	if p, _ := r.Plan(s.ID); len(p) != 3 {
 		t.Fatal("plan dropped")
+	}
+
+	next := &session.Session{DeviceID: s.DeviceID, AccountID: s.AccountID, ItemID: s.ItemID, MediaFileID: s.MediaFileID}
+	_ = r.Create(next, plan())
+	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: stale})
+	if err := r.End(next.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := r.Samples(s.ID, 100); len(out) != 1 {
+		t.Fatalf("an ended session's stale sample outlived another's end: %d kept", len(out))
 	}
 }
 

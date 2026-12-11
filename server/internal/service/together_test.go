@@ -326,3 +326,37 @@ func TestWatchTogetherOfOne(t *testing.T) {
 		t.Fatalf("the last one left: %+v %v", v.W, err)
 	}
 }
+
+// Every open, join, play, pause, seek, leave and end is logged, naming the
+// profile, so a Watch together gone wrong can be followed afterwards.
+func TestWatchTogetherLogsEachAction(t *testing.T) {
+	logs := captureLogs(t)
+	start := time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)
+	p := newJoinedPair(t, start)
+	p.set(t, p.guest, true, 5_000)
+	*p.now = start.Add(10 * time.Second)
+	p.set(t, p.host, true, 60_000)
+	*p.now = start.Add(20 * time.Second)
+	p.set(t, p.host, false, 70_000)
+	p.set(t, p.guest, false, 90_000)
+	if err := p.s.Leave(p.household, p.guest.AccountID, p.guest.DeviceID, p.id, false, item.Audience{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.s.Leave(p.household, p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range [][]string{
+		{"Helga opened Watch together", "source=playback", "item_id="},
+		{"Joan joined Watch together"},
+		{"Joan played Watch together at 5s", "lead_ms=1000"},
+		{"Helga seeked Watch together to 1m0s"},
+		{"Helga paused Watch together at 1m10s"},
+		{"Joan seeked Watch together to 1m30s"},
+		{"Joan left Watch together"},
+		{"Watch together ended by Helga"},
+	} {
+		if got := logs.with(want...); len(got) != 1 {
+			t.Errorf("%q logged %d times", want, len(got))
+		}
+	}
+}

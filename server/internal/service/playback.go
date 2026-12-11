@@ -27,6 +27,18 @@ import (
 // ErrNothingPlayable means no plan entry fits what the client reported.
 var ErrNothingPlayable = errors.New("nothing the client reported can play this file")
 
+const (
+	// StallGrace is how long after its encoder starts, or after a Watch
+	// together sync jump, a session's stalls are its player filling its
+	// buffer, not its link failing: about one segment's encoding and
+	// download.
+	StallGrace = transcode.SegmentSeconds * time.Second
+	// liftFactor is how many times the bottom standard rung's bitrate the
+	// player must measure to have the floor rung lifted, so a link that only
+	// just carries that rung keeps the floor.
+	liftFactor = 2
+)
+
 // PlaybackService runs sessions: it decides plans, walks them on failure,
 // re-decides on a mid-playback group change and owns the encoders.
 //
@@ -46,6 +58,8 @@ type PlaybackService struct {
 	Events *live.Hub
 	// channels is set by NewChannelService; a station's session is its.
 	channels *ChannelService
+	// StallGrace is the grace in force; tests shorten it.
+	StallGrace time.Duration
 
 	mu   sync.Mutex
 	live map[uid.ID]*liveSession
@@ -59,11 +73,14 @@ type liveSession struct {
 	// second one.
 	serverMoved bool
 	movedFrom   int
+	// jumped is the latest Watch together sync jump the player reported.
+	jumped time.Time
 }
 
 // NewPlaybackService returns a PlaybackService over the repositories and engine.
 func NewPlaybackService(sessions *session.Repo, files *mediafile.Repo, devices *device.Repo, engine *transcode.Manager) *PlaybackService {
-	return &PlaybackService{sessions: sessions, files: files, devices: devices, Engine: engine, Hardware: transcode.Hardware(), live: map[uid.ID]*liveSession{}}
+	return &PlaybackService{sessions: sessions, files: files, devices: devices, Engine: engine, Hardware: transcode.Hardware(), StallGrace: StallGrace,
+		live: map[uid.ID]*liveSession{}}
 }
 
 // Media loads a file and its probed tracks in the decision's terms.
@@ -458,46 +475,102 @@ func (p *PlaybackService) ServerFailed(s *session.Session, entry int, cause erro
 	}
 }
 
-// Telemetry stores a throughput report and runs the slow loop: in Auto,
-// three samples in a row on the ladder's bottom rung with the stall count
-// rising across them restart s once, with the floor rung under the ladder.
-// It reports whether s restarted.
+// Telemetry stores a throughput report and runs the slow loop, which puts
+// the floor rung under an Auto ladder or lifts it, as floorDue decides, by
+// restarting s. It reports whether s restarted.
 func (p *PlaybackService) Telemetry(s *session.Session, v *session.Sample) (bool, error) {
 	if err := p.sessions.AddSample(v); err != nil {
 		return false, err
 	}
-	if due, err := p.floorDue(s); !due || err != nil {
+	floor, due, err := p.floorDue(s)
+	if !due || err != nil {
 		return false, err
 	}
-	return p.Update(s, func(sn *playback.Snapshot, _ *playback.Selection) { sn.Floor = true })
+	change := "lifted"
+	if floor {
+		change = "added"
+	}
+	logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), ": floor rung "+change).
+		Info(logstore.Log("playback"), "session_id", s.ID, "item_id", s.ItemID, "measured_bitrate", v.MeasuredBitrate, "stall_count", v.StallCount)
+	return p.Update(s, func(sn *playback.Snapshot, _ *playback.Selection) { sn.Floor = floor })
 }
 
-func (p *PlaybackService) floorDue(s *session.Session) (bool, error) {
+// floorDue reports whether s's floor rung is due to go in (floor true) or
+// to be lifted (floor false). In Auto, three samples in a row on the
+// ladder's bottom rung with the stall count rising across them, the first
+// taken once stalls count, put it in; with it in, three in a row measuring
+// at least liftFactor times the bottom standard rung's bitrate with no new
+// stall lift it.
+func (p *PlaybackService) floorDue(s *session.Session) (floor, due bool, err error) {
 	snap, _, ok := p.Live(s.ID)
-	if !ok || snap.Floor {
-		return false, nil
+	if !ok {
+		return false, false, nil
 	}
 	plan, err := p.sessions.Plan(s.ID)
 	if err != nil || s.CurrentEntry >= len(plan) || !playback.Auto(snap, plan[s.CurrentEntry]) {
-		return false, err
+		return false, false, err
 	}
 	_, m, err := p.Media(s.MediaFileID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	rungs := playback.Rungs(plan[s.CurrentEntry], playback.VideoTrack(m))
-	bottom := rungs[len(rungs)-1].Height
-	samples, err := p.sessions.Samples(s.ID, 3)
-	if err != nil || len(samples) < 3 {
-		return false, err
+	last, err := p.sessions.Samples(s.ID, 3)
+	if err != nil || len(last) < 3 {
+		return false, false, err
 	}
-	last := samples[len(samples)-3:]
+	standard := *plan[s.CurrentEntry]
+	standard.Floor = false
+	rungs := playback.Rungs(&standard, playback.VideoTrack(m))
+	bottom := rungs[len(rungs)-1]
+	if snap.Floor {
+		for _, v := range last {
+			if v.MeasuredBitrate < liftFactor*bottom.Bitrate {
+				return false, false, nil
+			}
+		}
+		return false, last[2].StallCount <= last[0].StallCount, nil
+	}
+	if last[0].At.Before(p.stallsCountFrom(s.ID)) {
+		return false, false, nil
+	}
 	for _, v := range last {
-		if v.RungHeight == nil || *v.RungHeight != bottom {
-			return false, nil
+		if v.RungHeight == nil || *v.RungHeight != bottom.Height {
+			return false, false, nil
 		}
 	}
-	return last[2].StallCount > last[0].StallCount, nil
+	return true, last[2].StallCount > last[0].StallCount, nil
+}
+
+// stallsCountFrom is StallGrace after the later of the start of the
+// session's latest encoder run and its player's latest sync jump.
+func (p *PlaybackService) stallsCountFrom(id uid.ID) time.Time {
+	from, _ := p.Engine.Started(id)
+	p.mu.Lock()
+	if l := p.live[id]; l != nil && l.jumped.After(from) {
+		from = l.jumped
+	}
+	p.mu.Unlock()
+	return from.Add(p.StallGrace)
+}
+
+// SyncJumped records and logs a Watch together sync jump of s's player to
+// positionMs, driftMs off before it when known.
+func (p *PlaybackService) SyncJumped(s *session.Session, positionMs int64, driftMs *int64) {
+	p.mu.Lock()
+	if l := p.live[s.ID]; l != nil {
+		l.jumped = time.Now()
+	}
+	p.mu.Unlock()
+	off := ""
+	if driftMs != nil {
+		d, side := time.Duration(*driftMs)*time.Millisecond, "ahead"
+		if d < 0 {
+			side = "behind"
+		}
+		off = fmt.Sprintf(", %s %s", d.Abs(), side)
+	}
+	logstore.Msg("Session ", logstore.Session.Of(s.ID, ""), fmt.Sprintf(": Watch together sync jump to %s%s", time.Duration(positionMs)*time.Millisecond, off)).
+		Info(logstore.Log("playback"), "session_id", s.ID, "item_id", s.ItemID, "device_id", s.DeviceID)
 }
 
 // End closes a session and frees its encoder and slot. The row ends first so

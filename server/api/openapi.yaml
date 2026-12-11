@@ -3222,8 +3222,13 @@ paths:
       summary: Telemetry, sent every 10 seconds and on every stall.
       description: >-
         A position in the body is recorded as a position report is, before
-        the floor decision. Telemetry, like a position report, keeps the
-        session live: one with neither for 30 minutes is ended.
+        the floor decision. In Auto, three reports in a row on the ladder's
+        bottom rung with the stall count rising across them answer restart
+        with a 240p floor rung under the ladder; once it is in, three in a
+        row measuring at least twice the bottom standard rung's bitrate,
+        with no new stall, answer restart without it. Telemetry, like a
+        position report, keeps the session live: one with neither for 30
+        minutes is ended.
       requestBody:
         required: true
         content:
@@ -3259,7 +3264,11 @@ paths:
     post:
       operationId: reportPlaybackEvent
       tags: [playback]
-      summary: A stall, or a client failure that marks the entry in use bad and moves down the plan.
+      summary: A stall, a Watch together sync jump, or a client failure that marks the entry in use bad and moves down the plan.
+      description: >-
+        Stall counts in throughput reports taken within a few seconds after
+        a sync jump, or after the server's encoder for the session started,
+        do not count toward the floor rung.
       requestBody:
         required: true
         content:
@@ -9747,7 +9756,11 @@ components:
 
     PlaybackEventKind:
       type: string
-      enum: [stall, client_failure]
+      enum: [stall, client_failure, sync_jump]
+      description: >-
+        `sync_jump`: the player seeked on its own to the shared position of
+        the Watch together it is in, to correct its drift; `positionMs` is
+        where it went.
 
     PlaybackEvent:
       type: object
@@ -9756,6 +9769,10 @@ components:
         kind: { $ref: "#/components/schemas/PlaybackEventKind" }
         positionMs: { type: integer, format: int64, minimum: 0 }
         reason: { type: string, maxLength: 500, description: The player's own error text. }
+        driftMs:
+          type: integer
+          format: int64
+          description: "For `sync_jump`: how far the player was from the shared position before it, positive ahead, negative behind."
 
     PositionReport:
       type: object
