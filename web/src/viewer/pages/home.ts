@@ -74,7 +74,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
       head: title(show ?? i),
       line: i.kind === "episode" ? join(epCode(i), title(i), l) : l,
       play: resumeHref(i.id, w),
-      detail: show ? `#/show/${show.id}` : href(i),
+      detail: href(i),
       hero: artKey(show ?? i, true),
       id: i.id,
       thumb: artKey(i, true),
@@ -130,7 +130,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
               h(
                 "div.actions",
                 h("a.btn.p", { href: featured.play }, resuming ? "Resume" : "Play"),
-                h("a.btn.g", { href: featured.detail }, "Show details"),
+                h("a.btn.g", { href: featured.detail }, "Details"),
               ),
             ),
             watched(featured.done),

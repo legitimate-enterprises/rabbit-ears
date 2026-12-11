@@ -238,6 +238,11 @@ describe("the watched bar", () => {
     await boot(r, { fetch: mockFetch(routes) });
     await until(() => r.querySelector(".also"));
     expect(r.querySelector(".hero .btn.p")!.textContent).toBe("Resume");
+    const details = r.querySelector(".hero .btn.g")!;
+    expect([details.textContent, details.getAttribute("href")]).toEqual([
+      "Details",
+      `#/episode/${uid(22)}`,
+    ]);
     expect(labels(r.querySelector(".hero-tile")!)).toEqual(["50 percent watched"]);
     expect(labels(r.querySelector(".also")!)).toEqual(["25 percent watched"]);
   });

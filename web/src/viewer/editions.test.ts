@@ -417,6 +417,7 @@ describe("resuming from the watch state", () => {
       `/api/v2/artwork/w1280/${uid(30)}.jpg`,
     );
     expect(button(r, "Resume").getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}`);
+    expect(button(r, "Details").getAttribute("href")).toBe(`#/movie/${uid(30)}`);
     const also = [...r.querySelectorAll(".also a")].map((a) => a.getAttribute("href"));
     expect(also).toEqual([`#/play/${uid(31)}`, `#/play/${uid(21)}?edition=${uid(501)}`]);
 

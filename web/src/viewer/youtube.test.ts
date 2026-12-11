@@ -647,6 +647,7 @@ describe("Home and kids", () => {
     await until(() => r.querySelector(`${hero} .also`));
     expect(r.querySelector(`${hero} h1`)!.textContent).toBe("The clock video");
     expect(r.querySelector(`${hero} .btn.p`)!.getAttribute("href")).toBe(`#/play/${uid(61)}`);
+    expect(r.querySelector(`${hero} .btn.g`)!.getAttribute("href")).toBe(`#/video/${uid(61)}`);
     expect(r.querySelector(`${hero} .also b`)!.textContent).toBe("A");
   });
 
