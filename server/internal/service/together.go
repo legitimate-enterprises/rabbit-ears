@@ -615,8 +615,9 @@ func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID,
 }
 
 // Join adds guest as a member on its device; the profile leaves any other
-// Watch together it is in. A device that waits for everyone, joining one
-// that plays, holds it at the shared position until it is ready.
+// Watch together it is in. A device that waits for everyone and joins one
+// that plays catches up on its own: the others play on, and only holds
+// that start later wait for it.
 func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Member, a item.Audience, waits bool) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -646,9 +647,6 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 	v.Members = append(v.Members, &guest)
 	v.W.Version++
 	s.checkIn(id, guest.DeviceID, waits)
-	if waits && v.W.Playing && s.holds[id] == nil {
-		s.hold(&v, v.W.SharedAt(now))
-	}
 	if err := s.save(v.W); err != nil {
 		return v, err
 	}

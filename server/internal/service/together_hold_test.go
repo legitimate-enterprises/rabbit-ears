@@ -161,23 +161,40 @@ func TestWatchTogetherHoldOutwaitsASilentDeviceOnlyUntilItIsGone(t *testing.T) {
 	}
 }
 
-// A device that waits and joins one that plays holds everyone at the
-// shared position until it is ready; one that does not wait joins as ever.
-func TestWatchTogetherJoiningOneThatPlaysHolds(t *testing.T) {
+// A device that waits and joins one that plays, or rejoins it, catches up:
+// the others play on with no hold, and the newcomer is waited for only by
+// the next hold.
+func TestWatchTogetherANewcomerCatchesUp(t *testing.T) {
 	start := time.Date(2026, 12, 11, 20, 0, 0, 0, time.UTC)
 	p := newJoinedPair(t, start)
-	p.set(t, p.host, true, 0)
-	*p.now = start.Add(10 * time.Second)
-	v, err := p.s.Join(p.household, p.id, p.third, item.Audience{}, true)
-	if err != nil {
-		t.Fatal(err)
+	p.waits(p.host)
+	v := p.ready(t, p.host, p.set(t, p.host, true, 0), service.Ready)
+	if !v.W.Playing {
+		t.Fatal("started")
 	}
-	want := int64(10_000) - service.Lead.Milliseconds()
-	if v.Hold == nil || v.W.Playing || v.W.PositionMs != want || !same(statuses(v), []string{service.Ready, service.Ready, service.Opening}) {
-		t.Fatalf("held at the shared position %d: %+v %v", want, v.W, v.Hold)
+	for i, at := range []time.Duration{10 * time.Second, 20 * time.Second} {
+		*p.now = start.Add(at)
+		before := v.W
+		joined, err := p.s.Join(p.household, p.id, p.third, item.Audience{}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if joined.Hold != nil || !joined.W.Playing || !joined.W.PositionAt.Equal(before.PositionAt) || joined.W.PositionMs != before.PositionMs {
+			t.Fatalf("join %d: the others play on, unheld: %+v %+v", i, joined.W, joined.Hold)
+		}
+		v = joined
+		if i == 0 {
+			if err := p.s.Leave(p.household, p.third.AccountID, p.third.DeviceID, p.id, false, item.Audience{}); err != nil {
+				t.Fatal(err)
+			}
+			v = p.waits(p.host)
+		}
 	}
-	if v := p.ready(t, p.third, v, service.Ready); v.Hold != nil || !v.W.Playing {
-		t.Fatalf("the joiner ready, all play: %+v", v.W)
+	p.waits(p.host)
+	p.waits(p.third)
+	seek := p.set(t, p.host, true, 90_000)
+	if seek.Hold == nil || !same(statuses(seek), []string{service.Opening, service.Ready, service.Opening}) {
+		t.Fatalf("the next hold waits for the newcomer: %v", seek.Hold)
 	}
 }
 

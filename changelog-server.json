@@ -5,7 +5,8 @@
       "The API gives a YouTube video's previous and next video in its channel.",
       "Auto's 240p floor rung ignores stalls in the first 6 seconds after the encoder starts or a Watch together sync jump, and is lifted once three reports in a row measure twice the bottom standard rung's bitrate with no new stall.",
       "Throughput reports are kept after their session ends, as long as log entries are, and every Watch together open, join, play, pause, seek, leave, end and sync jump is logged.",
-      "A Watch together can wait for everyone: a play, a seek while playing, and a device joining one that plays hold every player paused there until each device that waits reports ready, then all start together. Devices opt in with waits=true and report with the new readiness operation; others count as ready."
+      "A Watch together can wait for everyone: a play, a seek while playing, and a device joining one that plays hold every player paused there until each device that waits reports ready, then all start together. Devices opt in with waits=true and report with the new readiness operation; others count as ready.",
+      "A device that joins a Watch together while it plays, or joins it again, catches up on its own: the others play on and no hold starts."
     ]
   },
   {
