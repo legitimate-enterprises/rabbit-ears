@@ -152,3 +152,78 @@
 .pnote[hidden] {
   display: none;
 }
+/* Over the paused player while a Watch together waits for everyone. */
+.wthold {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.wthold[hidden] {
+  display: none;
+}
+.wthold.done {
+  opacity: 0;
+  transition: opacity 0.3s ease 0.5s;
+}
+.wthold .card {
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 14px;
+  background: rgba(35, 35, 38, 0.96);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.6);
+  color: var(--text);
+}
+.wthold .title {
+  font-size: 20px;
+  font-weight: 700;
+}
+.wthold .sub {
+  margin: 4px 0 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.wthold .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.wthold .row.gone {
+  opacity: 0.45;
+}
+.wthold .who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.wthold .dev,
+.wthold .what {
+  color: var(--muted);
+}
+.wthold .mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  overflow: visible;
+}
+.wthold .spin {
+  animation: wtturn 0.8s linear infinite;
+  transform-origin: 16px 16px;
+}
+@keyframes wtturn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wthold .spin {
+    animation: none;
+  }
+}

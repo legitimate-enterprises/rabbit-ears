@@ -12,6 +12,8 @@ import { avatar, icon } from "./ui";
 
 export type Together = Schemas["WatchTogether"];
 type Member = Together["members"][number];
+export type HoldRow = NonNullable<Together["hold"]>["devices"][number];
+type Readiness = Schemas["WatchTogetherReadinessInput"]["status"];
 
 /** A playing client more than this far from the shared position seeks to it. */
 const DRIFT_MS = 500;
@@ -54,7 +56,10 @@ const quit = (api: Api, watchTogetherId: string, scope: "self" | "everyone", kee
     }),
   );
 
-/** One poll; with after, held by the server until the version passes it. rttMs tells it how soon this client can act on a change. */
+/**
+ * One poll; with after, held by the server until the version passes it. rttMs tells it how soon
+ * this client can act on a change. Every request says this device waits for everyone.
+ */
 const get = (api: Api, watchTogetherId: string, after?: number, rttMs?: number) =>
   ok(
     api.GET("/watch-together/{watchTogetherId}", {
@@ -63,8 +68,17 @@ const get = (api: Api, watchTogetherId: string, after?: number, rttMs?: number) 
         query: {
           ...(after === undefined ? {} : { after }),
           ...(rttMs === undefined ? {} : { rttMs }),
+          waits: true,
         },
       },
+    }),
+  );
+
+/** Joins on this device, which waits for everyone. */
+export const join = (api: Api, watchTogetherId: string) =>
+  ok(
+    api.POST("/watch-together/{watchTogetherId}/join", {
+      params: { path: { watchTogetherId }, query: { waits: true } },
     }),
   );
 
@@ -81,6 +95,8 @@ export interface Port {
   transcoding?(): boolean;
   /** Told of each seek to the shared position, with how far off the player was, positive ahead. */
   jumped?(ms: number, driftMs: number): void;
+  /** What the player holds at its position: starting while the stream is still being prepared, ready once it can play at once; absent, ready. */
+  loaded?(): "starting" | "buffering" | "ready";
 }
 
 /** Keeps a player and the shared state of one Watch together in step. */
@@ -96,6 +112,8 @@ export class Sync {
   private due?: ReturnType<typeof setTimeout>;
   private timer?: ReturnType<typeof setInterval>;
   private settled = 0;
+  /** The hold and status last told to the server. */
+  private told = "";
 
   constructor(
     private api: Api,
@@ -185,11 +203,34 @@ export class Sync {
     if (this.wt.playing && this.port.paused()) this.port.play();
     else if (!this.wt.playing && !this.port.paused()) this.port.pause();
     this.correct(true);
+    this.ready();
   }
 
-  /** How far a playing player may drift before it seeks to the shared position. */
+  /** How far a player may be from the shared position before it seeks to it; a hold wants its frame. */
   private allowance() {
-    return this.port.transcoding?.() ? TRANSCODE_DRIFT_MS : DRIFT_MS;
+    return this.port.transcoding?.() && !this.wt.hold ? TRANSCODE_DRIFT_MS : DRIFT_MS;
+  }
+
+  /** Call when the player's loading changes: tells the server this device's status in the hold in progress, once per change. */
+  ready() {
+    const hold = this.wt.hold;
+    if (this.stopped || this.due || !hold) return;
+    const loaded = this.port.loaded?.() ?? "ready";
+    const there = this.port.paused() && Math.abs(this.port.ms() - hold.positionMs) <= DRIFT_MS;
+    const status: Readiness = loaded === "starting" || there ? loaded : "buffering";
+    const told = `${hold.id}:${status}`;
+    if (told === this.told) return;
+    this.told = told;
+    void ok(
+      this.api.PUT("/watch-together/{watchTogetherId}/readiness", {
+        params: { path: { watchTogetherId: this.wt.id } },
+        body: { holdId: hold.id, status },
+      }),
+    ).then(
+      (wt) => !this.busy && this.take(wt),
+      // Told again on the next change.
+      () => this.told === told && (this.told = ""),
+    );
   }
 
   private correct(now = false) {
@@ -206,6 +247,16 @@ export class Sync {
   /** Call when the viewer played, paused or seeked; a change that only follows the shared state sends nothing. */
   local() {
     if (this.stopped || this.busy || this.due) return;
+    const hold = this.wt.hold;
+    if (hold) {
+      const ms = this.port.ms();
+      const seek = Math.abs(ms - hold.positionMs) > SEEK_MS;
+      if (this.port.paused() && !seek) return;
+      // While everyone waits, play and pause cancel the start, leaving all paused; a seek waits again there.
+      this.port.pause();
+      void this.send(seek, ms);
+      return;
+    }
     const playing = !this.port.paused();
     // A lag the drift allowance lets stand is no seek of the viewer's.
     const seek = Math.max(SEEK_MS, this.allowance());
@@ -224,7 +275,7 @@ export class Sync {
         this.api.PUT("/watch-together/{watchTogetherId}/state", {
           params: {
             path: { watchTogetherId: this.wt.id },
-            query: this.trip === undefined ? {} : { rttMs: this.trip },
+            query: { ...(this.trip === undefined ? {} : { rttMs: this.trip }), waits: true },
           },
           body: { playing, positionMs: Math.round(positionMs) },
         }),
@@ -247,6 +298,91 @@ export class Sync {
     this.stop();
     return quit(this.api, this.wt.id, scope, true);
   }
+}
+
+/** Each hold status's details, as every client words them. */
+const DETAILS: Record<HoldRow["status"], string> = {
+  opening: "opening the player",
+  starting: "starting the stream",
+  buffering: "buffering",
+  ready: "ready",
+  not_responding: "not responding",
+};
+const RING = `<circle cx="16" cy="16" r="15" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3"/>`;
+const SPIN = `${RING}<path class="spin" d="M31 16A15 15 0 0 1 1 16" fill="none" stroke="var(--amber)" stroke-width="3" stroke-linecap="round"/>`;
+const TICK = `<circle cx="16" cy="16" r="16" fill="var(--amber)"/><path d="M9.5 16.5l4.5 4.5 8.5-10" fill="none" stroke="#1C1C1E" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+/** The launch splash's marks: a thin ring, a spinning half ring, a ticked amber circle. */
+const MARKS: Record<HoldRow["status"], string> = {
+  opening: RING,
+  starting: SPIN,
+  buffering: SPIN,
+  ready: TICK,
+  not_responding: RING,
+};
+const mark = (status: HoldRow["status"]) => {
+  const t = document.createElement("template");
+  t.innerHTML = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true">${MARKS[status]}</svg>`;
+  return t.content.firstChild as SVGElement;
+};
+/** How long a hold lasts before the card shows, and how long the card stays ticked as all start. */
+const HOLD_SHOW_MS = 1000;
+const HOLD_DONE_MS = 500;
+
+/**
+ * The card over a paused player while everyone is waited for: shown only once a hold has lasted
+ * HOLD_SHOW_MS, ticked for everyone as all start, then faded; gone at once when the start is
+ * cancelled. paint takes every shared state.
+ */
+export function holdCard() {
+  const rows = h("div.rows");
+  const el = h(
+    "div.wthold",
+    { role: "status", hidden: true },
+    h(
+      "div.card",
+      h("div.title", "Waiting for everyone"),
+      h("div.sub", "Playback starts when everyone is ready."),
+      rows,
+    ),
+  );
+  let holdId: string | undefined;
+  let shown: HoldRow[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const draw = (devices: HoldRow[]) => {
+    shown = devices;
+    rows.replaceChildren(
+      ...devices.map((d) =>
+        h(
+          `div.row${d.status === "not_responding" ? ".gone" : ""}`,
+          mark(d.status),
+          h("span.who", d.name, d.deviceName ? h("span.dev", ` · ${d.deviceName}`) : null),
+          h("span.what", `(${DETAILS[d.status]})`),
+        ),
+      ),
+    );
+  };
+  const paint = (wt: Together) => {
+    const hold = wt.status === "ended" ? undefined : wt.hold;
+    if (hold) {
+      if (hold.id !== holdId && (el.hidden || el.classList.contains("done"))) {
+        clearTimeout(timer);
+        el.hidden = true;
+        el.classList.remove("done");
+        timer = setTimeout(() => (el.hidden = false), HOLD_SHOW_MS);
+      }
+      holdId = hold.id;
+      draw(hold.devices);
+      return;
+    }
+    holdId = undefined;
+    clearTimeout(timer);
+    if (el.hidden || el.classList.contains("done")) return;
+    if (!wt.playing) return void (el.hidden = true);
+    draw(shown.map((d) => ({ ...d, status: "ready" })));
+    el.classList.add("done");
+    timer = setTimeout(() => ((el.hidden = true), el.classList.remove("done")), HOLD_DONE_MS + 300);
+  };
+  return { el, paint, stop: () => clearTimeout(timer) };
 }
 
 /** Asks a member backing out of the player while others watch; undefined is Keep watching. */
@@ -331,10 +467,10 @@ export async function watchTogether(
         }),
       );
     else if (!member) {
-      const path = { params: { path: { watchTogetherId: wt.id } } };
+      const id = wt.id;
       slot.replaceChildren(
         button("join", `Join ${wt.members[0]?.name ?? ""}`, () => {
-          void act(() => ok(api.POST("/watch-together/{watchTogetherId}/join", path)));
+          void act(() => join(api, id));
         }),
       );
     } else {
@@ -346,7 +482,7 @@ export async function watchTogether(
         void act(() =>
           ok(
             api.PUT("/watch-together/{watchTogetherId}/state", {
-              params: { path: { watchTogetherId: w.id } },
+              params: { path: { watchTogetherId: w.id }, query: { waits: true } },
               body: { playing: true, positionMs: w.positionMs },
             }),
           ),
@@ -380,8 +516,9 @@ export async function watchTogether(
     if (next?.status === "ended") next = undefined;
     wt = next;
     const member = !!next && isMember(next, me);
-    // Another member's play, or joining one that plays, takes this member into the player.
-    if (member && next!.playing && !gone) {
+    // Another member's play, or joining one that plays, takes this member into the player, as
+    // does waiting for everyone, which needs this device's player open.
+    if (member && (next!.playing || next!.hold) && !gone) {
       const audio = item.audio?.();
       return ctx.go(`#/play/${item.id}${audio ? `?audio=${audio}` : ""}`);
     }
@@ -464,7 +601,7 @@ export function joinBanner(ctx: Ctx) {
         ".",
         rest.length ? ` ${listed(rest.map((m) => m.name))} joined.` : "",
       ),
-      h("button.btn.p", { type: "button", onclick: () => void join(wt) }, "Join"),
+      h("button.btn.p", { type: "button", onclick: () => void accept(wt) }, "Join"),
       h(
         "button.btn.s",
         { type: "button", onclick: () => (dismissed.add(wt.id), void refresh()) },
@@ -472,14 +609,10 @@ export function joinBanner(ctx: Ctx) {
       ),
     );
   };
-  const join = async (wt: Together) => {
+  const accept = async (wt: Together) => {
     el.hidden = true;
     try {
-      await ok(
-        ctx.api.POST("/watch-together/{watchTogetherId}/join", {
-          params: { path: { watchTogetherId: wt.id } },
-        }),
-      );
+      await join(ctx.api, wt.id);
       // Its details take the new member into the player when it already plays.
       ctx.go(`#/${wt.kind}/${wt.itemId}`);
     } catch (e) {

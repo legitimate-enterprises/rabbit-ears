@@ -29,7 +29,16 @@ import {
 import { ib, icon, refresh } from "../ui";
 import { caption, progress, untilMs, type Station } from "../stations";
 import { playRows } from "./playlists";
-import { askLeave, findTogether, listed, others, Sync, type Together } from "../together";
+import {
+  askLeave,
+  findTogether,
+  holdCard,
+  join,
+  listed,
+  others,
+  Sync,
+  type Together,
+} from "../together";
 import { askHandoff, elsewhere, movedTo, moveHere, toast } from "../handoff";
 import { onLive } from "../live";
 import { runNext } from "../shuffle";
@@ -596,7 +605,9 @@ export async function player(
   let chipFor = "";
   let names = tg ? others(tg, me) : [];
   let noted = -1;
+  const held = holdCard();
   const paintTogether = (wt: Together) => {
+    held.paint(wt);
     if (wt.status === "ended") {
       chip.hidden = true;
       goBack();
@@ -714,6 +725,7 @@ export async function player(
       ),
     ),
     upnext,
+    held.el,
   );
   buildMenus();
 
@@ -758,6 +770,9 @@ export async function player(
   // Only the viewer's own play, pause or seek is the other side's business.
   for (const e of ["play", "pause", "seeked"])
     video.addEventListener(e, () => !adjusting && !done && !video.ended && sync?.local());
+  // While everyone waits, each change in what the player holds is this device's status.
+  for (const e of ["loadeddata", "canplay", "waiting", "seeking", "seeked", "pause", "emptied"])
+    video.addEventListener(e, () => !done && sync?.ready());
   video.addEventListener("ended", () => {
     ended = true;
     // The program is over: leaving the route ends the session, and tuning in again starts the next.
@@ -946,6 +961,8 @@ export async function player(
       .catch(() => {});
   }
   if (tg) {
+    const transcoding = () =>
+      ["video_transcode", "audio_transcode"].includes(pb.stream.entry.verdict);
     sync = new Sync(
       ctx.api,
       tg,
@@ -960,8 +977,15 @@ export async function player(
             .catch(() => {}),
         pause: () => video.pause(),
         seek: (ms) => (video.currentTime = ms / 1000),
-        transcoding: () => ["video_transcode", "audio_transcode"].includes(pb.stream.entry.verdict),
+        transcoding,
         jumped: (ms, driftMs) => void pb.syncJumped(ms, driftMs).catch(() => {}),
+        // HAVE_FUTURE_DATA, settled, can start at once; a transcode with no frame yet, or a restart, is still being prepared.
+        loaded: () =>
+          video.readyState >= 3 && !video.seeking
+            ? "ready"
+            : adjusting || (video.readyState < 2 && transcoding())
+              ? "starting"
+              : "buffering",
       },
       paintTogether,
     );
@@ -978,12 +1002,12 @@ export async function player(
       }
       // Another device asked this one to watch together: it joins, plays for both and starts over in sync.
       if (e.kind === "watch_together" && e.change === "opened" && e.watchTogetherId) {
-        const path = { params: { path: { watchTogetherId: e.watchTogetherId } } };
-        void ok(ctx.api.POST("/watch-together/{watchTogetherId}/join", path))
+        const watchTogetherId = e.watchTogetherId;
+        void join(ctx.api, watchTogetherId)
           .then(() =>
             ok(
               ctx.api.PUT("/watch-together/{watchTogetherId}/state", {
-                ...path,
+                params: { path: { watchTogetherId }, query: { waits: true } },
                 body: { playing: true, positionMs: Math.round(here()) },
               }),
             ),
@@ -1042,6 +1066,7 @@ export async function player(
     clearInterval(upTimer);
     clearTimeout(idle);
     clearTimeout(leftTimer);
+    held.stop();
     // A close the player did not handle, as the browser's Back, leaves on this device.
     if (sync && !sync.stopped) void sync.leave("self").catch(() => {});
     unwatch();

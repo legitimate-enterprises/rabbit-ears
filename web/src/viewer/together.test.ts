@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi, setToken } from "../shared/api";
 import { boot } from "../app";
-import { findTogether, listed, others, Sync, type Port, type Together } from "./together";
+import { findTogether, holdCard, listed, others, Sync, type Port, type Together } from "./together";
 import { type Handler, at, calls, json, mockFetch, none, root } from "../shared/testSupport";
 import { uid } from "../api/uid";
 
@@ -89,6 +89,7 @@ class FakePort implements Port {
   jumps: [number, number][] = [];
   transcoding = () => this.isTranscoding;
   jumped = (ms: number, driftMs: number) => this.jumps.push([ms, driftMs]);
+  loaded?: () => "starting" | "buffering" | "ready";
 }
 const sync = (
   state: Together,
@@ -162,12 +163,89 @@ describe("Sync", () => {
     expect(calls).toEqual([]);
   });
 
+  const HOLD = uid(40);
+  const held = (extra: Partial<Together> = {}) =>
+    wt({
+      positionMs: 60_000,
+      version: 2,
+      hold: {
+        id: HOLD,
+        positionMs: 60_000,
+        devices: [{ accountId: uid(1), name: "Bea", status: "opening", thisDevice: true }],
+      },
+      ...extra,
+    });
+
+  it("sits paused on a hold's position and tells each change of its status once", async () => {
+    const port = new FakePort();
+    let loaded: "starting" | "buffering" | "ready" = "starting";
+    port.loaded = () => loaded;
+    port.isPaused = false;
+    port.pos = 50_000;
+    const { s } = sync(
+      wt({ playing: true, positionMs: 50_000 }),
+      {
+        [`GET /watch-together/${uid(3)}`]: () => held(),
+        [`PUT /watch-together/${uid(3)}/readiness`]: () => held(),
+      },
+      port,
+    );
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks).toEqual([60_000]);
+    const told = () =>
+      calls.filter((c) => c.key.endsWith("/readiness")).map((c) => c.body as { status: string });
+    await until(() => told().length === 1);
+    expect(told()[0]).toEqual({ holdId: HOLD, status: "starting" });
+    s.ready();
+    loaded = "buffering";
+    s.ready();
+    s.ready();
+    loaded = "ready";
+    s.ready();
+    await until(() => told().length === 3);
+    expect(told().map((b) => b.status)).toEqual(["starting", "buffering", "ready"]);
+    port.pos = 64_000;
+    s.ready();
+    // Off its frame it is buffering again, and the hold seeks it back.
+    await until(() => told().length >= 4);
+    expect(told()[3].status).toBe("buffering");
+    expect(port.pos).toBe(60_000);
+  });
+
+  it("cancels a hold with a pause for the viewer's play, and holds again for the viewer's seek", async () => {
+    const { s, port } = sync(held(), {
+      [`PUT /watch-together/${uid(3)}/state`]: () => held({ version: 3 }),
+    });
+    const sent = () => calls.filter((c) => c.key.endsWith("/state")).map((c) => c.body);
+    port.pos = 60_000;
+    s.local();
+    expect(sent()).toEqual([]);
+    port.isPaused = false;
+    s.local();
+    expect(port.isPaused).toBe(true);
+    await until(() => s.wt.version === 3);
+    expect(sent()).toEqual([{ playing: false, positionMs: 60_000 }]);
+    port.pos = 90_000;
+    s.local();
+    await until(() => sent().length === 2);
+    expect(sent()[1]).toEqual({ playing: true, positionMs: 90_000 });
+  });
+
+  it("holds a transcode to the hold's own frame, not its 3 s allowance", async () => {
+    const { s, port } = sync(wt(), { [`GET /watch-together/${uid(3)}`]: () => held() });
+    port.isTranscoding = true;
+    port.pos = 61_500;
+    await s.poll();
+    expect(port.seeks).toEqual([60_000]);
+  });
+
   it("holds each poll with the version it has", async () => {
     const { s } = sync(wt({ version: 4 }), {
       [`GET /watch-together/${uid(3)}`]: () => wt({ version: 4 }),
     });
     await s.poll();
-    expect(calls[0].query).toBe("?after=4");
+    expect(calls[0].query).toBe("?after=4&waits=true");
   });
 
   it("reports its latest quick round trip on held polls and actions, and nothing before it has one", async () => {
@@ -177,17 +255,17 @@ describe("Sync", () => {
         wt({ playing: false, positionMs: 7000, version: 2 }),
     });
     await s.poll();
-    expect(calls[0].query).toBe("?after=1");
+    expect(calls[0].query).toBe("?after=1&waits=true");
     await s.sample();
-    expect(calls[1].query).toMatch(/^\?$|^$/);
+    expect(calls[1].query).toBe("?waits=true");
     await s.poll();
-    expect(calls[2].query).toMatch(/^\?after=1&rttMs=\d+$/);
+    expect(calls[2].query).toMatch(/^\?after=1&rttMs=\d+&waits=true$/);
     await wait(30); // a change still ahead by a few ms is met, not sent over
     port.isPaused = true;
     port.pos = 7000;
     s.local();
     await until(() => s.wt.version === 2);
-    expect(calls[3].query).toMatch(/^\?rttMs=\d+$/);
+    expect(calls[3].query).toMatch(/^\?rttMs=\d+&waits=true$/);
   });
 
   it("asks again at once when a hold ran out", async () => {
@@ -463,6 +541,31 @@ describe("details", () => {
     await until(() => lobby(r));
     expect(location.hash).toBe(`#/movie/${uid(10)}`);
     shared = wt({ playing: true, started: true, positionMs: 5000, version: 2 });
+    await until(() => location.hash === `#/play/${uid(10)}`);
+  });
+
+  it("opens the player when everyone is waited for, and joins as one that waits", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    let shared = wt();
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": () => page([shared]),
+          [`GET /watch-together/${uid(3)}`]: () => shared,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    expect(
+      calls.some(
+        (c) => c.key === `GET /watch-together/${uid(3)}` && c.query.includes("waits=true"),
+      ),
+    ).toBe(true);
+    shared = wt({
+      version: 2,
+      hold: { id: uid(40), positionMs: 0, devices: [] },
+    });
     await until(() => location.hash === `#/play/${uid(10)}`);
   });
 
@@ -853,5 +956,88 @@ describe("player", () => {
     await until(() => r.querySelector(".ph .t"));
     expect(r.querySelector(".ph")!.textContent).toContain("The dishwasher video");
     expect(r.querySelector(".ph .sub")!.textContent).toBe("Workbench Weekly");
+  });
+});
+
+describe("holdCard", () => {
+  const rows = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLElement>(".row")].map(
+      (r) => `${r.className}|${r.textContent}|${r.querySelector(".spin") ? "spin" : ""}`,
+    );
+  const hold = (id: number, ...devices: NonNullable<Together["hold"]>["devices"]) =>
+    wt({ hold: { id: uid(id), positionMs: 0, devices } });
+  const row = (
+    name: string,
+    status: NonNullable<Together["hold"]>["devices"][number]["status"],
+    deviceName?: string,
+  ) => ({
+    accountId: uid(1),
+    name,
+    status,
+    thisDevice: false,
+    ...(deviceName ? { deviceName } : {}),
+  });
+
+  it("shows only once a hold lasts a second, a row per device with its details", () => {
+    vi.useFakeTimers();
+    try {
+      const c = holdCard();
+      c.paint(
+        hold(
+          1,
+          row("Alex", "ready", "Living room"),
+          row("Alex", "buffering", "iPad"),
+          row("Sam", "opening"),
+          row("Jo", "not_responding"),
+        ),
+      );
+      expect(c.el.hidden).toBe(true);
+      vi.advanceTimersByTime(999);
+      expect(c.el.hidden).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(c.el.hidden).toBe(false);
+      expect(c.el.textContent).toContain("Waiting for everyone");
+      expect(c.el.textContent).toContain("Playback starts when everyone is ready.");
+      expect(rows(c.el)).toEqual([
+        "row|Alex · Living room(ready)|",
+        "row|Alex · iPad(buffering)|spin",
+        "row|Sam(opening the player)|",
+        "row gone|Jo(not responding)|",
+      ]);
+      // A new seek keeps the card up.
+      c.paint(hold(2, row("Sam", "starting")));
+      expect(c.el.hidden).toBe(false);
+      expect(rows(c.el)).toEqual(["row|Sam(starting the stream)|spin"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ticks everyone as all start, then fades; goes at once when cancelled; never shows for a short wait", () => {
+    vi.useFakeTimers();
+    try {
+      const c = holdCard();
+      c.paint(hold(1, row("Sam", "buffering")));
+      vi.advanceTimersByTime(1000);
+      c.paint(wt({ playing: true }));
+      expect(c.el.hidden).toBe(false);
+      expect(c.el.classList.contains("done")).toBe(true);
+      expect(rows(c.el)).toEqual(["row|Sam(ready)|"]);
+      vi.advanceTimersByTime(800);
+      expect(c.el.hidden).toBe(true);
+
+      c.paint(hold(2, row("Sam", "buffering")));
+      vi.advanceTimersByTime(1000);
+      c.paint(wt({ playing: false }));
+      expect(c.el.hidden).toBe(true);
+
+      c.paint(hold(3, row("Sam", "buffering")));
+      vi.advanceTimersByTime(500);
+      c.paint(wt({ playing: true }));
+      vi.advanceTimersByTime(2000);
+      expect(c.el.hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

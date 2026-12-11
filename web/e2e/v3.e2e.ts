@@ -377,6 +377,60 @@ test("two adults watch a movie together: the banner, play, pause and Leave", asy
   }
 });
 
+test("a play waits for everyone: the card names who is not ready, then both start together", async ({
+  page,
+  browser,
+  request,
+}) => {
+  const headers = await seed(request);
+  const helga = { name: "Helga", email: "helga.e2e@example.com" };
+  await seedAdult(request, headers, helga);
+  const other = await browser.newContext();
+  await other.addInitScript(quiet);
+  const guest = await other.newPage();
+  try {
+    await signIn(page);
+    await signIn(guest, { email: helga.email, profile: "Helga" });
+    await openMovie(page);
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Watch together" }).click();
+    await openMovie(guest);
+    await guest.getByRole("button", { name: "More" }).click();
+    await guest.getByRole("menuitem", { name: "Join Ada", exact: true }).click();
+    await expect(page.getByText("Watch Together · 2 here")).toBeVisible({ timeout: 10_000 });
+
+    // The guest's reports are held back, so the server sees her player still opening.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    await guest.route("**/readiness", async (route) => (await gate, route.continue()));
+
+    await page.getByRole("link", { name: /Play together/ }).click();
+    await expect(guest).toHaveURL(/#\/play\//, { timeout: 10_000 });
+    const card = page.locator(".wthold");
+    await expect(card).toContainText("Waiting for everyone", { timeout: 10_000 });
+    await expect(card).toContainText("Playback starts when everyone is ready.");
+    await expect(card.locator(".row")).toHaveText(["Ada(ready)", "Helga(opening the player)"], {
+      timeout: 20_000,
+    });
+    await expect(guest.locator(".wthold .row").nth(1)).toHaveText("Helga(opening the player)");
+    // Paused on the hold's frame: nothing moves until everyone is ready.
+    const at = await time(page);
+    await page.waitForTimeout(1500);
+    expect(await paused(page)).toBe(true);
+    expect(await time(page)).toBe(at);
+
+    release();
+    await expect(card).toBeHidden({ timeout: 20_000 });
+    await expect.poll(() => time(page), { timeout: 30_000 }).toBeGreaterThan(at + 1);
+    await expect.poll(() => time(guest), { timeout: 30_000 }).toBeGreaterThan(at + 1);
+    expect(Math.abs((await time(guest)) - (await time(page)))).toBeLessThan(1);
+  } finally {
+    for (const p of [page, guest]) await p.evaluate(() => (location.hash = "#/")).catch(() => {});
+    await guest.waitForTimeout(500);
+    await other.close();
+  }
+});
+
 test("a third viewer joins, and Back offers Leave Watch Together or End for all", async ({
   page,
   browser,
