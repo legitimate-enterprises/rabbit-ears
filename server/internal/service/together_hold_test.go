@@ -147,11 +147,10 @@ func TestWatchTogetherHoldOutwaitsASilentDeviceOnlyUntilItIsGone(t *testing.T) {
 	p := newJoinedPair(t, start)
 	p.waits(p.host)
 	p.waits(p.guest)
-	v := p.set(t, p.host, true, 0)
-	v = p.ready(t, p.host, v, service.Ready)
+	p.ready(t, p.host, p.set(t, p.host, true, 0), service.Ready)
 
 	*p.now = start.Add(service.Unresponsive + time.Second)
-	v = p.waits(p.host)
+	v := p.waits(p.host)
 	if !same(statuses(v), []string{service.Ready, service.NotResponding}) || v.W.Playing {
 		t.Fatalf("silent: %v", statuses(v))
 	}
