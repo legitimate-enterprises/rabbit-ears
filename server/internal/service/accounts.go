@@ -363,6 +363,12 @@ func (s *AuthService) MakeAdult(a *account.Account, householdID uid.ID, email st
 		if err = account.New(d).RemoveMemberships(a.ID); err != nil {
 			return err
 		}
+		if err = unshareUnrelated(d, a.ID); err != nil {
+			return err
+		}
+		if err = station.New(d).DeleteUnseen(nil, &a.ID); err != nil {
+			return err
+		}
 		if err = offer.New(d).DeleteOf(a.ID, nil); err != nil {
 			return err
 		}
@@ -498,8 +504,12 @@ func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut, by *uid.ID) error {
 		return err
 	}
 	// Deleting a household's owner deletes the household.
+	var staying []uid.ID
 	switch h, err := household.New(d).OwnedBy(id); {
 	case err == nil:
+		if staying, err = stayers(d, h.ID, gone); err != nil {
+			return err
+		}
 		if err := vacate(d, h.ID, out); err != nil {
 			return err
 		}
@@ -508,6 +518,9 @@ func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut, by *uid.ID) error {
 	}
 	return keepingAnAdmin(d, func() error {
 		if err := accounts.Delete(id); err != nil {
+			return err
+		}
+		if err := unshareUnrelated(d, staying...); err != nil {
 			return err
 		}
 		return station.New(d).DeleteUnseen(nil, nil)

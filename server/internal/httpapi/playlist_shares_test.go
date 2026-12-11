@@ -706,3 +706,125 @@ func TestLeavingAHouseholdDropsStationsOfItsPlaylists(t *testing.T) {
 		})
 	}
 }
+
+// shareGone fails unless the profile no longer finds or opens the playlist,
+// its station playing it is gone, and its owner no longer lists a share with
+// it.
+func (e *env) shareGone(s sharedSetup, profile uid.ID, token string, station uid.ID) {
+	e.t.Helper()
+	e.expect(404, "GET", s.under(profile), token, nil, nil)
+	var page api.PlaylistPage
+	e.expect(200, "GET", "/profiles/"+itoa(profile)+"/playlists", token, nil, &page)
+	if listed(e.t, page, s.pl.Id) != nil {
+		e.t.Fatal("still listed")
+	}
+	var n int
+	must(e.t, e.db.QueryRow(`SELECT COUNT(*) FROM station WHERE id = ?`, station).Scan(&n))
+	if n != 0 {
+		e.t.Fatal("a station still plays a playlist its owner no longer sees")
+	}
+	var shares api.PlaylistSharePage
+	e.expect(200, "GET", s.sharesPath, e.plain.token, nil, &shares)
+	for _, v := range shares.Items {
+		if v.ProfileId == profile {
+			e.t.Fatalf("still a share target: %+v", shares)
+		}
+	}
+}
+
+func TestUnfriendingEndsTheirShares(t *testing.T) {
+	for name, by := range map[string]func(e *env) (string, uid.ID){
+		"owner":     func(e *env) (string, uid.ID) { return e.plain.token, e.admin.account.ID },
+		"recipient": func(e *env) (string, uid.ID) { return e.admin.token, e.plain.account.ID },
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			s := e.sharedSetup()
+			e.makeFriends(e.plain.account.ID, e.admin.account.ID)
+			e.share(s, e.admin.account.ID, "write")
+			var st api.Station
+			e.expect(201, "POST", "/stations", e.admin.token, map[string]any{"name": "Borrowed", "playlistId": s.pl.Id}, &st)
+			tok, other := by(e)
+			e.expect(204, "DELETE", "/friends/"+itoa(other), tok, nil, nil)
+			e.shareGone(s, e.admin.account.ID, e.admin.token, st.Id)
+		})
+	}
+}
+
+func TestLeavingAHouseholdEndsTheOwnersShareWithIt(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup()
+	e.expect(204, "PUT", memberPath(e.admin.household, e.plain.account.ID), e.admin.token, nil, nil)
+	e.expect(201, "POST", s.owner+"/household-shares", e.plain.token, map[string]any{"householdId": e.admin.household.ID, "access": "read"}, nil)
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.admin.token, map[string]any{"name": "Borrowed", "playlistId": s.pl.Id}, &st)
+	e.expect(204, "DELETE", memberPath(e.admin.household, e.plain.account.ID), e.admin.token, nil, nil)
+	e.shareGone(s, e.admin.account.ID, e.admin.token, st.Id)
+	var page api.PlaylistHouseholdSharePage
+	e.expect(200, "GET", s.owner+"/household-shares", e.plain.token, nil, &page)
+	if len(page.Items) != 0 {
+		t.Fatalf("%+v", page)
+	}
+	later := e.kid(e.admin, "Later")
+	e.expect(404, "GET", s.under(later.Id), e.kidDevice(e.admin, later.Id), nil, nil)
+}
+
+func TestAKidMovedAwayLosesSharesFromThoseNoLongerSeeingThem(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup()
+	k := e.kid(e.plain, "Kid")
+	e.share(s, k.Id, "read")
+	o := e.offer(202, e.plain.token, k.Id, e.admin.account.Email)
+	e.expect(204, "POST", "/household/offers/"+itoa(o.Id)+"/accept", e.admin.token, nil, nil)
+	ktok := e.kidDevice(e.plain, k.Id)
+	e.expect(200, "GET", s.under(k.Id), ktok, nil, nil)
+	ktok = e.kidDevice(e.admin, k.Id)
+	e.expect(204, "DELETE", memberPath(e.plain.household, k.Id), e.admin.token, nil, nil)
+	e.shareGone(s, k.Id, ktok, uid.N(0))
+}
+
+// shares counts the direct shares of a playlist.
+func (e *env) shares(playlist uid.ID) int {
+	e.t.Helper()
+	var n int
+	must(e.t, e.db.QueryRow(`SELECT COUNT(*) FROM playlist_share WHERE playlist_id = ?`, playlist).Scan(&n))
+	return n
+}
+
+// Two adults only present in a household stop sharing with each other when
+// it goes, however it goes.
+func TestTheHouseholdTwoSharedGoingEndsTheirShares(t *testing.T) {
+	for name, end := range map[string]func(e *env, third user){
+		"household deleted": func(e *env, third user) {
+			e.expect(204, "DELETE", "/households/"+itoa(third.household.ID), e.admin.token, nil, nil)
+		},
+		"its owner deleted": func(e *env, third user) {
+			e.expect(204, "DELETE", "/accounts/"+itoa(third.account.ID), e.admin.token, nil, nil)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t)
+			s := e.sharedSetup()
+			third := e.adult("third@example.test", false)
+			e.putIn(e.plain.account.ID, third.household)
+			e.putIn(e.admin.account.ID, third.household)
+			e.share(s, e.admin.account.ID, "read")
+			var st api.Station
+			e.expect(201, "POST", "/stations", e.admin.token, map[string]any{"name": "Borrowed", "playlistId": s.pl.Id}, &st)
+			end(e, third)
+			e.shareGone(s, e.admin.account.ID, e.admin.token, st.Id)
+		})
+	}
+}
+
+func TestAKidMadeAnAdultLosesSharesOfTheHouseholdsTheyLeave(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup()
+	k := e.kid(e.admin, "Kid")
+	e.putIn(k.Id, e.plain.household)
+	e.share(s, k.Id, "read")
+	e.expect(201, "POST", "/profiles/"+itoa(k.Id)+"/make-adult", e.admin.token, map[string]any{"email": "kid@example.test"}, nil)
+	if n := e.shares(s.pl.Id); n != 0 {
+		t.Fatalf("%d shares outlived the kid's place", n)
+	}
+}

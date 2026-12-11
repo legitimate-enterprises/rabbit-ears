@@ -10,6 +10,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -109,6 +110,9 @@ func (s *HouseholdService) Move(a *account.Account, householdID uid.ID, by *uid.
 // back to Who's watching, a's own devices there sign out, and what only
 // that household gave a goes.
 func departed(d db.DBTX, a *account.Account, householdID uid.ID, out *SignedOut) error {
+	if err := unshareUnrelated(d, a.ID); err != nil {
+		return err
+	}
 	if err := station.New(d).DeleteUnseen(nil, &a.ID); err != nil {
 		return err
 	}
@@ -135,6 +139,24 @@ func departed(d db.DBTX, a *account.Account, householdID uid.ID, out *SignedOut)
 		}
 	}
 	return signOutDevices(d, theirs, out)
+}
+
+// unshareUnrelated deletes the playlist shares to and from each profile
+// that their owner, no longer related to whom they reach, no longer gives,
+// and the stations that played them of those they no longer reach.
+func unshareUnrelated(d db.DBTX, ids ...uid.ID) error {
+	for _, id := range ids {
+		ps, err := playlist.New(d).DeleteUnrelatedShares(id)
+		if err != nil {
+			return err
+		}
+		for _, p := range ps {
+			if err := station.New(d).DeleteUnseen(&p, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // rehomeOut takes a's membership of a household away, hs being every
@@ -193,6 +215,10 @@ func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 		if err != nil {
 			return err
 		}
+		staying, err := stayers(d, id, gone)
+		if err != nil {
+			return err
+		}
 		if err := removing(d, gone, out); err != nil {
 			return err
 		}
@@ -203,9 +229,25 @@ func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 			if err := household.New(d).Delete(id); err != nil {
 				return err
 			}
+			if err := unshareUnrelated(d, staying...); err != nil {
+				return err
+			}
 			return station.New(d).DeleteUnseen(nil, nil)
 		})
 	})
+}
+
+// stayers lists who is in a household but not gone with it: those it holds
+// whose own household is another.
+func stayers(d db.DBTX, householdID uid.ID, gone []*account.Account) ([]uid.ID, error) {
+	in, err := account.New(d).ByHousehold(householdID)
+	var out []uid.ID
+	for _, a := range in {
+		if !slices.ContainsFunc(gone, func(g *account.Account) bool { return g.ID == a.ID }) {
+			out = append(out, a.ID)
+		}
+	}
+	return out, err
 }
 
 // vacate signs out a household's devices before it is deleted in the same

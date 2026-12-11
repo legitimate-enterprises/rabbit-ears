@@ -242,13 +242,19 @@ func (r *Repo) Labels(viewer *Account, ids []uid.ID) (map[uid.ID]Label, error) {
 	return out, err
 }
 
+// Related is the SQL condition that the profiles x and y, SQL expressions,
+// share a household or are friends: what lets one see the other.
+func Related(x, y string) string {
+	return `(EXISTS (SELECT 1 FROM membership mine JOIN membership theirs ON theirs.household_id = mine.household_id
+		WHERE mine.account_id = ` + x + ` AND theirs.account_id = ` + y + `)
+	OR EXISTS (SELECT 1 FROM friendship f
+		WHERE f.a_id = ` + x + ` AND f.b_id = ` + y + ` OR f.b_id = ` + x + ` AND f.a_id = ` + y + `))`
+}
+
 // seen selects the profiles ?1 sees: who has joined any household it is in
 // and its friends.
-const seen = ` FROM account WHERE id != ?1 AND revoked_at IS NULL AND (kind = 'kid' OR password_hash IS NOT NULL) AND (
-	EXISTS (SELECT 1 FROM membership mine JOIN membership theirs ON theirs.household_id = mine.household_id
-		WHERE mine.account_id = ?1 AND theirs.account_id = account.id)
-	OR EXISTS (SELECT 1 FROM friendship f
-		WHERE f.a_id = ?1 AND f.b_id = account.id OR f.b_id = ?1 AND f.a_id = account.id))`
+var seen = ` FROM account WHERE id != ?1 AND revoked_at IS NULL AND (kind = 'kid' OR password_hash IS NOT NULL) AND ` +
+	Related("?1", "account.id")
 
 // Friends pages by name the joined, unrevoked adults a is friends with.
 func (r *Repo) Friends(a *Account, limit, offset int) ([]*Account, error) {

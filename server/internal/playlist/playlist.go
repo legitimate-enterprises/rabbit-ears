@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
@@ -190,6 +191,26 @@ func (r *Repo) UpdateShare(s *Share) error {
 // DeleteShare stops sharing the playlist with a profile.
 func (r *Repo) DeleteShare(playlistID, accountID uid.ID) error {
 	return db.ExecOne(r.d, `DELETE FROM playlist_share WHERE playlist_id = ? AND account_id = ?`, playlistID, accountID)
+}
+
+// DeleteUnrelatedShares deletes the shares of the profile's playlists, and
+// those with it, that their owner no longer gives: one with a profile the
+// owner is not related to, one with a household the owner is not in. It
+// returns the playlists whose shares went.
+func (r *Repo) DeleteUnrelatedShares(accountID uid.ID) ([]uid.ID, error) {
+	const owner = `(SELECT account_id FROM playlist WHERE id = playlist_share.playlist_id)`
+	rows, err := r.d.Query(`DELETE FROM playlist_share
+		WHERE (account_id = ?1 OR playlist_id IN (SELECT id FROM playlist WHERE account_id = ?1))
+		AND NOT `+account.Related(owner, "playlist_share.account_id")+` RETURNING playlist_id`, accountID)
+	direct, err := db.Collect(rows, err, db.Column[uid.ID])
+	if err != nil {
+		return nil, err
+	}
+	rows, err = r.d.Query(`DELETE FROM playlist_household_share
+		WHERE playlist_id IN (SELECT id FROM playlist WHERE account_id = ?1) AND NOT EXISTS (SELECT 1 FROM membership m
+			WHERE m.account_id = ?1 AND m.household_id = playlist_household_share.household_id) RETURNING playlist_id`, accountID)
+	household, err := db.Collect(rows, err, db.Column[uid.ID])
+	return append(direct, household...), err
 }
 
 // HouseholdShare is a playlist its owner shares with everyone in a

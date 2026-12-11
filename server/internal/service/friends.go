@@ -55,6 +55,17 @@ func NewFriendService(d *sql.DB) *FriendService {
 // Repo exposes the repository.
 func (s *FriendService) Repo() *friend.Repo { return s.repo }
 
+// Unfriend ends the friendship of two adults, in either order, with the
+// playlist shares between them it alone allowed, or is db.ErrNotFound.
+func (s *FriendService) Unfriend(a, b uid.ID) error {
+	return db.InTx(s.d, func(d db.DBTX) error {
+		if err := friend.New(d).Unfriend(a, b); err != nil {
+			return err
+		}
+		return unshareUnrelated(d, a, b)
+	})
+}
+
 func (s *FriendService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
 
 // count counts a send by an adult, or refuses it with *RateLimitedError.

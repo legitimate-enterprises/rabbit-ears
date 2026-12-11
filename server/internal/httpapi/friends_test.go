@@ -377,7 +377,7 @@ func TestFriendsShareAndWatchTogether(t *testing.T) {
 	if got := p.poll(r.token, w); got.Status != api.WatchTogetherStatusJoined {
 		t.Fatalf("a member keeps it: %+v", got)
 	}
-	e.expect(200, "GET", "/profiles/"+itoa(r.account.ID)+"/playlists/"+itoa(pl.Id), r.token, nil, nil)
+	e.expect(404, "GET", "/profiles/"+itoa(r.account.ID)+"/playlists/"+itoa(pl.Id), r.token, nil, nil)
 	if c := candidates(e.plain, e.plain.token); slices.Contains(c, r.account.ID) {
 		t.Fatalf("an old friend is a share candidate: %v", c)
 	}

@@ -55,7 +55,7 @@ func (s *Server) DeleteFriend(ctx context.Context, r api.DeleteFriendRequestObje
 	if err != nil {
 		return nil, err
 	}
-	return api.DeleteFriend204Response{}, s.svc.Friends.Repo().Unfriend(p.profile.ID, r.ProfileId)
+	return api.DeleteFriend204Response{}, s.svc.Friends.Unfriend(p.profile.ID, r.ProfileId)
 }
 
 // ListFriendRequests lists what the active adult received and sent.

@@ -7,7 +7,8 @@
       "Throughput reports are kept after their session ends, as long as log entries are, and every Watch together open, join, play, pause, seek, leave, end and sync jump is logged.",
       "A Watch together can wait for everyone: a play, a seek while playing, and a device joining one that plays hold every player paused there until each device that waits reports ready, then all start together. Devices opt in with waits=true and report with the new readiness operation; others count as ready.",
       "A device that joins a Watch together while it plays, or joins it again, catches up on its own: the others play on and no hold starts.",
-      "A profile finds a Watch together, and may join it or hear of it, only as a member or by seeing every one of its members through a household or a friendship; the device's household and seeing its first member no longer count. One whose last member leaves ends with its members kept, so they still read it ended."
+      "A profile finds a Watch together, and may join it or hear of it, only as a member or by seeing every one of its members through a household or a friendship; the device's household and seeing its first member no longer count. One whose last member leaves ends with its members kept, so they still read it ended.",
+      "A playlist shared with someone stops being shared with them when its owner and they no longer share a household and are not friends, and one shared with a household stops when its owner leaves it; their stations playing it go with it."
     ]
   },
   {
