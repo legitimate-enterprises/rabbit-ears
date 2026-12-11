@@ -13,7 +13,7 @@ import (
 // waits is one poll by who that says it waits for everyone.
 func (p joinedPair) waits(who together.Member) service.Shared {
 	p.s.Report(p.id, who.DeviceID, ms(20), nil, true)
-	v, err := p.s.Poll(p.household, who.AccountID, p.id, item.Audience{})
+	v, err := p.s.Poll(who.AccountID, p.id, item.Audience{})
 	if err != nil {
 		panic(err)
 	}
@@ -25,7 +25,7 @@ func (p joinedPair) ready(t *testing.T, who together.Member, v service.Shared, s
 	if v.Hold == nil {
 		t.Fatal("no hold to report on")
 	}
-	out, err := p.s.Ready(p.household, who.AccountID, who.DeviceID, p.id, v.Hold.ID, status, item.Audience{})
+	out, err := p.s.Ready(who.AccountID, who.DeviceID, p.id, v.Hold.ID, status, item.Audience{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestWatchTogetherANewcomerCatchesUp(t *testing.T) {
 	for i, at := range []time.Duration{10 * time.Second, 20 * time.Second} {
 		*p.now = start.Add(at)
 		before := v.W
-		joined, err := p.s.Join(p.household, p.id, p.third, item.Audience{}, true)
+		joined, err := p.s.Join(p.id, p.third, item.Audience{}, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,7 +184,7 @@ func TestWatchTogetherANewcomerCatchesUp(t *testing.T) {
 		}
 		v = joined
 		if i == 0 {
-			if err := p.s.Leave(p.household, p.third.AccountID, p.third.DeviceID, p.id, false, item.Audience{}); err != nil {
+			if err := p.s.Leave(p.third.AccountID, p.third.DeviceID, p.id, false, item.Audience{}); err != nil {
 				t.Fatal(err)
 			}
 			v = p.waits(p.host)
@@ -206,7 +206,7 @@ func TestWatchTogetherHeldPollChecksInDuringAHold(t *testing.T) {
 	p.waits(p.host)
 	v := p.set(t, p.host, true, 0)
 	began := time.Now()
-	got, err := p.s.Wait(context.Background(), p.household, p.guest.AccountID, p.id, v.W.Version, item.Audience{})
+	got, err := p.s.Wait(context.Background(), p.guest.AccountID, p.id, v.W.Version, item.Audience{})
 	if err != nil || got.W.Version != v.W.Version || time.Since(began) > time.Second {
 		t.Fatalf("answered unchanged after %v: %v", time.Since(began), err)
 	}
@@ -218,7 +218,7 @@ func TestWatchTogetherHoldEndsWhenTheUnreadyLeave(t *testing.T) {
 	p.waits(p.host)
 	p.waits(p.guest)
 	v := p.ready(t, p.host, p.set(t, p.host, true, 0), service.Ready)
-	if err := p.s.Leave(p.household, p.guest.AccountID, p.guest.DeviceID, p.id, false, item.Audience{}); err != nil {
+	if err := p.s.Leave(p.guest.AccountID, p.guest.DeviceID, p.id, false, item.Audience{}); err != nil {
 		t.Fatal(err)
 	}
 	if after := p.waits(p.host); after.Hold != nil || !after.W.Playing || after.W.Version <= v.W.Version {

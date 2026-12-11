@@ -18,17 +18,15 @@ import (
 // polling and reads what each names through the ordinary operations.
 
 // hears decides whether the calling profile is told of e: it must be among
-// those e is for, or see its opener, and e must name nothing its kid filter
-// hides.
+// those e is for, and e must name nothing its kid filter hides.
 func (s *Server) hears(ctx context.Context, e live.Event) (bool, error) {
 	p := caller(ctx)
-	if !e.Hears(p.device.HouseholdID, p.profile.ID) {
-		if e.OpenerID == nil || *e.OpenerID == p.profile.ID {
-			return false, nil
-		}
-		if ok, err := s.svc.Accounts.Repo().Sees(p.profile, *e.OpenerID); err != nil || !ok {
+	if e.MemberIDs != nil {
+		if ok, err := service.FindsTogether(s.svc.Accounts.Repo(), p.profile.ID, e.MemberIDs); err != nil || !ok {
 			return false, err
 		}
+	} else if !e.Hears(p.device.HouseholdID, p.profile.ID) {
+		return false, nil
 	}
 	a := service.AudienceFor(p.profile)
 	if e.ItemID != nil {

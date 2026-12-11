@@ -345,9 +345,9 @@ func TestWatchTogetherWhoMayTakePart(t *testing.T) {
 	e.expect(404, "GET", "/watch-together/"+uid.N(999_999).String(), p.helga, nil, nil)
 }
 
-// A Watch together reaches beyond the household those who see its opener:
+// A Watch together reaches beyond the household those who see its members:
 // a friend, on a TV too, and a shared kid on a device of their other household.
-func TestWatchTogetherReachesWhoSeesItsOpener(t *testing.T) {
+func TestWatchTogetherReachesWhoSeesItsMembers(t *testing.T) {
 	p := newPair(t)
 	e := p.e
 	admin := e.admin.token
@@ -790,4 +790,84 @@ func TestWatchTogetherWaitsForEveryone(t *testing.T) {
 	e.expect(403, "PUT", togetherPath(w)+"/readiness", outsider.Token, map[string]any{"holdId": held.Hold.Id, "status": "ready"}, nil)
 	p.leave(204, p.helga, w, "everyone")
 	e.expect(409, "PUT", togetherPath(w)+"/readiness", tablet, map[string]any{"holdId": held.Hold.Id, "status": "ready"}, nil)
+}
+
+// A profile finds a Watch together only as a member or by seeing every
+// member: through a household, theirs or a shared profile's, or a
+// friendship. Neither the device's household nor seeing its earliest member
+// is enough. Not finding it, a profile cannot list, read or join it, nor
+// hears of it.
+func TestWatchTogetherIsFoundBySeeingEveryMember(t *testing.T) {
+	e := newEnv(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	e.svc.Together.Now = func() time.Time { return now }
+	e.quiet()
+	lib := e.library("movies")
+	movie := e.movie(lib, "Heat")
+	alice, bob, charlie, dave := e.adult("alice@example.test", false), e.adult("bob@example.test", false),
+		e.adult("charlie@example.test", false), e.adult("dave@example.test", false)
+	eve := e.householdAdult(alice, "Eve", "eve@example.test").Token
+	e.makeFriends(alice.account.ID, bob.account.ID)
+	e.makeFriends(bob.account.ID, charlie.account.ID)
+	e.makeFriends(alice.account.ID, dave.account.ID)
+	p := pair{e: e}
+	finds := func(token string, w api.WatchTogether, want bool) {
+		t.Helper()
+		listed := slices.ContainsFunc(p.list(token), func(x api.WatchTogether) bool { return x.Id == w.Id })
+		status, _ := e.do("GET", togetherPath(w), token, nil, nil)
+		read := status == 200
+		if listed != want || read != want {
+			t.Fatalf("finds %v, want %v (listed %v, read %v)", listed && read, want, listed, read)
+		}
+	}
+	join := func(want int, token string, w api.WatchTogether) {
+		t.Helper()
+		e.expect(want, "POST", togetherPath(w)+"/join", token, nil, nil)
+	}
+	heardOf := func(token string, cursor *string, w api.WatchTogether) bool {
+		return slices.ContainsFunc(e.heard(token, cursor), func(ev api.Event) bool {
+			return ev.Kind == api.EventKindWatchTogether && ev.WatchTogetherId != nil && *ev.WatchTogetherId == w.Id
+		})
+	}
+
+	// Charlie sees Bob but not Alice: never finds it, before or after Bob joins.
+	cc, bc := e.cursor(charlie.token), e.cursor(bob.token)
+	w := p.open(alice.token, movie)
+	finds(charlie.token, w, false)
+	join(404, charlie.token, w)
+	finds(bob.token, w, true)
+	if !heardOf(bob.token, &bc, w) {
+		t.Fatal("Bob, who sees Alice, hears of it")
+	}
+	join(200, bob.token, w)
+	finds(charlie.token, w, false)
+	join(404, charlie.token, w)
+	if heardOf(charlie.token, &cc, w) {
+		t.Fatal("Charlie hears of it")
+	}
+
+	// Eve shares Alice's household but does not see Bob, a member: not even
+	// on a device of Alice's household.
+	finds(eve, w, false)
+	join(404, eve, w)
+
+	// Members always find their own.
+	finds(alice.token, w, true)
+	finds(bob.token, w, true)
+
+	// Dave, Alice's friend and a stranger to Bob, does not find it with Bob
+	// in it. In one Dave joins, Bob no longer finds it.
+	finds(dave.token, w, false)
+	solo := p.open(alice.token, e.movie(lib, "Ran"))
+	finds(dave.token, solo, true)
+	finds(bob.token, solo, true)
+	bc = e.cursor(bob.token)
+	join(200, dave.token, solo)
+	finds(bob.token, solo, false)
+	join(404, bob.token, solo)
+	if heardOf(bob.token, &bc, solo) {
+		t.Fatal("Bob hears of the one he no longer finds")
+	}
+	finds(dave.token, solo, true)
+	finds(alice.token, solo, true)
 }

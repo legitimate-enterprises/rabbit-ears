@@ -21,7 +21,6 @@ import (
 // stands at now until moved.
 type joinedPair struct {
 	s           *service.WatchTogetherService
-	household   service.Where
 	id          uid.ID
 	host, guest together.Member
 	// third is a profile of the household that has not joined.
@@ -38,13 +37,16 @@ func newJoinedPair(t *testing.T, start time.Time) joinedPair {
 			t.Fatal(err)
 		}
 	}
-	helga := &account.Account{Kind: account.Adult, Email: "h@example.test", Name: "Helga"}
+	// Joined adults of one household, so each sees the others.
+	helga := &account.Account{Kind: account.Adult, Email: "h@example.test", Name: "Helga", PasswordHash: "x"}
 	must(account.New(d).Create(helga, nil))
 	h := &household.Household{Name: "Home", AdultID: helga.ID}
 	must(household.New(d).Create(h, nil))
-	joan := &account.Account{Kind: account.Adult, Email: "j@example.test", Name: "Joan", HouseholdID: &h.ID}
+	helga.HouseholdID = &h.ID
+	must(account.New(d).Update(helga, nil))
+	joan := &account.Account{Kind: account.Adult, Email: "j@example.test", Name: "Joan", HouseholdID: &h.ID, PasswordHash: "x"}
 	must(account.New(d).Create(joan, nil))
-	wren := &account.Account{Kind: account.Adult, Email: "w@example.test", Name: "Wren", HouseholdID: &h.ID}
+	wren := &account.Account{Kind: account.Adult, Email: "w@example.test", Name: "Wren", HouseholdID: &h.ID, PasswordHash: "x"}
 	must(account.New(d).Create(wren, nil))
 	var members []together.Member
 	for i, a := range []*account.Account{helga, joan, wren} {
@@ -62,22 +64,22 @@ func newJoinedPair(t *testing.T, start time.Time) joinedPair {
 	s.Now = func() time.Time { return now }
 	v, err := s.Open(h.ID, movie.ID, members[0], 0, nil)
 	must(err)
-	_, err = s.Join(service.Where{HouseholdID: h.ID}, v.W.ID, members[1], item.Audience{}, false)
+	_, err = s.Join(v.W.ID, members[1], item.Audience{}, false)
 	must(err)
-	return joinedPair{s, service.Where{HouseholdID: h.ID}, v.W.ID, members[0], members[1], members[2], &now}
+	return joinedPair{s, v.W.ID, members[0], members[1], members[2], &now}
 }
 
 // report is one poll by who, carrying a round trip and a floor, or nothing.
 func (p joinedPair) report(r [2]*int64, who together.Member) {
 	p.s.Report(p.id, who.DeviceID, r[0], r[1], false)
-	if _, err := p.s.Poll(p.household, who.AccountID, p.id, item.Audience{}); err != nil {
+	if _, err := p.s.Poll(who.AccountID, p.id, item.Audience{}); err != nil {
 		panic(err)
 	}
 }
 
 func (p joinedPair) set(t *testing.T, who together.Member, playing bool, pos int64) service.Shared {
 	t.Helper()
-	v, err := p.s.SetState(p.household, who.AccountID, p.id, playing, pos, item.Audience{})
+	v, err := p.s.SetState(who.AccountID, p.id, playing, pos, item.Audience{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +197,7 @@ func TestWatchTogetherWaitWakesOnChange(t *testing.T) {
 	p.s.Hold = 5 * time.Second
 	ctx := context.Background()
 
-	v, err := p.s.Wait(ctx, p.household, p.host.AccountID, p.id, 1, item.Audience{})
+	v, err := p.s.Wait(ctx, p.host.AccountID, p.id, 1, item.Audience{})
 	if err != nil || v.W.Version != 2 {
 		t.Fatalf("an older version answers at once: %+v %v", v.W, err)
 	}
@@ -203,7 +205,7 @@ func TestWatchTogetherWaitWakesOnChange(t *testing.T) {
 	got := make(chan service.Shared)
 	began := time.Now()
 	go func() {
-		v, _ := p.s.Wait(ctx, p.household, p.host.AccountID, p.id, 2, item.Audience{})
+		v, _ := p.s.Wait(ctx, p.host.AccountID, p.id, 2, item.Audience{})
 		got <- v
 	}()
 	time.Sleep(50 * time.Millisecond)
@@ -218,23 +220,23 @@ func TestWatchTogetherWaitWakesOnChange(t *testing.T) {
 	}
 
 	p.s.Hold = 100 * time.Millisecond
-	if v, err := p.s.Wait(ctx, p.household, p.host.AccountID, p.id, 3, item.Audience{}); err != nil || v.W.Version != 3 {
+	if v, err := p.s.Wait(ctx, p.host.AccountID, p.id, 3, item.Audience{}); err != nil || v.W.Version != 3 {
 		t.Fatalf("the hold runs out with the same state: %+v %v", v.W, err)
 	}
 
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := p.s.Wait(cancelled, p.household, p.guest.AccountID, p.id, 3, item.Audience{}); !errors.Is(err, context.Canceled) {
+	if _, err := p.s.Wait(cancelled, p.guest.AccountID, p.id, 3, item.Audience{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("a gone caller stops waiting: %v", err)
 	}
 
 	p.s.Hold = 5 * time.Second
 	go func() {
-		v, _ := p.s.Wait(ctx, p.household, p.guest.AccountID, p.id, 3, item.Audience{})
+		v, _ := p.s.Wait(ctx, p.guest.AccountID, p.id, 3, item.Audience{})
 		got <- v
 	}()
 	time.Sleep(50 * time.Millisecond)
-	if err := p.s.Leave(p.household, p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
+	if err := p.s.Leave(p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
 		t.Fatal(err)
 	}
 	if v := <-got; v.Status() != "ended" {
@@ -246,11 +248,11 @@ func TestWatchTogetherWaitWakesOnChange(t *testing.T) {
 // once and leaves nothing to wake.
 func TestWatchTogetherWaitOnAnEndedOrUnknownOneKeepsNothing(t *testing.T) {
 	p := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
-	if err := p.s.Leave(p.household, p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
+	if err := p.s.Leave(p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []uid.ID{p.id, uid.New()} {
-		_, _ = p.s.Wait(context.Background(), p.household, p.guest.AccountID, id, 9, item.Audience{})
+		_, _ = p.s.Wait(context.Background(), p.guest.AccountID, id, 9, item.Audience{})
 	}
 	if n := p.s.Waited(); n != 0 {
 		t.Fatalf("%d left to wake", n)
@@ -264,7 +266,7 @@ func TestWatchTogetherIsALobbyOfAnyNumber(t *testing.T) {
 	none := item.Audience{}
 	poll := func() service.Shared {
 		t.Helper()
-		v, err := p.s.Poll(p.household, p.host.AccountID, p.id, none)
+		v, err := p.s.Poll(p.host.AccountID, p.id, none)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -276,24 +278,24 @@ func TestWatchTogetherIsALobbyOfAnyNumber(t *testing.T) {
 	if v := p.set(t, p.guest, true, 0); v.W.StartedAt == nil {
 		t.Fatal("the first play starts it")
 	}
-	v, err := p.s.Join(p.household, p.id, p.third, none, false)
+	v, err := p.s.Join(p.id, p.third, none, false)
 	if err != nil || len(v.Members) != 3 || v.Members[2].DeviceID != p.third.DeviceID {
 		t.Fatalf("a third joins one that plays: %+v %v", v.Members, err)
 	}
-	if _, err := p.s.Join(p.household, p.id, p.third, none, false); !errors.Is(err, service.ErrTogetherConflict) {
+	if _, err := p.s.Join(p.id, p.third, none, false); !errors.Is(err, service.ErrTogetherConflict) {
 		t.Fatalf("a device twice: %v", err)
 	}
 	before := v.W.Version
-	if err := p.s.Leave(p.household, p.guest.AccountID, p.guest.DeviceID, p.id, false, none); err != nil {
+	if err := p.s.Leave(p.guest.AccountID, p.guest.DeviceID, p.id, false, none); err != nil {
 		t.Fatal(err)
 	}
 	if v = poll(); v.W.EndedAt != nil || len(v.Members) != 2 || v.Member(p.guest.AccountID) != nil || v.W.Version != before+1 || !v.W.Playing {
 		t.Fatalf("one left, the rest play on: %+v %+v", v.W, v.Members)
 	}
-	if _, err := p.s.SetState(p.household, p.guest.AccountID, p.id, false, 0, none); !errors.Is(err, service.ErrNotMember) {
+	if _, err := p.s.SetState(p.guest.AccountID, p.id, false, 0, none); !errors.Is(err, service.ErrNotMember) {
 		t.Fatalf("one who left acts: %v", err)
 	}
-	if err := p.s.Leave(p.household, p.third.AccountID, p.third.DeviceID, p.id, true, none); err != nil {
+	if err := p.s.Leave(p.third.AccountID, p.third.DeviceID, p.id, true, none); err != nil {
 		t.Fatal(err)
 	}
 	if v = poll(); v.Status() != "ended" || v.W.EndedBy == nil || *v.W.EndedBy != p.third.AccountID {
@@ -306,7 +308,7 @@ func TestWatchTogetherIsALobbyOfAnyNumber(t *testing.T) {
 func TestWatchTogetherOfOne(t *testing.T) {
 	p := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
 	none := item.Audience{}
-	if err := p.s.Leave(p.household, p.guest.AccountID, p.guest.DeviceID, p.id, false, none); err != nil {
+	if err := p.s.Leave(p.guest.AccountID, p.guest.DeviceID, p.id, false, none); err != nil {
 		t.Fatal(err)
 	}
 	if v := p.set(t, p.host, true, 5000); !v.W.Playing || v.Status() != "waiting" {
@@ -314,14 +316,14 @@ func TestWatchTogetherOfOne(t *testing.T) {
 	}
 	for range 12 {
 		*p.now = p.now.Add(30 * time.Second)
-		if v, err := p.s.Poll(p.household, p.host.AccountID, p.id, none); err != nil || v.W.EndedAt != nil {
+		if v, err := p.s.Poll(p.host.AccountID, p.id, none); err != nil || v.W.EndedAt != nil {
 			t.Fatalf("no window ends one whose member still polls: %+v %v", v.W, err)
 		}
 	}
-	if err := p.s.Leave(p.household, p.host.AccountID, p.host.DeviceID, p.id, false, none); err != nil {
+	if err := p.s.Leave(p.host.AccountID, p.host.DeviceID, p.id, false, none); err != nil {
 		t.Fatal(err)
 	}
-	v, err := p.s.Poll(p.household, p.third.AccountID, p.id, none)
+	v, err := p.s.Poll(p.third.AccountID, p.id, none)
 	if err != nil || v.Status() != "ended" || v.W.EndedBy != nil {
 		t.Fatalf("the last one left: %+v %v", v.W, err)
 	}
@@ -339,10 +341,10 @@ func TestWatchTogetherLogsEachAction(t *testing.T) {
 	*p.now = start.Add(20 * time.Second)
 	p.set(t, p.host, false, 70_000)
 	p.set(t, p.guest, false, 90_000)
-	if err := p.s.Leave(p.household, p.guest.AccountID, p.guest.DeviceID, p.id, false, item.Audience{}); err != nil {
+	if err := p.s.Leave(p.guest.AccountID, p.guest.DeviceID, p.id, false, item.Audience{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.s.Leave(p.household, p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
+	if err := p.s.Leave(p.host.AccountID, p.host.DeviceID, p.id, true, item.Audience{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range [][]string{

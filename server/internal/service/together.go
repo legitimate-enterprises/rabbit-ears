@@ -70,8 +70,8 @@ func conflict(why string) error { return fmt.Errorf("%w: %s", ErrTogetherConflic
 // the shared play state its members follow. Every change happens under one lock, so two
 // members acting at once are applied one after the other. Every member may
 // see the title: to an audience that may not, a Watch together is not found.
-// Beyond its members, it is found by the profiles of its household and by
-// those who see its earliest member, as account.Repo.Sees has it.
+// Beyond its members, it is found only by the profiles who see every one of
+// them, as FindsTogether has it.
 type WatchTogetherService struct {
 	repo     *together.Repo
 	items    *item.Repo
@@ -102,7 +102,7 @@ type WatchTogetherService struct {
 }
 
 func (s *WatchTogetherService) announce(v Shared, change string, sessionID *uid.ID) {
-	s.Events.Publish(live.Event{Kind: live.WatchTogether, Change: change, HouseholdID: ref(v.W.HouseholdID), OpenerID: v.host(), ItemID: ref(v.W.ItemID),
+	s.Events.Publish(live.Event{Kind: live.WatchTogether, Change: change, MemberIDs: v.accountIDs(), ItemID: ref(v.W.ItemID),
 		WatchTogetherID: ref(v.W.ID), SessionID: sessionID})
 }
 
@@ -151,21 +151,19 @@ func (s *WatchTogetherService) logged(v Shared, accountID uid.ID, what string, a
 		Info(logstore.Log("playback"), append([]any{"watch_together_id", v.W.ID, "item_id", v.W.ItemID}, args...)...)
 }
 
-// Where is the device a profile acts on: its household.
-type Where struct {
-	HouseholdID uid.ID
-}
-
-// finds reports whether a profile on a device at where finds v.
-func (s *WatchTogetherService) finds(where Where, accountID uid.ID, v Shared) (bool, error) {
-	host := v.host()
-	switch {
-	case v.W.HouseholdID == where.HouseholdID, v.Member(accountID) != nil:
+// FindsTogether reports whether a profile finds a Watch together whose
+// members are the profiles memberIDs: as one of them, or by seeing every
+// one, as account.Repo.Sees has it. One with no members is found by nobody.
+func FindsTogether(accounts *account.Repo, accountID uid.ID, memberIDs []uid.ID) (bool, error) {
+	if slices.Contains(memberIDs, accountID) {
 		return true, nil
-	case host == nil:
-		return false, nil
 	}
-	return s.accounts.Sees(&account.Account{ID: accountID}, *host)
+	for _, id := range memberIDs {
+		if ok, err := accounts.Sees(&account.Account{ID: accountID}, id); err != nil || !ok {
+			return false, err
+		}
+	}
+	return len(memberIDs) > 0, nil
 }
 
 // save writes w and wakes everyone waiting on it. Callers hold mu.
@@ -343,12 +341,13 @@ func (v Shared) Status() string {
 	return "waiting"
 }
 
-// host is the account of its earliest member, nil with none.
-func (v Shared) host() *uid.ID {
-	if len(v.Members) == 0 {
-		return nil
+// accountIDs is each member's profile, a profile on two devices twice.
+func (v Shared) accountIDs() []uid.ID {
+	out := make([]uid.ID, 0, len(v.Members))
+	for _, m := range v.Members {
+		out = append(out, m.AccountID)
 	}
-	return ref(v.Members[0].AccountID)
+	return out
 }
 
 // Member is the given profile's membership, if any.
@@ -378,11 +377,11 @@ func (v Shared) Present(m *together.Member) bool { return v.At.Sub(m.LastSeenAt)
 
 func (s *WatchTogetherService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
 
-// load reads one Watch together the profile finds on a device at where and
+// load reads one Watch together the profile finds and
 // ends it if its members went quiet; one it does not find is not found, nor
 // is one on a title the audience may not see, which that audience then
 // leaves if a member of it.
-func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Audience, now time.Time) (Shared, error) {
+func (s *WatchTogetherService) load(accountID, id uid.ID, a item.Audience, now time.Time) (Shared, error) {
 	w, err := s.repo.Get(id)
 	if err != nil {
 		return Shared{}, err
@@ -391,7 +390,7 @@ func (s *WatchTogetherService) load(where Where, accountID, id uid.ID, a item.Au
 	if err != nil {
 		return Shared{}, err
 	}
-	if ok, err := s.finds(where, accountID, Shared{W: w, Members: ms, At: now}); err != nil || !ok {
+	if ok, err := FindsTogether(s.accounts, accountID, Shared{Members: ms}.accountIDs()); err != nil || !ok {
 		return Shared{}, cmp.Or(err, db.ErrNotFound)
 	}
 	v, err := s.settle(w, now)
@@ -450,29 +449,30 @@ func (s *WatchTogetherService) end(v Shared, at time.Time, by *uid.ID) error {
 }
 
 // drop takes the members gone picks out of v. The rest go on in sync; with
-// none left it ends.
+// none left it ends with its members kept, as when ended for all, so those
+// who were in it still find it ended.
 func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*together.Member) bool) error {
-	was := *v
-	var rest []*together.Member
-	for _, m := range v.Members {
-		if !gone(m) {
-			rest = append(rest, m)
-			continue
-		}
-		if err := s.repo.RemoveMember(v.W.ID, m.DeviceID); err != nil {
-			return err
-		}
-		delete(s.needs[v.W.ID], m.DeviceID)
-		delete(s.waits[v.W.ID], m.DeviceID)
-		s.logged(*v, m.AccountID, "left Watch together", "device_id", m.DeviceID)
-	}
+	rest := slices.DeleteFunc(slices.Clone(v.Members), gone)
 	if len(rest) == len(v.Members) {
 		return nil
 	}
-	v.Members = rest
-	if len(rest) == 0 {
-		return s.end(was, now, nil)
+	for _, m := range v.Members {
+		if !gone(m) {
+			continue
+		}
+		if len(rest) > 0 {
+			if err := s.repo.RemoveMember(v.W.ID, m.DeviceID); err != nil {
+				return err
+			}
+			delete(s.needs[v.W.ID], m.DeviceID)
+			delete(s.waits[v.W.ID], m.DeviceID)
+		}
+		s.logged(*v, m.AccountID, "left Watch together", "device_id", m.DeviceID)
 	}
+	if len(rest) == 0 {
+		return s.end(*v, now, nil)
+	}
+	v.Members = rest
 	v.W.Version++
 	if err := s.save(v.W); err != nil {
 		return err
@@ -528,10 +528,10 @@ func (s *WatchTogetherService) Open(householdID, itemID uid.ID, host together.Me
 	return v, nil
 }
 
-// List is the open Watch togethers the profile finds on a device at where,
+// List is the open Watch togethers the profile finds,
 // on an item (nil for any), newest first, on the titles the audience may
 // see.
-func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.ID, a item.Audience) ([]Shared, error) {
+func (s *WatchTogetherService) List(accountID uid.ID, itemID *uid.ID, a item.Audience) ([]Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -545,7 +545,7 @@ func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.I
 		if err != nil {
 			return nil, err
 		}
-		if ok, err := s.finds(where, accountID, Shared{W: w, Members: ms, At: now}); err != nil {
+		if ok, err := FindsTogether(s.accounts, accountID, Shared{Members: ms}.accountIDs()); err != nil {
 			return nil, err
 		} else if !ok {
 			continue
@@ -568,15 +568,15 @@ func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.I
 }
 
 // Poll reads one Watch together, marking the profile present if a member.
-func (s *WatchTogetherService) Poll(where Where, accountID, id uid.ID, a item.Audience) (Shared, error) {
+func (s *WatchTogetherService) Poll(accountID, id uid.ID, a item.Audience) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.poll(where, accountID, id, a)
+	return s.poll(accountID, id, a)
 }
 
-func (s *WatchTogetherService) poll(where Where, accountID, id uid.ID, a item.Audience) (Shared, error) {
+func (s *WatchTogetherService) poll(accountID, id uid.ID, a item.Audience) (Shared, error) {
 	now := s.now()
-	v, err := s.load(where, accountID, id, a, now)
+	v, err := s.load(accountID, id, a, now)
 	if m := v.Member(accountID); err == nil && m != nil && v.W.EndedAt == nil {
 		m.LastSeenAt = now
 		err = s.repo.Touch(id, accountID, now)
@@ -589,12 +589,12 @@ func (s *WatchTogetherService) poll(where Where, accountID, id uid.ID, a item.Au
 
 // Wait is Poll held until the version passes after, it ends, or Hold runs
 // out, whichever is first; the answer is as of when it returns.
-func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID, id uid.ID, after int, a item.Audience) (Shared, error) {
+func (s *WatchTogetherService) Wait(ctx context.Context, accountID, id uid.ID, after int, a item.Audience) (Shared, error) {
 	timeout := time.NewTimer(s.Hold)
 	defer timeout.Stop()
 	for first := true; ; first = false {
 		s.mu.Lock()
-		v, err := s.poll(where, accountID, id, a)
+		v, err := s.poll(accountID, id, a)
 		if err != nil || v.W.Version > after || v.W.EndedAt != nil {
 			s.mu.Unlock()
 			return v, err
@@ -607,7 +607,7 @@ func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID,
 		select {
 		case <-next:
 		case <-timeout.C:
-			return s.Poll(where, accountID, id, a)
+			return s.Poll(accountID, id, a)
 		case <-ctx.Done():
 			return v, ctx.Err()
 		}
@@ -618,11 +618,11 @@ func (s *WatchTogetherService) Wait(ctx context.Context, where Where, accountID,
 // Watch together it is in. A device that waits for everyone and joins one
 // that plays catches up on its own: the others play on, and only holds
 // that start later wait for it.
-func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Member, a item.Audience, waits bool) (Shared, error) {
+func (s *WatchTogetherService) Join(id uid.ID, guest together.Member, a item.Audience, waits bool) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	v, err := s.load(where, guest.AccountID, id, a, now)
+	v, err := s.load(guest.AccountID, id, a, now)
 	switch {
 	case err != nil:
 		return v, err
@@ -662,11 +662,11 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 // and changes nothing, so the first pause keeps who paused. With a device
 // that waits for everyone, a play holds instead; during a hold a play at
 // its position changes nothing.
-func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playing bool, positionMs int64, a item.Audience) (Shared, error) {
+func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, positionMs int64, a item.Audience) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	v, err := s.load(where, accountID, id, a, now)
+	v, err := s.load(accountID, id, a, now)
 	switch {
 	case err != nil:
 		return v, err
@@ -732,10 +732,10 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 // Ready records a member device's status in the hold holdID, which checks
 // it in and says it waits for everyone; a status for a hold no longer in
 // progress changes nothing. The last device to be ready starts everyone.
-func (s *WatchTogetherService) Ready(where Where, accountID, deviceID, id, holdID uid.ID, status string, a item.Audience) (Shared, error) {
+func (s *WatchTogetherService) Ready(accountID, deviceID, id, holdID uid.ID, status string, a item.Audience) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v, err := s.poll(where, accountID, id, a)
+	v, err := s.poll(accountID, id, a)
 	switch {
 	case err != nil:
 		return v, err
@@ -758,11 +758,11 @@ func (s *WatchTogetherService) Ready(where Where, accountID, deviceID, id, holdI
 // Leave takes the profile's member on a device out of a Watch together,
 // which goes on for the rest, or with all ends it for every member; leaving
 // one that has ended is done.
-func (s *WatchTogetherService) Leave(where Where, accountID, deviceID, id uid.ID, all bool, a item.Audience) error {
+func (s *WatchTogetherService) Leave(accountID, deviceID, id uid.ID, all bool, a item.Audience) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	v, err := s.load(where, accountID, id, a, now)
+	v, err := s.load(accountID, id, a, now)
 	switch {
 	case err != nil:
 		return err

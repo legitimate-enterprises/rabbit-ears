@@ -42,15 +42,16 @@ const (
 )
 
 // Event is one change. HouseholdID and AccountIDs say who hears it: nil is
-// every household, none every profile. OpenerID, when set, is also heard
-// by the profiles who see that account, which the reader decides. The
-// other ids are nil when the event has none.
+// every household, none every profile. MemberIDs, when set, say it instead:
+// it is heard by those profiles and by the profiles who see every one of
+// them, which the reader decides. The other ids are nil when the event has
+// none.
 type Event struct {
 	Kind        string
 	Change      string
 	HouseholdID *uid.ID
 	AccountIDs  []uid.ID
-	OpenerID    *uid.ID
+	MemberIDs   []uid.ID
 
 	ItemID          *uid.ID
 	SessionID       *uid.ID
