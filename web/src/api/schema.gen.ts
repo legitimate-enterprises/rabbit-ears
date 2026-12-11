@@ -3776,6 +3776,38 @@ export interface paths {
          *     `endedByName` says. Only the profiles that find it and may see its
          *     title see it; others get 404. A member who may no longer see the
          *     title gets 404 too, and has left it.
+         *
+         *     Waiting for everyone. A play from paused, a seek while playing, and
+         *     a device that waits joining one that plays each start a hold
+         *     rather than playing: `hold` appears, every player sits paused on
+         *     `hold.positionMs` (the state reads paused there, so a client that
+         *     knows nothing of holds pauses too) and loads, and once every
+         *     device in `hold.devices` is `ready`, everyone plays from that
+         *     position at `effectiveAtMs`, the usual lead away. There is no
+         *     timeout. A hold waits only for the member devices that wait for
+         *     everyone: one waits from its first poll, action or join sent with
+         *     `waits=true`, or its first readiness report, until it leaves. Every
+         *     other member device, as every client written before holds, is
+         *     listed `ready` and never waited for; with no device that waits, a
+         *     play plays at once as before. While a hold is in progress a play
+         *     within 0.5 seconds of its position changes nothing, a play
+         *     elsewhere is a seek that starts a new hold with a new `id`, and a
+         *     pause cancels it, leaving everyone paused (a client sends a pause
+         *     for its viewer pressing play or pause during a hold). A seek while
+         *     paused does not hold; the next play does. A member device that
+         *     waits opens its player when a hold appears, as it does when
+         *     `playing` turns true, and reports its status with
+         *     reportWatchTogetherReadiness.
+         *
+         *     Check-ins. Each poll, action and readiness report of a device that
+         *     waits is its check-in. While a hold is in progress a held poll
+         *     answers within 2 seconds, changed or not, so a device that polls
+         *     on as each answer arrives checks in at least that often. A device
+         *     that waits and has not checked in for 5 seconds is listed
+         *     `not_responding` and still waited for; after 30 seconds it is
+         *     neither listed nor waited for. Every status change in a hold raises
+         *     `version`, so a held poll hears it at once; `not_responding`, which
+         *     only time brings, shows in the next answer.
          */
         get: operations["getWatchTogether"];
         put?: never;
@@ -3813,7 +3845,9 @@ export interface paths {
          *     that has ended answers 409, as does a device that is already a
          *     member. A member's profile on another device may join. Joining
          *     takes the active profile out of any other Watch together it is in.
-         *     One on a title the active profile may not see answers 404.
+         *     One on a title the active profile may not see answers 404. With
+         *     `waits=true`, joining one that plays holds everyone at the shared
+         *     position until this device is ready, as getWatchTogether has it.
          */
         post: operations["joinWatchTogether"];
         delete?: never;
@@ -3838,10 +3872,46 @@ export interface paths {
          *     with its own position; the answer is the new shared state, which
          *     takes effect at its `effectiveAtMs`. Play together on details sends
          *     a play at the shared position, and the first play starts it, with
-         *     one member or many. Pausing records who paused. One that has
-         *     ended answers 409; a profile that is not a member, 403.
+         *     one member or many. Pausing records who paused. With a device
+         *     that waits for everyone, a play or seek holds instead, as
+         *     getWatchTogether has it. One that has ended answers 409; a profile
+         *     that is not a member, 403.
          */
         put: operations["setWatchTogetherState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/watch-together/{watchTogetherId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watchTogetherId: components["parameters"]["WatchTogetherId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * This device's status in the hold in progress, sent on every change of it.
+         * @description A member device that waits for everyone sends its status whenever
+         *     it changes while `hold` is present, and once when it first sees a
+         *     hold: `opening` until its player is open for this hold,
+         *     `starting` while the player is open but the server is still
+         *     preparing a stream with nothing to load yet, `buffering` while it
+         *     loads at `hold.positionMs`, and `ready` once it is paused on that
+         *     position able to start at once. A device that has not reported in
+         *     a hold is `opening`. The report is a check-in and makes the device
+         *     one that waits. A report naming a hold no longer in progress, or
+         *     sent with no hold, changes nothing. The last device to be ready
+         *     starts everyone, and the answer then reads playing. The answer is
+         *     the shared state. One that has ended answers 409; a device that is
+         *     not a member, 403.
+         */
+        put: operations["reportWatchTogetherReadiness"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7425,7 +7495,7 @@ export interface components {
             /** @description Who paused last, while paused, as Helga paused. */
             pausedById?: components["schemas"]["Id"];
             pausedByName?: string;
-            /** @description Rises on every join, leave, play, pause, seek and end. */
+            /** @description Rises on every join, leave, play, pause, seek and end, and on every hold's start, end and status change. */
             version: number;
             /**
              * Format: date-time
@@ -7454,6 +7524,48 @@ export interface components {
              * @description The shared position at effectiveAtMs.
              */
             effectivePositionMs: number;
+            hold?: components["schemas"]["WatchTogetherHold"];
+        };
+        /** @description Playback held for everyone until every device that waits is ready, as getWatchTogether has it. Present only while one is in progress. */
+        WatchTogetherHold: {
+            /** @description New for every hold; a readiness report names it. */
+            id: components["schemas"]["Id"];
+            /**
+             * Format: int64
+             * @description Where every player waits, and where all start.
+             */
+            positionMs: number;
+            /** @description A row per member device, the earliest to join first, for every client to show the same list: "Waiting for everyone", then each row's name and status. Devices gone 30 seconds are left out. */
+            devices: components["schemas"]["WatchTogetherHoldDevice"][];
+        };
+        WatchTogetherHoldDevice: {
+            accountId: components["schemas"]["Id"];
+            /** @description The profile's name, on the calling device's own row too. */
+            name: string;
+            /** @description The device's name, present only when the profile is a member on more than one device, shown after the name as Alex · iPad. */
+            deviceName?: string;
+            status: components["schemas"]["WatchTogetherHoldStatus"];
+            /** @description The row is the calling device. */
+            thisDevice: boolean;
+        };
+        /**
+         * @description A device's status in a hold, shown as its details:
+         *     - `opening` (opening the player): a member, its player not yet open for this hold.
+         *     - `starting` (starting the stream): its player is open and the server prepares a transcode; nothing to load yet.
+         *     - `buffering` (buffering): loading at the hold's position.
+         *     - `ready` (ready): paused on the hold's position, able to start at once. A device that does not wait for everyone is always ready.
+         *     - `not_responding` (not responding): a device that waits has not checked in for 5 seconds; the row is dimmed. Only the server sets it.
+         * @enum {string}
+         */
+        WatchTogetherHoldStatus: "opening" | "starting" | "buffering" | "ready" | "not_responding";
+        WatchTogetherReadinessInput: {
+            /** @description The `hold.id` the status is for. */
+            holdId: components["schemas"]["Id"];
+            /**
+             * @description As WatchTogetherHoldStatus; `not_responding` is the server's alone.
+             * @enum {string}
+             */
+            status: "opening" | "starting" | "buffering" | "ready";
         };
         WatchTogetherInput: {
             itemId: components["schemas"]["Id"];
@@ -8215,6 +8327,8 @@ export interface components {
         WatchTogetherId: components["schemas"]["Id"];
         /** @description The member's latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. */
         WatchTogetherRttMs: number;
+        /** @description `true` says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; `false` or none changes nothing. */
+        WatchTogetherWaits: boolean;
         /** @description The least lead, in milliseconds, the member's player needs to start on time, for a platform that starts imprecisely. Used with `rttMs`. */
         WatchTogetherFloorMs: number;
         StationId: components["schemas"]["Id"];
@@ -14950,6 +15064,8 @@ export interface operations {
                 rttMs?: components["parameters"]["WatchTogetherRttMs"];
                 /** @description The least lead, in milliseconds, the member's player needs to start on time, for a platform that starts imprecisely. Used with `rttMs`. */
                 floorMs?: components["parameters"]["WatchTogetherFloorMs"];
+                /** @description `true` says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; `false` or none changes nothing. */
+                waits?: components["parameters"]["WatchTogetherWaits"];
             };
             header?: never;
             path: {
@@ -15002,7 +15118,10 @@ export interface operations {
     };
     joinWatchTogether: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `true` says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; `false` or none changes nothing. */
+                waits?: components["parameters"]["WatchTogetherWaits"];
+            };
             header?: never;
             path: {
                 watchTogetherId: components["parameters"]["WatchTogetherId"];
@@ -15034,6 +15153,8 @@ export interface operations {
                 rttMs?: components["parameters"]["WatchTogetherRttMs"];
                 /** @description The least lead, in milliseconds, the member's player needs to start on time, for a platform that starts imprecisely. Used with `rttMs`. */
                 floorMs?: components["parameters"]["WatchTogetherFloorMs"];
+                /** @description `true` says this device waits for everyone: a hold waits until it is ready, and it reports its status with reportWatchTogetherReadiness. It holds until the device leaves; `false` or none changes nothing. */
+                waits?: components["parameters"]["WatchTogetherWaits"];
             };
             header?: never;
             path: {
@@ -15048,6 +15169,38 @@ export interface operations {
         };
         responses: {
             /** @description The new shared state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchTogether"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    reportWatchTogetherReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watchTogetherId: components["parameters"]["WatchTogetherId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchTogetherReadinessInput"];
+            };
+        };
+        responses: {
+            /** @description The shared state. */
             200: {
                 headers: {
                     [name: string]: unknown;
