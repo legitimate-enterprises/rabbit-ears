@@ -120,7 +120,11 @@ func (s *Server) toEntry(ctx context.Context, e *playlist.Entry) (api.PlaylistEn
 // entryWith is toEntry with the entry's totals already counted.
 func (s *Server) entryWith(ctx context.Context, e *playlist.Entry, t playlist.Total) (api.PlaylistEntry, error) {
 	out := api.PlaylistEntry{Id: e.ID, PlaylistId: e.PlaylistID, Position: e.Position, Rank: &e.Rank, AddedAt: e.AddedAt, ItemCount: t.Count, DurationMs: t.DurationMs,
-		CreatedAt: e.CreatedAt, ModifiedAt: e.ModifiedAt, CreatedBy: e.CreatedBy, ModifiedBy: e.ModifiedBy}
+		CreatedAt: e.CreatedAt, ModifiedAt: e.ModifiedAt}
+	var err error
+	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, e.CreatedBy, e.ModifiedBy); err != nil {
+		return out, err
+	}
 	if e.CollectionID != nil {
 		c, err := s.svc.Collections.Repo().Get(*e.CollectionID)
 		if err != nil {

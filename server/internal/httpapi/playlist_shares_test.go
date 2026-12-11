@@ -828,3 +828,42 @@ func TestAKidMadeAnAdultLosesSharesOfTheHouseholdsTheyLeave(t *testing.T) {
 		t.Fatalf("%d shares outlived the kid's place", n)
 	}
 }
+
+// A shared playlist and its entries name who made and changed them only to
+// a reader who sees them.
+func TestASharedPlaylistHidesEditorsFromThoseNotSeeingThem(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup()
+	partner := e.householdAdult(e.plain, "Partner", "partner@example.test")
+	pid, ptok := partner.Me.Account.Id, partner.Token
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
+	e.share(s, e.admin.account.ID, "write")
+	e.share(s, pid, "read")
+	var added api.PlaylistEntry
+	e.expect(201, "POST", s.under(e.admin.account.ID)+"/entries", e.admin.token, map[string]any{"itemId": s.g}, &added)
+	// Only the owner changes the playlist itself; stand in for another's edit.
+	_, err := e.db.Exec(`UPDATE playlist SET modified_by = ? WHERE id = ?`, e.admin.account.ID, s.pl.Id)
+	must(t, err)
+	editors := func(profile uid.ID, token string) (entry, playlist *uid.ID) {
+		t.Helper()
+		var entries api.PlaylistEntryPage
+		e.expect(200, "GET", s.under(profile)+"/entries", token, nil, &entries)
+		for _, v := range entries.Items {
+			if v.Id == added.Id {
+				if v.CreatedBy != v.ModifiedBy && (v.CreatedBy == nil || v.ModifiedBy == nil || *v.CreatedBy != *v.ModifiedBy) {
+					t.Fatalf("%+v", v)
+				}
+				entry = v.CreatedBy
+			}
+		}
+		var p api.Playlist
+		e.expect(200, "GET", s.under(profile), token, nil, &p)
+		return entry, p.ModifiedBy
+	}
+	if en, pl := editors(pid, ptok); en != nil || pl != nil {
+		t.Fatalf("a reader learns of an editor they do not see: %v %v", en, pl)
+	}
+	if en, pl := editors(e.plain.account.ID, e.plain.token); en == nil || *en != e.admin.account.ID || pl == nil || *pl != e.admin.account.ID {
+		t.Fatalf("the owner sees their friend: %v %v", en, pl)
+	}
+}

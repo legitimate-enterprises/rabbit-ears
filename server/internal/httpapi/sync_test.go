@@ -189,3 +189,45 @@ func TestSyncDoorbellRefusesASignedOutDevice(t *testing.T) {
 		t.Errorf("answered after %v", took)
 	}
 }
+
+// replicaCount counts what q, a SELECT COUNT(*), finds in token's
+// household's replica.
+func (e *env) replicaCount(token, q string, args ...any) int {
+	e.t.Helper()
+	body, _, _ := e.snapshot(token)
+	p := filepath.Join(e.t.TempDir(), "count.sqlite")
+	must(e.t, os.WriteFile(p, body, 0o600))
+	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	must(e.t, err)
+	defer func() { _ = r.Close() }()
+	var n int
+	must(e.t, r.QueryRow(q, args...).Scan(&n))
+	return n
+}
+
+// A household syncs who made or changed a shared playlist and its entries
+// only when one of its members sees them, and holds no card of a stranger
+// the playlist is shared with too.
+func TestSyncHidesEditorsNoMemberSees(t *testing.T) {
+	e := synced(t)
+	s := e.sharedSetup()
+	third := e.adult("third@example.test", false)
+	e.makeFriends(e.plain.account.ID, e.admin.account.ID)
+	e.makeFriends(e.plain.account.ID, third.account.ID)
+	e.share(s, e.admin.account.ID, "write")
+	e.share(s, third.account.ID, "read")
+	e.expect(201, "POST", s.under(e.admin.account.ID)+"/entries", e.admin.token, map[string]any{"itemId": s.g}, nil)
+
+	named := func(token string, id uid.ID) int {
+		t.Helper()
+		return e.replicaCount(token, `SELECT (SELECT COUNT(*) FROM playlist_entry WHERE ?1 IN (created_by, modified_by))
+			+ (SELECT COUNT(*) FROM playlist WHERE ?1 IN (created_by, modified_by))
+			+ (SELECT COUNT(*) FROM account_card WHERE id = ?1)`, id)
+	}
+	if named(third.token, e.admin.account.ID) != 0 {
+		t.Fatal("a reader's household learns of an editor none of it sees")
+	}
+	if named(e.plain.token, e.admin.account.ID) == 0 || named(third.token, e.plain.account.ID) == 0 {
+		t.Fatal("a household is not told of an editor a member sees")
+	}
+}

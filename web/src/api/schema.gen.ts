@@ -700,7 +700,7 @@ export interface paths {
         post?: never;
         /**
          * Either friend ends a friendship, and the other is not told.
-         * @description Neither then offers the other as a target anew. What they shared already stays as it is: a playlist shared with the other stays shared until its owner stops sharing it, and a Watch together both are in plays on. One who is not the active adult's friend is 404. Kids get 403.
+         * @description Neither then offers the other as a target anew. A playlist either shared with the other stops being shared with them, as deletePlaylistShare does, unless they still share a household; a Watch together both are in plays on. One who is not the active adult's friend is 404. Kids get 403.
          */
         delete: operations["deleteFriend"];
         options?: never;
@@ -2446,7 +2446,7 @@ export interface paths {
         /** Puts a kid or a joined, unrevoked adult into a household besides those it is in, as an accepted offer does. A kid stands in it as in any other; an adult is only present there and manages nothing. A profile in it already is left as it is. Anyone else answers 409. */
         put: operations["putHouseholdMember"];
         post?: never;
-        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one. A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. */
+        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one. Playlist shares end that only the household allowed (see createPlaylistShare). A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. */
         delete: operations["deleteHouseholdMember"];
         options?: never;
         head?: never;
@@ -3432,8 +3432,11 @@ export interface paths {
          *     listShareCandidates lists them. Anyone else, the owner
          *     themselves, or write access for a kid answers 400; a person it is
          *     already shared with answers 409, as does a station's own
-         *     playlist. A share with someone the owner no longer sees stays,
-         *     and its access may still be changed or the share removed.
+         *     playlist. A share ends, as deletePlaylistShare does, when the owner
+         *     and that person stop sharing a household and are not friends; a
+         *     household share ends when its owner leaves the household. A share
+         *     with someone the owner no longer sees otherwise, as one revoked,
+         *     stays, and its access may still be changed or the share removed.
          */
         post: operations["createPlaylistShare"];
         delete?: never;
@@ -7131,9 +7134,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description A custom image other than an uploaded file: exactly one of itemId and url. itemId names the title of one of the playlist's entries, which the owner may see and which has that artwork; the image follows the title's artwork, and is not shown while the title is out of the playlist, or to a profile that may not see it. url is an http or https link the server fetches once, within 10 seconds and 16 MiB, from a public address: not loopback, link-local, a private network or the server's own, before or after a redirect. */
@@ -7282,9 +7285,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Exactly one of itemId and collectionId; both or neither answers 400. On replacePlaylistEntry an editionId other than the entry's answers 400 and an absent one keeps it. */

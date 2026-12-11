@@ -30,6 +30,9 @@ func (s *Server) toPlaylist(ctx context.Context, p *playlist.Playlist, profileID
 	if err != nil {
 		return out, err
 	}
+	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, p.CreatedBy, p.ModifiedBy); err != nil {
+		return out, err
+	}
 	if first != nil {
 		art, err := s.svc.Items.Repo().Art([]uid.ID{*first}, audience(ctx).Kid)
 		if err != nil {

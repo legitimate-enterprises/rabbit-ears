@@ -4,6 +4,7 @@
 package replica
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -87,6 +88,17 @@ func plain(names ...string) []Col {
 	return cols
 }
 
+// editors are a row's created_by and modified_by, each only when the
+// household relates to that profile: no one learns the id of a stranger who
+// edited what reaches them.
+var editors = func() []Col {
+	var out []Col
+	for _, c := range []string{"created_by", "modified_by"} {
+		out = append(out, Col{Name: c, Expr: `CASE WHEN ` + c + ` IN (` + related + `) THEN ` + c + ` END`, Watch: []string{c}})
+	}
+	return out
+}()
+
 // fileName is the last element of the path in column c, all a member sees of
 // a path on the server.
 func fileName(c string) string {
@@ -143,21 +155,24 @@ const (
 	// friends are the members' friends.
 	friends = `SELECT b_id FROM friendship WHERE a_id IN (` + members + `)
 		UNION SELECT a_id FROM friendship WHERE b_id IN (` + members + `)`
-	// known are the accounts members see: who shares a household with one,
-	// their friends, who asked one to be friends, who offered one a profile
-	// and that profile, and the other side of their playlists.
-	known = `SELECT m2.account_id FROM membership m1 JOIN membership m2 ON m2.household_id = m1.household_id
+	// related are who shares a household with a member, members among them,
+	// and members' friends.
+	related = `SELECT m2.account_id FROM membership m1 JOIN membership m2 ON m2.household_id = m1.household_id
 			WHERE m1.account_id IN (` + members + `)
-		UNION ` + friends + `
+		UNION ` + friends
+	// known are the accounts members see: those related, who asked one to be
+	// friends, who offered one a profile and that profile, the owners of
+	// their playlists and who members' own playlists are shared with.
+	known = related + `
 		UNION SELECT from_id FROM friend_request WHERE id IN (` + incoming + `)
 		UNION SELECT from_id FROM profile_offer WHERE id IN (` + offered + `)
 		UNION SELECT profile_id FROM profile_offer WHERE id IN (` + offered + `)
 		UNION SELECT account_id FROM playlist WHERE id IN (` + playlists + `)
-		UNION SELECT account_id FROM playlist_share WHERE playlist_id IN (` + playlists + `)`
+		UNION SELECT account_id FROM playlist_share WHERE playlist_id IN (` + owned + `)`
 	// households are this one, those of known accounts and those members'
-	// playlists are shared with.
+	// own playlists are shared with.
 	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + known + `)
-		UNION SELECT household_id FROM playlist_household_share WHERE playlist_id IN (` + playlists + `)`
+		UNION SELECT household_id FROM playlist_household_share WHERE playlist_id IN (` + owned + `)`
 	// stations are those a member owns or may tune to, as station.SeenOf.
 	stations = `SELECT s.id FROM station s JOIN account a ON a.id = s.account_id
 		WHERE s.account_id IN (` + members + `) OR s.visibility = 'server' OR s.visibility = 'household' AND a.household_id = ?1`
@@ -284,10 +299,10 @@ var V1 = Schema{
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		// station_owned is not in a response, but which playlists the lists
 		// leave out is.
-		{Name: "playlist", Source: "playlist", Key: []string{"id"}, Cols: plain("id", "account_id", "name", "kind", "last_played_at",
-			"created_at", "modified_at", "created_by", "modified_by", "station_owned"), Scope: `id IN (` + playlists + ` UNION ` + aired + `)`},
-		{Name: "playlist_entry", Source: "playlist_entry", Key: []string{"id"}, Cols: plain("id", "playlist_id", "item_id",
-			"collection_id", "rank", "added_at", "edition_id", "created_at", "modified_at", "created_by", "modified_by"), Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `)`},
+		{Name: "playlist", Source: "playlist", Key: []string{"id"}, Cols: slices.Concat(plain("id", "account_id", "name", "kind", "last_played_at",
+			"created_at", "modified_at"), editors, plain("station_owned")), Scope: `id IN (` + playlists + ` UNION ` + aired + `)`},
+		{Name: "playlist_entry", Source: "playlist_entry", Key: []string{"id"}, Cols: slices.Concat(plain("id", "playlist_id", "item_id",
+			"collection_id", "rank", "added_at", "edition_id", "created_at", "modified_at"), editors), Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `)`},
 		// A smart list's rules are not synced: clients read which lists are
 		// smart, and their titles from playlist_entry.
 		{Name: "smart_list", Source: "smart_list", Key: []string{"id"}, Cols: plain("id", "playlist_id", "created_at"),

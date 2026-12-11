@@ -204,6 +204,34 @@ func caller(ctx context.Context) principal {
 	return p
 }
 
+// editors are the created_by and modified_by ids the caller may learn: on an
+// admin operation all, otherwise each only when it is the active profile or
+// one that profile sees.
+func (s *Server) editors(ctx context.Context, created, modified *uid.ID) (*uid.ID, *uid.ID, error) {
+	p := caller(ctx)
+	shown := func(id *uid.ID) (*uid.ID, error) {
+		if id == nil || p.adminOp {
+			return id, nil
+		}
+		if p.profile == nil {
+			return nil, nil
+		}
+		if *id == p.profile.ID {
+			return id, nil
+		}
+		if ok, err := s.svc.Accounts.Repo().Sees(p.profile, *id); !ok || err != nil {
+			return nil, err
+		}
+		return id, nil
+	}
+	c, err := shown(created)
+	if err != nil {
+		return nil, nil, err
+	}
+	m, err := shown(modified)
+	return c, m, err
+}
+
 // actor is the acting profile a write is attributed to, nil outside an
 // authenticated request.
 func actor(ctx context.Context) *uid.ID {
