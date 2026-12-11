@@ -646,6 +646,51 @@ describe("details", () => {
     expect(lobby(r)!.querySelector(".hint")).toBeNull();
   });
 
+  it("leaves it on this device when the viewer goes elsewhere from the lobby, and not on a redraw", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    const shared = wt({ version: 2 });
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": page([shared]),
+          [`GET /watch-together/${uid(3)}`]: shared,
+          [`DELETE /watch-together/${uid(3)}`]: none,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await until(() => lobby(r));
+    expect(calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`)).toBe(false);
+    await at("#/now-playing");
+    await until(() => calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`));
+    expect(calls.find((c) => c.key === `DELETE /watch-together/${uid(3)}`)).toMatchObject({
+      query: "?scope=self",
+      keepalive: true,
+    });
+  });
+
+  it("stays in it as it opens the player", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    let shared = wt();
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": () => page([shared]),
+          [`GET /watch-together/${uid(3)}`]: () => shared,
+          [`DELETE /watch-together/${uid(3)}`]: none,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    shared = wt({ playing: true, started: true, version: 2 });
+    await until(() => location.hash === `#/play/${uid(10)}`);
+    await new Promise((res) => setTimeout(res, 100));
+    expect(calls.some((c) => c.key === `DELETE /watch-together/${uid(3)}`)).toBe(false);
+  });
+
   it("stops polling when the viewer leaves before the first answer", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();

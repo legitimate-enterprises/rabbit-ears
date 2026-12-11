@@ -425,7 +425,8 @@ export const askLeave = (names: string[], title: string) =>
  * Watch together on a details page: Watch together opens a lobby, Join
  * joins the open one, and a member sees the lobby with Play together and
  * Leave. A member's page follows the shared state and opens the player
- * once it plays. For a kid, the server lists only those on titles the kid
+ * once it plays; going to any other page leaves on this device, as Leave
+ * does. For a kid, the server lists only those on titles the kid
  * may see.
  */
 export async function watchTogether(
@@ -537,6 +538,7 @@ export async function watchTogether(
     // does waiting for everyone, which needs this device's player open.
     if (member && (next!.playing || next!.hold) && !gone) {
       const audio = item.audio?.();
+      toPlayer = true;
       return ctx.go(`#/play/${item.id}${audio ? `?audio=${audio}` : ""}`);
     }
     const k = next
@@ -551,6 +553,8 @@ export async function watchTogether(
 
   // Set once the page is left; an answer that lands after it must not open the player.
   let gone = false;
+  // Set as this page opens the player, which keeps this device in it.
+  let toPlayer = false;
   /** Lists the title's, or reads the one this device is in; a held read waits for its next change. */
   const poll = async (held = false) => {
     const mine = ++gen;
@@ -579,7 +583,17 @@ export async function watchTogether(
     following = false;
   }
   // Listening before the first answer, so leaving while it is in flight still stops the polling.
-  window.addEventListener("hashchange", () => (gone = true), { once: true });
+  // Going anywhere but the player leaves on this device, as Leave does; a redraw keeps the hash.
+  const here = location.hash;
+  window.addEventListener(
+    "hashchange",
+    () => {
+      gone = true;
+      if (!toPlayer && location.hash !== here && wt && isMember(wt, me))
+        void quit(api, wt.id, "self", true).catch(() => {});
+    },
+    { once: true },
+  );
   await poll();
   draw();
   return { actions: slot, note };
