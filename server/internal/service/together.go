@@ -557,6 +557,7 @@ func (s *WatchTogetherService) List(where Where, accountID uid.ID, itemID *uid.I
 		if v.Status() == "ended" {
 			continue
 		}
+		v.Hold = s.held(v)
 		if ok, err := s.items.Visible(w.ItemID, a); err != nil {
 			return nil, err
 		} else if ok {
@@ -660,7 +661,9 @@ func (s *WatchTogetherService) Join(where Where, id uid.ID, guest together.Membe
 // instant, a lead away; the first play starts it. A seek while playing lands where the seeker will be by then; a
 // play or pause holds the sender's position. A change that matches the
 // shared state within Drift, as when two press pause, is the same state
-// and changes nothing, so the first pause keeps who paused.
+// and changes nothing, so the first pause keeps who paused. With a device
+// that waits for everyone, a play holds instead; during a hold a play at
+// its position changes nothing.
 func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playing bool, positionMs int64, a item.Audience) (Shared, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -679,15 +682,26 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 		return v, err
 	}
 	w := v.W
-	if h := s.holds[id]; h != nil {
-		return v, s.during(&v, h, accountID, playing, positionMs)
-	}
-	if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
+	h := s.holds[id]
+	if h != nil {
+		if off := h.positionMs - positionMs; playing && max(off, -off) <= Drift.Milliseconds() {
+			return v, s.settleHold(&v)
+		}
+		// Any other action ends this hold: a pause, as a press of play or
+		// pause is, cancels the start; a play elsewhere is a seek, held again.
+		delete(s.holds, id)
+		if !playing {
+			w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, now.Add(s.lead(v)), ref(accountID)
+			w.Version++
+			s.logged(v, accountID, fmt.Sprintf("paused Watch together at %s, before everyone was ready", time.Duration(positionMs)*time.Millisecond))
+			return v, s.save(w)
+		}
+	} else if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
 		return v, nil
 	}
 	what := "seeked Watch together to"
 	switch {
-	case playing && !w.Playing:
+	case playing && !w.Playing && h == nil:
 		what = "played Watch together at"
 	case !playing && w.Playing:
 		what = "paused Watch together at"
@@ -715,28 +729,6 @@ func (s *WatchTogetherService) SetState(where Where, accountID, id uid.ID, playi
 	}
 	w.Version++
 	return v, s.save(w)
-}
-
-// during applies a member's action to v while hold h is in progress: a
-// play within Drift of its position changes nothing, another play is a
-// seek that starts a new hold, and a pause, as a press of play or pause
-// is, cancels the start and leaves everyone paused. Callers hold mu.
-func (s *WatchTogetherService) during(v *Shared, h *hold, accountID uid.ID, playing bool, positionMs int64) error {
-	w := v.W
-	if off := h.positionMs - positionMs; playing && max(off, -off) <= Drift.Milliseconds() {
-		return s.settleHold(v)
-	}
-	delete(s.holds, w.ID)
-	if playing {
-		s.hold(v, positionMs)
-		s.logged(*v, accountID, fmt.Sprintf("seeked Watch together to %s", time.Duration(positionMs)*time.Millisecond))
-		return s.save(w)
-	}
-	v.Hold = nil
-	w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, v.At.Add(s.lead(*v)), ref(accountID)
-	w.Version++
-	s.logged(*v, accountID, fmt.Sprintf("paused Watch together at %s, before everyone was ready", time.Duration(positionMs)*time.Millisecond))
-	return s.save(w)
 }
 
 // Ready records a member device's status in the hold holdID, which checks

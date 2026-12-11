@@ -765,6 +765,9 @@ func TestWatchTogetherWaitsForEveryone(t *testing.T) {
 	if got := rows(p.poll(p.joan, w)); got[0] != me+"·Laptop opening" || got[2] != "Joan ready here" {
 		t.Fatalf("as Joan sees it: %v", got)
 	}
+	if l := p.list(p.joan); len(l) != 1 || l[0].Hold == nil || l[0].Hold.Id != held.Hold.Id {
+		t.Fatalf("the list states the hold too: %+v", l)
+	}
 
 	report := func(token string, hold uid.ID, status string) (got api.WatchTogether) {
 		e.expect(200, "PUT", togetherPath(w)+"/readiness", token, map[string]any{"holdId": hold, "status": status}, &got)
