@@ -2154,7 +2154,7 @@ export interface paths {
         get?: never;
         /**
          * Telemetry, sent every 10 seconds and on every stall.
-         * @description A position in the body is recorded as a position report is, before the floor decision. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
+         * @description A position in the body is recorded as a position report is, before the floor decision. In Auto, three reports in a row on the ladder's bottom rung with the stall count rising across them answer restart with a 240p floor rung under the ladder; once it is in, three in a row measuring at least twice the bottom standard rung's bitrate, with no new stall, answer restart without it. Telemetry, like a position report, keeps the session live: one with neither for 30 minutes is ended.
          */
         put: operations["reportPlaybackThroughput"];
         post?: never;
@@ -2194,7 +2194,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A stall, or a client failure that marks the entry in use bad and moves down the plan. */
+        /**
+         * A stall, a Watch together sync jump, or a client failure that marks the entry in use bad and moves down the plan.
+         * @description Stall counts in throughput reports taken within a few seconds after a sync jump, or after the server's encoder for the session started, do not count toward the floor rung.
+         */
         post: operations["reportPlaybackEvent"];
         delete?: never;
         options?: never;
@@ -6598,14 +6601,22 @@ export interface components {
             /** @description Absent turns subtitles off, except a forced track. */
             subtitleTrackId?: components["schemas"]["Id"];
         };
-        /** @enum {string} */
-        PlaybackEventKind: "stall" | "client_failure";
+        /**
+         * @description `sync_jump`: the player seeked on its own to the shared position of the Watch together it is in, to correct its drift; `positionMs` is where it went.
+         * @enum {string}
+         */
+        PlaybackEventKind: "stall" | "client_failure" | "sync_jump";
         PlaybackEvent: {
             kind: components["schemas"]["PlaybackEventKind"];
             /** Format: int64 */
             positionMs: number;
             /** @description The player's own error text. */
             reason?: string;
+            /**
+             * Format: int64
+             * @description For `sync_jump`: how far the player was from the shared position before it, positive ahead, negative behind.
+             */
+            driftMs?: number;
         };
         PositionReport: {
             /** Format: int64 */
