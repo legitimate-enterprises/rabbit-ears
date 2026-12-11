@@ -131,12 +131,25 @@ type VideoView struct {
 
 const newest = `COALESCE(m.published_at, 0) DESC, v.added_at DESC, v.id DESC`
 
+// channelVideos and publishOrder are the candidates and order of
+// item.Repo.Next and Neighbors for a video: its channel's videos in the
+// oldest sort's order.
+const (
+	channelVideos = `FROM item LEFT JOIN item_metadata m ON m.item_id = item.id AND m.source = 'local'
+		WHERE +item.kind = 'video' AND item.parent_id = (SELECT pv.parent_id FROM item pv WHERE pv.id = ?1)`
+	publishOrder = `m.published_at IS NULL, m.published_at, item.added_at, item.id`
+)
+
 // NextVideo is, as item.Repo.Next finds it, the video after id in its
-// channel in the oldest sort's order.
+// channel.
 func (r *Repo) NextVideo(id uid.ID, a item.Audience) (*uid.ID, error) {
-	return item.New(r.d).Next(`FROM item LEFT JOIN item_metadata m ON m.item_id = item.id AND m.source = 'local'
-		WHERE +item.kind = 'video' AND item.parent_id = (SELECT pv.parent_id FROM item pv WHERE pv.id = ?1)`,
-		`m.published_at IS NULL, m.published_at, item.added_at, item.id`, id, a)
+	return item.New(r.d).Next(channelVideos, publishOrder, id, a)
+}
+
+// VideoNeighbors are, as item.Repo.Neighbors finds them, the videos before
+// and after id in its channel.
+func (r *Repo) VideoNeighbors(id uid.ID, a item.Audience) (prev, next *uid.ID, err error) {
+	return item.New(r.d).Neighbors(channelVideos, publishOrder, id, a)
 }
 
 // Videos pages videos, reading item_shown by key as Channels does.

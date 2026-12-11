@@ -4795,6 +4795,24 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
+  /youtube/videos/{videoId}/related:
+    parameters:
+      - $ref: "#/components/parameters/VideoId"
+    get:
+      operationId: getYouTubeVideoRelated
+      tags: [youtube]
+      summary: The videos before and after one in its channel, as the active profile browses.
+      description: Not found while a kid is active who may not see its channel.
+      responses:
+        "200":
+          description: Neighbors.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/YouTubeVideoRelated" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
   /profiles/{profileId}/youtube/channels/{channelId}/watch-state:
     parameters:
       - $ref: "#/components/parameters/ProfileId"
@@ -10160,6 +10178,16 @@ components:
         unavailable: { type: boolean, description: Its file is marked missing (MediaFile.missingAt); startPlayback answers 409. Absent means false. }
         posterUrl: { type: string, description: "Server-relative URL of the video's thumbnail, else its channel's avatar, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
         channelPosterUrl: { type: string, description: "Server-relative URL of the channel's poster, as that channel's posterUrl, served by getArtwork; it changes exactly when the image does. Absent when there is none." }
+
+    YouTubeVideoRelated:
+      type: object
+      properties:
+        previous:
+          $ref: "#/components/schemas/YouTubeVideo"
+          description: The channel's video just before it as sort oldest orders them; absent when none.
+        next:
+          $ref: "#/components/schemas/YouTubeVideo"
+          description: The video just after it, as previous; absent when none.
 
     YouTubeVideoPage:
       type: object

@@ -96,6 +96,36 @@ func (s *Server) GetYouTubeVideo(ctx context.Context, r api.GetYouTubeVideoReque
 	return api.GetYouTubeVideo200JSONResponse(toYouTubeVideo(v)), nil
 }
 
+// GetYouTubeVideoRelated returns the videos either side of one in its
+// channel.
+func (s *Server) GetYouTubeVideoRelated(ctx context.Context, r api.GetYouTubeVideoRelatedRequestObject) (api.GetYouTubeVideoRelatedResponseObject, error) {
+	video := func(id uid.ID) (*api.YouTubeVideo, error) {
+		v, err := one(s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ID: &id, AccountID: &caller(ctx).profile.ID, Audience: audience(ctx)}))
+		if err != nil {
+			return nil, err
+		}
+		out := toYouTubeVideo(v)
+		return &out, nil
+	}
+	if _, err := video(r.VideoId); err != nil {
+		return nil, err
+	}
+	prev, next, err := s.svc.YouTube.Repo().VideoNeighbors(r.VideoId, browse(ctx))
+	if err != nil {
+		return nil, err
+	}
+	var out api.GetYouTubeVideoRelated200JSONResponse
+	if prev != nil {
+		if out.Previous, err = video(*prev); err != nil {
+			return nil, err
+		}
+	}
+	if next != nil {
+		out.Next, err = video(*next)
+	}
+	return out, err
+}
+
 // PutYouTubeChannelWatchState marks every video of a channel the profile
 // may see watched or unwatched.
 func (s *Server) PutYouTubeChannelWatchState(ctx context.Context, r api.PutYouTubeChannelWatchStateRequestObject) (api.PutYouTubeChannelWatchStateResponseObject, error) {

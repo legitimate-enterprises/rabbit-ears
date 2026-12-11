@@ -119,6 +119,26 @@ func TestYouTubeBrowsing(t *testing.T) {
 	e.expect(404, "PUT", "/profiles/"+itoa(e.admin.account.ID)+"/youtube/channels/"+itoa(tb.channel)+"/watch-state", tok, map[string]any{"watched": true}, nil)
 }
 
+// A video's neighbors are its channel's, older before and newer after.
+func TestRelatedYouTubeVideos(t *testing.T) {
+	e := newEnv(t)
+	tb := e.youtubeLibrary()
+	// The playlist folder's video is older than both, and in no run of theirs.
+	e.gone(tb.newer)
+	related := func(id uid.ID) (out api.YouTubeVideoRelated) {
+		e.expect(200, "GET", "/youtube/videos/"+itoa(id)+"/related", e.plain.token, nil, &out)
+		return out
+	}
+	if got := related(tb.older); got.Previous != nil || got.Next == nil || got.Next.Id != tb.newer || got.Next.Title != "Building a bench" {
+		t.Fatalf("older: %+v", got)
+	}
+	if got := related(tb.newer); got.Next != nil || got.Previous == nil || got.Previous.Id != tb.older {
+		t.Fatalf("newer: %+v", got)
+	}
+	e.expect(401, "GET", "/youtube/videos/"+itoa(tb.newer)+"/related", "", nil, nil)
+	e.expect(404, "GET", "/youtube/videos/"+itoa(tb.channel)+"/related", e.plain.token, nil, nil)
+}
+
 // Marking a channel's videos as of an instant leaves a video changed after
 // it.
 func TestPutYouTubeChannelWatchStateAt(t *testing.T) {

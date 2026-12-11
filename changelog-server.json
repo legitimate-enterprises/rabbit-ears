@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-11",
+    "changes": [
+      "The API gives a YouTube video's previous and next video in its channel."
+    ]
+  },
+  {
     "date": "2026-12-10",
     "changes": [
       "Each device names the profile it is acting as.",
