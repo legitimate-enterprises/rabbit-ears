@@ -9,7 +9,8 @@
       "A show's next episode, and so Home's Next up, stays on an episode in progress when another episode of the show is marked watched; before, marking a later episode watched moved it past the one in progress.",
       "createDownloads takes a quality on each title, so one batch can claim titles at different qualities. The batch-level quality is deprecated and optional: given alone it is every title's, as before; combined with per-title qualities, or with neither, the request answers 400.",
       "resolveDownloads takes titles, each a movie, episode, song or YouTube video with an optional edition and its own quality, and answers each in request order at that quality, so one call covers titles of different libraries at different qualities. targets and the request-wide quality are deprecated and optional: given together they answer as before; combined with titles, or with neither form, the request answers 400.",
-      "Home no longer fails when a Continue watching state is deleted while Home loads."
+      "Home no longer fails when a Continue watching state is deleted while Home loads.",
+      "A profile joining or leaving a household (as by accepting a profile offer, a move to another household or a household deleted), a playlist share made or ended, an account's email changing, and a station made, deleted or changing visibility, owner or playlist reach each household's sync as rows and tombstones; none makes a client snapshot. A device moving to another household makes that household's clients snapshot, no other's. An occasion's dates changing, or one made active or inactive, still makes every client snapshot."
     ]
   },
   {

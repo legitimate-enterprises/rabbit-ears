@@ -6719,14 +6719,14 @@ paths:
         getSyncSnapshot, then catches up from that snapshot's version. It is
         the answer, on any page, when `since` is absent; when `since` is older
         than the deletions the server keeps (90 days) or newer than the
-        server's version, as after a restore; when a change after
-        `since` altered which rows the household's replica holds, such as a
-        membership (a profile joining or leaving a household, as by accepting
-        a profile offer), a share made or ended, an account's email changing,
-        a station made, deleted or changing visibility, owner or playlist, or
-        a device moving household, or when the server was upgraded; and, on a
-        first page, when more rows changed since `since` than half the
-        replica holds.
+        server's version, as after a restore; when, after `since`, a device
+        moved into the household, an occasion's dates changed or one was made
+        active or inactive, or the server was upgraded; and, on a first page,
+        when more rows changed since `since` than half the replica holds.
+        Every other change to which rows the household's replica holds, such
+        as a profile joining or leaving a household, a share made or ended, an
+        account's email changing, or a station made, deleted or changing
+        visibility, owner or playlist, reaches it as rows and tombstones.
 
         Mode `unsupported` carries no rows: `schema` is outside
         `ranges.schemaMin` to `ranges.schemaMax`. A client below schemaMin
