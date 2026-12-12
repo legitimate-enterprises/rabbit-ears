@@ -715,6 +715,95 @@ func TestCreateDownloadsClaimsEachTitleOnItsOwn(t *testing.T) {
 	e.expect(403, "POST", downloadsOf(me)+"/batch", kid, batchOf("original", g), nil)
 }
 
+// wide is a movie in lib of a 1280x720 file, larger than every fixture.
+func (e *env) wide(lib uid.ID) uid.ID {
+	e.t.Helper()
+	fixturePath(e.t, "h264-high41.mp4")
+	src := filepath.Join(e.t.TempDir(), "wide.mp4")
+	//nolint:gosec // a temp path
+	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=1", "-c:v", "libx264", src).CombinedOutput(); err != nil {
+		e.t.Fatalf("%v: %s", err, out)
+	}
+	return e.probedIn(lib, src, "")
+}
+
+// A batch takes one quality for every title, the deprecated way, or one on
+// each title, never both and never neither.
+func TestCreateDownloadsTakesAQualityPerTitle(t *testing.T) {
+	e := newEnv(t)
+	a := e.probed("h264-high41.mp4", "")
+	it, err := e.svc.Items.Repo().Get(a)
+	must(t, err)
+	b := e.wide(it.LibraryID)
+	me, tok := e.plain.account.ID, e.plain.token
+	title := func(id uid.ID, q string) map[string]any {
+		t := map[string]any{"itemId": id}
+		if q != "" {
+			t["quality"] = q
+		}
+		return t
+	}
+	body := func(q string, titles ...map[string]any) map[string]any {
+		out := map[string]any{"titles": titles, "snapshot": sdrWeb()}
+		if q != "" {
+			out["quality"] = q
+		}
+		return out
+	}
+	// 480p is no smaller than the 360p fixture, so that title keeps its original.
+	var res api.DownloadBatch
+	e.expect(200, "POST", downloadsOf(me)+"/batch", tok, body("480p", title(a, ""), title(b, "")), &res)
+	if len(res.Results) != 2 || res.Results[0].Download == nil || res.Results[1].Download == nil ||
+		res.Results[0].Download.Quality != "original" || res.Results[1].Download.Quality != "480p" {
+		t.Fatalf("the batch's quality is every title's: %+v", res.Results)
+	}
+	for name, c := range map[string]struct {
+		body  map[string]any
+		field string
+		msg   string
+	}{
+		"a title without one": {body("", title(a, "original"), title(b, "")), "titles.1.quality", "required"},
+		"both":                {body("original", title(a, "720p"), title(b, "")), "quality", "cannot be combined"},
+		"neither":             {body("", title(a, ""), title(b, "")), "titles.0.quality", "required"},
+	} {
+		raw := e.expect(400, "POST", downloadsOf(me)+"/batch", tok, c.body, nil)
+		var er api.Error
+		must(t, json.Unmarshal(raw, &er))
+		if er.Fields == nil || len(*er.Fields) != 1 || (*er.Fields)[0].Field != c.field || !strings.Contains((*er.Fields)[0].Message, c.msg) {
+			t.Fatalf("%s: %s", name, raw)
+		}
+	}
+}
+
+// One batch claims titles of two movie libraries, each at its own quality.
+func TestCreateDownloadsMixesQualitiesAcrossLibraries(t *testing.T) {
+	e := newEnv(t)
+	a := e.probed("h264-high41.mp4", "")
+	var lib api.Library
+	e.expect(201, "POST", "/libraries", e.admin.token, map[string]any{"name": "Films", "kind": "movies"}, &lib)
+	b, c := e.wide(lib.Id), e.wide(lib.Id)
+	it, err := e.svc.Items.Repo().Get(a)
+	must(t, err)
+	if it.LibraryID == lib.Id {
+		t.Fatal("one library")
+	}
+	me, tok := e.plain.account.ID, e.plain.token
+	var res api.DownloadBatch
+	e.expect(200, "POST", downloadsOf(me)+"/batch", tok, map[string]any{"titles": []map[string]any{
+		{"itemId": a, "quality": "original"}, {"itemId": b, "quality": "480p"}, {"itemId": c, "quality": "360p"},
+	}, "snapshot": sdrWeb()}, &res)
+	got := []api.DownloadQuality{}
+	for _, r := range res.Results {
+		if r.Download == nil {
+			t.Fatalf("%+v", res.Results)
+		}
+		got = append(got, r.Download.Quality)
+	}
+	if fmt.Sprint(got) != "[original 480p 360p]" {
+		t.Fatal(got)
+	}
+}
+
 // A title whose client id another download holds answers conflict on its
 // own; the titles around it are claimed all the same.
 func TestCreateDownloadsAnswersATakenIdForThatTitleAlone(t *testing.T) {

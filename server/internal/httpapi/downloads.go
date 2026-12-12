@@ -215,11 +215,15 @@ func (s *Server) CreateDownloads(ctx context.Context, r api.CreateDownloadsReque
 	if err != nil {
 		return nil, err
 	}
+	qs, err := batchQualities(r.Body)
+	if err != nil {
+		return nil, err
+	}
 	snap := toSnapshot(ctx, r.Body.Snapshot, false)
 	out := api.CreateDownloads200JSONResponse{Results: make([]api.DownloadBatchResult, 0, len(r.Body.Titles))}
-	for _, t := range r.Body.Titles {
+	for i, t := range r.Body.Titles {
 		res := api.DownloadBatchResult{ItemId: t.ItemId}
-		v, err := s.claim(ctx, who, t, snap, string(r.Body.Quality))
+		v, err := s.claim(ctx, who, t, snap, qs[i])
 		var ae *apiError
 		switch {
 		case err == nil:
@@ -236,6 +240,25 @@ func (s *Server) CreateDownloads(ctx context.Context, r api.CreateDownloadsReque
 		out.Results = append(out.Results, res)
 	}
 	return out, nil
+}
+
+// batchQualities is each title's quality: its own, or else the deprecated
+// batch quality, which no title may then carry.
+func batchQualities(in *api.DownloadBatchInput) ([]string, error) {
+	qs := make([]string, len(in.Titles))
+	for i, t := range in.Titles {
+		switch {
+		case in.Quality != nil && t.Quality != nil:
+			return nil, invalid("quality", "the deprecated batch-level quality cannot be combined with per-title qualities")
+		case in.Quality != nil:
+			qs[i] = string(*in.Quality)
+		case t.Quality == nil:
+			return nil, invalid(fmt.Sprintf("titles.%d.quality", i), "required when the batch gives no quality")
+		default:
+			qs[i] = string(*t.Quality)
+		}
+	}
+	return qs, nil
 }
 
 // claim claims a title's file for the profile on this device.

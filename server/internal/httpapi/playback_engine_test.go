@@ -39,9 +39,6 @@ func fixturePath(t *testing.T, name string) string {
 // said to live.
 func (e *env) probed(name, path string) uid.ID {
 	e.t.Helper()
-	src := fixturePath(e.t, name)
-	r, err := probe.Run(context.Background(), src)
-	must(e.t, err)
 	libs, err := e.svc.Libraries.Repo().List()
 	must(e.t, err)
 	var lib uid.ID
@@ -53,7 +50,15 @@ func (e *env) probed(name, path string) uid.ID {
 	if lib.IsZero() {
 		lib = e.library("movies")
 	}
-	m := e.movie(lib, name)
+	return e.probedIn(lib, fixturePath(e.t, name), path)
+}
+
+// probedIn is a movie in lib of src as probed, its file at path or else src.
+func (e *env) probedIn(lib uid.ID, src, path string) uid.ID {
+	e.t.Helper()
+	r, err := probe.Run(context.Background(), src)
+	must(e.t, err)
+	m := e.movie(lib, filepath.Base(src))
 	e.rate(m, "G")
 	if path == "" {
 		path = src

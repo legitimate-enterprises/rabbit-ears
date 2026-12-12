@@ -6,7 +6,8 @@
       "The /v3 operations listStationsV3, getStationV3 and getHomeV3 are gone, and listStations, getStation and getHome are no longer deprecated. Outside admin operations, a Station's ownerId and householdId are 00000000-0000-7000-8000-000000000000 for a profile that does not see its owner, as the sync's station account_id and household_id are; mine says whether it is the active profile's own. Station's ownerId and householdId are deprecated in favor of mine.",
       "Every profile, kids too, has a default audio language and a default subtitle language, blank until set with setProfilePreferences and synced on its account row as audio_language and subtitle_language. Playback, station playback and downloads pick a track the request leaves out by them: audio in the audio language when the title has it; a full subtitle in the subtitle language under audio in another, else a forced one in it. The new listTrackLanguages lists the languages of the library's audio and subtitle tracks.",
       "A profile favorites a YouTube channel it may see as it does any other item: FavoriteKind has channel, listFavorites lists channels and filters by kind=channel, and the sync carries them as every favorite.",
-      "A show's next episode, and so Home's Next up, stays on an episode in progress when another episode of the show is marked watched; before, marking a later episode watched moved it past the one in progress."
+      "A show's next episode, and so Home's Next up, stays on an episode in progress when another episode of the show is marked watched; before, marking a later episode watched moved it past the one in progress.",
+      "createDownloads takes a quality on each title, so one batch can claim titles at different qualities. The batch-level quality is deprecated and optional: given alone it is every title's, as before; combined with per-title qualities, or with neither, the request answers 400."
     ]
   },
   {

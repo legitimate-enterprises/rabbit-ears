@@ -4358,10 +4358,13 @@ export interface paths {
         put?: never;
         /**
          * Claims many titles' files for the profile on this device, in order.
-         * @description Claims each title as createDownload claims it, at the one quality
-         *     and snapshot given, in request order, so the conversions they need
-         *     queue in that order for this device. A title already claimed
-         *     answers the same download, in its place in the queue.
+         * @description Claims each title as createDownload claims it, at its own quality
+         *     and the one snapshot given, in request order, so the conversions
+         *     they need queue in that order for this device. A title already
+         *     claimed answers the same download, in its place in the queue.
+         *
+         *     Either every title carries a quality, or the deprecated batch
+         *     quality gives every title's; any other mix answers 400.
          *
          *     Each title answers on its own, in request order: download, or error
          *     with the code and message createDownload would answer: not_found
@@ -8146,10 +8149,16 @@ export interface components {
             editionId?: components["schemas"]["Id"];
             /** @description The audio a conversion keeps; absent is the default track. */
             audioTrackId?: components["schemas"]["Id"];
+            /** @description Required unless the batch's deprecated quality is given, and absent when it is. */
+            quality?: components["schemas"]["DownloadQuality"];
         };
         DownloadBatchInput: {
             titles: components["schemas"]["DownloadBatchTitle"][];
-            quality: components["schemas"]["DownloadQuality"];
+            /**
+             * @deprecated
+             * @description Every title's quality, when no title carries one.
+             */
+            quality?: components["schemas"]["DownloadQuality"];
             snapshot: components["schemas"]["CapabilitySnapshot"];
         };
         /** @description What one title answered; exactly one of download and error. */

@@ -19,15 +19,16 @@ clients for backwards compatibility.
 ## API fields
 Each is still sent on every response that carried it.
 
-| Field                                            | Since  | Replacement                 | Value now                                                                                |
-|--------------------------------------------------|--------|-----------------------------|------------------------------------------------------------------------------------------|
-| `Station.ownerId`                                | 0.49.0 | `Station.mine`              | The owner, or `00000000-0000-7000-8000-000000000000` to a profile that does not see them |
-| `Station.householdId`                            | 0.49.0 | `Station.mine`              | The owner's household, or `00000000-0000-7000-8000-000000000000` with `ownerId`          |
-| `Item.kidsContentOverride`                       | 0.41.0 | `Item.audience`             | Whether `audience` is `kids`; absent when `audience` is                                  |
-| `YouTubeChannel.forKids`                         | 0.41.0 | `YouTubeChannel.audience`   | Whether `audience` is `everyone` or `kids`                                               |
-| `WatchTogether.joinBy`                           | 0.38.0 | None; nothing ends then     | Five minutes after it opened                                                             |
-| `WatchTogether.joinMsLeft`                       | 0.38.0 | None                        | Milliseconds to `joinBy` while waiting, else 0                                           |
-| `WatchTogetherMember.role` (`WatchTogetherRole`) | 0.38.0 | None; members have no roles | `host` for the earliest member, `guest` for every other                                  |
+| Field                                            | Since  | Replacement                  | Value now                                                                                |
+|--------------------------------------------------|--------|------------------------------|------------------------------------------------------------------------------------------|
+| `Station.ownerId`                                | 0.49.0 | `Station.mine`               | The owner, or `00000000-0000-7000-8000-000000000000` to a profile that does not see them |
+| `Station.householdId`                            | 0.49.0 | `Station.mine`               | The owner's household, or `00000000-0000-7000-8000-000000000000` with `ownerId`          |
+| `DownloadBatchInput.quality`                     | 0.49.0 | `DownloadBatchTitle.quality` | Applies to every title                                                                   |
+| `Item.kidsContentOverride`                       | 0.41.0 | `Item.audience`              | Whether `audience` is `kids`; absent when `audience` is                                  |
+| `YouTubeChannel.forKids`                         | 0.41.0 | `YouTubeChannel.audience`    | Whether `audience` is `everyone` or `kids`                                               |
+| `WatchTogether.joinBy`                           | 0.38.0 | None; nothing ends then      | Five minutes after it opened                                                             |
+| `WatchTogether.joinMsLeft`                       | 0.38.0 | None                         | Milliseconds to `joinBy` while waiting, else 0                                           |
+| `WatchTogetherMember.role` (`WatchTogetherRole`) | 0.38.0 | None; members have no roles  | `host` for the earliest member, `guest` for every other                                  |
 
 ------------------------------------------------------------------------
 ## API operations
