@@ -24,25 +24,39 @@ the active profile's `account_visible` pairs, as
   a test in each client fails on any other reference.
 - A new table or column that holds a person or a person id joins that filter
   before any client reads it.
-- The server sends a person or a person id only to a profile that may see that
-  person, and the placeholder id `00000000-0000-7000-8000-000000000000` where a
-  required id is hidden.
+- A REST response names a person only to a profile that may see that person,
+  with the placeholder id `00000000-0000-7000-8000-000000000000` where a
+  required id is hidden. A household's replica holds every person some member
+  may see; the client views narrow it to the active profile.
 
 ------------------------------------------------------------------------
 ## Full CRUD Exceptions
 Every domain model has create, read-one, list, update and delete in the REST
 API. Only the models below are excepted, each for the operations named. A row
-the server writes from a scan or a probe is not an exception.
+the server writes itself (from a scan, a probe, playback, a transcode, a task
+run, sync bookkeeping or `account_visible` upkeep) is not an exception.
 - `api_key`: no update; rotate replaces its secret.
 - `device`: no create; sign-in, join and a TV link create it.
 - `device_link`: the TV sign-in handshake; create, poll, approve, deny, list
   and delete only.
 - `join_code`: no update.
-- `log_entry`: append-only; create, read-one and list only.
+- `log_entry`: list and download only; clients report errors in batches.
 - `password_reset`: create and redeem only.
-- Membership rows that hold only their two keys (`favorite`,
-  `account_allow`, `occasion_item`, `friendship`, `household_member`): no
-  update.
+- `account_identity`: list and delete only; single sign-on creates it.
+- `friend_request`, `profile_offer`: create, list, accept and delete only.
+- `friendship`: list and delete only; accepting a friend request creates it.
+- `household_member`: put and delete only; accepting a profile offer and
+  adding an adult or kid to a household also create it.
+- `favorite`: no update. `account_allow`, `occasion_item`: list, put and
+  delete only.
+- `download`: no update.
+- `watch_together`: open, list, read-one, join, leave, and its state and
+  readiness actions only.
+- `play`: create only.
+- `server_info`: the settings singleton; read and replace only.
+- Rows written whole with their parent: `smart_group` and `smart_condition`
+  (playlist rules), `credit`, `item_metadata`, `home_row` (profile
+  preferences), `station_day`, `station_time`, and the `occasion_*` rows.
 
 
 ------------------------------------------------------------------------
