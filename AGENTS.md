@@ -27,3 +27,5 @@
     derived from the replacement, be marked `deprecated: true` (with an
     `x-deprecated-reason` in the spec) and listed in
     [deprecations.md](deprecations.md).
+- Don't assume or guess about the display or logic of a client, check it;
+  particularly when it comes to a question of parity. If you're unsure, ask.
