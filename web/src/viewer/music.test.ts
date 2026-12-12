@@ -4,7 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../shared/api";
 import { boot } from "../app";
 import { music, resetMusic } from "./audio";
-import { at, calls, choose, json, mockFetch, none, root, tags, until } from "../shared/testSupport";
+import {
+  at,
+  calls,
+  choose,
+  json,
+  menuRows,
+  mockFetch,
+  none,
+  root,
+  tags,
+  until,
+} from "../shared/testSupport";
 import { uid } from "../api/uid";
 
 vi.mock("hls.js", () => ({
@@ -1247,5 +1258,152 @@ describe("playlists", () => {
     expect(r.querySelectorAll(".qrow").length).toBe(2);
     button(r, "Play").click();
     await until(() => location.hash === `#/play/${uid(21)}?playlist=${uid(9)}&n=0`);
+  });
+});
+
+describe("album and artist controls", () => {
+  const favs = `/profiles/${uid(1)}/favorites`;
+  const routes = (active = 1) => ({
+    ...base(active),
+    [`GET /music/artists/${uid(50)}`]: {
+      id: uid(50),
+      libraryId: uid(3),
+      name: "Radiohead",
+      sortName: "Radiohead",
+      albumCount: 9,
+      songCount: 112,
+      genres: [],
+      addedAt: ts,
+    },
+    [`GET ${favs}`]: (_: unknown, u: URL) =>
+      page(
+        u.searchParams.get("kind") === "song"
+          ? [{ itemId: uid(2), kind: "song", createdAt: ts }]
+          : [],
+      ),
+    [`PUT ${favs}/${uid(1)}`]: none,
+  });
+  const open = async (hash: string, fetch = routes()) => {
+    await at(hash);
+    const r = root();
+    await boot(r, { fetch: mockFetch(fetch) });
+    await until(() => r.querySelector(".tracks .qrow"));
+    return r;
+  };
+  const label = (e: Element) =>
+    e.matches(".dropwrap") ? "More" : (e.getAttribute("aria-label") ?? e.textContent);
+  const rows = (b: HTMLElement) => menuRows(b).map((e) => e.textContent);
+  const pageMore = (r: ParentNode) =>
+    r.querySelector<HTMLElement>(".actions [aria-label=More]") ?? undefined;
+  const songMore = (r: ParentNode, i: number) =>
+    r.querySelectorAll<HTMLElement>(".qrow")[i].querySelector<HTMLElement>("[aria-label=More]")!;
+  const songFavReads = () =>
+    calls.filter((c) => c.key === `GET ${favs}` && c.query.includes("kind=song"));
+
+  it.each([`#/album/${uid(100)}`, `#/artist/${uid(50)}`])(
+    "orders Play, an icon-only Shuffle, Favorite and More on %s, with no Watched",
+    async (hash) => {
+      const r = await open(hash);
+      const bar = r.querySelector(".actions")!;
+      expect([...bar.querySelectorAll(".lead > *, .icons > *")].map(label)).toEqual([
+        "Play",
+        "Shuffle",
+        "Favorite",
+        "More",
+      ]);
+      const shuffle = bar.querySelector<HTMLElement>("[aria-label=Shuffle]")!;
+      expect(shuffle.matches("button.btn.s.ico")).toBe(true);
+      expect(shuffle.title).toBe("Shuffle");
+      expect(shuffle.textContent).toBe("");
+      expect(bar.querySelector(".lead .span1")).toBeNull();
+      expect(bar.textContent).not.toMatch(/Watched/);
+    },
+  );
+
+  it("starts a shuffled album from a random song, and Play from the first", async () => {
+    const r = await open(`#/album/${uid(100)}`);
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    r.querySelector<HTMLElement>("[aria-label=Shuffle]")!.click();
+    await until(() => music()?.pb);
+    expect(music()!.q.shuffle).toBe(true);
+    expect(music()!.q.current!.id).toBe(uid(3));
+    vi.restoreAllMocks();
+  });
+
+  it("puts Go to artist, Add to playlist and Add to station in the album's More", async () => {
+    const r = await open(`#/album/${uid(100)}`);
+    expect(rows(pageMore(r)!)).toEqual(["Go to artist", "Add to playlist", "Add to station"]);
+    expect(menuRows(pageMore(r)!)[0].getAttribute("href")).toBe(`#/artist/${uid(50)}`);
+  });
+
+  it("puts Add to playlist and Add to station in the artist's More", async () => {
+    const r = await open(`#/artist/${uid(50)}`);
+    expect(rows(pageMore(r)!)).toEqual(["Add to playlist", "Add to station"]);
+    expect(songFavReads().length).toBe(1);
+  });
+
+  it("gives a kid no Add rows, and an artist page no More", async () => {
+    const album = await open(`#/album/${uid(100)}`, routes(2));
+    expect(rows(pageMore(album)!)).toEqual(["Go to artist"]);
+    expect(rows(songMore(album, 0))).toEqual(["Go to artist"]);
+    document.body.replaceChildren();
+    const artist = await open(`#/artist/${uid(50)}`, routes(2));
+    expect(pageMore(artist)).toBeUndefined();
+    expect(rows(songMore(artist, 0))).toEqual(["Go to album"]);
+  });
+
+  it("puts the star after the song length, then More, on every album row", async () => {
+    const r = await open(`#/album/${uid(100)}`);
+    const lis = [...r.querySelectorAll(".qrow")];
+    expect(lis.length).toBe(4);
+    for (const li of lis) {
+      expect([...li.children].map((c) => c.className.split(" ").at(-1))).toEqual([
+        "tr",
+        "star",
+        "dropwrap",
+      ]);
+      expect(li.querySelector(".tr")!.lastElementChild!.className).toBe("t");
+      expect(li.querySelector(".star")!.getAttribute("aria-label")).toBe("Favorite");
+      expect(li.querySelector("[aria-label=More]")!.textContent).toBe("");
+    }
+  });
+
+  it("reads song favorites once, shows them, and toggles a row's star without starting it", async () => {
+    const r = await open(`#/album/${uid(100)}`);
+    const stars = [...r.querySelectorAll<HTMLButtonElement>(".qrow .star")];
+    expect(stars.map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "false",
+      "true",
+      "false",
+      "false",
+    ]);
+    expect(stars.every((b) => !b.disabled)).toBe(true);
+    stars[0].click();
+    await until(() => stars[0].getAttribute("aria-pressed") === "true");
+    expect(calls.some((c) => c.key === `PUT ${favs}/${uid(1)}`)).toBe(true);
+    expect(songFavReads().length).toBe(1);
+    songMore(r, 0).click();
+    expect(calls.some((c) => c.key === "POST /playback/sessions")).toBe(false);
+    expect(music()?.q.current).toBeUndefined();
+  });
+
+  it("shows songs unstarred and enabled when favorites cannot be read", async () => {
+    const r = await open(`#/album/${uid(100)}`, {
+      ...routes(),
+      [`GET ${favs}`]: () => json({}, 500),
+    });
+    const stars = [...r.querySelectorAll<HTMLButtonElement>(".qrow .star")];
+    expect(stars.map((b) => b.getAttribute("aria-pressed"))).toEqual(Array(4).fill("false"));
+    expect(stars.some((b) => b.disabled)).toBe(false);
+  });
+
+  it("hides the page's own Go to in a song's More", async () => {
+    const album = await open(`#/album/${uid(100)}`);
+    expect(rows(songMore(album, 0))).toEqual(["Go to artist", "Add to playlist", "Add to station"]);
+    expect(menuRows(songMore(album, 0))[0].getAttribute("href")).toBe(`#/artist/${uid(50)}`);
+    document.body.replaceChildren();
+    const artist = await open(`#/artist/${uid(50)}`);
+    expect(rows(songMore(artist, 0))).toEqual(["Go to album", "Add to playlist", "Add to station"]);
+    expect(menuRows(songMore(artist, 0))[0].getAttribute("href")).toBe(`#/album/${uid(100)}`);
   });
 });
