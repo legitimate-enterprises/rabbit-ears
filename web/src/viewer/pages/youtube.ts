@@ -1,4 +1,4 @@
-// The YouTube section: Videos and Channels behind view tabs, and a
+// The YouTube section: Videos, Channels, Playlists and Stations behind view tabs, and a
 // Channel page. A kid sees the channels the server lets them.
 import "../youtube.css";
 import { artOf } from "../artwork";
@@ -16,6 +16,7 @@ import {
   forRows,
   icon,
   refresh,
+  section,
   sel,
   viewTabs,
   withWatched,
@@ -23,7 +24,8 @@ import {
 import { more } from "../more";
 import { shuffleOf } from "../shuffle";
 import { togetherRow as together, watchTogether } from "../together";
-import { addToPlaylist, addToStation } from "./playlists";
+import { addToPlaylist, addToStation, hasPlaylists, playlistTiles } from "./playlists";
+import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
 import { favoriteIds, star } from "../favorites";
@@ -163,22 +165,44 @@ export const channelTile = (c: Channel, started: boolean) => {
   );
 };
 
-const VIEWS = { videos: "Videos", channels: "Channels" };
+const VIEWS = {
+  videos: "Videos",
+  channels: "Channels",
+  playlists: "Playlists",
+  stations: "Stations",
+};
 type View = keyof typeof VIEWS;
 
 /** The YouTube section. Its lists filter and sort on the server, but for Favorites; the picks ride in the hash. */
 export async function youtube(ctx: Ctx, _a: string[], query: URLSearchParams) {
-  const view = (VIEWS[query.get("view") as View] ? query.get("view") : "videos") as View;
+  const hasLists = await hasPlaylists(ctx, "youtube");
+  const asked = query.get("view") as View;
+  const view = VIEWS[asked] && (hasLists || asked !== "playlists") ? asked : "videos";
   const videos = view === "videos";
-  const channels = await allChannels(ctx);
   const views = viewTabs(
-    Object.entries(VIEWS).map(([v, label]) => [
-      label,
-      `#/youtube${v === "videos" ? "" : `?view=${v}`}`,
-      v === view,
-    ]),
+    Object.entries(VIEWS).map(([v, label]) =>
+      !hasLists && v === "playlists"
+        ? false
+        : [label, `#/youtube${v === "videos" ? "" : `?view=${v}`}`, v === view],
+    ),
   );
   const head = h("div.titlerow", h("h1.hidden", "YouTube"), ...views);
+  if (view === "playlists") {
+    const { tiles, create } = await playlistTiles(ctx, "youtube");
+    return [
+      head,
+      h("div.filters", h("span.grow"), create),
+      section(
+        "Playlists",
+        tiles.length ? h("div.grid.sq", ...tiles) : h("p.sub", "No playlists yet."),
+      ),
+    ];
+  }
+  if (view === "stations") {
+    const { grid, create } = await stationTiles(ctx, "youtube");
+    return [head, h("div.filters", h("span.grow"), create), section("Stations", grid)];
+  }
+  const channels = await allChannels(ctx);
   if (!channels.length) return [head, empty(ctx)];
   const body = h("div");
   const pick = selection(ctx, videos ? "video" : "channel", body);

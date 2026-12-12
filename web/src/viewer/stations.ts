@@ -17,9 +17,11 @@ export type Weekday = Schemas["Weekday"];
 export const programTitle = (p: Program): string =>
   p.song
     ? p.song.title
-    : p.show && p.item
-      ? `${title(p.show)} · ${epCode(p.item)}`
-      : named(p.item ? title(p.item) : "", p.editionName);
+    : p.video
+      ? p.video.title
+      : p.show && p.item
+        ? `${title(p.show)} · ${epCode(p.item)}`
+        : named(p.item ? title(p.item) : "", p.editionName);
 
 /** "4:00 PM" in the browser's locale. */
 export const clockAt = (iso: string) =>
@@ -66,6 +68,7 @@ export function onNowFraction(a: OnAir): number | undefined {
 export function artFor(a: OnAir): string | undefined {
   const p = a.now ?? a.next;
   if (p?.song) return artOf(p.song.posterUrl);
+  if (p?.video) return artOf(p.video.posterUrl);
   return p?.item ? artKey(p.item, true) : undefined;
 }
 
@@ -153,7 +156,7 @@ interface Form {
   times: { from: string; to: string }[];
 }
 
-/** A new station's timing: the hour for movies, the half hour for tv, back to back for music. */
+/** A new station's timing: the hour for movies, the half hour for tv, back to back for music and YouTube. */
 export const timingOf = (kind: Schemas["PlaylistKind"]): Schemas["StationTiming"] =>
   kind === "movies" ? "hour" : kind === "tv" ? "half_hour" : "continuous";
 
