@@ -1666,11 +1666,26 @@ describe("player", () => {
   });
 
   it("checks the full subtitle the server started with for the profile's language", async () => {
-    const r = await subtitled(`#/play/${uid(5)}`, [
-      { trackId: uid(31), format: "webvtt", forced: false, language: "eng", url: "/s/31.vtt" },
-    ]);
-    const checked = () => r.querySelector(".menu.subs .opt[aria-checked=true] b")?.textContent;
-    expect(checked()).toBe("English");
+    // jsdom has no TextTrack.
+    const modes = new WeakMap<HTMLTrackElement, { mode: string }>();
+    Object.defineProperty(HTMLTrackElement.prototype, "track", {
+      configurable: true,
+      get(this: HTMLTrackElement) {
+        if (!modes.has(this)) modes.set(this, { mode: "disabled" });
+        return modes.get(this);
+      },
+    });
+    try {
+      const r = await subtitled(`#/play/${uid(5)}`, [
+        { trackId: uid(31), format: "webvtt", forced: false, language: "eng", url: "/s/31.vtt" },
+      ]);
+      const checked = () => r.querySelector(".menu.subs .opt[aria-checked=true] b")?.textContent;
+      expect(checked()).toBe("English");
+      const track = () => r.querySelector<HTMLTrackElement>("video track");
+      await until(() => track()?.track.mode === "showing");
+    } finally {
+      Reflect.deleteProperty(HTMLTrackElement.prototype, "track");
+    }
   });
 
   it("plays a file's audio in the profile's language where the browser lists its tracks", async () => {
