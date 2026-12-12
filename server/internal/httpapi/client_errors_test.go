@@ -324,3 +324,39 @@ func TestClientErrorsReplay(t *testing.T) {
 	}
 	rejected(t, e.replay(e.plain, action("reportClientErrors", "POST", "/client-errors", kid, clientErrors(es...)))[0], "too_many_requests")
 }
+
+// An entry says whether it is an error or a troubleshooting report; one
+// that says nothing is an error. A report is never hidden by a minimum
+// level, and level=troubleshooting lists only reports.
+func TestClientErrorsTakeATroubleshootingLevel(t *testing.T) {
+	e := newEnv(t)
+	report, plain, bad := uid.New(), uid.New(), uid.New()
+	r := clientError(report, "Troubleshooting report")
+	r["level"] = "troubleshooting"
+	r["detail"] = "Server: ok\nQueue: 0\nline three"
+	e.expect(204, "POST", "/client-errors", e.plain.token, clientErrors(r, clientError(plain, "Home failed")), nil)
+	levels := func(q string) map[uid.ID]api.LogLevel {
+		out := map[uid.ID]api.LogLevel{}
+		for _, x := range e.clientLogs(q) {
+			out[x.Id] = x.Level
+		}
+		return out
+	}
+	for q, want := range map[string]int{"": 2, "&level=error": 2, "&level=troubleshooting": 1} {
+		if got := levels(q); len(got) != want || got[report] != api.LogLevelTroubleshooting || (want == 2 && got[plain] != api.LogLevelError) {
+			t.Errorf("%q: %v", q, got)
+		}
+	}
+	if d := e.clientLogs("&level=troubleshooting")[0].Client.Detail; deref(d) != "Server: ok\nQueue: 0\nline three" {
+		t.Errorf("detail %q", deref(d))
+	}
+	_, raw := e.do("GET", "/logs/download?level=troubleshooting", e.admin.token, nil, nil)
+	if !strings.Contains(string(raw), " TROUBLESHOOTING client Troubleshooting report | ") || strings.Contains(string(raw), "Home failed") {
+		t.Errorf("download: %q", raw)
+	}
+	x := clientError(bad, "m")
+	x["level"] = "debug"
+	if got, _ := e.do("POST", "/client-errors", e.plain.token, clientErrors(x), nil); got != 400 {
+		t.Errorf("a client may not report at debug: %d", got)
+	}
+}

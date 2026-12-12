@@ -52,6 +52,7 @@ describe("error reporter", () => {
       at: "2026-03-01T12:00:00.000Z",
       message: "x is undefined",
       context: "details",
+      level: "error",
     });
     expect(x.detail).toBe(e.stack);
     expect(x).not.toHaveProperty("id");

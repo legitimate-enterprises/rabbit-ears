@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"slices"
 	"sync"
 	"time"
@@ -32,6 +33,9 @@ type ClientError struct {
 	ID                       uid.ID
 	At                       time.Time
 	Message, Context, Detail string
+	// Level is logstore.Troubleshooting for a report a person sent, else
+	// empty for an error.
+	Level string
 }
 
 // ClientErrorService stores the errors client apps report into the server's
@@ -88,7 +92,7 @@ func (s *ClientErrorService) Report(d *device.Device, profile uid.ID, app, os st
 		if x.ID.IsZero() {
 			x.ID = uid.New()
 		}
-		err := s.repo.InsertClient(&logstore.Entry{ID: x.ID, At: at, Level: "error", Source: logstore.ClientSource,
+		err := s.repo.InsertClient(&logstore.Entry{ID: x.ID, At: at, Level: cmp.Or(x.Level, "error"), Source: logstore.ClientSource,
 			Message: logstore.Untrusted(x.Message, false, clientMessageLimit), Client: &logstore.Client{Platform: d.Platform,
 				AppVersion: app, OSVersion: os, Context: logstore.Untrusted(x.Context, false, clientContextLimit),
 				Detail: logstore.Untrusted(x.Detail, true, clientDetailLimit), DeviceID: &d.ID, ProfileID: &profile}})

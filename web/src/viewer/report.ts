@@ -29,6 +29,7 @@ export class Reporter {
       at: new Date(this.now()).toISOString(),
       message,
       context,
+      level: "error",
       ...(err?.stack && { detail: err.stack }),
     });
   }

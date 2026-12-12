@@ -30,6 +30,11 @@ const ClientSource = "client"
 // Levels in ascending severity.
 var levels = []string{"debug", "info", "warn", "error"}
 
+// Troubleshooting is the level of a report a person sent from a client's
+// Troubleshooting page. It is no severity: a minimum level never hides it,
+// and naming it as the minimum lists only reports.
+const Troubleshooting = "troubleshooting"
+
 // Entry is one log line. The optional columns carry what the Logs page
 // expands: the ffmpeg argv and why a transcode was needed.
 type Entry struct {
@@ -67,7 +72,7 @@ type Client struct {
 
 // Filter narrows List. Zero values mean no constraint.
 type Filter struct {
-	MinLevel string
+	MinLevel string // a severity, or Troubleshooting for only those reports
 	Source   string
 	Platform string     // only client entries from it
 	Since    *time.Time // inclusive
@@ -141,9 +146,11 @@ func (r *Repo) List(f Filter) ([]*Entry, error) {
 	if f.Limit <= 0 {
 		f.Limit = 100
 	}
-	allowed := levels
-	if i := slices.Index(levels, f.MinLevel); i > 0 {
-		allowed = levels[i:]
+	allowed := append(slices.Clone(levels), Troubleshooting)
+	if f.MinLevel == Troubleshooting {
+		allowed = []string{Troubleshooting}
+	} else if i := slices.Index(levels, f.MinLevel); i > 0 {
+		allowed = append(slices.Clone(levels[i:]), Troubleshooting)
 	}
 	q := `WITH e AS (SELECT l.id, l.at, l.level, l.source, l.message, l.session_id, l.item_id, l.ffmpeg_command, l.transcode_reason, l.created_at, l.modified_at,
 		c.platform, c.app_version, c.os_version, c.context, c.detail, c.device_id, d.name AS device_name, c.profile_id, a.name AS profile_name

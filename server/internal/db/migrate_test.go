@@ -896,3 +896,43 @@ func TestMigrationLeavesEveryProfileLanguageBlank(t *testing.T) {
 		}
 	}
 }
+
+// The log's level CHECK admits troubleshooting; rows, the entries that
+// refer to them, and the indexes survive the rebuild.
+func TestMigrateLogLevelKeepsTheLog(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "rabbit-ears.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	if err := db.MigrateTo(d, 31); err != nil {
+		t.Fatal(err)
+	}
+	id := func(n byte) []byte { return append(make([]byte, 15), n) }
+	exec(t, d, `INSERT INTO log_entry (id, at, level, source, message, session_id, ffmpeg_command, created_at, modified_at)
+		VALUES (?, 1, 'warn', 'scan', 'm1', ?, 'ffmpeg -i x', 2, 3)`, id(1), id(9))
+	exec(t, d, `INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?, 4, 'error', 'client', 'm2', 5, 6)`, id(2))
+	exec(t, d, `INSERT INTO client_log_entry (log_entry_id, platform, app_version, os_version, context) VALUES (?, 'ios', '1', 'iOS', 'home')`, id(2))
+	exec(t, d, `INSERT INTO log_part (log_entry_id, ordinal, text) VALUES (?, 0, 'm1')`, id(1))
+	if err := db.Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	got := strings1(t, d, `SELECT lower(hex(id)) || ' ' || at || ' ' || level || ' ' || source || ' ' || message || ' ' ||
+		COALESCE(NULLIF(lower(hex(session_id)), ''), '-') || ' ' || COALESCE(ffmpeg_command, '-') || ' ' || created_at || ' ' || modified_at
+		FROM log_entry ORDER BY at`)
+	want := []string{"00000000000000000000000000000001 1 warn scan m1 00000000000000000000000000000009 ffmpeg -i x 2 3",
+		"00000000000000000000000000000002 4 error client m2 - - 5 6"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%q, want %q", got, want)
+	}
+	if n := strings1(t, d, `SELECT (SELECT COUNT(*) FROM client_log_entry) || (SELECT COUNT(*) FROM log_part)`); n[0] != "11" {
+		t.Errorf("children: %v", n)
+	}
+	if idx := strings1(t, d, `SELECT name FROM pragma_index_list('log_entry') WHERE name LIKE 'log_entry_%' ORDER BY name`); !slices.Equal(idx, []string{"log_entry_at", "log_entry_source"}) {
+		t.Errorf("indexes: %v", idx)
+	}
+	exec(t, d, `INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?, 7, 'troubleshooting', 'client', 'm3', 8, 9)`, id(3))
+	if _, err := d.Exec(`INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?, 7, 'trace', 'client', 'm4', 8, 9)`, id(4)); err == nil {
+		t.Error("an unknown level is stored")
+	}
+}

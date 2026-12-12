@@ -2702,7 +2702,7 @@ export interface paths {
         put?: never;
         /**
          * Stores errors a client app met, for the admin Logs page.
-         * @description For an error worth an admin's attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller's, never the body's. A client sends its text as it is: before anything is stored or logged the server redacts bearer tokens, token-like runs of 32 or more letters, digits, `-` and `_` (one of 40 or more, or one holding a digit, other than a UUID), `name=value` secrets, stream and station keys in media paths and email addresses, drops each URL's user info, query and fragment, escapes control characters, and then cuts each text past its stated length to that many characters. An entry sent without an id is given one, and is stored each time it is sent. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204, so a client that queues a request to resend it gives each entry an id. An `at` ahead of the server's clock is taken as now. listLogs shows each entry at level error with source `client`. A body over 1 MiB answers 413 and one of more than 25 entries 400, storing nothing. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out.
+         * @description For an error worth an admin's attention: one that put an error screen in front of the person, stopped what they asked for, or was not caught. The device, its platform and the acting profile are the caller's, never the body's. A client sends its text as it is: before anything is stored or logged the server redacts bearer tokens, token-like runs of 32 or more letters, digits, `-` and `_` (one of 40 or more, or one holding a digit, other than a UUID), `name=value` secrets, stream and station keys in media paths and email addresses, drops each URL's user info, query and fragment, escapes control characters, and then cuts each text past its stated length to that many characters. An entry sent without an id is given one, and is stored each time it is sent. An entry whose id is stored already, sent before or replayed, is skipped, and the answer is still 204, so a client that queues a request to resend it gives each entry an id. An `at` ahead of the server's clock is taken as now. listLogs shows each entry at its level, error unless it sent troubleshooting, with source `client`. A body over 1 MiB answers 413 and one of more than 25 entries 400, storing nothing. More than 100 entries from one device within an hour answer 429 and store none of the batch, so a replayed batch past that is rejected with too_many_requests. The server keeps client entries 30 days, at most the newest 10,000, apart from its own entries, so clients cannot push those out.
          */
         post: operations["reportClientErrors"];
         delete?: never;
@@ -6214,8 +6214,11 @@ export interface components {
             items: components["schemas"]["Task"][];
             nextOffset?: number;
         };
-        /** @enum {string} */
-        LogLevel: "debug" | "info" | "warn" | "error";
+        /**
+         * @description Severity, in ascending order, except troubleshooting: a report a person sent from a client's Troubleshooting page, which is no severity.
+         * @enum {string}
+         */
+        LogLevel: "debug" | "info" | "warn" | "error" | "troubleshooting";
         LogEntry: {
             id: components["schemas"]["Id"];
             /** Format: date-time */
@@ -6284,8 +6287,14 @@ export interface components {
             message: string;
             /** @description Where: the screen or operation, as home, details or playback.start. Stored cut to 100 characters. */
             context: string;
-            /** @description More to go on, such as a stack trace or the failing request's operationId and status. Stored cut to 4000 characters. */
+            /** @description More to go on, such as a stack trace or the failing request's operationId and status, or a troubleshooting report's text. Stored cut to 4000 characters. */
             detail?: string;
+            /**
+             * @description troubleshooting for a report a person chose to send from the client's Troubleshooting page, whose message is its title and whose detail is its text; error, as sent before this field, for an error. Absent, error.
+             * @default error
+             * @enum {string}
+             */
+            level: "error" | "troubleshooting";
         };
         LogEntryPage: {
             items: components["schemas"]["LogEntry"][];
@@ -8402,7 +8411,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Minimum level; entries at or above it match. */
+        /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
         LogLevel: components["schemas"]["LogLevel"];
         LogSource: string;
         /** @description Only client entries from this platform. */
@@ -13323,7 +13332,7 @@ export interface operations {
     listLogs: {
         parameters: {
             query?: {
-                /** @description Minimum level; entries at or above it match. */
+                /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */
@@ -13358,7 +13367,7 @@ export interface operations {
     downloadLogs: {
         parameters: {
             query?: {
-                /** @description Minimum level; entries at or above it match. */
+                /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */

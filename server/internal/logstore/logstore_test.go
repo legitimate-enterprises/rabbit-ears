@@ -224,3 +224,36 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// A troubleshooting report is not a severity: a minimum level never hides
+// it, and naming it lists only reports.
+func TestTroubleshootingIsNotHiddenByAMinimumLevel(t *testing.T) {
+	r := logstore.New(dbtest.Open(t))
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	must(t, r.Insert(entry(t0, "info", "scan", "Scan finished")))
+	must(t, r.Insert(entry(t0.Add(time.Minute), "error", "scan", "Scan failed")))
+	report := clientEntry(uid.N(1), t0.Add(2*time.Minute), "ios", "Troubleshooting report")
+	report.Level = "troubleshooting"
+	must(t, r.InsertClient(report))
+	for name, c := range map[string]struct {
+		level string
+		want  []string
+	}{
+		"none":            {"", []string{"troubleshooting", "error", "info"}},
+		"min info":        {"info", []string{"troubleshooting", "error", "info"}},
+		"min error":       {"error", []string{"troubleshooting", "error"}},
+		"troubleshooting": {"troubleshooting", []string{"troubleshooting"}},
+	} {
+		got, err := r.List(logstore.Filter{MinLevel: c.level})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var levels []string
+		for _, e := range got {
+			levels = append(levels, e.Level)
+		}
+		if strings.Join(levels, " ") != strings.Join(c.want, " ") {
+			t.Errorf("%s: %v, want %v", name, levels, c.want)
+		}
+	}
+}
