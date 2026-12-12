@@ -350,6 +350,76 @@ describe("pages", () => {
     expect(asked().at(-1)).toBe("");
   });
 
+  it("Home reads only the watching rows for a progress event, and for it together with a watch event", async () => {
+    const s = stream();
+    await at("#/");
+    const r = root();
+    await boot(r, { fetch: mockFetch(home(s, () => [state(60_000)])) });
+    await until(() => r.textContent!.includes("Continue watching"));
+    const asked = () =>
+      calls
+        .filter((c) => c.key === `GET /profiles/${uid(1)}/home`)
+        .map((c) => new URLSearchParams(c.query).getAll("rows").join());
+    const was = asked().length;
+
+    await s.say([{ kind: "progress", playlistId: uid(5) }]);
+    await until(() => asked().length === was + 1);
+    await s.say([{ kind: "progress", collectionId: uid(6) }, { kind: "watch_state" }]);
+    await until(() => asked().length === was + 2);
+    expect(asked().slice(was)).toEqual([
+      "continue_watching,next_up,on_now",
+      "continue_watching,next_up,on_now",
+    ]);
+  });
+
+  it("redraws a collection's page for a progress event, and a playlist's for watching and progress", async () => {
+    const s = stream();
+    const c = {
+      id: uid(8),
+      name: "Dune saga",
+      movieCount: 1,
+      unwatchedCount: 1,
+      inProgress: false,
+      tmdbId: 8,
+      createdAt: ts,
+      modifiedAt: ts,
+    };
+    const list = {
+      id: uid(5),
+      profileId: uid(1),
+      access: "owner",
+      name: "Weekend",
+      kind: "movies",
+      itemCount: 1,
+      durationMs: 0,
+      createdAt: ts,
+      modifiedAt: ts,
+    };
+    await at(`#/collection/${uid(8)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...home(s, () => []),
+        [`GET /collections/${uid(8)}`]: c,
+        [`GET /collections/${uid(8)}/movies`]: page([movie]),
+        [`GET /profiles/${uid(1)}/playlists/${uid(5)}`]: list,
+        [`GET /profiles/${uid(1)}/playlists/${uid(5)}/entries`]: page([]),
+      }),
+    });
+    await until(() => r.querySelector(".tracks"));
+    const was = count(`GET /collections/${uid(8)}`);
+    await s.say([{ kind: "progress", collectionId: uid(8) }]);
+    await until(() => count(`GET /collections/${uid(8)}`) === was + 1);
+
+    await at(`#/playlist/${uid(5)}`);
+    await until(() => count(`GET /profiles/${uid(1)}/playlists/${uid(5)}`) > 0);
+    for (const kind of ["watch_state", "playback", "progress"] as const) {
+      const before = count(`GET /profiles/${uid(1)}/playlists/${uid(5)}`);
+      await s.say([{ kind }]);
+      await until(() => count(`GET /profiles/${uid(1)}/playlists/${uid(5)}`) === before + 1);
+    }
+  });
+
   it("reads the library again when a scan changes it or everything shown reloads", async () => {
     const s = stream();
     let added: unknown[] = [];
