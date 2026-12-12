@@ -107,10 +107,13 @@ var movieFields = map[string]field{
 	"favorite":      favorite("item.id"),
 }
 
+// published is the Unix ms instant the video item was published.
+const published = `(SELECT m.published_at FROM item_metadata m WHERE m.item_id = item.id AND m.source = 'local')`
+
 // catalog is the fields of each kind of playlist. A movies list's leaf is
 // item; a tv list's is the episode item, its season se and show sh; a music
 // list's the song s, its album al, the album's artist ar and the song's own
-// artist pa.
+// artist pa; a youtube list's the video item and its channel ch.
 var catalog = map[string]map[string]field{
 	"movies": movieFields,
 	"tv": {
@@ -150,6 +153,21 @@ var catalog = map[string]map[string]field{
 		"favorited": {typ: number,
 			expr: daysSince(`(SELECT MAX(f.created_at) FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (s.id, al.id, ar.id, s.artist_id))`)},
 	},
+	"youtube": {
+		"title":   {typ: text, expr: titleOf("item")},
+		"channel": {typ: text, expr: titleOf("ch")},
+		"duration": {typ: number, expr: `(SELECT f.duration_ms FROM item_file x JOIN media_file f ON f.id = x.media_file_id
+			WHERE x.item_id = item.id ORDER BY f.id LIMIT 1) / 1000`},
+		"watched":    watched("item"),
+		"playCount":  playCount("item"),
+		"favorite":   favorite("item.id, ch.id"),
+		"added":      {typ: number, expr: daysSince(`item.added_at`)},
+		"published":  {typ: number, expr: daysSince(published)},
+		"lastPlayed": {typ: number, expr: daysSince(`(SELECT w.last_played_at FROM watch_state w WHERE w.account_id = ?1 AND w.item_id = item.id)`)},
+		// The latest star of what favorite reads.
+		"favorited": {typ: number,
+			expr: daysSince(`(SELECT MAX(f.created_at) FROM favorite f WHERE f.account_id = ?1 AND f.item_id IN (item.id, ch.id))`)},
+	},
 }
 
 // leaves is, for each kind of list, the query of every title it may hold,
@@ -168,4 +186,7 @@ var leaves = map[string]string{
 		ORDER BY %[2]sCOALESCE(pa.sort_title, pa.parsed_title, ar.sort_title, ar.parsed_title) COLLATE NOCASE,
 			COALESCE(al.sort_title, al.parsed_title) COLLATE NOCASE, al.id, COALESCE(s.disc_number, 1), s.track_number IS NULL, s.track_number,
 			COALESCE(s.sort_title, s.parsed_title) COLLATE NOCASE, s.id`,
+	"youtube": `SELECT item.id FROM item CROSS JOIN item ch ON ch.id = item.parent_id WHERE item.kind = 'video' AND (%[1]s)
+		ORDER BY %[2]sCOALESCE(ch.sort_title, ch.parsed_title) COLLATE NOCASE, ch.id, ` + published + ` IS NULL, ` + published + `,
+			item.added_at, item.id`,
 }

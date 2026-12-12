@@ -5,6 +5,8 @@ import (
 	"errors"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
@@ -18,7 +20,7 @@ import (
 
 // PutWatchStates marks a selection watched or unwatched: movies, episodes
 // and videos themselves, shows and seasons their episodes, channels their
-// videos.
+// videos, collections their movies, playlists what they play.
 func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequestObject) (api.PutWatchStatesResponseObject, error) {
 	who, err := s.profile(ctx, r.ProfileId)
 	if err != nil {
@@ -28,6 +30,13 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 	var marks []uid.ID
 	for _, id := range r.Body.ItemIds {
 		it, err := s.visibleTo(a, id)
+		if errors.Is(err, errNotFound) {
+			var ids []uid.ID
+			if ids, err = s.containerItems(who, a, id); err == nil {
+				marks = append(marks, ids...)
+				continue
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -87,6 +96,45 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 		s.watchStateChanged(r.ProfileId, id)
 	}
 	return api.PutWatchStates204Response{}, nil
+}
+
+// containerItems is what marking the playlist or collection id names marks:
+// the items of the playlist's play order, or the movies of the collection,
+// as the audience may see them; errNotFound when id names neither, or none
+// the profile may see.
+func (s *Server) containerItems(who *account.Account, a item.Audience, id uid.ID) ([]uid.ID, error) {
+	p, err := s.svc.Playlists.Repo().Get(id)
+	if err == nil {
+		if _, err := s.svc.Playlists.Access(p, who.ID); err != nil {
+			return nil, playlistError(err)
+		}
+		switch {
+		case p.StationOwned:
+			return nil, errNotFound
+		case p.Kind == playlist.Music:
+			return nil, invalid("itemIds", "only movies, shows, seasons, episodes, channels, videos, collections and their playlists are watched")
+		}
+		rows, err := s.svc.Playlists.Repo().PlayOrder(p.ID, a, -1, 0)
+		if err != nil {
+			return nil, err
+		}
+		seen := map[uid.ID]bool{}
+		var ids []uid.ID
+		for _, r := range rows {
+			if !seen[r.ItemID] {
+				seen[r.ItemID] = true
+				ids = append(ids, r.ItemID)
+			}
+		}
+		return ids, nil
+	} else if !errors.Is(err, db.ErrNotFound) {
+		return nil, err
+	}
+	c, err := s.svc.Collections.Repo().Seen(id, a)
+	if err != nil {
+		return nil, err
+	}
+	return s.svc.Collections.Repo().Movies(c.ID, a, -1, 0)
 }
 
 // markables resolves a selection of movies, shows and channels for an adult

@@ -1365,12 +1365,15 @@ paths:
     get:
       operationId: listFavorites
       tags: [profiles]
-      summary: The profile's favorites, most recently favorited first, then by item id.
+      summary: The profile's favorites, most recently favorited first, then by id.
       description: >-
-        Only items the profile browses: a favorite hidden from it, as by a
+        Only what the profile browses: a favorite hidden from it, as by a
         kid's ceilings, is kept and listed again once it may be seen. An
         adult with hideKidsContent is not listed kids' content
-        (Item.kidsContent, YouTubeChannel.audience kids).
+        (Item.kidsContent, YouTubeChannel.audience kids). A playlist is
+        listed while the profile owns it or it is shared with the profile,
+        and for a kid while it plays something the kid may see; a collection
+        while listCollections lists it.
       parameters:
         - name: kind
           in: query
@@ -1392,7 +1395,11 @@ paths:
     put:
       operationId: putFavorite
       tags: [profiles]
-      summary: Favorite an item of a FavoriteKind the profile may see.
+      summary: Favorite an item, collection or playlist of a FavoriteKind the profile may see.
+      description: >-
+        The id is an item's, a collection's or a playlist's; a playlist is
+        one the profile owns or is shared with it, a station's own playlist
+        none of them.
       x-replayable: true
       parameters:
         - name: at
@@ -1825,9 +1832,12 @@ paths:
       description: >-
         Marks each item as `putWatchState` does with positionMs 0: a movie,
         episode or YouTube video itself, a show or season every episode of
-        it the profile may see, a channel every video of it. Another kind
-        answers 400 with the field itemIds; an item the profile may not see
-        is not found. Nothing is marked unless every item may be.
+        it the profile may see, a channel every video of it, a collection
+        every movie of it the profile may see, and a movies, tv or youtube
+        playlist the profile may read every item of its play order it may
+        see. Another kind, and a music playlist, answers 400 with the field
+        itemIds; an item, collection or playlist the profile may not see is
+        not found. Nothing is marked unless every one may be.
       x-replayable: true
       requestBody:
         required: true
@@ -5056,7 +5066,7 @@ paths:
       summary: The profile's own playlists and those shared with it, by name.
       description: |
         A playlist belongs to one profile and holds one library kind:
-        movies, tv or music. Its owner may share it with other profiles
+        movies, tv, music or youtube. Its owner may share it with other profiles
         (listPlaylistShares) and with households
         (listPlaylistHouseholdShares); it is then listed for everyone it
         reaches too, with access and ownerName. While a music library
@@ -5194,9 +5204,9 @@ paths:
       description: |
         A movies playlist takes movies and collections; a tv playlist takes
         shows, seasons and episodes; a music playlist takes artists, albums
-        and songs. Another kind, YouTube channels and videos among them,
-        answers 400; an item or collection the profile may not see answers
-        404. The same item may
+        and songs; a youtube playlist takes YouTube channels and videos.
+        Another kind answers 400; an item or collection the profile may not
+        see answers 404. The same item may
         appear more than once, and a show may sit beside its own episodes.
 
         A movie, episode or song entry plays one edition. editionId names
@@ -5245,8 +5255,10 @@ paths:
         album to its songs by
         disc then track; an artist to the songs on its albums or performed
         by it, by album year newest first (no year last), then album
-        title, then disc and track. Containers are expanded at read time,
-        so new episodes and songs appear with no edit. Nothing is
+        title, then disc and track; a YouTube channel to its videos by
+        publish date, oldest first, then by when they were added. Containers
+        are expanded at read time, so new episodes, songs and videos
+        appear with no edit. Nothing is
         deduplicated. A client plays each row with startPlayback, passing
         its itemId and the playlistId, and never expands a container
         itself. Paging and errors are as listPlaylistEntries.
@@ -6115,7 +6127,7 @@ paths:
       description: |
         A station is continuous programming, in the manner of a broadcast
         channel, from exactly one playlist of its owner, whose kind it
-        takes: movies, tv or music. The server alone decides its order and
+        takes: movies, tv, music or youtube. The server alone decides its order and
         what is on; nobody pauses or seeks a station, and tuning in joins
         what is on at its live position.
 
@@ -8041,14 +8053,14 @@ components:
 
     FavoriteKind:
       type: string
-      description: The kinds of item a profile favorites.
-      enum: [movie, show, season, episode, artist, album, song, video, channel]
+      description: The kinds of item, and the collections and playlists, a profile favorites.
+      enum: [movie, show, season, episode, artist, album, song, video, channel, collection, playlist]
 
     Favorite:
       type: object
       required: [itemId, kind, createdAt]
       properties:
-        itemId: { $ref: "#/components/schemas/Id" }
+        itemId: { $ref: "#/components/schemas/Id", description: "The id of the item, or of the collection or playlist for those kinds." }
         kind: { $ref: "#/components/schemas/FavoriteKind" }
         createdAt: { type: string, format: date-time, description: When the profile favorited it. }
 
@@ -10774,8 +10786,13 @@ components:
     # Playlists.
     PlaylistKind:
       type: string
-      description: The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs.
-      enum: [movies, tv, music]
+      description: >-
+        The library kind a playlist holds. movies takes movies and
+        collections; tv takes shows, seasons and episodes; music takes
+        artists, albums and songs; youtube takes YouTube videos and
+        channels, a channel standing for its videos by publish date, oldest
+        first.
+      enum: [movies, tv, music, youtube]
 
     Playlist:
       type: object
@@ -10790,6 +10807,7 @@ components:
         ownerName: { type: string, description: "The owner's name, present when the playlist is shared with the profile or a household of theirs, for \"Shared by\"." }
         kind: { $ref: "#/components/schemas/PlaylistKind" }
         itemCount: { type: integer, description: "Rows of the play order now, as 48 songs; a container counts what it expands to." }
+        unwatchedCount: { type: integer, minimum: 0, description: "Of those rows, how many the active profile has not marked watched; the playlist is watched when it is 0 with itemCount above 0. Absent for a music playlist, which is never watched. Always sent otherwise; optional so a copy a client stored before the field existed still reads." }
         durationMs: { type: integer, format: int64, description: "The play order's rows' edition runtimes added up." }
         artItemId: { $ref: "#/components/schemas/Id", description: "The item whose poster stands for the playlist: the item of its first entry the active profile may see, which may be a show, season, artist or album, or for a collection its first such movie." }
         lastPlayedAt: { type: string, format: date-time, description: When playback last started with this playlistId. }
@@ -10957,8 +10975,8 @@ components:
 
     PlaylistEntryKind:
       type: string
-      description: What an entry is, or what a play order row plays (movie, episode or song only).
-      enum: [movie, show, season, episode, artist, album, song, collection]
+      description: What an entry is, or what a play order row plays (movie, episode, song or video only).
+      enum: [movie, show, season, episode, artist, album, song, video, channel, collection]
 
     PlaylistEntry:
       type: object
@@ -10969,7 +10987,9 @@ components:
         collection for a collection. The row's title is
         item.metadata.title else item.parsedTitle, artist.name,
         album.title, song.title or collection.name; its art is that
-        object's posterUrl.
+        object's posterUrl. For a YouTube playlist, video is a YouTube
+        video and channel a YouTube channel, whose title is video.title or
+        channel.title.
       required: [id, playlistId, position, kind, itemCount, durationMs, addedAt, createdAt, modifiedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
@@ -10988,6 +11008,8 @@ components:
         artist: { $ref: "#/components/schemas/MusicArtist" }
         album: { $ref: "#/components/schemas/MusicAlbum" }
         song: { $ref: "#/components/schemas/MusicSong" }
+        video: { $ref: "#/components/schemas/YouTubeVideo" }
+        channel: { $ref: "#/components/schemas/YouTubeChannel" }
         collection: { $ref: "#/components/schemas/Collection" }
         addedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
@@ -11044,7 +11066,8 @@ components:
       type: object
       description: |
         One row of a playlist's play order: item for a movie or episode,
-        with show for an episode, or song. Play it with startPlayback, its
+        with show for an episode, song for a song, or video for a YouTube
+        video. Play it with startPlayback, its
         itemId and its editionId. A title entry's row plays the entry's
         edition and is left out while that edition has no files; a
         container's rows play each member's default edition.
@@ -11059,6 +11082,7 @@ components:
         item: { $ref: "#/components/schemas/Item" }
         show: { $ref: "#/components/schemas/Item" }
         song: { $ref: "#/components/schemas/MusicSong" }
+        video: { $ref: "#/components/schemas/YouTubeVideo" }
 
     PlaylistPlayOrderPage:
       type: object
@@ -11165,7 +11189,12 @@ components:
         counts from its last day, so may lie ahead, below 0), lastPlayed
         (by the owner) and favorited (the owner's latest star of what
         favorite reads) (number); explicit, lossless, favorite (boolean,
-        favorite also of its album or an artist of it).
+        favorite also of its album or an artist of it). youtube, of each
+        video: title, channel (text); duration in seconds, playCount, and in
+        whole days since: added (to the library), published, lastPlayed (by
+        the owner) and favorited (the owner's latest star of what favorite
+        reads) (number); watched, favorite (boolean, favorite also of its
+        channel).
       required: [field, operator]
       properties:
         field: { $ref: "#/components/schemas/SmartField" }
@@ -11176,7 +11205,7 @@ components:
     SmartField:
       type: string
       enum: [title, year, runtime, contentRating, genre, cast, director, hdr, uhd, watched, playCount, favorite, show, season, episode,
-        artist, album, duration, explicit, lossless, added, released, lastPlayed, favorited]
+        artist, album, duration, explicit, lossless, added, released, lastPlayed, favorited, channel, published]
 
     SmartOperator:
       type: string
@@ -11598,7 +11627,8 @@ components:
       type: object
       description: >-
         One scheduled program: item for a movie or episode, with show for
-        an episode, or song, filled as a play-order row. Its title and art
+        an episode, song for a song, or video for a YouTube video, filled
+        as a play-order row. Its title and art
         are read as PlaylistEntry describes.
       required: [itemId, editionId, kind, startsAt, endsAt, durationMs]
       properties:
@@ -11612,6 +11642,7 @@ components:
         item: { $ref: "#/components/schemas/Item" }
         show: { $ref: "#/components/schemas/Item" }
         song: { $ref: "#/components/schemas/MusicSong" }
+        video: { $ref: "#/components/schemas/YouTubeVideo" }
 
     StationProgramPage:
       type: object

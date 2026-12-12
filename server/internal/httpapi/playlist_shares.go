@@ -33,6 +33,13 @@ func (s *Server) toPlaylist(ctx context.Context, p *playlist.Playlist, profileID
 	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, p.CreatedBy, p.ModifiedBy); err != nil {
 		return out, err
 	}
+	if p.Kind != playlist.Music {
+		left, err := s.svc.Playlists.Repo().Unwatched(p.ID, profileID, browse(ctx))
+		if err != nil {
+			return out, err
+		}
+		out.UnwatchedCount = &left
+	}
 	if first != nil {
 		art, err := s.svc.Items.Repo().Art([]uid.ID{*first}, audience(ctx).Kid)
 		if err != nil {

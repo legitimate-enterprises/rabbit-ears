@@ -14,7 +14,7 @@ import (
 // profile.
 type sharedSetup struct {
 	pl         api.Playlist
-	g, r       uid.ID
+	g, r, lib  uid.ID
 	owner      string
 	under      func(profile uid.ID) string
 	sharesPath string
@@ -23,7 +23,7 @@ type sharedSetup struct {
 func (e *env) sharedSetup() sharedSetup {
 	e.t.Helper()
 	films := e.library("movies")
-	s := sharedSetup{g: e.film(films, "Gentle", "2001-01-01", "G"), r: e.film(films, "Rough", "2002-01-01", "R")}
+	s := sharedSetup{lib: films, g: e.film(films, "Gentle", "2001-01-01", "G"), r: e.film(films, "Rough", "2002-01-01", "R")}
 	e.file(s.g, 60000)
 	e.file(s.r, 60000)
 	e.expect(201, "POST", "/profiles/"+itoa(e.plain.account.ID)+"/playlists", e.plain.token, map[string]any{"name": "Family", "kind": "movies"}, &s.pl)

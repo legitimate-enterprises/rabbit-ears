@@ -307,7 +307,7 @@ func (p Plan) reshuffle(rows []Row, loop *Loop) {
 }
 
 // Rating is the highest of ratings on the scale of kind: MPAA for movies,
-// TV Parental Guidelines for tv, none for music. A rating off the scale, an
+// TV Parental Guidelines for tv, none for music and youtube. A rating off the scale, an
 // unrated item ("") among them, outranks every rating, so the station has
 // none and no kid sees it; so does an empty list.
 func Rating(kind string, ratings []string) string {

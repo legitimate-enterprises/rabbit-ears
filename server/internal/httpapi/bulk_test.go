@@ -140,3 +140,70 @@ func TestAddPlaylistEntriesAppendsASelection(t *testing.T) {
 	e.expect(201, "POST", "/stations", tok, map[string]any{"name": "Shows", "kind": "tv", "order": "playlist"}, &st)
 	e.expect(204, "POST", base+"/"+itoa(st.PlaylistId)+"/entries/batch", tok, map[string]any{"entries": []map[string]any{{"itemId": show}}}, nil)
 }
+
+// A collection marks the movies of it the profile may see, a playlist the
+// items of its play order; what the profile may not see, or a music
+// playlist, answers an error and marks nothing.
+func TestPutWatchStatesMarksCollectionsAndPlaylists(t *testing.T) {
+	e := newEnv(t)
+	s := e.sharedSetup() // Gentle (G), Rough (R)
+	films := s.lib
+	pg, r := e.film(films, "Paper Kite", "2001-01-01", "PG"), e.film(films, "Iron Kite", "1999-01-01", "R")
+	saga := e.tmdbCollection(41, "Kite Saga", pg, r)
+	me := e.plain.account.ID
+	path := "/profiles/" + itoa(me) + "/watch-state/batch"
+	mark := func(token, profile string, id uid.ID, watched bool, code int) {
+		t.Helper()
+		e.expect(code, "PUT", "/profiles/"+profile+"/watch-state/batch", token, map[string]any{"itemIds": []uid.ID{id}, "watched": watched}, nil)
+	}
+
+	mark(e.plain.token, itoa(me), saga, true, 204)
+	mark(e.plain.token, itoa(me), saga, true, 204)
+	for _, id := range []uid.ID{pg, r} {
+		if !watched(t, e, me, id) {
+			t.Errorf("collection movie %s not marked", id)
+		}
+	}
+	if watched(t, e, me, s.g) {
+		t.Error("a movie outside the collection was marked")
+	}
+	mark(e.plain.token, itoa(me), saga, false, 204)
+	if watched(t, e, me, pg) || watched(t, e, me, r) {
+		t.Error("the collection is still watched")
+	}
+
+	// A kid marks only the movies of a collection they may see.
+	k := e.kid(e.plain, "Kid") // PG
+	kt := e.kidDevice(e.plain, k.Id)
+	mark(kt, itoa(k.Id), saga, true, 204)
+	if !watched(t, e, k.Id, pg) || watched(t, e, k.Id, r) {
+		t.Error("a kid marked a movie they may not see")
+	}
+	hidden := e.tmdbCollection(42, "Iron Saga", e.film(films, "Wire Kite", "2005-01-01", "R"), e.film(films, "Steel Kite", "2003-01-01", "R"))
+	mark(kt, itoa(k.Id), hidden, true, 404)
+
+	// A playlist marks its play order.
+	mark(e.plain.token, itoa(me), s.pl.Id, true, 204)
+	if !watched(t, e, me, s.g) || !watched(t, e, me, s.r) {
+		t.Error("the playlist's items are not marked")
+	}
+	var got api.Playlist
+	e.expect(200, "GET", s.owner, e.plain.token, nil, &got)
+	if got.UnwatchedCount == nil || *got.UnwatchedCount != 0 {
+		t.Errorf("a watched playlist counts %v unwatched", got.UnwatchedCount)
+	}
+	mark(e.plain.token, itoa(me), s.pl.Id, false, 204)
+	if watched(t, e, me, s.g) {
+		t.Error("the playlist is still watched")
+	}
+
+	// One the profile may not read, a station's own, and a music playlist.
+	mark(e.admin.token, itoa(e.admin.account.ID), s.pl.Id, true, 404)
+	var mp api.Playlist
+	e.expect(201, "POST", "/profiles/"+itoa(me)+"/playlists", e.plain.token, map[string]any{"name": "Songs", "kind": "music"}, &mp)
+	mark(e.plain.token, itoa(me), mp.Id, true, 400)
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Own", "kind": "movies"}, &st)
+	mark(e.plain.token, itoa(me), st.PlaylistId, true, 404)
+	e.expect(404, "PUT", path, e.plain.token, map[string]any{"itemIds": []uid.ID{s.pl.Id, uid.N(999)}, "watched": true}, nil)
+}

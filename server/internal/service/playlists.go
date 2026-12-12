@@ -48,7 +48,7 @@ const Owner = "owner"
 // reach orders the accesses, each allowing what the ones before it do.
 var reach = map[string]int{playlist.Read: 0, playlist.Write: 1, Owner: 2}
 
-// PlaylistService manages each profile's movies, tv and music playlists,
+// PlaylistService manages each profile's movies, tv, music and youtube playlists,
 // and who they are shared with.
 type PlaylistService struct {
 	repo     *playlist.Repo
@@ -186,11 +186,12 @@ func (s *PlaylistService) Delete(p *playlist.Playlist) error {
 // Repo exposes the repository.
 func (s *PlaylistService) Repo() *playlist.Repo { return s.repo }
 
-// holds is what each kind of playlist takes; nothing from YouTube fits any.
+// holds is what each kind of playlist takes.
 var holds = map[string][]string{
-	playlist.Movies: {item.Movie},
-	playlist.TV:     {item.Show, item.Season, item.Episode},
-	playlist.Music:  {item.Artist, item.Album, item.Song},
+	playlist.Movies:  {item.Movie},
+	playlist.TV:      {item.Show, item.Season, item.Episode},
+	playlist.Music:   {item.Artist, item.Album, item.Song},
+	playlist.YouTube: {item.Video, item.Channel},
 }
 
 // Holds reports whether a playlist of kind takes an item of itemKind.

@@ -106,8 +106,8 @@ func (s *Server) withShow(ctx context.Context, it *item.Item, admin bool) (api.I
 	return v, &show, err
 }
 
-// toEntry fills the one of item, artist, album, song or collection that the
-// entry's kind calls for, and what it stands for in the play order now.
+// toEntry fills the one of item, artist, album, song, video, channel or
+// collection that the entry's kind calls for, and what it stands for in the play order now.
 func (s *Server) toEntry(ctx context.Context, e *playlist.Entry) (api.PlaylistEntry, error) {
 	var t playlist.Total
 	var err error
@@ -178,6 +178,12 @@ func (s *Server) entryWith(ctx context.Context, e *playlist.Entry, t playlist.To
 		}
 		v, err := one(s.musicArtists(views))
 		out.Artist = &v
+		return out, err
+	case item.Video:
+		out.Video, err = s.video(ctx, it.ID)
+		return out, err
+	case item.Channel:
+		out.Channel, err = s.channel(ctx, it.ID)
 		return out, err
 	default:
 		v, show, err := s.withShow(ctx, it, caller(ctx).asAdmin())
@@ -301,7 +307,7 @@ func (s *Server) ListPlaylistEntries(ctx context.Context, r api.ListPlaylistEntr
 }
 
 // ListPlaylistPlayOrder pages what playing the playlist plays to the active
-// profile: each row a movie, episode or song it may see, with the entry it
+// profile: each row a movie, episode, song or video it may see, with the entry it
 // comes from.
 func (s *Server) ListPlaylistPlayOrder(ctx context.Context, r api.ListPlaylistPlayOrderRequestObject) (api.ListPlaylistPlayOrderResponseObject, error) {
 	p, err := s.playlistOf(ctx, r.ProfileId, r.PlaylistId, playlist.Read)
@@ -348,6 +354,10 @@ func (s *Server) ListPlaylistPlayOrder(ctx context.Context, r api.ListPlaylistPl
 		if sv, ok := songs[row.ItemID]; ok {
 			song := toSong(sv)
 			v.Song, v.DurationMs = &song, sv.DurationMs
+		} else if row.Kind == item.Video {
+			if v.Video, err = s.video(ctx, row.ItemID); err != nil {
+				return nil, err
+			}
 		} else {
 			it, err := s.svc.Items.Repo().Get(row.ItemID)
 			if err != nil {

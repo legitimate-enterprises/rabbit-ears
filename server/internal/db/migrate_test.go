@@ -122,13 +122,13 @@ var (
 		"edition_file", "station_day", "station_loop", "playlist_share", "watch_together_member",
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
-		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
+		"occasion_date", "song_release", "favorite", "favorite_collection", "favorite_playlist", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible",
 		"playlist_progress", "collection_progress"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration", "sync_scope"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
-		"collection_movie", "cover", "credit", "download", "edition", "edition_file", "favorite", "genre", "household",
+		"collection_movie", "cover", "credit", "download", "edition", "edition_file", "favorite", "favorite_collection", "favorite_playlist", "genre", "household",
 		"household_member", "item", "item_genre", "item_keyword", "item_metadata", "library", "media_file",
 		"occasion", "occasion_exclusion", "occasion_item", "occasion_keyword", "occasion_phrase", "person",
 		"playlist", "playlist_entry", "playlist_household_share", "playlist_share", "profile_offer", "profile_offer_decline",
@@ -936,5 +936,48 @@ func TestMigrateLogLevelKeepsTheLog(t *testing.T) {
 	exec(t, d, `INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?, 7, 'troubleshooting', 'client', 'm3', 8, 9)`, id(3))
 	if _, err := d.Exec(`INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?, 7, 'trace', 'client', 'm4', 8, 9)`, id(4)); err == nil {
 		t.Error("an unknown level is stored")
+	}
+}
+
+// A playlist's kind admits youtube; its rows, its shares, stations and
+// entries, the indexes and the smart trigger survive the rebuild.
+func TestMigrateYouTubePlaylistsKeepsThePlaylists(t *testing.T) {
+	d, err := db.Open(filepath.Join(t.TempDir(), "rabbit-ears.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	if err := db.MigrateTo(d, 33); err != nil {
+		t.Fatal(err)
+	}
+	id := func(n byte) []byte { return append(make([]byte, 15), n) }
+	exec(t, d, `INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', 'a@x', 'A', 1, 1), (?, 'adult', 'b@x', 'B', 1, 1)`, id(1), id(2))
+	exec(t, d, `INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (?, ?, 'Films', 'movies', 5, 6)`, id(10), id(1))
+	exec(t, d, `INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (?, ?, 'read', 7)`, id(10), id(2))
+	exec(t, d, `INSERT INTO station (id, account_id, playlist_id, name, visibility, created_at, modified_at) VALUES (?, ?, ?, 'On', 'private', 8, 9)`,
+		id(20), id(1), id(10))
+	if _, err := d.Exec(`INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (?, ?, 'Tube', 'youtube', 1, 1)`, id(11), id(1)); err == nil {
+		t.Fatal("youtube was a playlist kind before the migration")
+	}
+	if err := db.Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings1(t, d, `SELECT name || ' ' || kind || ' ' || created_at || ' ' || modified_at FROM playlist`); !slices.Equal(got, []string{"Films movies 5 6"}) {
+		t.Errorf("playlists %q", got)
+	}
+	if n := strings1(t, d, `SELECT (SELECT COUNT(*) FROM playlist_share) || (SELECT COUNT(*) FROM station)`); n[0] != "11" {
+		t.Errorf("children: %v", n)
+	}
+	exec(t, d, `INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (?, ?, 'Tube', 'youtube', 1, 1)`, id(11), id(1))
+	if _, err := d.Exec(`INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at) VALUES (?, ?, 'Odd', 'podcasts', 1, 1)`, id(12), id(1)); err == nil {
+		t.Error("an unknown kind is stored")
+	}
+	if idx := strings1(t, d, `SELECT name FROM pragma_index_list('playlist') WHERE name LIKE 'playlist_%' ORDER BY name`); !slices.Equal(idx, []string{"playlist_account", "playlist_sync"}) {
+		t.Errorf("indexes: %v", idx)
+	}
+	exec(t, d, `INSERT INTO task (id, kind, name, interval_seconds, next_run_at, created_at, modified_at) VALUES (?, 'smart', 'Smart lists', 60, 99, 0, 0)`, id(30))
+	exec(t, d, `UPDATE playlist SET account_id = ? WHERE id = ?`, id(2), id(10))
+	if got := strings1(t, d, `SELECT next_run_at FROM task WHERE kind = 'smart'`); got[0] != "0" {
+		t.Errorf("a playlist moving owner does not wake the smart task: %v", got)
 	}
 }

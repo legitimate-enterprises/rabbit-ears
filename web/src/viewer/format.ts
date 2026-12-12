@@ -263,6 +263,7 @@ export const KIND: Record<Schemas["PlaylistKind"], string> = {
   movies: "Movies",
   tv: "TV",
   music: "Music",
+  youtube: "YouTube",
 };
 export const TIMING: Record<Schemas["StationTiming"], string> = {
   continuous: "Back to back",

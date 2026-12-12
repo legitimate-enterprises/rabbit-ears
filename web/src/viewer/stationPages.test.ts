@@ -635,7 +635,7 @@ describe("Station editor", () => {
     expect(calls.some((c) => c.key === `GET /profiles/${uid(1)}/playlists`)).toBe(false);
     const kind = f.querySelector<HTMLSelectElement>("select[name=kind]")!;
     expect(kind.value).toBe("movies");
-    expect(text(kind.querySelectorAll("option"))).toEqual(["Movies", "TV", "Music"]);
+    expect(text(kind.querySelectorAll("option"))).toEqual(["Movies", "TV", "Music", "YouTube"]);
     expect(text(f.querySelectorAll("select[name=order] option"))).toEqual(["In order", "Shuffled"]);
     kind.value = "tv";
     kind.dispatchEvent(new Event("change"));

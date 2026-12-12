@@ -170,6 +170,9 @@ func (s *Server) programs(ctx context.Context, ps []*station.Program, admin bool
 			songs = append(songs, it.ID)
 			continue
 		}
+		if it.Kind == item.Video {
+			continue
+		}
 		var up *item.Item
 		if it.Kind == item.Season || it.Kind == item.Episode {
 			if up, err = s.svc.Items.Repo().Get(*it.ParentID); err == nil && up.Kind == item.Season {
@@ -193,7 +196,7 @@ func (s *Server) programs(ctx context.Context, ps []*station.Program, admin bool
 	}
 	var films []*item.Item
 	for _, it := range its {
-		if it.Kind != item.Song {
+		if it.Kind != item.Song && it.Kind != item.Video {
 			films = append(films, it)
 		}
 	}
@@ -212,6 +215,12 @@ func (s *Server) programs(ctx context.Context, ps []*station.Program, admin bool
 				return nil, errNotFound
 			}
 			out[i].Song = &song
+			continue
+		}
+		if it.Kind == item.Video {
+			if out[i].Video, err = s.video(ctx, it.ID); err != nil {
+				return nil, err
+			}
 			continue
 		}
 		out[i].Item, vs = &vs[0], vs[1:]

@@ -16,11 +16,13 @@ import (
 )
 
 // Kinds of playlist, the library kinds: movies holds movies; tv holds shows,
-// seasons and episodes; music holds artists, albums and songs.
+// seasons and episodes; music holds artists, albums and songs; youtube holds
+// videos and channels.
 const (
-	Movies = "movies"
-	TV     = "tv"
-	Music  = "music"
+	Movies  = "movies"
+	TV      = "tv"
+	Music   = "music"
+	YouTube = "youtube"
 )
 
 // Playlist belongs to one adult's profile.
@@ -104,15 +106,19 @@ func (r *Repo) Get(id uid.ID) (*Playlist, error) {
 	return scan(r.d.QueryRow(`SELECT `+cols+` FROM playlist WHERE id = ?`, id))
 }
 
-// listed is the rows List pages and Count counts, the profile bound at ?1,
-// the kind at ?2 and the profile's audience at ?6 to ?10. A kid's
-// audience gets those that reach it only while they play something it may
-// see.
-var listed = ` (account_id = ?1 OR id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1) AND (?6 <> 1 OR id IN (
+// Reaching keeps, over the playlist table, the playlists the profile bound
+// at ?1 lists, with its audience at ?6 to ?10: its own and those that reach
+// it, which a kid's audience gets only while they play something it may
+// see; never a station's own.
+var Reaching = ` (account_id = ?1 OR id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1) AND (?6 <> 1 OR id IN (
 		WITH e AS (SELECT id, rank, item_id, collection_id, edition_id FROM playlist_entry
 			WHERE playlist_id IN (SELECT playlist_id FROM playlist_reach WHERE account_id = ?1))` + Branches + `
 		SELECT (SELECT pe.playlist_id FROM playlist_entry pe WHERE pe.id = x.entry_id)` + visible + `)))
-	AND (?2 = '' OR kind = ?2) AND NOT station_owned`
+	AND NOT station_owned`
+
+// listed is the rows List pages and Count counts: Reaching, of the kind at
+// ?2, or any when it is "".
+var listed = Reaching + ` AND (?2 = '' OR kind = ?2)`
 
 // Count is how many playlists List matches, ignoring limit and offset.
 func (r *Repo) Count(accountID uid.ID, kind string, a item.Audience) (n int, err error) {
@@ -371,7 +377,7 @@ var targetExpansion = `WITH e AS (
 // with no edition. k1 to k8 order the rows within one entry and mean
 // something different in each branch. An artist's songs are those on its
 // albums and those it performs on other albums; a song in both counts once.
-// No playlist entry names a channel or video. CROSS JOIN holds SQLite to
+// CROSS JOIN holds SQLite to
 // reaching items from the entries, never every item of a kind; the unary
 // + keeps it from reaching an artist's songs through every song.
 var Branches = `, x AS (
@@ -486,6 +492,15 @@ func (r *Repo) Totals(playlistID uid.ID, a item.Audience) (count int, durationMs
 			FROM playlist_entry f WHERE f.playlist_id = ?1) WHERE a IS NOT NULL ORDER BY rank, id LIMIT 1)`+visible,
 		args(playlistID, nil, nil, nil, a)...).Scan(&count, &durationMs, &first)
 	return count, durationMs, first, db.Wrap(err)
+}
+
+// Unwatched is how many rows of the playlist's play order the audience may
+// see that the account has not marked watched.
+func (r *Repo) Unwatched(playlistID, accountID uid.ID, a item.Audience) (n int, err error) {
+	err = r.d.QueryRow(expansion+`SELECT COUNT(*)`+visible+` AND NOT EXISTS (SELECT 1 FROM watch_state w
+		WHERE w.account_id = ?11 AND w.item_id = x.item_id AND w.watched = 1)`,
+		append(args(playlistID, nil, nil, nil, a), accountID)...).Scan(&n)
+	return n, db.Wrap(err)
 }
 
 // Allows reports whether the audience may see every row of the playlist's

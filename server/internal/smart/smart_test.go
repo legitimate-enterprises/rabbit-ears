@@ -661,3 +661,46 @@ func TestEveryInputMakesTheTaskDue(t *testing.T) {
 		}
 	}
 }
+
+// A youtube list holds videos: by channel title, then oldest published
+// first; its fields read the video, its channel and the owner.
+func TestYouTubeListsHoldVideos(t *testing.T) {
+	d := open(t)
+	exec(t, d, `INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (uid(4), 'Tube', 'youtube', 0, 0);
+		INSERT INTO item (id, library_id, parent_id, kind, parsed_title, added_at, created_at, modified_at) VALUES
+		  (uid(400), uid(4), NULL, 'channel', 'Beta Bench', 0, 0, 0), (uid(410), uid(4), NULL, 'channel', 'Alpha Shop', 0, 0, 0),
+		  (uid(401), uid(4), uid(400), 'video', 'Late bench', 0, 0, 0), (uid(402), uid(4), uid(400), 'video', 'Early bench', 0, 0, 0),
+		  (uid(411), uid(4), uid(410), 'video', 'Shop tour', 0, 0, 0);
+		INSERT INTO item_metadata (item_id, source, title, published_at) VALUES
+		  (uid(401), 'local', 'Late bench', 3000000000), (uid(402), 'local', 'Early bench', 1000000000), (uid(411), 'local', 'Shop tour', 2000000000);
+		INSERT INTO media_file (id, path, size_bytes, file_modified_at, duration_ms, created_at, modified_at) VALUES (uid(11), '/y/411.mp4', 1, 0, 90000, 0, 0);
+		INSERT INTO edition (id, item_id, created_at, modified_at) VALUES (uid(11), uid(411), 0, 0);
+		INSERT INTO edition_file (edition_id, media_file_id) VALUES (uid(11), uid(11));
+		INSERT INTO watch_state (account_id, item_id, watched, play_count, changed_at) VALUES (uid(10), uid(402), 1, 3, 0);
+		INSERT INTO favorite (account_id, item_id, created_at) VALUES (uid(10), uid(400), 0)`)
+	for _, c := range []struct {
+		name string
+		r    Rules
+		want []uid.ID
+	}{
+		{"channel", one("channel", "is", str("alpha shop"), nil), ids(411)},
+		{"title", one("title", "contains", str("bench"), nil), ids(402, 401)},
+		{"unwatched", one("watched", "isFalse", nil, nil), ids(411, 401)},
+		{"a favorite channel's videos", one("favorite", "isTrue", nil, nil), ids(402, 401)},
+		{"duration in seconds", one("duration", "ge", nil, num(90)), ids(411)},
+		{"play count", one("playCount", "ge", nil, num(3)), ids(402)},
+		{"published long ago", one("published", "gt", nil, num(0)), ids(411, 402, 401)},
+	} {
+		if got := matches(t, d, "youtube", c.r); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	r := one("movieTitle", "is", str("x"), nil)
+	if err := Validate("youtube", &r); err == nil {
+		t.Error("a field of no youtube list validates")
+	}
+	r = one("hdr", "isTrue", nil, nil)
+	if err := Validate("youtube", &r); err == nil {
+		t.Error("a movie field validates on a youtube list")
+	}
+}

@@ -1,14 +1,22 @@
-// Package favorite holds the items each profile starred and its
-// repository.
+// Package favorite holds the items, collections and playlists each profile
+// starred and its repository.
 package favorite
 
 import (
 	"slices"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+)
+
+// The kinds of favorite that are no item: a collection and a playlist.
+const (
+	Collection = "collection"
+	Playlist   = "playlist"
 )
 
 // Kinds are the kinds of item a profile favorites.
@@ -17,7 +25,8 @@ var Kinds = []string{item.Movie, item.Show, item.Season, item.Episode, item.Arti
 // Takes reports whether an item of kind may be a favorite.
 func Takes(kind string) bool { return slices.Contains(Kinds, kind) }
 
-// Favorite is one item an account starred, and when.
+// Favorite is one item, collection or playlist an account starred, and
+// when. ItemID is the id of whichever Kind names.
 type Favorite struct {
 	AccountID uid.ID
 	ItemID    uid.ID
@@ -39,21 +48,38 @@ func (r *Repo) Put(accountID, itemID uid.ID, at time.Time) error {
 	return db.Wrap(err)
 }
 
-// Delete unstars the item; with at, only a star made no later than at.
-// Unstarring what is not starred is no error.
-func (r *Repo) Delete(accountID, itemID uid.ID, at *time.Time) error {
+// containers is the table and id column of each favorite that is no item.
+var containers = map[string][2]string{Collection: {"favorite_collection", "collection_id"}, Playlist: {"favorite_playlist", "playlist_id"}}
+
+// PutContainer stars the collection or playlist, as Kind says, as Put does an
+// item.
+func (r *Repo) PutContainer(kind string, accountID, id uid.ID, at time.Time) error {
+	t := containers[kind]
+	_, err := r.d.Exec(`INSERT INTO `+t[0]+` (account_id, `+t[1]+`, created_at) VALUES (?, ?, ?)
+		ON CONFLICT (account_id, `+t[1]+`) DO NOTHING`, accountID, id, db.Ms(at))
+	return db.Wrap(err)
+}
+
+// Delete unstars the item, collection or playlist the id names; with at, only
+// a star made no later than at. Unstarring what is not starred is no error.
+func (r *Repo) Delete(accountID, id uid.ID, at *time.Time) error {
 	var until *int64
 	if at != nil {
 		ms := db.Ms(*at)
 		until = &ms
 	}
-	_, err := r.d.Exec(`DELETE FROM favorite WHERE account_id = ? AND item_id = ? AND (?3 IS NULL OR created_at <= ?3)`,
-		accountID, itemID, until)
-	return db.Wrap(err)
+	for _, t := range append([][2]string{{"favorite", "item_id"}}, containers[Collection], containers[Playlist]) {
+		if _, err := r.d.Exec(`DELETE FROM `+t[0]+` WHERE account_id = ? AND `+t[1]+` = ? AND (?3 IS NULL OR created_at <= ?3)`,
+			accountID, id, until); err != nil {
+			return db.Wrap(err)
+		}
+	}
+	return nil
 }
 
 // List pages an account's favorites the audience sees, of kind unless it
-// is empty, most recently starred first.
+// is empty, most recently starred first. A playlist is one the account
+// lists and a collection one the audience may see.
 func (r *Repo) List(accountID uid.ID, kind string, a item.Audience, limit, offset int) ([]*Favorite, error) {
 	return r.list(accountID, kind, nil, a, limit, offset)
 }
@@ -70,12 +96,19 @@ func (r *Repo) Get(accountID, itemID uid.ID, a item.Audience) (*Favorite, error)
 	return fs[0], nil
 }
 
-func (r *Repo) list(accountID uid.ID, kind string, itemID *uid.ID, a item.Audience, limit, offset int) ([]*Favorite, error) {
-	rows, err := r.d.Query(`SELECT f.account_id, f.item_id, item.kind, f.created_at
-		FROM favorite f JOIN item ON item.id = f.item_id
-		WHERE f.account_id = ?1 AND (?2 = '' OR item.kind = ?2) AND (?3 IS NULL OR f.item_id = ?3) AND `+item.VisibleWhere+`
-		ORDER BY f.created_at DESC, f.item_id LIMIT ?4 OFFSET ?5`,
-		append([]any{accountID, kind, itemID, limit, offset}, a.Args()...)...)
+func (r *Repo) list(accountID uid.ID, kind string, id *uid.ID, a item.Audience, limit, offset int) ([]*Favorite, error) {
+	rows, err := r.d.Query(`SELECT account_id, id, kind, created_at FROM (
+			SELECT f.account_id, f.item_id AS id, item.kind AS kind, f.created_at FROM favorite f JOIN item ON item.id = f.item_id
+				WHERE f.account_id = ?1 AND `+item.VisibleWhere+`
+			UNION ALL
+			SELECT f.account_id, f.playlist_id, 'playlist', f.created_at FROM favorite_playlist f
+				WHERE f.account_id = ?1 AND f.playlist_id IN (SELECT id FROM playlist WHERE `+playlist.Reaching+`)
+			UNION ALL
+			SELECT f.account_id, f.collection_id, 'collection', f.created_at FROM favorite_collection f
+				WHERE f.account_id = ?1 AND f.collection_id IN (SELECT c.id FROM collection c WHERE `+collection.Visible+`)
+		) WHERE (?2 = '' OR kind = ?2) AND (?3 IS NULL OR id = ?3)
+		ORDER BY created_at DESC, id LIMIT ?4 OFFSET ?5`,
+		append([]any{accountID, kind, id, limit, offset}, a.Args()...)...)
 	return db.Collect(rows, err, func(s db.Scanner) (*Favorite, error) {
 		var f Favorite
 		var at int64

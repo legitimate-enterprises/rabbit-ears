@@ -28,7 +28,12 @@ type Playlist = Schemas["Playlist"];
 type Entry = Schemas["PlaylistEntry"];
 type Row = Schemas["PlaylistPlayOrderItem"];
 
-const NOUN: Record<Kind, string> = { movies: "movie", tv: "episode", music: "song" };
+const NOUN: Record<Kind, string> = {
+  movies: "movie",
+  tv: "episode",
+  music: "song",
+  youtube: "video",
+};
 const listHref = (k: Kind) => `#/${k}?view=playlists`;
 export const count = (p: Playlist) => plural(p.itemCount, NOUN[p.kind]);
 /**

@@ -112,13 +112,16 @@ func (r *Repo) Get(id uid.ID) (*Collection, error) {
 var visibleCount = `(SELECT COUNT(*) FROM collection_movie cm JOIN item ON item.id = cm.item_id
 	WHERE cm.collection_id = c.id AND ` + item.VisibleWhere + `)`
 
-// seen keeps the collections the audience at ?6 to ?10 may see: while the
-// metadata settings use remote data, those holding at least two movies,
-// and for a kid or an adult hiding kids' content only those holding a
-// movie it may see. ?2 narrows to one collection and ?5 to those holding
-// one movie, NULL meaning any.
-var seen = `(SELECT use_remote FROM metadata_setting) AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2
-	AND (?6 = 0 OR ` + visibleCount + ` > 0)
+// Visible keeps, over the collection table as c, the collections the
+// audience at ?6 to ?10 may see: while the metadata settings use remote
+// data, those holding at least two movies, and for a kid or an adult hiding
+// kids' content only those holding a movie it may see.
+var Visible = `(SELECT use_remote FROM metadata_setting) AND (SELECT COUNT(*) FROM collection_movie n WHERE n.collection_id = c.id) >= 2
+	AND (?6 = 0 OR ` + visibleCount + ` > 0)`
+
+// seen is Visible, with ?2 narrowing to one collection and ?5 to those
+// holding one movie, NULL meaning any.
+var seen = Visible + `
 	AND (?2 IS NULL OR c.id = ?2)
 	AND (?5 IS NULL OR EXISTS (SELECT 1 FROM collection_movie x WHERE x.collection_id = c.id AND x.item_id = ?5))`
 

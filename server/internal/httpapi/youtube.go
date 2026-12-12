@@ -49,6 +49,27 @@ func toYouTubeVideo(v *youtube.VideoView) api.YouTubeVideo {
 	return out
 }
 
+// video is the YouTube video the active profile browses, with its watch
+// state; not found when it may not see it.
+func (s *Server) video(ctx context.Context, id uid.ID) (*api.YouTubeVideo, error) {
+	v, err := one(s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ID: &id, AccountID: &caller(ctx).profile.ID, Audience: browse(ctx)}))
+	if err != nil {
+		return nil, err
+	}
+	out := toYouTubeVideo(v)
+	return &out, nil
+}
+
+// channel is the YouTube channel the active profile browses.
+func (s *Server) channel(ctx context.Context, id uid.ID) (*api.YouTubeChannel, error) {
+	v, err := one(s.svc.YouTube.Repo().Channels(youtube.ChannelFilter{ID: &id, AccountID: &caller(ctx).profile.ID, Audience: browse(ctx)}))
+	if err != nil {
+		return nil, err
+	}
+	out := toYouTubeChannel(v)
+	return &out, nil
+}
+
 // ListYouTubeChannels pages channels with videos.
 func (s *Server) ListYouTubeChannels(ctx context.Context, r api.ListYouTubeChannelsRequestObject) (api.ListYouTubeChannelsResponseObject, error) {
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
