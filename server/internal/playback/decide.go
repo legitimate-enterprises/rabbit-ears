@@ -70,11 +70,15 @@ type Snapshot struct {
 // TS reports a client that plays HLS only as MPEG-TS segments.
 func (s Snapshot) TS() bool { return len(s.Segments) > 0 && !has(s.Segments, "fmp4") }
 
-// Selection is the viewer's track choice; nil audio picks the default
-// track, nil subtitle picks the forced track if any.
+// Selection is the viewer's track choice, and the profile's languages for
+// what it leaves out. Nil audio picks the first track in AudioLanguage, else
+// the default track. Nil subtitle with SubtitleLanguage blank picks the
+// forced track if any; with it set, see pickSubtitle.
 type Selection struct {
-	AudioTrackID    *uid.ID
-	SubtitleTrackID *uid.ID
+	AudioTrackID     *uid.ID
+	SubtitleTrackID  *uid.ID
+	AudioLanguage    string
+	SubtitleLanguage string
 }
 
 // Media is what the scan stored about one file.
@@ -165,8 +169,8 @@ func Decide(m Media, s Snapshot, sel Selection) []*session.PlanEntry {
 			subs = append(subs, t)
 		}
 	}
-	audio := pickAudio(audios, sel.AudioTrackID)
-	subtitle := pickSubtitle(subs, sel.SubtitleTrackID, audio)
+	audio := pickAudio(audios, sel)
+	subtitle := pickSubtitle(subs, sel, audio)
 	bitmap := subtitle != nil && !deref(subtitle.SubtitleIsText, true)
 	subAction := session.SubtitleNone
 	if subtitle != nil {
@@ -230,13 +234,17 @@ func VideoTrack(m Media) *mediafile.Track {
 // AudioTrack is the audio track a decision picks and its stream plays: the
 // one with id, else the first default-flagged one, else the first.
 func AudioTrack(m Media, id *uid.ID) *mediafile.Track {
+	return pickAudio(audioTracks(m), Selection{AudioTrackID: id})
+}
+
+func audioTracks(m Media) []*mediafile.Track {
 	var audios []*mediafile.Track
 	for _, t := range m.Tracks {
 		if t.Kind == mediafile.Audio {
 			audios = append(audios, t)
 		}
 	}
-	return pickAudio(audios, id)
+	return audios
 }
 
 // Song reports a file with audio and no video, which plays as an audio-only
@@ -270,10 +278,17 @@ func bitrateCap(n Network) int64 {
 	return c
 }
 
-func pickAudio(audios []*mediafile.Track, want *uid.ID) *mediafile.Track {
+func pickAudio(audios []*mediafile.Track, sel Selection) *mediafile.Track {
 	for _, t := range audios {
-		if want != nil && t.ID == *want {
+		if sel.AudioTrackID != nil && t.ID == *sel.AudioTrackID {
 			return t
+		}
+	}
+	if sel.AudioLanguage != "" {
+		for _, t := range audios {
+			if strings.EqualFold(t.Language, sel.AudioLanguage) {
+				return t
+			}
 		}
 	}
 	for _, t := range audios {
@@ -287,22 +302,37 @@ func pickAudio(audios []*mediafile.Track, want *uid.ID) *mediafile.Track {
 	return nil
 }
 
-// pickSubtitle honors the viewer's choice, else the forced track, preferring
-// one in the audio's language.
-func pickSubtitle(subs []*mediafile.Track, want *uid.ID, audio *mediafile.Track) *mediafile.Track {
-	var forced *mediafile.Track
-	for _, t := range subs {
-		if want != nil && t.ID == *want {
-			return t
+// pickSubtitle honors the viewer's choice. Else, with no subtitle language,
+// it is the forced track, preferring one in the audio's language. With one,
+// it is the first full track in that language under audio known to be in
+// another, else the forced track in that language, else none.
+func pickSubtitle(subs []*mediafile.Track, sel Selection, audio *mediafile.Track) *mediafile.Track {
+	if sel.SubtitleTrackID != nil {
+		for _, t := range subs {
+			if t.ID == *sel.SubtitleTrackID {
+				return t
+			}
 		}
-		if t.IsForced && (forced == nil || audio != nil && t.Language == audio.Language && forced.Language != audio.Language) {
-			forced = t
-		}
-	}
-	if want != nil {
 		return nil
 	}
-	return forced
+	lang := sel.SubtitleLanguage
+	if lang == "" {
+		var forced *mediafile.Track
+		for _, t := range subs {
+			if t.IsForced && (forced == nil || audio != nil && t.Language == audio.Language && forced.Language != audio.Language) {
+				forced = t
+			}
+		}
+		return forced
+	}
+	// Untagged audio counts as in the subtitle language, so it never turns on a full track.
+	foreign := audio != nil && audio.Language != "" && !strings.EqualFold(audio.Language, "und") && !strings.EqualFold(audio.Language, lang)
+	for _, t := range subs {
+		if strings.EqualFold(t.Language, lang) && t.IsForced != foreign {
+			return t
+		}
+	}
+	return nil
 }
 
 func (d *decision) add(verdict string, v videoOption, a audioOption, sub *mediafile.Track, subAction string) {
@@ -572,7 +602,7 @@ func Reason(m Media, s Snapshot, sel Selection, e *session.PlanEntry) string {
 			audios = append(audios, t)
 		}
 	}
-	if a := pickAudio(audios, sel.AudioTrackID); video == nil && a != nil && e.AudioAction == session.ActionConvert {
+	if a := pickAudio(audios, sel); video == nil && a != nil && e.AudioAction == session.ActionConvert {
 		switch {
 		case s.Network.Metered || s.Network.LowData:
 			return "a metered or low-data path converts to AAC"
@@ -589,7 +619,7 @@ func Reason(m Media, s Snapshot, sel Selection, e *session.PlanEntry) string {
 		why = append(why, fmt.Sprintf("video %s %s %dx%d %d-bit %s is not hardware-decodable here", video.Codec, video.Profile,
 			deref(video.Width, 0), deref(video.Height, 0), deref(video.BitDepth, 8), cmp.Or(video.HDRFormat, "SDR")))
 	}
-	if a := pickAudio(audios, sel.AudioTrackID); e.AudioAction == session.ActionConvert && a != nil {
+	if a := pickAudio(audios, sel); e.AudioAction == session.ActionConvert && a != nil {
 		why = append(why, fmt.Sprintf("audio %s %dch is not playable on this route", a.Codec, deref(a.Channels, 2)))
 	}
 	if e.SubtitleAction == session.SubtitleBurn {

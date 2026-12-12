@@ -3,7 +3,8 @@
     "date": "2026-12-12",
     "changes": [
       "A Watch together, in the API, names the profile that opened it and the one whose join, play, pause, seek, leave or end last changed it, only to those who see that profile, outside admin operations.",
-      "The /v3 operations listStationsV3, getStationV3 and getHomeV3 are gone, and listStations, getStation and getHome are no longer deprecated. Outside admin operations, a Station's ownerId and householdId are 00000000-0000-7000-8000-000000000000 for a profile that does not see its owner, as the sync's station account_id and household_id are; mine says whether it is the active profile's own."
+      "The /v3 operations listStationsV3, getStationV3 and getHomeV3 are gone, and listStations, getStation and getHome are no longer deprecated. Outside admin operations, a Station's ownerId and householdId are 00000000-0000-7000-8000-000000000000 for a profile that does not see its owner, as the sync's station account_id and household_id are; mine says whether it is the active profile's own.",
+      "Every profile, kids too, has a default audio language and a default subtitle language, blank until set with setProfilePreferences and synced on its account row as audio_language and subtitle_language. Playback, station playback and downloads pick a track the request leaves out by them: audio in the audio language when the title has it; a full subtitle in the subtitle language under audio in another, else a forced one in it. The new listTrackLanguages lists the languages of the library's audio and subtitle tracks."
     ]
   },
   {

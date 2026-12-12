@@ -423,7 +423,8 @@ func (s *Server) StartStationPlayback(ctx context.Context, r api.StartStationPla
 		return nil, err
 	}
 	// A listed station plays whatever is on air: Hide decides what is listed, not what plays.
-	snap, sel := toSnapshot(ctx, in.Snapshot, s.home(ctx)), playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}
+	snap := toSnapshot(ctx, in.Snapshot, s.home(ctx))
+	sel := languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, caller(ctx).profile)
 	device := caller(ctx).device.ID
 	sess := &session.Session{DeviceID: device, AccountID: caller(ctx).profile.ID, Station: true, StationID: &st.ID, ClientIP: clientAddr(ctx)}
 	if st.Kind != playlist.Music && or(in.Live, false) {

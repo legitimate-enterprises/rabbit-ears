@@ -208,10 +208,10 @@ func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarReq
 		Headers: api.GetProfileAvatar200ResponseHeaders{CacheControl: artworkCache}}, nil
 }
 
-// SetProfilePreferences sets a profile's color, autoplay, skip amounts and
-// Home rows, an adult's own or a kid's of the household, and whether an
-// adult hides kids' content, their own. An active kid sets their own
-// autoplay, skip amounts and Home rows alone.
+// SetProfilePreferences sets a profile's color, autoplay, skip amounts,
+// Home rows and languages, an adult's own or a kid's of the household, and
+// whether an adult hides kids' content, their own. An active kid sets their
+// own autoplay, skip amounts, Home rows and languages alone.
 func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePreferencesRequestObject) (api.SetProfilePreferencesResponseObject, error) {
 	a, err := s.member(ctx, r.ProfileId)
 	if err != nil {
@@ -232,6 +232,8 @@ func (s *Server) SetProfilePreferences(ctx context.Context, r api.SetProfilePref
 	a.NoAutoplay = !or(r.Body.Autoplay, !a.NoAutoplay)
 	a.SkipForwardSeconds = int(or(r.Body.SkipForwardSeconds, api.SkipSeconds(a.SkipForwardSeconds)))
 	a.SkipBackSeconds = int(or(r.Body.SkipBackSeconds, api.SkipSeconds(a.SkipBackSeconds)))
+	a.AudioLanguage = or(r.Body.AudioLanguage, a.AudioLanguage)
+	a.SubtitleLanguage = or(r.Body.SubtitleLanguage, a.SubtitleLanguage)
 	var home []homerow.Row
 	if r.Body.HomeRows != nil {
 		home = []homerow.Row{}

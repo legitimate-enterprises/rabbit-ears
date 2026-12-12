@@ -53,7 +53,7 @@ func (s *Server) ResolveDownloads(ctx context.Context, r api.ResolveDownloadsReq
 			return nil, invalid("targets", fmt.Sprintf("cover more than %d titles", maxDownloadTitles))
 		}
 	}
-	titles, err := s.svc.Downloads.Titles(rows, who.ID, toSnapshot(ctx, r.Body.Snapshot, false), playback.Selection{}, string(r.Body.Quality))
+	titles, err := s.svc.Downloads.Titles(rows, who.ID, toSnapshot(ctx, r.Body.Snapshot, false), languages(playback.Selection{}, who), string(r.Body.Quality))
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (s *Server) claim(ctx context.Context, who *account.Account, in api.Downloa
 	if err != nil {
 		return api.Download{}, err
 	}
-	t, err := s.svc.Downloads.Title(row, who.ID, snap, playback.Selection{AudioTrackID: in.AudioTrackId}, quality)
+	t, err := s.svc.Downloads.Title(row, who.ID, snap, languages(playback.Selection{AudioTrackID: in.AudioTrackId}, who), quality)
 	if err != nil {
 		return api.Download{}, err
 	}

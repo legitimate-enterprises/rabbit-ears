@@ -64,11 +64,15 @@ type Account struct {
 	// for zero.
 	SkipForwardSeconds int
 	SkipBackSeconds    int
-	RevokedAt          *time.Time
-	CreatedAt          time.Time
-	ModifiedAt         time.Time
-	CreatedBy          *uid.ID
-	ModifiedBy         *uid.ID
+	// AudioLanguage and SubtitleLanguage pick the tracks playback leaves
+	// to the server; empty is blank.
+	AudioLanguage    string
+	SubtitleLanguage string
+	RevokedAt        *time.Time
+	CreatedAt        time.Time
+	ModifiedAt       time.Time
+	CreatedBy        *uid.ID
+	ModifiedBy       *uid.ID
 }
 
 // Pending reports an adult who has not yet accepted their join link.
@@ -90,19 +94,19 @@ func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, kind, email, name, is_admin, household_id, password_hash, birthday, pin_hash, pin_failures, pin_locked_until,
 	filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, skip_forward_seconds,
-	skip_back_seconds, revoked_at, created_at, modified_at, created_by, modified_by`
+	skip_back_seconds, audio_language, subtitle_language, revoked_at, created_at, modified_at, created_by, modified_by`
 
 func scan(s db.Scanner) (*Account, error) {
 	var a Account
-	var email, pw, bday, pin, movie, tv, color sql.NullString
+	var email, pw, bday, pin, movie, tv, color, audioLang, subLang sql.NullString
 	var locked, revoked sql.NullInt64
 	var created, modified int64
 	if err := s.Scan(&a.ID, &a.Kind, &email, &a.Name, &a.IsAdmin, &a.HouseholdID, &pw, &bday, &pin, &a.PINFailures, &locked,
-		&a.FilterMode, &movie, &tv, &color, &a.HideKidsContent, &a.NoAutoplay, &a.SkipForwardSeconds, &a.SkipBackSeconds, &revoked, &created, &modified, &a.CreatedBy, &a.ModifiedBy); err != nil {
+		&a.FilterMode, &movie, &tv, &color, &a.HideKidsContent, &a.NoAutoplay, &a.SkipForwardSeconds, &a.SkipBackSeconds, &audioLang, &subLang, &revoked, &created, &modified, &a.CreatedBy, &a.ModifiedBy); err != nil {
 		return nil, db.Wrap(err)
 	}
 	a.Email, a.PasswordHash, a.PINHash, a.MovieCeiling, a.TVCeiling = email.String, pw.String, pin.String, movie.String, tv.String
-	a.Color = color.String
+	a.Color, a.AudioLanguage, a.SubtitleLanguage = color.String, audioLang.String, subLang.String
 	if bday.Valid {
 		if t, err := time.Parse(dateLayout, bday.String); err == nil {
 			a.Birthday = &t
@@ -124,7 +128,8 @@ func (a *Account) args() []any {
 	}
 	return []any{a.Kind, db.NullStr(strings.TrimSpace(a.Email)), a.Name, a.IsAdmin, a.HouseholdID, db.NullStr(a.PasswordHash), bday,
 		db.NullStr(a.PINHash), a.PINFailures, db.NullMs(a.PINLockedUntil), mode, db.NullStr(a.MovieCeiling), db.NullStr(a.TVCeiling),
-		db.NullStr(a.Color), a.HideKidsContent, a.NoAutoplay, a.SkipForwardSeconds, a.SkipBackSeconds, db.NullMs(a.RevokedAt)}
+		db.NullStr(a.Color), a.HideKidsContent, a.NoAutoplay, a.SkipForwardSeconds, a.SkipBackSeconds,
+		db.NullStr(a.AudioLanguage), db.NullStr(a.SubtitleLanguage), db.NullMs(a.RevokedAt)}
 }
 
 // Create inserts a, minting its ID unless set, and fills the audit fields.
@@ -154,8 +159,8 @@ func (r *Repo) Create(a *Account, by *uid.ID) error {
 	}
 	_, err := r.d.Exec(`INSERT INTO account (kind, email, name, is_admin, household_id, password_hash, birthday, pin_hash, pin_failures,
 		pin_locked_until, filter_mode, movie_ceiling, tv_ceiling, color, hide_kids_content, no_autoplay, skip_forward_seconds,
-		skip_back_seconds, revoked_at, created_at, modified_at, created_by, modified_by, id)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		skip_back_seconds, audio_language, subtitle_language, revoked_at, created_at, modified_at, created_by, modified_by, id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		append(a.args(), db.Ms(now), db.Ms(now), by, by, a.ID)...)
 	return db.Wrap(err)
 }
@@ -175,7 +180,7 @@ func (r *Repo) Update(a *Account, by *uid.ID) error {
 	a.ModifiedAt, a.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
 	return db.ExecOne(r.d, `UPDATE account SET kind=?, email=?, name=?, is_admin=?, household_id=?, password_hash=?, birthday=?, pin_hash=?,
 		pin_failures=?, pin_locked_until=?, filter_mode=?, movie_ceiling=?, tv_ceiling=?, color=?, hide_kids_content=?, no_autoplay=?,
-		skip_forward_seconds=?, skip_back_seconds=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
+		skip_forward_seconds=?, skip_back_seconds=?, audio_language=?, subtitle_language=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
 		append(a.args(), db.Ms(a.ModifiedAt), by, a.ID)...)
 }
 

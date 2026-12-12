@@ -870,3 +870,29 @@ func TestMigrationPairsEachProfileWithWhomItSees(t *testing.T) {
 		t.Errorf("account_visible %v, want %v", have, want)
 	}
 }
+
+func TestMigrationLeavesEveryProfileLanguageBlank(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 29); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', 'a@x', 'A', 1, 1)`,
+		uid.N(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.MigrateTo(d, 30); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.QueryRow(`SELECT count(*) FROM account WHERE audio_language IS NULL AND subtitle_language IS NULL`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("%d %v, want 1 blank", n, err)
+	}
+	for _, col := range []string{"audio_language", "subtitle_language"} {
+		if _, err := d.Exec(`UPDATE account SET ` + col + ` = ''`); err == nil { //nolint:gosec // fixed strings
+			t.Errorf("%s = '' is allowed", col)
+		}
+		if _, err := d.Exec(`UPDATE account SET ` + col + ` = 'fra'`); err != nil { //nolint:gosec // fixed strings
+			t.Errorf("%s = fra: %v", col, err)
+		}
+	}
+}

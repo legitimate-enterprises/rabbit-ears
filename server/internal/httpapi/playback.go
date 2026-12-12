@@ -98,7 +98,7 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 			return nil, playlistError(err)
 		}
 	}
-	snap, sel := toSnapshot(ctx, in.Snapshot, s.home(ctx)), playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}
+	snap, sel := toSnapshot(ctx, in.Snapshot, s.home(ctx)), languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, who)
 	ed, file, err := s.playFile(it.ID, in.EditionId, snap, sel)
 	if err != nil {
 		return nil, err
@@ -180,11 +180,12 @@ func (s *Server) CheckPlayability(ctx context.Context, r api.CheckPlayabilityReq
 		return nil, errNotFound
 	}
 	snap := toSnapshot(ctx, *r.Body, s.home(ctx))
-	_, file, err := s.playFile(it.ID, nil, snap, playback.Selection{})
+	sel := languages(playback.Selection{}, caller(ctx).profile)
+	_, file, err := s.playFile(it.ID, nil, snap, sel)
 	if err != nil {
 		return nil, err
 	}
-	plan, err := s.svc.Playback.Plan(file.ID, snap, playback.Selection{})
+	plan, err := s.svc.Playback.Plan(file.ID, snap, sel)
 	if err != nil {
 		return nil, err
 	}

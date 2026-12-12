@@ -581,3 +581,11 @@ func (r *Repo) NeedingChapterThumbnails() ([]*File, error) {
 func Lossless(codec string) bool {
 	return codec == "flac" || codec == "alac" || codec == "wavpack" || strings.HasPrefix(codec, "pcm_")
 }
+
+// Languages are the languages of every track of kind, one per spelling
+// ignoring case, sorted, leaving out und.
+func (r *Repo) Languages(kind string) ([]string, error) {
+	rows, err := r.d.Query(`SELECT MIN(language) FROM track WHERE kind = ? AND language IS NOT NULL AND lower(language) <> 'und'
+		GROUP BY lower(language) ORDER BY lower(language)`, kind)
+	return db.Collect(rows, err, db.Column[string])
+}

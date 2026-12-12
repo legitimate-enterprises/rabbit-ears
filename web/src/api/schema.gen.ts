@@ -920,8 +920,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Sets a profile's color, autoplay, skip amounts and Home rows, and the active adult's own hideKidsContent.
-         * @description The active adult sets their own color, autoplay, skip amounts, Home rows and hideKidsContent, and the color, autoplay, skip amounts and Home rows of any kid of the household. An active kid sets their own autoplay, skip amounts and Home rows only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
+         * Sets a profile's color, autoplay, skip amounts, Home rows and languages, and the active adult's own hideKidsContent.
+         * @description The active adult sets their own color, autoplay, skip amounts, Home rows, languages and hideKidsContent, and the color, autoplay, skip amounts, Home rows and languages of any kid of the household. An active kid sets their own autoplay, skip amounts, Home rows and languages only. Another adult's profile, a kid's hideKidsContent, and anything else while a kid is active answer 403.
          */
         put: operations["setProfilePreferences"];
         post?: never;
@@ -1616,6 +1616,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/track-languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The languages of the library's audio and subtitle tracks, for a profile's language pickers. */
+        get: operations["listTrackLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/genres": {
         parameters: {
             query?: never;
@@ -2018,7 +2035,9 @@ export interface paths {
          *     the display shows, then HDR the display keeps, then the least
          *     picture beyond the display, then the higher bitrate. A copy holding
          *     audioTrackId or subtitleTrackId is taken outright. The session's
-         *     mediaFileId names the file picked. An editionId of another item
+         *     mediaFileId names the file picked. A track the request leaves out
+         *     is picked by the playing profile's audioLanguage and
+         *     subtitleLanguage, as Account describes. An editionId of another item
          *     answers 404; an edition without files answers 409.
          *
          *     Only files on disk when the call is made are picked from, whatever
@@ -4298,7 +4317,8 @@ export interface paths {
          * Claims one title's file for the profile on this device.
          * @description The item is a movie, episode, song or YouTube video the profile may
          *     see; its file is decided as resolveDownloads decides it, with
-         *     audioTrackId or else the default audio track. The file itself is
+         *     audioTrackId or else the profile's audioLanguage, as Account
+         *     describes. The file itself is
          *     ready at once. A conversion is queued: the client polls getDownload
          *     every few seconds until status is ready, then fetches url, or
          *     fetches the file with wait=1 at once, as Download describes. Asked
@@ -4939,6 +4959,10 @@ export interface components {
             skipBackSeconds?: components["schemas"]["SkipSeconds"];
             /** @description On getMe, listProfiles and the profile operations: every kind of Home row after continue_watching, each once, in the order getHome shows them, with whether it does. A kind the profile set nothing for, as one a later server adds, follows the rest, on, in getHome's default order; a new profile has every one on in that order. Set with setProfilePreferences. */
             homeRows?: components["schemas"]["HomeRowSetting"][];
+            /** @description The profile's default audio language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses the audio track itself, as for direct play, plays the first audio track in this language, compared ignoring case, when the file has one, else the file's default audio track; blank, the file's default. startPlayback, startStationPlayback, createDownload and resolveDownloads pick so when the request names no audio track. */
+            audioLanguage?: components["schemas"]["LanguageCode"];
+            /** @description The profile's default subtitle language; absent while blank, as for a new profile. Set with setProfilePreferences. A client that chooses subtitles itself, with it set: when the audio played is in another language, turns on the first subtitle track in this language that is not forced; when the audio is in this language, or its language is absent or und, turns on the first forced track in this language; and otherwise, or when there is no such track, leaves subtitles off. Languages compare ignoring case. Blank, it turns on only a forced track, one in the audio's language first. startPlayback and startStationPlayback pick so when the request names no subtitle track, and createDownload and resolveDownloads so for a bitmap track to burn in. selectPlaybackTracks does not: there, no subtitleTrackId leaves only a forced track. */
+            subtitleLanguage?: components["schemas"]["LanguageCode"];
             /** Format: date-time */
             revokedAt?: string;
             /** Format: date-time */
@@ -4965,6 +4989,17 @@ export interface components {
             skipBackSeconds?: components["schemas"]["SkipSeconds"];
             /** @description Replaces the profile's Home rows, in this order; a kind left out follows them, on, in getHome's default order, so an empty list restores the defaults. A kind listed twice is a bad_request. The active profile's own, or an adult's for a kid of the household. */
             homeRows?: components["schemas"]["HomeRowSetting"][];
+            /** @description Sets Account.audioLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household. */
+            audioLanguage?: string;
+            /** @description Sets Account.subtitleLanguage; an empty string blanks it. The active profile's own, or an adult's for a kid of the household. */
+            subtitleLanguage?: string;
+        };
+        /** @description A language as Track.language holds it, an ISO 639 code such as eng, or a tag such as pt-BR; listTrackLanguages lists those of the library. */
+        LanguageCode: string;
+        /** @description Every language of the library's audio and of its subtitle tracks, each once and sorted, leaving out tracks without one, with und, and with any code a LanguageCode cannot hold. */
+        TrackLanguages: {
+            audio: components["schemas"]["LanguageCode"][];
+            subtitle: components["schemas"]["LanguageCode"][];
         };
         /** @description One kind of Home row of a profile, and whether getHome shows it. */
         HomeRowSetting: {
@@ -11091,6 +11126,27 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
+        };
+    };
+    listTrackLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackLanguages"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     listGenres: {

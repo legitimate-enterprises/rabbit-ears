@@ -24,7 +24,7 @@ func decideSong(m Media, s Snapshot, sel Selection) []*session.PlanEntry {
 			audios = append(audios, t)
 		}
 	}
-	a := pickAudio(audios, sel.AudioTrackID)
+	a := pickAudio(audios, sel)
 	capped := s.Network.Metered || s.Network.LowData
 	copyOK := !capped && (s.Network.Local || !mediafile.Lossless(a.Codec)) &&
 		(has(s.Route.Passthrough, a.Codec) || has(s.Audio, a.Codec) && deref(a.Channels, 2) <= s.Route.Channels)

@@ -509,7 +509,7 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 	first.Tables = slices.Clone(first.Tables)
 	for i, tb := range first.Tables {
 		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool {
-			return strings.HasPrefix(c.Name, "skip_") || c.Name == "audience" || c.Name == "kids_content" || c.Name == "shown_audience"
+			return strings.HasPrefix(c.Name, "skip_") || strings.HasSuffix(c.Name, "_language") || c.Name == "audience" || c.Name == "kids_content" || c.Name == "shown_audience"
 		})
 	}
 	for _, q := range first.Triggers() {

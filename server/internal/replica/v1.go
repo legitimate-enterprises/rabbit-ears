@@ -251,7 +251,8 @@ var V1 = Schema{
 			Scope: `id IN (` + households + `)`, TombScope: `k2 = 0 OR k2 = ?1 AND k1 NOT IN (` + households + `) AND k1 IN (SELECT id FROM household)`},
 		{Name: "account", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "kind", "email", "name", "is_admin",
 			"household_id", "birthday", "filter_mode", "movie_ceiling", "tv_ceiling", "revoked_at", "created_at", "modified_at",
-			"created_by", "modified_by", "hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds"),
+			"created_by", "modified_by", "hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds",
+			"audio_language", "subtitle_language"),
 			Col{Name: "has_pin", Expr: `COALESCE(pin_hash, '') <> ''`, Watch: []string{"pin_hash"}}, pending),
 			Scope: `id IN (` + members + `)`, TombScope: `k2 = 0`},
 		// The other accounts members see, as a share shows them.

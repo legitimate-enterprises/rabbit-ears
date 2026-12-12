@@ -200,6 +200,7 @@ func toAccount(a *account.Account) api.Account {
 	out.Color, out.Autoplay = &color, &autoplay
 	forward, back := api.SkipSeconds(a.SkipForwardSeconds), api.SkipSeconds(a.SkipBackSeconds)
 	out.SkipForwardSeconds, out.SkipBackSeconds = &forward, &back
+	out.AudioLanguage, out.SubtitleLanguage = optStr(a.AudioLanguage), optStr(a.SubtitleLanguage)
 	if a.Kind == account.Adult {
 		out.HideKidsContent = &a.HideKidsContent
 	}

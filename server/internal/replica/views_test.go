@@ -127,7 +127,8 @@ const washed = `UPDATE occasion SET wash_strength = 300, wash_brightness = 30, w
 
 // skips gives the fixture's Cy skip amounts of their own; the others keep
 // the defaults. Apart from fixture for the reason washed is.
-const skips = `UPDATE account SET skip_forward_seconds = 30, skip_back_seconds = 20 WHERE id = uid(103)`
+const skips = `UPDATE account SET skip_forward_seconds = 30, skip_back_seconds = 20, audio_language = 'fra', subtitle_language = 'eng'
+	WHERE id = uid(103)`
 
 // collected names TMDB collections in fixture's Mix and elsewhere's Wide
 // and Lent. It is apart from both, which run on the first schema too.

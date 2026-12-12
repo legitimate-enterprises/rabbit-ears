@@ -74,7 +74,7 @@ func DecideDownload(m Media, s Snapshot, sel Selection, q string) (DownloadPlan,
 		if len(plan) > 0 && plan[0].Verdict == session.DirectPlay {
 			return orig, true
 		}
-		a := AudioTrack(m, sel.AudioTrackID)
+		a := pickAudio(audioTracks(m), sel)
 		e := &session.PlanEntry{Verdict: session.AudioTranscode, VideoAction: session.ActionCopy, AudioAction: session.ActionConvert,
 			SubtitleAction: session.SubtitleNone, AudioTrackID: &a.ID, AudioChannels: min(deref(a.Channels, 2), 2), TopBitrate: SongBitrate, SingleRung: true}
 		return DownloadPlan{Entry: e, Container: "m4a", Bytes: predict(m, e), Quality: AAC256}, true
@@ -99,8 +99,8 @@ func DecideDownload(m Media, s Snapshot, sel Selection, q string) (DownloadPlan,
 			subs = append(subs, t)
 		}
 	}
-	a := pickAudio(audios, sel.AudioTrackID)
-	forced := pickSubtitle(subs, nil, a)
+	a := pickAudio(audios, sel)
+	forced := pickSubtitle(subs, sel, a)
 	burn := forced != nil && !deref(forced.SubtitleIsText, true)
 	e := &session.PlanEntry{Verdict: session.Remux, VideoAction: session.ActionCopy, AudioAction: session.ActionCopy, SubtitleAction: session.SubtitleNone,
 		TopHeight: deref(d.video.Height, 0), SingleRung: true}
