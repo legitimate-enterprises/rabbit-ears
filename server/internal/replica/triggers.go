@@ -60,6 +60,9 @@ func (s Schema) Triggers() map[string]string {
 				rows, gone = def.When("NEW"), def.When("OLD")
 			}
 		}
+		if def.Inserts {
+			rows = "1"
+		}
 		stampNew := `UPDATE ` + name + ` SET sync_version = (SELECT version FROM sync_clock) WHERE rowid = NEW.rowid;`
 		clearNew := `DELETE FROM sync_tombstone WHERE ` + match(name, "NEW", key) + `;`
 		clearOld := `DELETE FROM sync_tombstone WHERE ` + match(name, "OLD", key)
@@ -71,6 +74,9 @@ func (s Schema) Triggers() map[string]string {
 			if def.When != nil {
 				scopeWhen = `(` + scopeWhen + `) AND (` + def.When("OLD") + ` OR ` + def.When("NEW") + `)`
 			}
+		}
+		if def.Also != "" {
+			scopeWhen = `(` + scopeWhen + `) OR ` + def.Also
 		}
 		out["sync_"+name+"_insert"] = `CREATE TRIGGER sync_` + name + `_insert AFTER INSERT ON ` + name + ` BEGIN ` +
 			bump(rows) + ` ` + stampNew + ` ` + clearNew + ` END`

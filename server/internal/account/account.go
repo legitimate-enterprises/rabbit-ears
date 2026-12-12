@@ -251,10 +251,16 @@ func Related(x, y string) string {
 		WHERE f.a_id = ` + x + ` AND f.b_id = ` + y + ` OR f.b_id = ` + x + ` AND f.a_id = ` + y + `))`
 }
 
-// seen selects the profiles ?1 sees: who has joined any household it is in
-// and its friends.
-var seen = ` FROM account WHERE id != ?1 AND revoked_at IS NULL AND (kind = 'kid' OR password_hash IS NOT NULL) AND ` +
-	Related("?1", "account.id")
+// SeesOf is the SQL condition that the profile x, an SQL expression, sees
+// the account row a: one other than x who has joined any household x is in,
+// or x's friend.
+func SeesOf(x, a string) string {
+	return a + `.id != ` + x + ` AND ` + a + `.revoked_at IS NULL AND (` + a + `.kind = 'kid' OR ` + a + `.password_hash IS NOT NULL) AND ` +
+		Related(x, a+".id")
+}
+
+// seen selects the profiles ?1 sees.
+var seen = ` FROM account WHERE ` + SeesOf("?1", "account")
 
 // Friends pages by name the joined, unrevoked adults a is friends with.
 func (r *Repo) Friends(a *Account, limit, offset int) ([]*Account, error) {

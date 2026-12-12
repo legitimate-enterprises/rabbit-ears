@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 )
 
@@ -73,11 +74,17 @@ type Col struct {
 // one entering it may be older than the client's version, so either makes
 // clients snapshot.
 type Defines struct {
-	Rows   bool     // inserting or deleting a row, or changing its key
-	Update []string // changing one of these columns
+	Rows bool // inserting or deleting a row, or changing its key
+	// Inserts is inserting a row; a deletion leaves what referred to the
+	// row naming nothing.
+	Inserts bool
+	Update  []string // changing one of these columns
 	// When, if set, is the condition over the row, OLD or NEW, a change
 	// above alters a scope only for.
 	When func(row string) string
+	// Also, if set, is a condition over OLD and NEW under which an update
+	// of a synced column alters a scope too.
+	Also string
 }
 
 func plain(names ...string) []Col {
@@ -160,25 +167,32 @@ const (
 	related = `SELECT m2.account_id FROM membership m1 JOIN membership m2 ON m2.household_id = m1.household_id
 			WHERE m1.account_id IN (` + members + `)
 		UNION ` + friends
-	// known are the accounts members see: those related, who asked one to be
-	// friends, who offered one a profile and that profile, the owners of
-	// their playlists and who members' own playlists are shared with.
-	known = related + `
-		UNION SELECT from_id FROM friend_request WHERE id IN (` + incoming + `)
-		UNION SELECT from_id FROM profile_offer WHERE id IN (` + offered + `)
-		UNION SELECT profile_id FROM profile_offer WHERE id IN (` + offered + `)
-		UNION SELECT account_id FROM playlist WHERE id IN (` + playlists + `)
-		UNION SELECT account_id FROM playlist_share WHERE playlist_id IN (` + owned + `)`
-	// households are this one, those of known accounts and those members'
-	// own playlists are shared with.
-	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + known + `)
-		UNION SELECT household_id FROM playlist_household_share WHERE playlist_id IN (` + owned + `)`
 	// stations are those a member owns or may tune to, as station.SeenOf.
 	stations = `SELECT s.id FROM station s JOIN account a ON a.id = s.account_id
 		WHERE s.account_id IN (` + members + `) OR s.visibility = 'server' OR s.visibility = 'household' AND a.household_id = ?1`
 	// aired are the playlists of those stations, which one of another
 	// household brings without its owner's other playlists.
 	aired = `SELECT playlist_id FROM station WHERE id IN (` + stations + `)`
+)
+
+var (
+	// visible pairs each member, profile_id, with each account it may see,
+	// account_id: those it sees as account.Repo.Sees answers, a stranger who
+	// asked it to be friends, and one who offered it a profile and that
+	// profile. It is the snapshot's account_visible.
+	visible = `SELECT m.account_id AS profile_id, a.id AS account_id FROM membership m JOIN account a ON a.id IN (` + related + `)
+			WHERE m.household_id = ?1 AND ` + account.SeesOf("m.account_id", "a") + `
+		UNION SELECT a.id, r.from_id FROM friend_request r JOIN account a ON a.email = r.email AND a.id <> r.from_id
+			WHERE a.id IN (` + members + `)
+		UNION SELECT a.id, o.from_id FROM profile_offer o JOIN account a ON a.email = o.email AND a.id <> o.from_id
+			WHERE a.id IN (` + members + `)
+		UNION SELECT a.id, o.profile_id FROM profile_offer o JOIN account a ON a.email = o.email AND a.id <> o.from_id
+			WHERE a.id IN (` + members + `)`
+	// known are members and the accounts some member may see: no other
+	// person reaches the replica.
+	known = members + ` UNION SELECT account_id FROM (` + visible + `)`
+	// households are this one and those of known accounts.
+	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + known + `)`
 )
 
 // V1 is sync schema 1. It carries only what the REST API shows a household
@@ -248,7 +262,8 @@ var V1 = Schema{
 		{Name: "account_card", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "name", "kind", "color", "household_id",
 			"revoked_at"), pending), Scope: `id IN (` + known + `)`},
 		// The email of members' friends, which no other account card shows.
-		{Name: "friend_card", Source: "account", Key: []string{"id"}, Cols: plain("id", "email"), Scope: `id IN (` + friends + `)`},
+		{Name: "friend_card", Source: "account", Key: []string{"id"}, Cols: plain("id", "email"),
+			Scope: `id IN (` + friends + `) AND id IN (` + known + `)`},
 		{Name: "household_member", Source: "household_member", Key: []string{"household_id", "account_id"},
 			Cols: plain("household_id", "account_id"), Scope: `household_id = ?1 OR account_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + households + `) OR k2 IN (` + known + `)`},
@@ -258,7 +273,7 @@ var V1 = Schema{
 			Scope:     `a_id IN (` + members + `) OR b_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
 		{Name: "friendship", Source: "friendship", Key: []string{"a_id", "b_id"}, Cols: plain("a_id", "b_id", "created_at"),
-			Scope:     `a_id IN (` + members + `) OR b_id IN (` + members + `)`,
+			Scope:     `(a_id IN (` + members + `) OR b_id IN (` + members + `)) AND a_id IN (` + known + `) AND b_id IN (` + known + `)`,
 			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
 		// Members' own requests, as they sent them: whatever the receiver
 		// does, none of these columns changes.
@@ -379,11 +394,13 @@ var V1 = Schema{
 		"profile_offer":            {Rows: true},
 		"playlist_share":           {Rows: true},
 		"playlist_household_share": {Rows: true},
-		"account":                  {Update: []string{"household_id", "email"}},
-		"playlist":                 {Update: []string{"account_id"}},
-		"station":                  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
-		"device":                   {Update: []string{"household_id"}},
-		"occasion":                 {Update: []string{"active"}},
+		// Which accounts a member sees: account.SeesOf.
+		"account": {Inserts: true, Update: []string{"household_id", "email", "revoked_at", "kind"},
+			Also: `(OLD.password_hash IS NULL) IS NOT (NEW.password_hash IS NULL)`},
+		"playlist": {Update: []string{"account_id"}},
+		"station":  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
+		"device":   {Update: []string{"household_id"}},
+		"occasion": {Update: []string{"active"}},
 		// A snapshot alone carries the dates, as holiday_date.
 		"occasion_date": {Rows: true, Update: []string{"at"}},
 	},

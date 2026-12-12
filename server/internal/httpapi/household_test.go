@@ -139,9 +139,10 @@ func TestOwnerMakesAKidAnAdult(t *testing.T) {
 // the name rules of replaceHousehold; its replicas catch up on the row.
 func TestAnAdultOfTheHouseholdRenamesIt(t *testing.T) {
 	e := synced(t)
-	_, v, _ := e.snapshot(e.plain.token)
 	cy := e.householdAdult(e.plain, "Cy", "cy@example.test")
 	k := e.kid(e.plain, "Kid")
+	// A new profile changes who sees whom, which reaches replicas by snapshot.
+	_, v, _ := e.snapshot(e.plain.token)
 	e.expect(403, "PUT", "/household", e.kidDevice(e.plain, k.Id), map[string]any{"name": "Kid's"}, nil)
 	for _, body := range []map[string]any{{}, {"name": ""}, {"name": strings.Repeat("x", 101)}} {
 		e.expect(400, "PUT", "/household", cy.Token, body, nil)

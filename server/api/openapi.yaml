@@ -6693,7 +6693,8 @@ paths:
         than the deletions the server keeps (90 days) or newer than the
         server's version, as after a restore; when a change after
         `since` altered which rows the household's replica holds, such as a
-        membership, friendship, share, profile offer, a station made,
+        membership, friendship, share, profile offer, a profile made,
+        revoked, joining or changing kind, a station made,
         deleted or changing visibility, owner or playlist, or a device moving
         household, or when the server was upgraded; and, on a
         first page, when more rows changed since `since` than half the
@@ -6749,6 +6750,32 @@ paths:
         its replica with the file whole, then asks getSyncChanges with
         `since` set to replica_meta's `version`. A `schema` outside
         SyncRanges' schemaMin to schemaMax answers 400.
+
+        Its table account_visible, (`profile_id`, `account_id`) both id BLOBs
+        and its key, pairs each profile of the household with each other
+        account that profile may see: everyone sharing one of its households,
+        shared profiles among them, and its friends, as long as they are not
+        revoked and have joined (a kid, or an adult who set a password); plus
+        the sender of a friend request to it, and the sender and the profile
+        of a profile offer to it, for that profile alone. A profile is never
+        paired with itself. Every read of a person other than the active
+        profile, account_card, friend_card, friendship, friend_request_in,
+        profile_offer_in, and the households of those people, goes through
+        account_visible for the active profile: the client shows a person only
+        when the pair (active profile, person) is there, a household only when
+        such a person is in it. account_card, friend_card, friendship and the
+        other households' household rows hold only the household's own
+        profiles and accounts some pair names, so a client that never reads
+        account_visible holds no one a profile of its household may not see,
+        though it may show one profile another's friend. Only a snapshot
+        carries account_visible; getSyncChanges never sends its rows or
+        tombstones. Every change to who a profile may see (a friendship,
+        membership, request or offer made or ended, a profile made, revoked,
+        joining, changing kind, moving household or changing email) makes
+        getSyncChanges answer `snapshot`. Deleting an account does not: its
+        pairs stay until the next snapshot, naming an account the replica no
+        longer holds, which every read joining account_visible to account or
+        account_card leaves out.
       parameters:
         - name: schema
           in: query

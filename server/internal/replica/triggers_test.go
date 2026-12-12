@@ -252,6 +252,15 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 	}{
 		{`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(2), uid(1), 0)`, true, false},
 		{`UPDATE account SET name = 'Kid' WHERE id = uid(2)`, true, false},
+		// Who a profile sees: account_visible changes by snapshot alone.
+		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(4), 'kid', 'L', uid(1), 0, 0)`, true, true},
+		{`UPDATE account SET revoked_at = 1 WHERE id = uid(4)`, true, true},
+		// A pair naming a deleted account names no card.
+		{`DELETE FROM account WHERE id = uid(4)`, true, false},
+		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(5), 'adult', 'c@example.test', 'C', uid(1), 0, 0)`, true, true},
+		{`UPDATE account SET password_hash = 'x' WHERE id = uid(5)`, true, true},
+		{`UPDATE account SET password_hash = 'y' WHERE id = uid(5)`, true, false},
+		{`UPDATE account SET kind = 'adult' WHERE id = uid(2)`, true, true},
 		{`UPDATE station SET name = 'T' WHERE id = uid(1)`, true, false},
 		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(2), uid(1), 0)`, true, true},
 		{`DELETE FROM household_member WHERE household_id = uid(2)`, true, true},
