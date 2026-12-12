@@ -102,7 +102,7 @@ const stationTile = (s: Station, home = false) => {
 
 const list = (ctx: Ctx, kind?: Kind) =>
   paged((offset) =>
-    ok(ctx.api.GET("/v3/stations", { params: { query: { kind, limit: 200, offset } } })),
+    ok(ctx.api.GET("/stations", { params: { query: { kind, limit: 200, offset } } })),
   );
 
 /** A kind's stations as a grid, and for an adult a New station link. */
@@ -146,7 +146,7 @@ export const onNowTile = (s: Station) => stationTile(s, true);
 
 export async function stationPage(ctx: Ctx, [id]: string[]) {
   const stationId = id;
-  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(stationId)));
+  const s = await ok(ctx.api.GET("/stations/{stationId}", path(stationId)));
   // shortcut: a music station's day is hundreds of songs and the schedule has no "from now"
   // filter, so its page shows only what is on and next; list it once the server can page from now.
   const music = s.kind === "music";
@@ -307,7 +307,7 @@ export async function tune(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const stationId = id;
   let left = false;
   window.addEventListener("hashchange", () => (left = true), { once: true });
-  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(stationId)));
+  const s = await ok(ctx.api.GET("/stations/{stationId}", path(stationId)));
   if (left) return [];
   if (s.kind === "music") {
     void engine()?.tune(s);
@@ -348,7 +348,7 @@ export const newStation = async (ctx: Ctx, _a: string[], q: URLSearchParams) =>
   editor(ctx, undefined, (q.get("kind") ?? "movies") as Kind);
 
 export async function editStation(ctx: Ctx, [id]: string[]) {
-  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(id)));
+  const s = await ok(ctx.api.GET("/stations/{stationId}", path(id)));
   return editor(ctx, s, s.kind);
 }
 

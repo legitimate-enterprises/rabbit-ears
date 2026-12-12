@@ -2,7 +2,8 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "A Watch together, in the API, names the profile that opened it and the one whose join, play, pause, seek, leave or end last changed it, only to those who see that profile, outside admin operations."
+      "A Watch together, in the API, names the profile that opened it and the one whose join, play, pause, seek, leave or end last changed it, only to those who see that profile, outside admin operations.",
+      "The /v3 operations listStationsV3, getStationV3 and getHomeV3 are gone, and listStations, getStation and getHome are no longer deprecated. Outside admin operations, a Station's ownerId and householdId are 00000000-0000-7000-8000-000000000000 for a profile that does not see its owner, as the sync's station account_id and household_id are; mine says whether it is the active profile's own."
     ]
   },
   {

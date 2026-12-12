@@ -664,7 +664,7 @@ export const addToStation = (
 const ownStations = async (ctx: Ctx, kind: Kind) =>
   (
     await paged((offset) =>
-      ok(ctx.api.GET("/v3/stations", { params: { query: { kind, limit: 200, offset } } })),
+      ok(ctx.api.GET("/stations", { params: { query: { kind, limit: 200, offset } } })),
     )
   ).filter((s) => s.mine && !s.smart);
 const createStation = (ctx: Ctx, name: string, kind: Kind) =>

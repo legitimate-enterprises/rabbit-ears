@@ -31,19 +31,14 @@ Each is still sent on every response that carried it.
 ## API operations
 Each still answers as before, and still replays from an offline queue.
 
-| Operation                  | Since  | Replacement      | Effect now                                                                                                                                                            |
-|----------------------------|--------|------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `setKidsContent`           | 0.41.0 | `setAudience`    | `true` marks the movie or show `kids`. `false` marks it `everyone` when its rating alone makes it kids' content (G, TV-Y, TV-Y7, TV-G), and clears the mark otherwise |
-| `clearKidsContent`         | 0.41.0 | `clearAudience`  | Clears the mark                                                                                                                                                       |
-| `setYouTubeChannelForKids` | 0.41.0 | `setAudience`    | `true` marks the channel `everyone`, and leaves one marked `kids` as it is. `false` clears the mark                                                                   |
-| `setKidsContents`          | 0.41.0 | `setAudiences`   | Each movie or show as `setKidsContent`, each channel as `setYouTubeChannelForKids`                                                                                    |
-| `listStations`             | 0.48.0 | `listStationsV3` | Each station as `listStationsV3` has it, with `ownerId` and `householdId` always                                                                                      |
-| `getStation`               | 0.48.0 | `getStationV3`   | The station as `getStationV3` has it, with `ownerId` and `householdId` always                                                                                         |
-| `getHome`                  | 0.48.0 | `getHomeV3`      | Home as `getHomeV3` has it, each station with `ownerId` and `householdId` always                                                                                      |
+| Operation                  | Since  | Replacement     | Effect now                                                                                                                                                            |
+|----------------------------|--------|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `setKidsContent`           | 0.41.0 | `setAudience`   | `true` marks the movie or show `kids`. `false` marks it `everyone` when its rating alone makes it kids' content (G, TV-Y, TV-Y7, TV-G), and clears the mark otherwise |
+| `clearKidsContent`         | 0.41.0 | `clearAudience` | Clears the mark                                                                                                                                                       |
+| `setYouTubeChannelForKids` | 0.41.0 | `setAudience`   | `true` marks the channel `everyone`, and leaves one marked `kids` as it is. `false` clears the mark                                                                   |
+| `setKidsContents`          | 0.41.0 | `setAudiences`  | Each movie or show as `setKidsContent`, each channel as `setYouTubeChannelForKids`                                                                                    |
 
-An old client cannot mark a channel `kids` or anything `adults`. The station
-operations still name a station's owner and household to every profile that sees
-the station, strangers to the owner among them.
+An old client cannot mark a channel `kids` or anything `adults`.
 
 ------------------------------------------------------------------------
 ## Replica columns

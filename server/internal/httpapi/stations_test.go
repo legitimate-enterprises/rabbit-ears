@@ -590,10 +590,10 @@ func TestAServerWideStationHidesEditorsFromStrangers(t *testing.T) {
 	}
 }
 
-// The /v3 station operations name a station's owner and household only to
-// the owner and those who see the owner, and say whether it is the active
-// profile's own; the operations they replace still name them to everyone.
-func TestV3StationsNameTheOwnerOnlyToThoseWhoSeeThem(t *testing.T) {
+// listStations, getStation and getHome name a station's owner and household
+// only to the owner and those who see the owner, and say whether it is the
+// active profile's own; anyone else gets the placeholder id for both.
+func TestStationsNameTheOwnerOnlyToThoseWhoSeeThem(t *testing.T) {
 	e := newEnv(t)
 	at := e.stationClock()
 	pl := e.nightsPlaylist(map[uid.ID]int64{e.film(e.library("movies"), "Lantern", "2001-01-01", "PG"): 90})
@@ -603,37 +603,31 @@ func TestV3StationsNameTheOwnerOnlyToThoseWhoSeeThem(t *testing.T) {
 	at(16, 10)
 	friend := e.adult("friend@example.test", false)
 	e.makeFriends(e.plain.account.ID, friend.account.ID)
-	owner, household := e.plain.account.ID.String(), e.plain.household.ID.String()
+	unseen := uid.N(0).String()
 
 	check := func(who user, named, mine bool) {
 		t.Helper()
 		var one map[string]any
-		e.expect(200, "GET", "/v3/stations/"+itoa(st.Id), who.token, nil, &one)
+		e.expect(200, "GET", "/stations/"+itoa(st.Id), who.token, nil, &one)
 		var page struct{ Items []map[string]any }
-		e.expect(200, "GET", "/v3/stations", who.token, nil, &page)
+		e.expect(200, "GET", "/stations", who.token, nil, &page)
 		var home struct {
 			Rows []struct {
 				Entries []struct{ Station map[string]any }
 			}
 		}
-		e.expect(200, "GET", "/v3/profiles/"+itoa(who.account.ID)+"/home?date=2026-01-01&rows=on_now", who.token, nil, &home)
+		e.expect(200, "GET", "/profiles/"+itoa(who.account.ID)+"/home?date=2026-01-01&rows=on_now", who.token, nil, &home)
 		if len(page.Items) != 1 || len(home.Rows) != 1 || len(home.Rows[0].Entries) != 1 {
 			t.Fatalf("%s: list %+v, home %+v", who.account.Email, page, home)
 		}
-		for _, got := range []map[string]any{one, page.Items[0], home.Rows[0].Entries[0].Station} {
-			_, hasOwner := got["ownerId"]
-			_, hasHousehold := got["householdId"]
-			if hasOwner != named || hasHousehold != named || got["mine"] != mine {
-				t.Fatalf("%s: %v", who.account.Email, got)
-			}
-			if named && (got["ownerId"] != owner || got["householdId"] != household) {
-				t.Fatalf("%s: %v", who.account.Email, got)
-			}
+		owner, household := unseen, unseen
+		if named {
+			owner, household = e.plain.account.ID.String(), e.plain.household.ID.String()
 		}
-		var old api.Station
-		e.expect(200, "GET", "/stations/"+itoa(st.Id), who.token, nil, &old)
-		if old.OwnerId != e.plain.account.ID || old.HouseholdId != e.plain.household.ID || old.Mine == nil || *old.Mine != mine {
-			t.Fatalf("%s: getStation changed: %+v", who.account.Email, old)
+		for _, got := range []map[string]any{one, page.Items[0], home.Rows[0].Entries[0].Station} {
+			if got["ownerId"] != owner || got["householdId"] != household || got["mine"] != mine {
+				t.Fatalf("%s: %v", who.account.Email, got)
+			}
 		}
 	}
 	check(e.plain, true, true)

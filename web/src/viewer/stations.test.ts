@@ -278,7 +278,7 @@ describe("tuneIn", () => {
       const key = `${req.method} ${new URL(req.url).pathname}`;
       sent.push({ key, body: req.method === "POST" ? await req.json() : undefined });
       if (key === `POST /api/v2/stations/${uid(4)}/playback`) return playback();
-      if (key === `GET /api/v2/v3/stations/${uid(4)}`) {
+      if (key === `GET /api/v2/stations/${uid(4)}`) {
         const r = json(station(onAir), 200);
         if (date) r.headers.set("Date", date);
         return r;

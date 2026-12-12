@@ -266,6 +266,12 @@ func (s *Server) stationAiring(ctx context.Context, st *station.Station, a item.
 	if st.HouseholdID != nil {
 		out.HouseholdId = *st.HouseholdID
 	}
+	// The placeholder names no row, as the sync's station.account_id does for an unseen owner.
+	if ok, err := s.shows(ctx, st.AccountID); err != nil {
+		return out, err
+	} else if !ok {
+		out.OwnerId, out.HouseholdId = uid.N(0), uid.N(0)
+	}
 	if st.Random {
 		out.Order = api.StationOrderRandom
 	}
@@ -307,47 +313,6 @@ func (s *Server) ListStations(ctx context.Context, r api.ListStationsRequestObje
 	}
 	out, err := s.stationPage(ctx, rows, total, limit, offset)
 	return api.ListStations200JSONResponse(out), err
-}
-
-// stationV3 is v naming its owner and household only to a caller shows lets
-// learn of the owner.
-func (s *Server) stationV3(ctx context.Context, v api.Station) (api.StationV3, error) {
-	out := api.StationV3{Id: v.Id, Name: v.Name, Kind: v.Kind, Smart: v.Smart, Mine: v.Mine != nil && *v.Mine, PlaylistId: v.PlaylistId,
-		Order: v.Order, Visibility: v.Visibility, Timing: v.Timing, Days: v.Days, Times: v.Times, Rating: v.Rating, OnAir: v.OnAir,
-		ImageUrl: v.ImageUrl, CreatedAt: v.CreatedAt, ModifiedAt: v.ModifiedAt, CreatedBy: v.CreatedBy, ModifiedBy: v.ModifiedBy}
-	ok, err := s.shows(ctx, v.OwnerId)
-	if ok {
-		out.OwnerId, out.HouseholdId = &v.OwnerId, &v.HouseholdId
-	}
-	return out, err
-}
-
-// ListStationsV3 is ListStations, each station as stationV3 has it.
-func (s *Server) ListStationsV3(ctx context.Context, r api.ListStationsV3RequestObject) (api.ListStationsV3ResponseObject, error) {
-	res, err := s.ListStations(ctx, api.ListStationsRequestObject{Params: api.ListStationsParams(r.Params)})
-	if err != nil {
-		return nil, err
-	}
-	page := res.(api.ListStations200JSONResponse)
-	out := api.ListStationsV3200JSONResponse{Items: []api.StationV3{}, NextOffset: page.NextOffset, Total: page.Total}
-	for _, v := range page.Items {
-		w, err := s.stationV3(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		out.Items = append(out.Items, w)
-	}
-	return out, nil
-}
-
-// GetStationV3 is GetStation, as stationV3 has it.
-func (s *Server) GetStationV3(ctx context.Context, r api.GetStationV3RequestObject) (api.GetStationV3ResponseObject, error) {
-	res, err := s.GetStation(ctx, api.GetStationRequestObject(r))
-	if err != nil {
-		return nil, err
-	}
-	v, err := s.stationV3(ctx, api.Station(res.(api.GetStation200JSONResponse)))
-	return api.GetStationV3200JSONResponse(v), err
 }
 
 // CreateStation makes a station of the active adult's and schedules it.
