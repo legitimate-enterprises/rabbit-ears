@@ -2633,6 +2633,8 @@ paths:
     get:
       operationId: getHome
       tags: [profiles]
+      deprecated: true
+      x-deprecated-reason: Use getHomeV3, which names a station's owner only to those who see them.
       summary: The profile's Home rows, in the order Home shows them.
       description: |
         Every row is one HomeRowKind. continue_watching is first; the rest
@@ -5913,6 +5915,8 @@ paths:
     get:
       operationId: listStations
       tags: [stations]
+      deprecated: true
+      x-deprecated-reason: Use listStationsV3, which names a station's owner only to those who see them.
       summary: The stations the active profile may see, by name, each with what is on.
       description: |
         A station is continuous programming, in the manner of a broadcast
@@ -5977,6 +5981,8 @@ paths:
     get:
       operationId: getStation
       tags: [stations]
+      deprecated: true
+      x-deprecated-reason: Use getStationV3, which names a station's owner only to those who see them.
       description: A station listStations would not list is not found.
       responses:
         "200":
@@ -6026,6 +6032,78 @@ paths:
       x-replayable: true
       responses:
         "204": { description: Deleted. A session tuned in plays on to the end of its program. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v3/stations:
+    get:
+      operationId: listStationsV3
+      tags: [stations]
+      summary: The stations the active profile may see, by name, each with what is on.
+      description: |
+        As listStations, each a StationV3. A breaking change to an
+        operation takes its path under /v3; the operation it replaces
+        stays, deprecated.
+      parameters:
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/PlaylistKind" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Stations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationPageV3" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v3/stations/{stationId}:
+    parameters:
+      - $ref: "#/components/parameters/StationId"
+    get:
+      operationId: getStationV3
+      tags: [stations]
+      description: As getStation, as a StationV3. A station listStationsV3 would not list is not found.
+      responses:
+        "200":
+          description: Station.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationV3" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v3/profiles/{profileId}/home:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+    get:
+      operationId: getHomeV3
+      tags: [profiles]
+      summary: The profile's Home rows, in the order Home shows them.
+      description: As getHome, each station a StationV3.
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The calendar day where the client is, which decides the occasions.
+          schema: { type: string, format: date }
+        - name: rows
+          in: query
+          description: Only rows of these kinds, as getHome takes them.
+          schema:
+            type: array
+            maxItems: 16
+            items: { $ref: "#/components/schemas/HomeRowKind" }
+      responses:
+        "200":
+          description: Home.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeV3" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -8759,6 +8837,14 @@ components:
           type: array
           items: { $ref: "#/components/schemas/HomeRow" }
 
+    HomeV3:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/HomeRowV3" }
+
     HomeRowKind:
       type: string
       enum: [continue_watching, next_up, on_now, occasion, recently_added, new_videos]
@@ -8775,6 +8861,19 @@ components:
           type: array
           maxItems: 20
           items: { $ref: "#/components/schemas/HomeEntry" }
+
+    HomeRowV3:
+      type: object
+      required: [kind, entries]
+      properties:
+        kind: { $ref: "#/components/schemas/HomeRowKind" }
+        occasion:
+          $ref: "#/components/schemas/ActiveOccasion"
+          description: An occasion row's occasion, which titles it and links to its members.
+        entries:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/HomeEntryV3" }
 
     HomeEntry:
       type: object
@@ -8799,6 +8898,31 @@ components:
           description: A video, with the profile's watch state.
         station:
           $ref: "#/components/schemas/Station"
+          description: A station, with what is on air.
+
+    HomeEntryV3:
+      type: object
+      description: >-
+        One tile: exactly one of item, video and station. Its ids are the
+        ones every other operation and the sync replica use.
+      properties:
+        item:
+          $ref: "#/components/schemas/Item"
+          description: A movie, show or episode.
+        show:
+          $ref: "#/components/schemas/Item"
+          description: An episode's show.
+        watchState:
+          $ref: "#/components/schemas/WatchState"
+          description: The profile's state of item; absent when it has none.
+        showProgress:
+          $ref: "#/components/schemas/ShowProgress"
+          description: A show's, as listShowProgress has it.
+        video:
+          $ref: "#/components/schemas/YouTubeVideo"
+          description: A video, with the profile's watch state.
+        station:
+          $ref: "#/components/schemas/StationV3"
           description: A station, with what is on air.
 
     Person:
@@ -11029,16 +11153,82 @@ components:
         The identity image is imageUrl when present, else the client's
         own, drawn from the name. A
         client offers Edit station, Reschedule now and Delete only when
-        ownerId is the active profile, and shows visibility server as a
-        read-only Server.
+        mine, and shows visibility server as a read-only Server.
       required: [id, name, kind, ownerId, householdId, playlistId, order, visibility, timing, days, times, onAir, createdAt, modifiedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
         kind: { $ref: "#/components/schemas/PlaylistKind" }
         smart: { type: boolean, description: "True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads." }
+        mine: { type: boolean, description: "Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads." }
         ownerId: { $ref: "#/components/schemas/Id", description: The adult profile that owns it. }
         householdId: { $ref: "#/components/schemas/Id", description: The owner's household. }
+        playlistId:
+          $ref: "#/components/schemas/Id"
+          description: >-
+            The owner's playlist it plays. A station made without a
+            playlistId owns its own playlist, which no playlist listing
+            shows; the owner edits what the station plays through that
+            playlist's entries (addPlaylistEntry, replacePlaylistEntry,
+            removePlaylistEntry), and deleting the station deletes it.
+        order: { $ref: "#/components/schemas/StationOrder" }
+        visibility: { $ref: "#/components/schemas/StationVisibility" }
+        timing: { $ref: "#/components/schemas/StationTiming" }
+        days:
+          type: array
+          items: { $ref: "#/components/schemas/Weekday" }
+        times:
+          type: array
+          items: { $ref: "#/components/schemas/StationTimeRange" }
+        rating:
+          type: string
+          description: >-
+            For display: the highest rating of anything the playlist
+            contains, on the MPAA scale for movies and the TV Parental
+            Guidelines for tv. Absent for music, for an empty playlist, and
+            when anything it contains is unrated or rated off that scale.
+            Recalculated hourly and by rescheduleStation only. Which kids
+            see the station does not follow it; see listStations.
+        onAir: { $ref: "#/components/schemas/StationOnAir" }
+        imageUrl:
+          type: string
+          description: >-
+            Server-relative URL of the custom image the owner set, served by
+            getStationImage with the device token like artwork; it changes
+            whenever the image does. Absent while none is set, and while
+            getStationImage would not find it.
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+
+    StationV3:
+      type: object
+      description: |
+        A station and what is on it, as Station but naming its owner and
+        household only to a profile that sees the owner: the owner, a
+        profile sharing one of the owner's households, and the owner's
+        friends. days and times are its schedule: both
+        empty is continuous; otherwise programs start only on those days
+        (any day when days is empty) within those times (all day when times
+        is empty), and one still running when its window closes plays to
+        its end. timing places each program after the one before ends.
+        Hours, half hours, days and times are the server's local time,
+        in Health.timeZone.
+
+        The identity image is imageUrl when present, else the client's
+        own, drawn from the name. A
+        client offers Edit station, Reschedule now and Delete only when
+        mine, and shows visibility server as a read-only Server.
+      required: [id, name, kind, mine, playlistId, order, visibility, timing, days, times, onAir, createdAt, modifiedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PlaylistKind" }
+        smart: { type: boolean, description: "True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads." }
+        mine: { type: boolean, description: Whether the active profile owns it. }
+        ownerId: { $ref: "#/components/schemas/Id", description: "The adult profile that owns it; absent when the active profile does not see it." }
+        householdId: { $ref: "#/components/schemas/Id", description: "The owner's household; absent when ownerId is." }
         playlistId:
           $ref: "#/components/schemas/Id"
           description: >-
@@ -11200,6 +11390,16 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Station" }
+        nextOffset: { type: integer }
+        total: { type: integer, description: "Rows matching the request, ignoring limit and offset." }
+
+    StationPageV3:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/StationV3" }
         nextOffset: { type: integer }
         total: { type: integer, description: "Rows matching the request, ignoring limit and offset." }
 

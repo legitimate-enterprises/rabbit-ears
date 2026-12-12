@@ -36,8 +36,13 @@ Each still answers as before, and still replays from an offline queue.
 | `clearKidsContent` | 0.41.0 | `clearAudience` | Clears the mark |
 | `setYouTubeChannelForKids` | 0.41.0 | `setAudience` | `true` marks the channel `everyone`, and leaves one marked `kids` as it is. `false` clears the mark |
 | `setKidsContents` | 0.41.0 | `setAudiences` | Each movie or show as `setKidsContent`, each channel as `setYouTubeChannelForKids` |
+| `listStations` | 0.48.0 | `listStationsV3` | Each station as `listStationsV3` has it, with `ownerId` and `householdId` always |
+| `getStation` | 0.48.0 | `getStationV3` | The station as `getStationV3` has it, with `ownerId` and `householdId` always |
+| `getHome` | 0.48.0 | `getHomeV3` | Home as `getHomeV3` has it, each station with `ownerId` and `householdId` always |
 
-An old client cannot mark a channel `kids` or anything `adults`.
+An old client cannot mark a channel `kids` or anything `adults`. The station
+operations still name a station's owner and household to every profile that
+sees the station, strangers to the owner among them.
 
 ------------------------------------------------------------------------
 ## Replica columns

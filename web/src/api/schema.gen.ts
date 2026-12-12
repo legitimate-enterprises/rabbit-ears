@@ -1763,6 +1763,7 @@ export interface paths {
         };
         /**
          * The profile's Home rows, in the order Home shows them.
+         * @deprecated
          * @description Every row is one HomeRowKind. continue_watching is first; the rest
          *     follow in the order of the profile's Account.homeRows, which
          *     leaves out those it turns off, and is by default the order below.
@@ -3937,6 +3938,7 @@ export interface paths {
         };
         /**
          * The stations the active profile may see, by name, each with what is on.
+         * @deprecated
          * @description A station is continuous programming, in the manner of a broadcast
          *     channel, from exactly one playlist of its owner, whose kind it
          *     takes: movies, tv or music. The server alone decides its order and
@@ -3979,7 +3981,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description A station listStations would not list is not found. */
+        /**
+         * @deprecated
+         * @description A station listStations would not list is not found.
+         */
         get: operations["getStation"];
         /**
          * Edits a station. Only its owner, active, edits; any other profile that sees it gets 403.
@@ -3999,6 +4004,69 @@ export interface paths {
         post?: never;
         /** Deletes a station with its schedule, and the playlist it owns. Only its owner, active, deletes; any other profile that sees it gets 403. */
         delete: operations["deleteStation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stations the active profile may see, by name, each with what is on.
+         * @description As listStations, each a StationV3. A breaking change to an
+         *     operation takes its path under /v3; the operation it replaces
+         *     stays, deprecated.
+         */
+        get: operations["listStationsV3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/stations/{stationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stationId: components["parameters"]["StationId"];
+            };
+            cookie?: never;
+        };
+        /** @description As getStation, as a StationV3. A station listStationsV3 would not list is not found. */
+        get: operations["getStationV3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v3/profiles/{profileId}/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The profile's Home rows, in the order Home shows them.
+         * @description As getHome, each station a StationV3.
+         */
+        get: operations["getHomeV3"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5761,6 +5829,9 @@ export interface components {
         Home: {
             rows: components["schemas"]["HomeRow"][];
         };
+        HomeV3: {
+            rows: components["schemas"]["HomeRowV3"][];
+        };
         /** @enum {string} */
         HomeRowKind: "continue_watching" | "next_up" | "on_now" | "occasion" | "recently_added" | "new_videos";
         HomeRow: {
@@ -5768,6 +5839,12 @@ export interface components {
             /** @description An occasion row's occasion, which titles it and links to its members. */
             occasion?: components["schemas"]["ActiveOccasion"];
             entries: components["schemas"]["HomeEntry"][];
+        };
+        HomeRowV3: {
+            kind: components["schemas"]["HomeRowKind"];
+            /** @description An occasion row's occasion, which titles it and links to its members. */
+            occasion?: components["schemas"]["ActiveOccasion"];
+            entries: components["schemas"]["HomeEntryV3"][];
         };
         /** @description One tile: exactly one of item, video and station. Its ids are the ones every other operation and the sync replica use. */
         HomeEntry: {
@@ -5783,6 +5860,21 @@ export interface components {
             video?: components["schemas"]["YouTubeVideo"];
             /** @description A station, with what is on air. */
             station?: components["schemas"]["Station"];
+        };
+        /** @description One tile: exactly one of item, video and station. Its ids are the ones every other operation and the sync replica use. */
+        HomeEntryV3: {
+            /** @description A movie, show or episode. */
+            item?: components["schemas"]["Item"];
+            /** @description An episode's show. */
+            show?: components["schemas"]["Item"];
+            /** @description The profile's state of item; absent when it has none. */
+            watchState?: components["schemas"]["WatchState"];
+            /** @description A show's, as listShowProgress has it. */
+            showProgress?: components["schemas"]["ShowProgress"];
+            /** @description A video, with the profile's watch state. */
+            video?: components["schemas"]["YouTubeVideo"];
+            /** @description A station, with what is on air. */
+            station?: components["schemas"]["StationV3"];
         };
         Person: {
             id: components["schemas"]["Id"];
@@ -7656,8 +7748,7 @@ export interface components {
          *     The identity image is imageUrl when present, else the client's
          *     own, drawn from the name. A
          *     client offers Edit station, Reschedule now and Delete only when
-         *     ownerId is the active profile, and shows visibility server as a
-         *     read-only Server.
+         *     mine, and shows visibility server as a read-only Server.
          */
         Station: {
             id: components["schemas"]["Id"];
@@ -7665,10 +7756,62 @@ export interface components {
             kind: components["schemas"]["PlaylistKind"];
             /** @description True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads. */
             smart?: boolean;
+            /** @description Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads. */
+            mine?: boolean;
             /** @description The adult profile that owns it. */
             ownerId: components["schemas"]["Id"];
             /** @description The owner's household. */
             householdId: components["schemas"]["Id"];
+            /** @description The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it. */
+            playlistId: components["schemas"]["Id"];
+            order: components["schemas"]["StationOrder"];
+            visibility: components["schemas"]["StationVisibility"];
+            timing: components["schemas"]["StationTiming"];
+            days: components["schemas"]["Weekday"][];
+            times: components["schemas"]["StationTimeRange"][];
+            /** @description For display: the highest rating of anything the playlist contains, on the MPAA scale for movies and the TV Parental Guidelines for tv. Absent for music, for an empty playlist, and when anything it contains is unrated or rated off that scale. Recalculated hourly and by rescheduleStation only. Which kids see the station does not follow it; see listStations. */
+            rating?: string;
+            onAir: components["schemas"]["StationOnAir"];
+            /** @description Server-relative URL of the custom image the owner set, served by getStationImage with the device token like artwork; it changes whenever the image does. Absent while none is set, and while getStationImage would not find it. */
+            imageUrl?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+            createdBy?: components["schemas"]["Id"];
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+            modifiedBy?: components["schemas"]["Id"];
+        };
+        /**
+         * @description A station and what is on it, as Station but naming its owner and
+         *     household only to a profile that sees the owner: the owner, a
+         *     profile sharing one of the owner's households, and the owner's
+         *     friends. days and times are its schedule: both
+         *     empty is continuous; otherwise programs start only on those days
+         *     (any day when days is empty) within those times (all day when times
+         *     is empty), and one still running when its window closes plays to
+         *     its end. timing places each program after the one before ends.
+         *     Hours, half hours, days and times are the server's local time,
+         *     in Health.timeZone.
+         *
+         *     The identity image is imageUrl when present, else the client's
+         *     own, drawn from the name. A
+         *     client offers Edit station, Reschedule now and Delete only when
+         *     mine, and shows visibility server as a read-only Server.
+         */
+        StationV3: {
+            id: components["schemas"]["Id"];
+            name: string;
+            kind: components["schemas"]["PlaylistKind"];
+            /** @description True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads. */
+            smart?: boolean;
+            /** @description Whether the active profile owns it. */
+            mine: boolean;
+            /** @description The adult profile that owns it; absent when the active profile does not see it. */
+            ownerId?: components["schemas"]["Id"];
+            /** @description The owner's household; absent when ownerId is. */
+            householdId?: components["schemas"]["Id"];
             /** @description The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it. */
             playlistId: components["schemas"]["Id"];
             order: components["schemas"]["StationOrder"];
@@ -7756,6 +7899,12 @@ export interface components {
         };
         StationPage: {
             items: components["schemas"]["Station"][];
+            nextOffset?: number;
+            /** @description Rows matching the request, ignoring limit and offset. */
+            total: number;
+        };
+        StationPageV3: {
+            items: components["schemas"]["StationV3"][];
             nextOffset?: number;
             /** @description Rows matching the request, ignoring limit and offset. */
             total: number;
@@ -15380,6 +15529,87 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStationsV3: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PlaylistKind"];
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationPageV3"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getStationV3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stationId: components["parameters"]["StationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Station. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationV3"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getHomeV3: {
+        parameters: {
+            query: {
+                /** @description The calendar day where the client is, which decides the occasions. */
+                date: string;
+                /** @description Only rows of these kinds, as getHome takes them. */
+                rows?: components["schemas"]["HomeRowKind"][];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Home. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeV3"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

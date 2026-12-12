@@ -39,6 +39,31 @@ func (s *Server) GetHome(ctx context.Context, r api.GetHomeRequestObject) (api.G
 	return out, nil
 }
 
+// GetHomeV3 is GetHome, each station as stationV3 has it.
+func (s *Server) GetHomeV3(ctx context.Context, r api.GetHomeV3RequestObject) (api.GetHomeV3ResponseObject, error) {
+	res, err := s.GetHome(ctx, api.GetHomeRequestObject{ProfileId: r.ProfileId, Params: api.GetHomeParams(r.Params)})
+	if err != nil {
+		return nil, err
+	}
+	out := api.GetHomeV3200JSONResponse{Rows: []api.HomeRowV3{}}
+	for _, row := range res.(api.GetHome200JSONResponse).Rows {
+		v := api.HomeRowV3{Kind: row.Kind, Occasion: row.Occasion, Entries: []api.HomeEntryV3{}}
+		for _, en := range row.Entries {
+			w := api.HomeEntryV3{Item: en.Item, Show: en.Show, ShowProgress: en.ShowProgress, Video: en.Video, WatchState: en.WatchState}
+			if en.Station != nil {
+				st, err := s.stationV3(ctx, *en.Station)
+				if err != nil {
+					return nil, err
+				}
+				w.Station = &st
+			}
+			v.Entries = append(v.Entries, w)
+		}
+		out.Rows = append(out.Rows, v)
+	}
+	return out, nil
+}
+
 func (s *Server) homeRow(ctx context.Context, row service.HomeRow, a item.Audience) (api.HomeRow, error) {
 	out := api.HomeRow{Kind: api.HomeRowKind(row.Kind), Entries: []api.HomeEntry{}}
 	if row.Occasion != nil {

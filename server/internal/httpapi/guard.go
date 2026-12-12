@@ -204,22 +204,30 @@ func caller(ctx context.Context) principal {
 	return p
 }
 
-// editors are the created_by and modified_by ids the caller may learn: on an
-// admin operation all, otherwise each only when it is the active profile or
-// one that profile sees.
-func (s *Server) editors(ctx context.Context, created, modified *uid.ID) (*uid.ID, *uid.ID, error) {
+// shows reports whether the caller may learn of profile id: on an admin
+// operation always, otherwise only when it is the active profile or one that
+// profile sees.
+func (s *Server) shows(ctx context.Context, id uid.ID) (bool, error) {
 	p := caller(ctx)
+	switch {
+	case p.adminOp:
+		return true, nil
+	case p.profile == nil:
+		return false, nil
+	case id == p.profile.ID:
+		return true, nil
+	}
+	return s.svc.Accounts.Repo().Sees(p.profile, id)
+}
+
+// editors are the created_by and modified_by ids the caller may learn, as
+// shows answers.
+func (s *Server) editors(ctx context.Context, created, modified *uid.ID) (*uid.ID, *uid.ID, error) {
 	shown := func(id *uid.ID) (*uid.ID, error) {
-		if id == nil || p.adminOp {
-			return id, nil
-		}
-		if p.profile == nil {
+		if id == nil {
 			return nil, nil
 		}
-		if *id == p.profile.ID {
-			return id, nil
-		}
-		if ok, err := s.svc.Accounts.Repo().Sees(p.profile, *id); !ok || err != nil {
+		if ok, err := s.shows(ctx, *id); !ok || err != nil {
 			return nil, err
 		}
 		return id, nil
