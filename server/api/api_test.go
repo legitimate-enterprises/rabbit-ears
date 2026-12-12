@@ -299,11 +299,17 @@ func TestEveryDeprecationIsListed(t *testing.T) {
 			t.Errorf("deprecations.md does not list %s", name)
 		}
 	}
+	reason := func(name string, ext map[string]any) {
+		if r, _ := ext["x-deprecated-reason"].(string); r == "" {
+			t.Errorf("%s is deprecated with no x-deprecated-reason", name)
+		}
+	}
 	n := 0
 	for _, item := range doc.Paths.Map() {
 		for _, op := range item.Operations() {
 			if op.Deprecated {
 				n++
+				reason(op.OperationID, op.Extensions)
 				// The embedded spec capitalizes operation ids.
 				want(strings.ToLower(op.OperationID[:1]) + op.OperationID[1:])
 			}
@@ -313,11 +319,13 @@ func TestEveryDeprecationIsListed(t *testing.T) {
 		if s.Value.Deprecated {
 			n++
 			want(name)
+			reason(name, s.Value.Extensions)
 		}
 		for field, p := range s.Value.Properties {
 			if p.Value.Deprecated {
 				n++
 				want(name + "." + field)
+				reason(name+"."+field, p.Value.Extensions)
 			}
 		}
 	}

@@ -10951,6 +10951,7 @@ components:
     WatchTogetherRole:
       type: string
       deprecated: true
+      x-deprecated-reason: None; members have no roles.
       description: Members have no roles. host is the earliest member and guest every other, for clients written before lobbies.
       enum: [host, guest]
 
@@ -10996,12 +10997,14 @@ components:
           type: string
           format: date-time
           deprecated: true
+          x-deprecated-reason: None; nothing ends then.
           description: Five minutes after it opened. Nothing ends then; kept for clients written before lobbies.
         joinMsLeft:
           type: integer
           format: int64
           minimum: 0
           deprecated: true
+          x-deprecated-reason: None.
           description: Milliseconds to joinBy at serverTime while waiting, else 0.
         playing: { type: boolean }
         positionMs: { type: integer, format: int64, minimum: 0, description: The shared position at serverTime. }
