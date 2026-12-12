@@ -36,11 +36,12 @@ interpreted independently as an additive case on top of the baseline.
 Alice offers her account to be shared to B.
 - Alice must do this knowing Bob's email address, because neither B nor Bob may
   have been made known to her by this point.
-- Alice sees the pending offer on her household preferences view, whether or not
-  the email address she used corresponds to a valid profile on the server.
+- Alice and the other adults of A see the pending offer on their household
+  preferences views, whether or not the email address she used corresponds to a
+  valid profile on the server.
 - Bob sees the pending offer on his household preferences view.
-- If declined, the offer disappears from the Bob's household preferences
-  view, and remains on the Alice's view until withdrawn or expired.
+- If declined, the offer disappears from Bob's household preferences view, and
+  remains on the views of A's adults until withdrawn or expired.
 - If accepted, the offer disappears from both views and Alice becomes a member
   of B.
   - Alice will appear in the "Who's Watching" profile selection on devices
@@ -59,6 +60,8 @@ Alice requests to become friends with Charlie.
   Alice's until withdrawn or expired.
 - If accepted, Alice and Charlie become friends.
   - Alice and Charlie can now Watch Together, share playlists, etc.
+  - Alice sees the name of Charlie's household, and Charlie sees hers, but
+    neither sees the other's household members.
   - Still, other members of A do not see Charlie.
   - Still, other members of C do not see Alice.
   - Still, no one in A or C sees Bob.
