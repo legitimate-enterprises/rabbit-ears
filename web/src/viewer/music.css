@@ -109,6 +109,19 @@ li[aria-current="true"] .tr .n {
 .qrow .pb {
   color: var(--text);
 }
+.qrow.cur {
+  background: rgba(242, 179, 61, 0.08);
+}
+.qrow.cur .n {
+  display: inline-flex;
+  justify-content: flex-end;
+}
+.qrow .art .dot {
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+}
 .qrow.over {
   box-shadow: 0 -2px 0 var(--amber);
 }

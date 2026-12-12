@@ -817,15 +817,40 @@
     display: flex;
     gap: 10px;
   }
-  /* On a phone Play takes its own line, and the three icons center beneath it. */
+  .crow {
+    align-items: center;
+  }
+  .crow .lead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .span1 {
+    min-width: 0;
+    max-width: 280px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .span1 b {
+    font-weight: 600;
+    color: var(--text);
+  }
+  /* On a phone Play and its span take a line, and the icons center beneath it. */
   @media (max-width: 559px) {
-    .actions > .btn.p {
+    .crow {
+      justify-content: center;
+    }
+    .crow .lead,
+    .crow .icons {
       flex: 1 1 100%;
       justify-content: center;
     }
-    .actions .icons {
-      flex: 1 1 100%;
-      justify-content: center;
+    .crow .span1 {
+      max-width: none;
     }
   }
   .also {
@@ -1736,14 +1761,15 @@
     color: var(--nav);
     font-size: 12px;
   }
-  .menu .submenu {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-left: 12px;
+  .menu .opt.ind {
+    padding-left: 22px;
   }
-  .menu .submenu[hidden] {
-    display: none;
+  .menu .opt.lead {
+    color: var(--muted);
+    cursor: default;
+  }
+  .menu .opt.lead:hover {
+    background: none;
   }
   .menu .rule {
     height: 1px;

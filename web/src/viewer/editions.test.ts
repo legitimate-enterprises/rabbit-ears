@@ -422,8 +422,8 @@ describe("resuming from the watch state", () => {
     expect(also).toEqual([`#/play/${uid(31)}`, `#/play/${uid(21)}?edition=${uid(501)}`]);
 
     for (const [hash, label] of [
-      [`#/show/${uid(10)}`, "Resume S1 E1"],
-      [`#/season/${uid(11)}`, "Resume S1 E1"],
+      [`#/show/${uid(10)}`, "Resume"],
+      [`#/season/${uid(11)}`, "Resume"],
       [`#/episode/${uid(21)}`, "Resume"],
     ]) {
       await at(hash);

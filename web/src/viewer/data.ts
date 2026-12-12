@@ -135,12 +135,23 @@ export async function showOf(ctx: Ctx, ep: Item): Promise<Item> {
   return getItem(ctx, (await getItem(ctx, ep.parentId!)).parentId!);
 }
 
-/** What the server plays when itemId ends, from row index of the playlist if any; undefined for nothing. */
-export async function upNext(ctx: Ctx, itemId: string, playlistId?: string, index?: number) {
+/**
+ * What the server plays when itemId ends, from row index of the playlist or in the collection if
+ * either; undefined for nothing.
+ */
+export async function upNext(
+  ctx: Ctx,
+  itemId: string,
+  from: { playlistId?: string; index?: number; collectionId?: string } = {},
+) {
   const r = await ctx.api.GET("/profiles/{profileId}/up-next/{itemId}", {
     params: {
       path: { profileId: ctx.profile.id, itemId },
-      query: playlistId ? { playlistId, index } : {},
+      query: from.playlistId
+        ? { playlistId: from.playlistId, index: from.index }
+        : from.collectionId
+          ? { collectionId: from.collectionId }
+          : {},
     },
   });
   return r.response.status === 204 ? undefined : ok(Promise.resolve(r));

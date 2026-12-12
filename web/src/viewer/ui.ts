@@ -285,41 +285,32 @@ export const setOff = (groups: (HTMLElement | null | false)[][]) =>
     .flatMap((g, n) => (n ? [rule(), ...g] : g));
 
 /**
- * A More menu's last row, "For: current" with a ›, and beneath it the submenu it opens: an
- * audience radio row each, current checked, then clear (Use rating) after a rule when given.
- * Both rows go straight into the menu; the row keeps the menu open while it toggles the submenu.
+ * The For rows of a More menu: a heading that is no row, then an indented radio row per
+ * audience, current checked. clear adds By rating, checked while current is unset, which clears
+ * the mark.
  */
 export function forRows(
-  current: Schemas["Audience"],
+  current: Schemas["Audience"] | undefined,
   on: (audience: Schemas["Audience"]) => unknown,
   clear?: () => unknown,
 ): HTMLElement[] {
-  const name = AUDIENCES.find(([a]) => a === current)![1];
-  const sub = h(
-    "div.submenu",
-    { role: "menu", "aria-label": "For", hidden: true },
+  const rows = [
     ...audienceRows(current, on),
-    ...(clear ? [rule(), opt("Use rating", clear)] : []),
-  );
-  const row = h(
-    "button.opt",
-    {
-      type: "button",
-      role: "menuitem",
-      "aria-haspopup": "menu",
-      "aria-expanded": "false",
-      "data-keep": "",
-      onclick: () => {
-        sub.hidden = !sub.hidden;
-        row.setAttribute("aria-expanded", String(!sub.hidden));
-        if (!sub.hidden) sub.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
-      },
-    },
-    icon("users", 16),
-    h("span.grow", `For: ${name}`),
-    icon("ahead", 14),
-  );
-  return [row, sub];
+    ...(clear
+      ? [
+          (() => {
+            const r = opt("By rating", clear, current === undefined);
+            r.setAttribute("role", "menuitemradio");
+            return r;
+          })(),
+        ]
+      : []),
+  ];
+  for (const r of rows) r.classList.add("ind");
+  return [
+    h("div.opt.lead", { role: "presentation" }, icon("users", 16), h("span.grow", "For")),
+    ...rows,
+  ];
 }
 
 /**
@@ -411,13 +402,27 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
   return wrap;
 }
 
-/** The action row: Play, then the watched toggle, Favorite and More as one group; nothing else. */
-export const actionRow = (
-  play: HTMLElement | null | false,
-  watch: HTMLElement | null | false,
-  fav: HTMLElement | null | false,
-  more: HTMLElement | null | false,
-) => h("div.actions", play, h("div.icons", watch, fav, more));
+/**
+ * The controls of a page: Play, what it plays as a span, then Shuffle, Watched, Favorite and More
+ * as one group. A phone gives Play and its span a row, the group the next.
+ */
+export const actionRow = (c: {
+  play: HTMLElement | null | false;
+  span?: HTMLElement | null | false;
+  shuffle?: HTMLElement | null | false;
+  watch?: HTMLElement | null | false;
+  fav?: HTMLElement | null | false;
+  more?: HTMLElement | null | false;
+}) =>
+  h(
+    "div.actions.crow",
+    h("div.lead", c.play, c.span),
+    h("div.icons", c.shuffle, c.watch, c.fav, c.more),
+  );
+
+/** What a container's Play plays: "4 of 27" in bold, then the title; one line, cut to fit. */
+export const playSpan = (head: string, name: string) =>
+  h("span.span1", { title: `${head} · ${name}` }, h("b", head), ` · ${name}`);
 
 /** The More button, icon-only; its menu holds rows, and none when every row is empty. */
 export const moreMenu = (rows: (HTMLElement | null | false)[]) =>

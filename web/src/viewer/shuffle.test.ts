@@ -45,8 +45,6 @@ const item = (id: number, kind: string, extra = {}): Item =>
     modifiedAt: ts,
     ...extra,
   }) as Item;
-const button = (r: ParentNode, label: string) =>
-  [...r.querySelectorAll<HTMLElement>("button, a")].find((b) => b.textContent === label);
 const ids = (xs: Item[]) => xs.map((x) => x.id);
 
 // Season 1 of two episodes, Specials of one, and an episode whose file is gone.
@@ -112,6 +110,8 @@ const routes = (extra = {}) => ({
   [`DELETE /playback/sessions/${uid(7)}`]: none,
   ...extra,
 });
+const shuffleButton = (r: ParentNode) =>
+  r.querySelector<HTMLElement>("button[aria-label=Shuffle]") ?? undefined;
 const upNextCalls = () => calls.filter((c) => c.key.includes("/up-next/"));
 const starts = () =>
   calls
@@ -164,7 +164,7 @@ describe("shuffled", () => {
 });
 
 describe("Shuffle", () => {
-  it("is in More on a show and season, beside Play on a collection, and absent with nothing to play", async () => {
+  it("is an icon among the controls of a show, season and collection, and absent with nothing to play", async () => {
     const col = { id: uid(7), name: "Rainy", movieCount: 1, tmdbId: 7 };
     const extra = {
       [`GET /collections/${uid(7)}`]: col,
@@ -184,19 +184,16 @@ describe("Shuffle", () => {
       await at(hash);
       await boot(r, { fetch: mockFetch(routes(extra)) });
       await until(() => r.querySelector("h1.big"));
-      const b = button(r, "Shuffle");
+      const b = shuffleButton(r);
       expect(!!b, hash).toBe(shown);
       if (b) {
         expect(b.tagName).toBe("BUTTON");
+        expect(b.textContent).toBe("");
         expect(b.querySelector("svg")).toBeTruthy();
-        expect(b.closest("[role=menu]")?.getAttribute("aria-label")).toBe(
-          hash.includes("collection") ? undefined : "More",
-        );
-        expect(b.closest(".actions")).not.toBeNull();
+        expect(b.closest("[role=menu]")).toBeNull();
+        expect(b.closest(".actions .icons")).not.toBeNull();
       }
     }
-    // A collection offers no Play.
-    expect(button(r, "Play")).toBeUndefined();
   });
 
   it("plays a show's run to its end from the beginning of each, never asking the server", async () => {
@@ -205,8 +202,8 @@ describe("Shuffle", () => {
     await at(`#/show/${show.id}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
-    await until(() => button(r, "Shuffle"));
-    button(r, "Shuffle")!.click();
+    await until(() => shuffleButton(r));
+    shuffleButton(r)!.click();
     // Across seasons and specials, gone left out: e1 e2 special by () => 0 is e2 special e1.
     await until(() => location.hash === `#/play/${e2.id}?pos=0&shuffle=0`);
     const order = [e2, special, e1];
@@ -233,8 +230,8 @@ describe("Shuffle", () => {
     await at(`#/season/${s1.id}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
-    await until(() => button(r, "Shuffle"));
-    button(r, "Shuffle")!.click();
+    await until(() => shuffleButton(r));
+    shuffleButton(r)!.click();
     // e1 e2 by () => 0 is e2 e1.
     await until(() => location.hash === `#/play/${e2.id}?pos=0&shuffle=0`);
     await until(() => r.querySelector<HTMLElement>(".player [aria-label=Next]"));

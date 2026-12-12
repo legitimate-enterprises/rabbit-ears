@@ -16,7 +16,7 @@ const tell = (events: LiveEvent[]) => [...listeners].forEach((l) => l(events));
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const hidden = () => document.visibilityState === "hidden";
 /** The kinds followed besides the first five, which the server sends only to a client that names them. */
-const kinds: LiveEvent["kind"][] = ["library", "household"];
+const kinds: LiveEvent["kind"][] = ["library", "household", "progress"];
 /** The longest wait between two tries of a failing poll. */
 const MAX_WAIT = 30_000;
 

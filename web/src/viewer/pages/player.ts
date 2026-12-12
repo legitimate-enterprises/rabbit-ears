@@ -29,6 +29,7 @@ import {
 import { ib, icon, refresh } from "../ui";
 import { caption, progress, untilMs, type Station } from "../stations";
 import { playRows } from "./playlists";
+import { containerLine, startHref, type Container } from "../progress";
 import {
   askLeave,
   findTogether,
@@ -131,6 +132,7 @@ export async function player(
   const file = () => files.find((f) => f.id === pb.stream.mediaFileId);
   const show = item?.kind === "episode" && !live ? await showOf(ctx, item) : undefined;
   const playlistId = query.get("playlist") || undefined;
+  const collectionId = query.get("collection") || undefined;
   const n = Number(query.get("n"));
   const [cur] = playlistId ? await playRows(ctx, playlistId, n).catch(() => []) : [];
   const row = cur?.itemId === itemId ? cur : undefined;
@@ -139,18 +141,26 @@ export async function player(
   const up =
     live || tg || fromRun !== null
       ? undefined
-      : await upNext(ctx, itemId, playlistId, n).catch(() => undefined);
-  const next =
+      : await upNext(ctx, itemId, { playlistId, index: n, collectionId }).catch(() => undefined);
+  const container: Container | undefined = playlistId
+    ? { kind: "playlist", id: playlistId }
+    : collectionId
+      ? { kind: "collection", id: collectionId }
+      : undefined;
+  const next: { href: string; title: string; line?: string } | undefined =
     live || tg
       ? undefined
       : fromRun !== null
         ? fromRun
         : up && {
             href:
-              up.index === undefined
-                ? `#/play/${up.itemId}`
-                : `#/play/${up.itemId}?playlist=${playlistId}&n=${up.index}`,
+              up.index !== undefined && playlistId
+                ? startHref({ kind: "playlist", id: playlistId }, up.itemId, up.index)
+                : up.collectionId
+                  ? startHref({ kind: "collection", id: up.collectionId }, up.itemId)
+                  : `#/play/${up.itemId}`,
             title: up.title,
+            line: container && (await containerLine(ctx, container, up).catch(() => undefined)),
           };
 
   const video = h("video", { playsInline: true, preload: "auto" }) as HTMLVideoElement;
@@ -171,6 +181,8 @@ export async function player(
       positionMs: query.has("pos") ? Number(query.get("pos")) : tg ? tg.positionMs : movedAt,
       audioTrackId,
       playlistId,
+      index: playlistId ? n : undefined,
+      collectionId,
       snapshot: () => deviceSnapshot(pb.choice),
     });
   try {
@@ -820,6 +832,7 @@ export async function player(
     }) as HTMLInputElement;
     upnext.replaceChildren(
       label,
+      ...(next.line ? [h("span.sub", next.line)] : []),
       h("button.btn.p", { onclick: () => (clearInterval(upTimer), go()) }, "Play now"),
       h("button.btn.s", { onclick: () => (clearInterval(upTimer), goBack()) }, "Cancel"),
       h("label.auto", auto, "Autoplay"),

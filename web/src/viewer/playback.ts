@@ -20,7 +20,11 @@ interface ItemOptions extends Common {
   /** Absent plays the default edition. */
   editionId?: string;
   positionMs?: number;
+  /** A playlist's play-order row to play, which moves the profile's progress through it. */
   playlistId?: string;
+  index?: number;
+  /** A TMDB collection the movie plays in, which moves the profile's progress through it. */
+  collectionId?: string;
 }
 /** Tunes in: the server picks the program and the live position. */
 interface StationOptions extends Common {
@@ -80,6 +84,8 @@ export class Playback {
             subtitleTrackId: o.subtitleTrackId,
             positionMs: positionMs ?? o.positionMs,
             playlistId: o.playlistId,
+            index: o.playlistId ? o.index : undefined,
+            collectionId: o.collectionId,
             snapshot: await o.snapshot(),
           },
         }),

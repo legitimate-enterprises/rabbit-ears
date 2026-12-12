@@ -92,7 +92,7 @@ describe("follow", () => {
     expect(s.asked.slice(0, 4)).toEqual(["", "c0", "c1", "c2"]);
   });
 
-  it("follows library and household events, which the server sends only to a client that asks", async () => {
+  it("follows library, household and progress events, which the server sends only to a client that asks", async () => {
     const kinds: string[][] = [];
     const s = stream();
     start({
@@ -104,8 +104,8 @@ describe("follow", () => {
     await s.say([{ kind: "library", libraryId: uid(1) }]);
     await until(() => heard.length === 1);
     expect(kinds.slice(0, 2)).toEqual([
-      ["library", "household"],
-      ["library", "household"],
+      ["library", "household", "progress"],
+      ["library", "household", "progress"],
     ]);
   });
 

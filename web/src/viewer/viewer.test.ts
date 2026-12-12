@@ -1153,21 +1153,23 @@ describe("grids", () => {
     await boot(r, { fetch: mockFetch(forShow(1)) });
     await until(() => button(r, "More"));
     button(r, "More").click();
-    const row = button(r, "For: Everyone");
-    expect(row.parentElement!.lastElementChild!.previousElementSibling).toBe(row);
-    row.click();
     const radios = [...r.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+    const heading = radios[0].previousElementSibling!;
+    expect(heading.textContent).toBe("For");
+    expect(heading.getAttribute("role")).toBe("presentation");
+    expect(heading.parentElement!.lastElementChild).toBe(radios[3]);
     expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Adults", "false"],
       ["Everyone", "true"],
       ["Kids", "false"],
+      ["By rating", "false"],
     ]);
     radios[2].click();
     await until(() => calls.some((c) => c.key === `PUT /items/${uid(10)}/audience`));
     expect(calls.find((c) => c.key === `PUT /items/${uid(10)}/audience`)!.body).toEqual({
       audience: "kids",
     });
-    button(r, "Use rating").click();
+    radios[3].click();
     await until(() => calls.some((c) => c.key === `DELETE /items/${uid(10)}/audience`));
 
     document.body.replaceChildren();
@@ -1176,7 +1178,7 @@ describe("grids", () => {
     await until(() => button(kid, "More"));
     button(kid, "More").click();
     expect(kid.querySelector("[role=menuitemradio]")).toBeNull();
-    expect([...kid.querySelectorAll("button")].some((b) => b.textContent!.startsWith("For:"))).toBe(
+    expect([...kid.querySelectorAll("[role=menu] *")].some((e) => e.textContent === "For")).toBe(
       false,
     );
   });
@@ -4108,15 +4110,6 @@ describe("More on details", () => {
           : e.textContent,
     );
 
-  const subRows = (r: Element) =>
-    [...r.querySelectorAll("[role=menu][aria-label=For] > *")].map((e) =>
-      e.getAttribute("role") === "separator"
-        ? "---"
-        : e.getAttribute("aria-checked")
-          ? `${e.textContent} [${e.getAttribute("aria-checked")}]`
-          : e.textContent,
-    );
-
   it("holds who it is for, the allow lists, then Add to playlist and station", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
@@ -4134,15 +4127,11 @@ describe("More on details", () => {
       "Add to playlist",
       "Add to station",
       "---",
-      "For: Kids",
-    ]);
-    button(r, "For: Kids").click();
-    expect(subRows(r)).toEqual([
+      "For",
       "Adults [false]",
       "Everyone [false]",
       "Kids [true]",
-      "---",
-      "Use rating",
+      "By rating [false]",
     ]);
     const opt = (t: string) =>
       [...r.querySelectorAll<HTMLElement>("[role=menu] [role^=menuitem]")].find((e) =>
@@ -4169,13 +4158,13 @@ describe("More on details", () => {
     });
     expect(
       [...r.querySelectorAll("[role=menu] [role=menuitemradio]")].map((e) => e.textContent),
-    ).toEqual(["Adults", "Everyone", "Kids"]);
+    ).toEqual(["Adults", "Everyone", "Kids", "By rating"]);
     opt("Everyone").click();
     await until(() => calls.some((c) => c.key === `PUT /items/${uid(30)}/audience`));
     expect(calls.find((c) => c.key === `PUT /items/${uid(30)}/audience`)!.body).toEqual({
       audience: "everyone",
     });
-    opt("Use rating").click();
+    opt("By rating").click();
     await until(() => calls.some((c) => c.key === `DELETE /items/${uid(30)}/audience`));
   });
 
@@ -4229,7 +4218,7 @@ describe("More on details", () => {
     expect(document.querySelector(".toast")!.textContent).toBe("disk full");
   });
 
-  it("leaves out Use rating while unmarked, the allow lists when no kid is on one, and all but Watch together for a kid", async () => {
+  it("checks By rating while unmarked, leaves out the allow lists when no kid is on one, and all but Watch together for a kid", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
@@ -4243,10 +4232,12 @@ describe("More on details", () => {
       "Add to playlist",
       "Add to station",
       "---",
-      "For: Everyone",
+      "For",
+      "Adults [false]",
+      "Everyone [false]",
+      "Kids [false]",
+      "By rating [true]",
     ]);
-    button(r, "For: Everyone").click();
-    expect(subRows(r)).toEqual(["Adults [false]", "Everyone [true]", "Kids [false]"]);
     expect(calls.some((c) => c.key === `GET /items/${uid(30)}/allowed-for`)).toBe(false);
 
     document.body.replaceChildren();

@@ -15,13 +15,15 @@ import {
   empty,
   forRows,
   icon,
-  moreMenu,
   refresh,
   sel,
-  setOff,
   viewTabs,
   withWatched,
 } from "../ui";
+import { more } from "../more";
+import { shuffleOf } from "../shuffle";
+import { togetherRow as together, watchTogether } from "../together";
+import { addToPlaylist, addToStation } from "./playlists";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
 import { favoriteIds, star } from "../favorites";
@@ -266,14 +268,22 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
   const c = await ok(
     ctx.api.GET("/youtube/channels/{channelId}", { params: { path: { channelId } } }),
   );
-  const started =
-    (
-      await ok(
-        ctx.api.GET("/youtube/videos", {
-          params: { query: { channelId, inProgress: true, limit: 1 } },
-        }),
-      )
-    ).items.length > 0;
+  const [started, newest] = await Promise.all([
+    ok(
+      ctx.api.GET("/youtube/videos", {
+        params: { query: { channelId, inProgress: true, limit: 1 } },
+      }),
+    ).then((p) => p.items.length > 0),
+    ok(
+      ctx.api.GET("/youtube/videos", {
+        params: { query: { channelId, sort: "newest", limit: 1 } },
+      }),
+    ).then((p) => p.items[0]),
+  ]);
+  const play = newest
+    ? h("a.btn.p", { href: `#/play/${newest.id}` }, icon("play", 16), "Play")
+    : null;
+  const tg = play && newest ? await watchTogether(ctx, { id: newest.id }, play) : undefined;
   const adult = ctx.profile.kind === "adult";
   const allowed = await allowedRows(ctx, channelId);
   const holder = h("div");
@@ -295,24 +305,23 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
           h("span", `${c.unwatchedCount} unwatched`),
           c.lastVideoOn ? h("span", `Last video ${since(c.lastVideoOn)}`) : null,
         ),
-        actionRow(
-          h(
-            "button.btn.p",
-            {
-              type: "button",
-              onclick: async () => {
-                const p = await ok(
+        tg?.note,
+        actionRow({
+          play,
+          shuffle: shuffleOf(ctx, async () =>
+            (
+              await paged((offset) =>
+                ok(
                   ctx.api.GET("/youtube/videos", {
-                    params: { query: { channelId, sort: "newest", limit: 1 } },
+                    params: { query: { channelId, limit: 200, offset } },
                   }),
-                );
-                if (p.items[0]) ctx.go(`#/play/${p.items[0].id}`);
-              },
-            },
-            icon("play", 16),
-            "Play newest",
+                ),
+              )
+            )
+              .filter((v) => !v.unavailable)
+              .map((v) => ({ id: v.id, title: `${c.title} · ${v.title}` })),
           ),
-          watchToggle(channelStatus(c, started), async (watched) => {
+          watch: watchToggle(channelStatus(c, started), async (watched) => {
             await ok(
               ctx.api.PUT("/profiles/{profileId}/youtube/channels/{channelId}/watch-state", {
                 params: { path: { profileId: ctx.profile.id, channelId } },
@@ -320,24 +329,28 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
               }),
             );
           }),
-          star(ctx, "channel", channelId),
-          moreMenu(
-            setOff([
-              allowed,
-              adult
-                ? forRows(c.shownAudience, async (audience) => {
-                    await ok(
-                      ctx.api.PUT("/items/{itemId}/audience", {
-                        params: { path: { itemId: channelId } },
-                        body: { audience },
-                      }),
-                    );
-                    refresh();
-                  })
-                : [],
-            ]),
+          fav: star(ctx, "channel", channelId),
+          more: more(
+            "channel",
+            { adult, started: false },
+            {
+              together: () => tg && together(tg),
+              addPlaylist: () => addToPlaylist(ctx, channelId, "youtube"),
+              addStation: () => addToStation(ctx, channelId, "youtube"),
+              for: () =>
+                forRows(c.shownAudience, async (audience) => {
+                  await ok(
+                    ctx.api.PUT("/items/{itemId}/audience", {
+                      params: { path: { itemId: channelId } },
+                      body: { audience },
+                    }),
+                  );
+                  refresh();
+                }),
+            },
+            allowed,
           ),
-        ),
+        }),
         c.overview ? h("p.synopsis", c.overview) : null,
       ),
     ),

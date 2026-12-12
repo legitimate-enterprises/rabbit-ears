@@ -170,7 +170,8 @@ describe("the watched bar", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(routes) });
     await until(() => r.querySelector("a.poster.season"));
-    expect(r.querySelector(".btn.p")!.textContent).toBe("Resume S1 E2");
+    expect(r.querySelector(".btn.p")!.textContent).toBe("Resume");
+    expect(r.querySelector(".span1")!.textContent).toMatch(/^S1 E2 · /);
     expect(labels(r.querySelector(".detail")!)).toEqual([]);
     expect(labels(tileOf(r, "a.season", 11))).toEqual([]);
     expect(labels(tileOf(r, "a.season", 12))).toEqual([]);

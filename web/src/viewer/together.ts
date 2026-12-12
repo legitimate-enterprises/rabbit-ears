@@ -597,6 +597,10 @@ export async function watchTogether(
   return { actions: slot, note };
 }
 
+/** The row Watch together's own buttons live in, kept whole so they redraw in place. */
+export const togetherRow = (tg: { actions: HTMLElement }) =>
+  h("div", { role: "presentation" }, tg.actions);
+
 /** Hidden on this device until the page loads again. */
 const dismissed = new Set<string>();
 

@@ -48,7 +48,9 @@ export const artistTile = (a: Artist) =>
   );
 
 interface Row {
-  n?: string;
+  n?: string | Node;
+  /** The row a container is at: marked, its number the play glyph. */
+  current?: boolean;
   art?: HTMLElement;
   title: string;
   sub?: string;
@@ -60,8 +62,8 @@ interface Row {
 /** One song-like row: a button that plays or opens it, and an optional remove. */
 export const row = (r: Row) =>
   h(
-    "li.qrow",
-    { "data-id": r.id },
+    `li.qrow${r.current ? ".cur" : ""}`,
+    { "data-id": r.id, "aria-current": r.current ? "true" : undefined },
     h(
       "button.tr",
       { type: "button", onclick: r.on },

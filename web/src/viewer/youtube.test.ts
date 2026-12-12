@@ -318,7 +318,7 @@ describe("Channel", () => {
     }),
   });
 
-  it("shows counts and videos, and plays the newest", async () => {
+  it("shows counts and videos, and Play starts the newest", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
@@ -327,13 +327,16 @@ describe("Channel", () => {
     expect(r.querySelector(".meta")!.textContent).toBe("214 videos12 unwatchedLast video today");
     expect(r.querySelector("[aria-label=Playlists]")).toBeNull();
     expect(r.querySelector(".grid.vids a")!.textContent).toBe("The dishwasher video42m · today");
-    [...r.querySelectorAll("button")].find((b) => b.textContent === "Play newest")!.click();
-    await until(() => location.hash === `#/play/${uid(60)}`);
-    const newest = calls.filter((c) => c.key === "GET /youtube/videos").pop()!.query;
-    expect(newest).toContain("limit=1");
+    const play = r.querySelector(".actions .btn.p")!;
+    expect(play.textContent).toBe("Play");
+    expect(play.getAttribute("href")).toBe(`#/play/${uid(60)}`);
+    expect(r.querySelector(".actions .span1")).toBeNull();
+    expect(
+      calls.some((c) => c.key === "GET /youtube/videos" && c.query.includes("sort=newest&limit=1")),
+    ).toBe(true);
   });
 
-  it("holds Mark as watched and More in the controls row beside Play newest", async () => {
+  it("holds Shuffle, Mark as watched, Favorite and More in the controls row beside Play", async () => {
     await at(`#/channel/${uid(40)}`);
     const r = root();
     await boot(r, { fetch: mockFetch(routes()) });
@@ -343,7 +346,7 @@ describe("Channel", () => {
       row.map((b) =>
         b.classList.contains("dropwrap") ? "More" : b.getAttribute("aria-label") || b.textContent,
       ),
-    ).toEqual(["Play newest", "Mark as watched", "Favorite", "More"]);
+    ).toEqual(["Play", "Shuffle", "Mark as watched", "Favorite", "More"]);
     expect(r.querySelector(".detail > .info > .dropwrap")).toBeNull();
   });
 
@@ -403,18 +406,20 @@ describe("Channel", () => {
     });
     await until(() => r.querySelector(".actions [role=menu] [role=menuitemradio]"));
     expect(rowsOf(r.querySelector(".actions [role=menu][aria-label=More]")!)).toEqual([
+      "Watch together",
+      "---",
       "Allowed for kids on a list",
       "Ivy",
       "---",
-      "For: Adults",
+      "Add to playlist",
+      "Add to station",
+      "---",
+      "For",
+      "Adults",
+      "Everyone",
+      "Kids",
     ]);
     r.querySelector<HTMLElement>(".actions [aria-label=More]")!.click();
-    const forRow = r.querySelector<HTMLElement>(".actions [role=menu] [aria-haspopup]")!;
-    const sub = r.querySelector<HTMLElement>(".actions [role=menu][aria-label=For]")!;
-    expect(sub.hidden).toBe(true);
-    forRow.click();
-    expect(sub.hidden).toBe(false);
-    expect(forRow.getAttribute("aria-expanded")).toBe("true");
     const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
     expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Adults", "true"],
@@ -440,7 +445,7 @@ describe("Channel", () => {
     await boot(kid, { fetch: mockFetch({ ...routes(), "GET /me": me(2) }) });
     await until(() => kid.querySelector(".grid.vids a"));
     expect(kid.querySelector("[role=menuitemradio]")).toBeNull();
-    expect(kid.querySelector("main [role=menu]")).toBeNull();
+    expect(rowsOf(kid.querySelector("main [role=menu]")!)).toEqual(["Watch together"]);
   });
 
   it("keeps the choice and says why when the server refuses it", async () => {
@@ -459,9 +464,6 @@ describe("Channel", () => {
       }),
     });
     await until(() => r.querySelector(".actions [role=menuitemradio]"));
-    expect(r.querySelector(".actions [role=menu] [aria-haspopup]")!.textContent).toBe(
-      "For: Everyone",
-    );
     const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
     expect(radios[1].getAttribute("aria-checked")).toBe("true");
     radios[2].click();
@@ -514,10 +516,6 @@ describe("Video details", () => {
     const r = root();
     await boot(r, { fetch: fetch(1) });
     await until(() => r.querySelector(".actions [aria-label=More]"));
-    expect(r.querySelector(".actions [role=menu] [aria-haspopup]")!.textContent).toBe(
-      "For: Everyone",
-    );
-    r.querySelector<HTMLElement>(".actions [role=menu] [aria-haspopup]")!.click();
     const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
     expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
       ["Adults", "false"],
@@ -535,7 +533,7 @@ describe("Video details", () => {
     const kid = root();
     await boot(kid, { fetch: fetch(2) });
     await until(() => kid.querySelector(".actions [aria-label=More]"));
-    expect(kid.querySelector(".actions [role=menu] [aria-haspopup]")).toBeNull();
+    expect(kid.querySelector(".actions [role=menuitemradio]")).toBeNull();
     expect(calls.some((c) => c.key === `GET /youtube/channels/${uid(40)}`)).toBe(false);
   });
 
@@ -677,7 +675,20 @@ describe("Video details", () => {
     });
     await until(() => r.querySelector(".actions [role=menu][aria-label=More] a"));
     const menu = r.querySelector(".actions [role=menu][aria-label=More]")!;
-    expect(rowsOf(menu)).toEqual(["Start over", "Dismiss", "Watch together", "---", "For: Adults"]);
+    expect(rowsOf(menu)).toEqual([
+      "Start over",
+      "Dismiss",
+      "Watch together",
+      "---",
+      "Go to channel",
+      "Add to playlist",
+      "Add to station",
+      "---",
+      "For",
+      "Adults",
+      "Everyone",
+      "Kids",
+    ]);
     expect(menu.textContent).not.toContain("Audio");
     const start = [...menu.querySelectorAll("a")].find((a) => a.textContent === "Start over")!;
     expect(start.getAttribute("href")).toBe(`#/play/${uid(60)}?pos=0`);
@@ -706,7 +717,14 @@ describe("Video details", () => {
     ).toEqual(["Resume", "Mark as watched", "Favorite", "More"]);
     expect(
       [...r.querySelectorAll(".actions [role=menu] [role=menuitem]")].map((b) => b.textContent),
-    ).toEqual(["Start over", "Dismiss", "Watch together", "For: Adults"]);
+    ).toEqual([
+      "Start over",
+      "Dismiss",
+      "Watch together",
+      "Go to channel",
+      "Add to playlist",
+      "Add to station",
+    ]);
     [...r.querySelectorAll("button")].find((b) => b.textContent === "Dismiss")!.click();
     await until(() =>
       calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/watch-state/${uid(60)}/position`),
