@@ -290,7 +290,7 @@ func TestEveryDeprecationIsListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed, err := os.ReadFile("../../deprecations.md")
+	listed, err := os.ReadFile("../../docs/deprecations.md")
 	if err != nil {
 		t.Fatal(err)
 	}
