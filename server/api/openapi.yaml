@@ -1483,6 +1483,7 @@ paths:
       operationId: putWatchState
       tags: [profiles]
       summary: Mark watched or unwatched, or set a resume position.
+      description: A positionMs under 5 s is stored as 0.
       x-replayable: true
       requestBody:
         required: true
@@ -3304,9 +3305,10 @@ paths:
       operationId: reportPlaybackPosition
       tags: [playback]
       description: >-
-        A position at or past 90% of the file's duration marks the item
-        watched as setting watched does: the play count rises if it was not
-        watched and the position returns to 0. A file of unknown duration is
+        A position under 5 s is stored as 0. A position at or past 90% of
+        the file's duration marks the item watched as setting watched does:
+        the play count rises if it was not watched and the position returns
+        to 0. A file of unknown duration is
         never marked this way. A position on an item already watched keeps it
         watched.
       requestBody:
@@ -9212,7 +9214,7 @@ components:
       required: [itemId, positionMs, watched, playCount, changedAt]
       properties:
         itemId: { $ref: "#/components/schemas/Id" }
-        positionMs: { type: integer, format: int64 }
+        positionMs: { type: integer, format: int64, description: "Where to resume; a position under 5 s is stored as 0." }
         editionId:
           $ref: "#/components/schemas/Id"
           description: >-
@@ -9229,7 +9231,7 @@ components:
       required: [watched]
       properties:
         watched: { type: boolean }
-        positionMs: { type: integer, format: int64, minimum: 0, default: 0 }
+        positionMs: { type: integer, format: int64, minimum: 0, default: 0, description: A position under 5 s is stored as 0. }
         editionId:
           $ref: "#/components/schemas/Id"
           description: The edition, of this item, positionMs was reached in; absent is the default edition.
@@ -10016,7 +10018,7 @@ components:
       type: object
       required: [positionMs]
       properties:
-        positionMs: { type: integer, format: int64, minimum: 0 }
+        positionMs: { type: integer, format: int64, minimum: 0, description: A position under 5 s is stored as 0. }
         paused: { type: boolean, default: false }
 
     Verdict:

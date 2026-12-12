@@ -1090,7 +1090,10 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getWatchState"];
-        /** Mark watched or unwatched, or set a resume position. */
+        /**
+         * Mark watched or unwatched, or set a resume position.
+         * @description A positionMs under 5 s is stored as 0.
+         */
         put: operations["putWatchState"];
         post?: never;
         delete: operations["deleteWatchState"];
@@ -2234,7 +2237,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description A position at or past 90% of the file's duration marks the item watched as setting watched does: the play count rises if it was not watched and the position returns to 0. A file of unknown duration is never marked this way. A position on an item already watched keeps it watched. */
+        /** @description A position under 5 s is stored as 0. A position at or past 90% of the file's duration marks the item watched as setting watched does: the play count rises if it was not watched and the position returns to 0. A file of unknown duration is never marked this way. A position on an item already watched keeps it watched. */
         put: operations["reportPlaybackPosition"];
         post?: never;
         delete?: never;
@@ -6102,7 +6105,10 @@ export interface components {
         };
         WatchState: {
             itemId: components["schemas"]["Id"];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Where to resume; a position under 5 s is stored as 0.
+             */
             positionMs: number;
             /** @description The edition positionMs belongs to; startPlayback resumes only when it plays this edition. A position put by putWatchState belongs to the default edition. */
             editionId?: components["schemas"]["Id"];
@@ -6121,6 +6127,7 @@ export interface components {
             watched: boolean;
             /**
              * Format: int64
+             * @description A position under 5 s is stored as 0.
              * @default 0
              */
             positionMs: number;
@@ -6787,7 +6794,10 @@ export interface components {
             driftMs?: number;
         };
         PositionReport: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description A position under 5 s is stored as 0.
+             */
             positionMs: number;
             /** @default false */
             paused: boolean;
