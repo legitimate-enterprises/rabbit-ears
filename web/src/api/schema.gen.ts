@@ -7712,9 +7712,15 @@ export interface components {
             smart?: boolean;
             /** @description Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads. */
             mine?: boolean;
-            /** @description The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner. */
+            /**
+             * @deprecated
+             * @description The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner.
+             */
             ownerId: components["schemas"]["Id"];
-            /** @description The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is. */
+            /**
+             * @deprecated
+             * @description The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is.
+             */
             householdId: components["schemas"]["Id"];
             /** @description The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it. */
             playlistId: components["schemas"]["Id"];

@@ -11136,8 +11136,16 @@ components:
         kind: { $ref: "#/components/schemas/PlaylistKind" }
         smart: { type: boolean, description: "True while rules choose what its playlist plays (getPlaylistRules on playlistId). Always sent; optional so a copy a client stored before the field existed still reads." }
         mine: { type: boolean, description: "Whether the active profile owns it. Always sent; optional so a copy a client stored before the field existed still reads." }
-        ownerId: { $ref: "#/components/schemas/Id", description: "The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner." }
-        householdId: { $ref: "#/components/schemas/Id", description: "The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is." }
+        ownerId:
+          $ref: "#/components/schemas/Id"
+          deprecated: true
+          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          description: "The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner."
+        householdId:
+          $ref: "#/components/schemas/Id"
+          deprecated: true
+          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          description: "The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is."
         playlistId:
           $ref: "#/components/schemas/Id"
           description: >-
