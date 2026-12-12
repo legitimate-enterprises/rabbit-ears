@@ -108,7 +108,9 @@ describe("a playlist shared with the profile", () => {
           entry,
           { ...entry, id: uid(2), position: 1 },
         ]),
-        [`GET /profiles/${uid(1)}/playlists/${uid(5)}/play-order`]: page([]),
+        [`GET /profiles/${uid(1)}/playlists/${uid(5)}/play-order`]: page([
+          { entryId: entry.id, itemId: entry.itemId, kind: "movie", item: entry.item },
+        ]),
       }),
     });
     await until(() => r.querySelector(".tracks"));

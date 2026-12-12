@@ -6,7 +6,7 @@ import { h } from "../shared/dom";
 import { ok } from "../shared/api";
 import type { Ctx } from "./data";
 import { audienceRows, guard, ib, icon, menu, refresh } from "./ui";
-import { watchIcon } from "./watched";
+import { markWatched, watchIcon } from "./watched";
 import { addAllToPlaylist, addAllToStation } from "./pages/playlists";
 
 export type SelectKind = "movie" | "show" | "channel" | "video" | "album" | "artist" | "song";
@@ -20,15 +20,6 @@ const PLAYLIST = {
   artist: "music",
   song: "music",
 } as const;
-
-/** A show or season id marks every episode the profile may see. */
-export const markWatched = (ctx: Ctx, itemIds: string[], watched: boolean) =>
-  ok(
-    ctx.api.PUT("/profiles/{profileId}/watch-state/batch", {
-      params: { path: { profileId: ctx.profile.id } },
-      body: { itemIds, watched },
-    }),
-  );
 
 /**
  * A click's effect in the displayed order: Shift adds the run from a listed anchor through id and

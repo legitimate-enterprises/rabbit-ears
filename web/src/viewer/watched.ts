@@ -1,6 +1,7 @@
 // A title's or container's watch status, as the dot on its tile and the toggle on its page show it.
 import { h } from "../shared/dom";
 import type { Schemas } from "../api/client";
+import { ok } from "../shared/api";
 import { guard, icon, refresh } from "./ui";
 import { showProgress, watchStates, type Ctx, type Item } from "./data";
 
@@ -84,3 +85,12 @@ export async function marksOf(ctx: Ctx, items: Item[]): Promise<(i: Item) => HTM
   return (i) =>
     watchDot(i.kind === "show" ? showStatus(progress?.get(i.id)) : watchStatus(ws?.get(i.id)));
 }
+
+/** A show or season id marks every episode the profile may see; a collection or playlist, each of its items. */
+export const markWatched = (ctx: Ctx, itemIds: string[], watched: boolean) =>
+  ok(
+    ctx.api.PUT("/profiles/{profileId}/watch-state/batch", {
+      params: { path: { profileId: ctx.profile.id } },
+      body: { itemIds, watched },
+    }),
+  );

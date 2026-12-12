@@ -34,6 +34,11 @@ const co = (ctx: Ctx, c: Container) => ({
 });
 
 /** The container's progress; undefined when it has none, which the API answers with a 404. */
+export async function getProgress(
+  ctx: Ctx,
+  c: Container & { kind: "playlist" },
+): Promise<PlaylistProgress | undefined>;
+export async function getProgress(ctx: Ctx, c: Container): Promise<Progress | undefined>;
 export async function getProgress(ctx: Ctx, c: Container): Promise<Progress | undefined> {
   try {
     return c.kind === "playlist"

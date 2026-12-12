@@ -4,7 +4,7 @@ import { ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { color, inProgress, title, watchStates, type Ctx } from "../data";
 import { movieSub, plural } from "../format";
-import { watchDot, watchStatus, watchToggle } from "../watched";
+import { markWatched, watchDot, watchStatus, watchToggle } from "../watched";
 import { actionRow, back, icon, playSpan, section } from "../ui";
 import { addToPlaylist, addToStation } from "./playlists";
 import { row } from "./music";
@@ -12,7 +12,6 @@ import { shuffleButton } from "../shuffle";
 import { artOf } from "../artwork";
 import { more } from "../more";
 import { star } from "../favorites";
-import { markWatched } from "../select";
 import { togetherRow, watchTogether } from "../together";
 import { continues, getProgress, progressRows, startHref, type Container } from "../progress";
 

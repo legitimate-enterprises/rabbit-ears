@@ -55,10 +55,9 @@ import {
   withWatched,
 } from "../ui";
 import { more } from "../more";
-import { countsOf, marksOf, watchDot, watchStatus, watchToggle } from "../watched";
+import { countsOf, markWatched, marksOf, watchDot, watchStatus, watchToggle } from "../watched";
 import { artKey, artOf } from "../artwork";
 import { togetherRow as together, watchTogether } from "../together";
-import { markWatched } from "../select";
 import { shuffleButton } from "../shuffle";
 import { star } from "../favorites";
 import { occasionRows } from "./occasion";

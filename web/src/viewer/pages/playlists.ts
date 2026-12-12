@@ -5,21 +5,35 @@ import { ApiError, ok, paged } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { albumArt, music as engine } from "../audio";
 import { imageButtons } from "../coverImage";
-import { color, title, type Ctx } from "../data";
+import { color, title, watchStates, type Ctx, type WatchState } from "../data";
 import { askEdition, named, needsEdition } from "../editions";
-import { episodeSubOut, minutes, movieSub, plural, seasonSub, showSub } from "../format";
+import { episodeSubOut, minutes, movieSub, plural, seasonSub, showSub, videoSub } from "../format";
 import { artOf, placeholderKind } from "../artwork";
 import {
+  actionRow,
   avatar,
   back,
   formEnd,
-  guard,
   icon,
   nameBadges,
+  opt,
+  playSpan,
   refresh,
   smartBadge,
   statusMarks,
 } from "../ui";
+import { more } from "../more";
+import { star } from "../favorites";
+import { shuffleOf } from "../shuffle";
+import { markWatched, watchDot, watchStatus, watchToggle, type WatchStatus } from "../watched";
+import { togetherRow, watchTogether } from "../together";
+import {
+  continues,
+  getProgress,
+  progressRows,
+  startHref,
+  type PlaylistProgress,
+} from "../progress";
 import { createSmart, rulesDialog } from "../rules";
 import { reorder, row } from "./music";
 
@@ -231,10 +245,24 @@ function describe(e: Entry): { title: string; sub: string; art: HTMLElement; hre
   const art = h("div.art.sq36", {
     "aria-hidden": "true",
     style: `background:${color(e.itemId!)}`,
-    "data-art": artOf((e.item ?? e.album ?? e.artist)?.posterUrl),
+    "data-art": artOf((e.item ?? e.album ?? e.artist ?? e.video ?? e.channel)?.posterUrl),
     "data-ph": placeholderKind(e.kind),
   });
   const contains = (noun: string) => plural(e.itemCount, noun);
+  if (e.video)
+    return {
+      title: e.video.title,
+      sub: videoSub(e.video, true),
+      art,
+      href: `#/video/${e.video.id}`,
+    };
+  if (e.channel)
+    return {
+      title: e.channel.title,
+      sub: contains("video"),
+      art,
+      href: `#/channel/${e.itemId}`,
+    };
   if (e.artist)
     return { title: e.artist.name, sub: contains("song"), art, href: `#/artist/${e.itemId}` };
   if (e.album)
@@ -263,6 +291,29 @@ function describe(e: Entry): { title: string; sub: string; art: HTMLElement; hre
   };
 }
 
+/** What a playlist row shows besides its title: its watch dot, its number, and whether it is where progress is. */
+export interface RowMarks {
+  dot?: HTMLElement | null;
+  n?: string | Node;
+  current?: boolean;
+}
+
+/** The state a play-order row's item has: a video carries its own. */
+type Played = { watched?: boolean; positionMs?: number };
+const stateOf = (r: Row, ws: Map<string, WatchState>): Played | undefined =>
+  r.video ?? ws.get(r.itemId);
+
+/** What the rows of one entry add up to; undefined for an entry that has no row. */
+export function entryStatus(rows: Row[], ws: Map<string, WatchState>): WatchStatus | undefined {
+  if (!rows.length) return undefined;
+  const states = rows.map((r) => stateOf(r, ws));
+  return watchStatus({
+    total: rows.length,
+    watched: states.filter((x) => x?.watched).length,
+    started: states.some((x) => (x?.positionMs ?? 0) > 0),
+  });
+}
+
 /**
  * A playlist's entries as rows that open, reorder and go; on opens one. Every write renumbers
  * the playlist on the server, so the rows and the play order are read back after it.
@@ -273,6 +324,7 @@ export async function entryRows(
   on: (e: Entry, href: string, order: Row[]) => void,
   canEdit = true,
   changed?: () => void,
+  marks?: (e: Entry, order: Row[], at: number, all: Entry[]) => RowMarks,
 ) {
   const p = { params: { path: { ...path(ctx), playlistId } } };
   const entries = () =>
@@ -289,9 +341,13 @@ export async function entryRows(
   const body = h("section", { "aria-label": "Entries" });
   const err = errorLine();
   const draw = (focusAt = -1) => {
-    const rows = es.map((e) => {
+    const rows = es.map((e, i) => {
       const d = describe(e);
+      const m = marks?.(e, order, i, es);
+      if (m?.dot) d.art.append(m.dot);
       return row({
+        n: m?.n,
+        current: m?.current,
         art: d.art,
         title: d.title,
         sub: d.sub,
@@ -348,20 +404,39 @@ export async function entryRows(
   return { body, err, order: () => order };
 }
 
+/** The index of the play-order row progress is at, which the list may have shifted since. */
+function currentRow(order: Row[], p: PlaylistProgress) {
+  if (order[p.index]?.itemId === p.itemId) return p.index;
+  const same = order.findIndex((r) => r.entryId === p.entryId && r.itemId === p.itemId);
+  return same >= 0 ? same : order.findIndex((r) => r.itemId === p.itemId);
+}
+
+const rowTitle = (r: Row) => r.video?.title ?? (r.item ? title(r.item) : (r.song?.title ?? ""));
+
 export async function playlist(ctx: Ctx, [id]: string[]) {
   const playlistId = id;
   const p = { params: { path: { ...path(ctx), playlistId } } };
   const pl = await ok(ctx.api.GET("/profiles/{profileId}/playlists/{playlistId}", p));
   const href = `#/playlist/${pl.id}`;
+  const music = pl.kind === "music";
+  const container = { kind: "playlist", id: pl.id } as const;
+  const [progress, ws] = music
+    ? [undefined, new Map<string, WatchState>()]
+    : await Promise.all([
+        getProgress(ctx, container).catch(() => undefined),
+        watchStates(ctx).catch(() => new Map<string, WatchState>()),
+      ]);
+  const resumes = continues(progress);
   const songs = () => list.order().flatMap((r) => (r.song ? [r.song] : []));
   const start = (i: number, shuffle = false) =>
     void engine()?.play(songs(), i, pl.name, href, { shuffle, playlistId: pl.id });
   const owner = pl.access === "owner";
+  const at = () => (resumes ? currentRow(list.order(), progress) : -1);
   const list = await entryRows(
     ctx,
     playlistId,
     (e, to, order) =>
-      pl.kind === "music"
+      music
         ? start(
             Math.max(
               0,
@@ -370,18 +445,75 @@ export async function playlist(ctx: Ctx, [id]: string[]) {
           )
         : ctx.go(to),
     editable(ctx, pl),
+    undefined,
+    music
+      ? undefined
+      : (e, order, i, all) => ({
+          dot: watchDot(
+            entryStatus(
+              order.filter((r) => r.entryId === e.id),
+              ws,
+            ) ?? "watched",
+          ),
+          // A row is numbered when each plays exactly one row, so its number is its place.
+          n: all.length === order.length ? String(i + 1) : undefined,
+          current: resumes && e.id === progress.entryId,
+        }),
   );
   const order = list.order;
-  const playFirst = () =>
-    pl.kind === "music"
-      ? order().length && start(0)
-      : order()[0] && ctx.go(`#/play/${order()[0].itemId}?playlist=${pl.id}&n=0`);
-  const playBtn = h(
-    "button.btn.p",
-    { type: "button", onclick: playFirst },
-    icon("play", 16),
-    "Play",
-  );
+  // The row Play starts: where progress is, else the first.
+  const target = Math.max(at(), 0);
+  const to = order()[target];
+  const play = music
+    ? h(
+        "button.btn.p",
+        {
+          type: "button",
+          onclick: () => order().length && start(0),
+        },
+        icon("play", 16),
+        "Play",
+      )
+    : to
+      ? h(
+          "a.btn.p",
+          { href: startHref(container, to.itemId, target) },
+          icon("play", 16),
+          resumes ? "Resume" : "Play",
+        )
+      : null;
+  const tg = !music && play && to ? await watchTogether(ctx, { id: to.itemId }, play) : undefined;
+  const steps =
+    progress && resumes
+      ? progressRows(ctx, container, progress, order()[0] && { itemId: order()[0].itemId })
+      : undefined;
+  const rules = async () => {
+    const rules = await ok(ctx.api.GET("/profiles/{profileId}/playlists/{playlistId}/rules", p));
+    rulesDialog({
+      heading: "Edit rules",
+      kind: pl.kind,
+      name: pl.name,
+      kindChoice: "locked",
+      rules,
+      save: async (d) => {
+        await ok(
+          ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}/rules", {
+            ...p,
+            body: d.rules,
+          }),
+        );
+        if (d.name !== pl.name)
+          await ok(
+            ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}", {
+              ...p,
+              body: { name: d.name, kind: pl.kind },
+            }),
+          );
+        refresh();
+      },
+    });
+  };
+  const ids = () => order().map((r) => r.itemId);
   return [
     back("Playlists", listHref(pl.kind)),
     h(
@@ -396,116 +528,98 @@ export async function playlist(ctx: Ctx, [id]: string[]) {
           pl.durationMs ? h("span", minutes(pl.durationMs)) : null,
           pl.ownerName ? h("span", sharedBy(pl)) : null,
         ),
-        h(
-          "div.actions",
-          playBtn,
-          pl.kind === "music"
+        tg?.note,
+        actionRow({
+          play,
+          span: !music && to && playSpan(`${target + 1} of ${order().length}`, rowTitle(to)),
+          shuffle: music
             ? h(
-                "button.btn.s",
+                "button.btn.s.ico",
                 {
                   type: "button",
+                  "aria-label": "Shuffle",
+                  title: "Shuffle",
                   onclick: () =>
                     order().length && start(Math.floor(Math.random() * order().length), true),
                 },
                 icon("shuffle", 16),
-                "Shuffle",
               )
-            : null,
-          owner &&
-            h(
-              "button.btn.s",
-              { type: "button", onclick: () => void shareDialog(ctx, pl) },
-              "Share",
-            ),
-          owner &&
-            pl.smart &&
-            h(
-              "button.btn.s",
-              {
-                type: "button",
-                onclick: guard(async () => {
-                  const rules = await ok(
-                    ctx.api.GET("/profiles/{profileId}/playlists/{playlistId}/rules", p),
-                  );
-                  rulesDialog({
-                    heading: "Edit rules",
-                    kind: pl.kind,
-                    name: pl.name,
-                    kindChoice: "locked",
-                    rules,
-                    save: async (d) => {
-                      await ok(
-                        ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}/rules", {
-                          ...p,
-                          body: d.rules,
-                        }),
-                      );
-                      if (d.name !== pl.name)
-                        await ok(
-                          ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}", {
-                            ...p,
-                            body: { name: d.name, kind: pl.kind },
-                          }),
-                        );
-                      refresh();
-                    },
-                  });
-                }),
-              },
-              "Edit rules…",
-            ),
-          owner &&
-            h(
-              "button.btn.s",
-              {
-                type: "button",
-                onclick: () =>
-                  nameDialog("Rename playlist", "Save", pl.name, async (name) => {
-                    await ok(
-                      ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}", {
-                        ...p,
-                        body: { name, kind: pl.kind },
-                      }),
-                    );
-                    refresh();
+            : order().length
+              ? shuffleOf(ctx, async () =>
+                  order()
+                    .filter((r) => !r.item?.unavailable && !r.video?.unavailable)
+                    .map((r) => ({ id: r.itemId, title: rowTitle(r) })),
+                )
+              : null,
+          watch:
+            music || pl.unwatchedCount === undefined
+              ? null
+              : watchToggle(
+                  watchStatus({
+                    total: pl.itemCount,
+                    watched: pl.itemCount - pl.unwatchedCount,
+                    started: order().some((r) => (stateOf(r, ws)?.positionMs ?? 0) > 0),
                   }),
-              },
-              "Rename",
-            ),
-          ...(owner
-            ? imageButtons(
-                ctx.api,
-                { playlist: p.params.path },
-                p.params.path,
-                pl.imageUrl,
-                refresh,
-              )
-            : []),
-          owner &&
-            h(
-              "button.btn.s",
-              {
-                type: "button",
-                onclick: () =>
-                  confirmDelete(
-                    `Delete ${pl.name}?`,
-                    "The playlist goes; what it lists stays in your library.",
-                    () =>
-                      ok(ctx.api.DELETE("/profiles/{profileId}/playlists/{playlistId}", p)).then(
-                        () => ctx.go(listHref(pl.kind)),
-                        (x) => {
-                          throw x instanceof ApiError && x.status === 409
-                            ? new Error(
-                                "A station plays this playlist. Delete the station or give it another playlist first.",
-                              )
-                            : x;
-                        },
+                  (watched) => markWatched(ctx, [pl.id], watched),
+                ),
+          fav: star(ctx, "playlist", pl.id),
+          more: more(
+            "playlist",
+            { adult: ctx.profile.kind === "adult", started: resumes },
+            {
+              startOver: () => steps?.startOver,
+              skip: () => steps?.skip,
+              clear: () => steps?.clear,
+              together: () => tg && togetherRow(tg),
+              addPlaylist: () => addAllToPlaylist(ctx, ids, pl.kind),
+              addStation: () => addAllToStation(ctx, ids, pl.kind),
+              owner: () =>
+                owner
+                  ? [
+                      opt("Share", () => shareDialog(ctx, pl)),
+                      pl.smart && opt("Edit rules…", rules),
+                      opt("Rename", () =>
+                        nameDialog("Rename playlist", "Save", pl.name, async (name) => {
+                          await ok(
+                            ctx.api.PUT("/profiles/{profileId}/playlists/{playlistId}", {
+                              ...p,
+                              body: { name, kind: pl.kind },
+                            }),
+                          );
+                          refresh();
+                        }),
                       ),
-                  ),
-              },
-              "Delete",
-            ),
-        ),
+                      ...imageButtons(
+                        ctx.api,
+                        { playlist: p.params.path },
+                        p.params.path,
+                        pl.imageUrl,
+                        refresh,
+                      ),
+                      opt("Delete", () =>
+                        confirmDelete(
+                          `Delete ${pl.name}?`,
+                          "The playlist goes; what it lists stays in your library.",
+                          () =>
+                            ok(
+                              ctx.api.DELETE("/profiles/{profileId}/playlists/{playlistId}", p),
+                            ).then(
+                              () => ctx.go(listHref(pl.kind)),
+                              (x) => {
+                                throw x instanceof ApiError && x.status === 409
+                                  ? new Error(
+                                      "A station plays this playlist. Delete the station or give it another playlist first.",
+                                    )
+                                  : x;
+                              },
+                            ),
+                        ),
+                      ),
+                    ].filter((e): e is HTMLElement => !!e)
+                  : [],
+            },
+          ),
+        }),
         list.err,
       ),
     ),
