@@ -94,7 +94,7 @@ const ROUTES: Record<string, Route> = {
   album: { page: album, section: "music" },
   "now-playing": { page: nowPlaying, section: "music" },
   playlist: { page: playlist, live: ["playlist"] },
-  youtube: { page: youtube, live: WATCHED },
+  youtube: { page: youtube, live: [...WATCHED, "station", "playlist"] },
   channel: { page: channel, section: "youtube", live: WATCHED },
   video: { page: video, section: "youtube", live: [...WATCHED, "watch_together"] },
   who: { page: (c, _a, q) => who(c, q), bare: true },

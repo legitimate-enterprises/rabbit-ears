@@ -130,6 +130,7 @@ const KINDS: [Schemas["PlaylistKind"], string][] = [
   ["movies", "Movies"],
   ["tv", "TV"],
   ["music", "Music"],
+  ["youtube", "YouTube"],
 ];
 const MAX_GROUPS = 20;
 const MAX_CONDITIONS = 50;

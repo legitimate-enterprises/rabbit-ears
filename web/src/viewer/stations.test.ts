@@ -13,6 +13,7 @@ import {
   onNowName,
   programTitle,
   stationKey,
+  timingOf,
   tuneIn,
   untilMs,
 } from "./stations";
@@ -96,6 +97,26 @@ const song = (id: number, title: string, startsAt: string) => ({
   },
 });
 
+const clip = (id: number, title: string, startsAt: string) => ({
+  itemId: uid(id),
+  editionId: uid(id * 10),
+  kind: "video" as const,
+  startsAt,
+  endsAt: startsAt,
+  durationMs: 600_000,
+  video: {
+    id: uid(id),
+    posterUrl: `/api/v2/artwork/w500/${uid(id)}.jpg`,
+    libraryId: uid(1),
+    channelId: uid(2),
+    channelTitle: "Workbench Weekly",
+    title,
+    watched: false,
+    positionMs: 0,
+    addedAt: ts,
+  },
+});
+
 describe("programTitle", () => {
   it("names a movie, an episode by show and code, a song, and an edition when named", () => {
     expect(programTitle(movie(1, "Paper Boats", ts))).toBe("Paper Boats");
@@ -104,6 +125,7 @@ describe("programTitle", () => {
     );
     expect(programTitle(episode(2, "Pocket Dragons", 2, 5, ts))).toBe("Pocket Dragons · S2 E5");
     expect(programTitle(song(3, "Slow Tide", ts))).toBe("Slow Tide");
+    expect(programTitle(clip(4, "The dishwasher video", ts))).toBe("The dishwasher video");
   });
 });
 
@@ -220,6 +242,9 @@ describe("artFor", () => {
     ).toBe(`/api/v2/artwork/w500/${uid(7)}.jpg`);
     expect(artFor({ status: "on_air", now: song(1, "Song", ts), upNext: [] })).toBe(
       `/api/v2/artwork/w500/${uid(5)}.jpg`,
+    );
+    expect(artFor({ status: "on_air", now: clip(8, "Clip", ts), upNext: [] })).toBe(
+      `/api/v2/artwork/w500/${uid(8)}.jpg`,
     );
     expect(artFor({ status: "off_schedule", upNext: [] })).toBeUndefined();
   });
@@ -412,6 +437,11 @@ describe("editor input", () => {
     createdAt: ts,
     modifiedAt: ts,
   };
+
+  it("a new YouTube station runs back to back, as a music one does", () => {
+    expect(formOf(undefined, "youtube")).toMatchObject({ kind: "youtube", timing: "continuous" });
+    expect(timingOf("youtube")).toBe("continuous");
+  });
 
   it("a new station of the kind given starts private, continuous, in order, at the kind's timing", () => {
     const f = formOf(undefined, "tv");

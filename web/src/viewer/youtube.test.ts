@@ -108,7 +108,9 @@ describe("YouTube section", () => {
     const r = root();
     await boot(r, { fetch: mockFetch(base()) });
     await until(() => r.querySelector(".grid.vids a"));
-    expect(r.querySelector(".titlerow")!.textContent).toBe("YouTubeVideosChannels");
+    expect(r.querySelector(".titlerow")!.textContent).toBe(
+      "YouTubeVideosChannelsPlaylistsStations",
+    );
     const tile = r.querySelector(".grid.vids a")!;
     expect(tile.getAttribute("href")).toBe(`#/video/${uid(60)}`);
     expect(tile.textContent).toBe("The dishwasher video42m · today · Workbench Weekly");
@@ -133,6 +135,8 @@ describe("YouTube section", () => {
     expect([...r.querySelectorAll(".vt a")].map((a) => a.getAttribute("href"))).toEqual([
       "#/youtube",
       "#/youtube?view=channels",
+      "#/youtube?view=playlists",
+      "#/youtube?view=stations",
     ]);
     expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Videos");
     expect(r.querySelector(".ctl .pk")!.textContent).toBe("Channel: Clockwork Corner");
@@ -297,16 +301,333 @@ describe("YouTube section", () => {
     choose(r, "sortb", "Recently played");
     await until(() => calls.some((c) => c.query.includes("sort=played")));
   });
+});
 
-  it("has no Playlists view", async () => {
+describe("YouTube playlists and stations", () => {
+  const P = `/profiles/${uid(1)}/playlists`;
+  const pl = (id: number, name: string, extra = {}) => ({
+    id: uid(id),
+    profileId: uid(1),
+    access: "owner",
+    name,
+    kind: "youtube",
+    itemCount: 3,
+    durationMs: 0,
+    createdAt: ts,
+    modifiedAt: ts,
+    ...extra,
+  });
+  const later = (min: number) => new Date(Date.now() + min * 60000).toISOString();
+  const clip = (id: number, name: string, startsAt: string) => ({
+    itemId: uid(id),
+    editionId: uid(id * 10),
+    kind: "video",
+    startsAt,
+    endsAt: new Date(Date.parse(startsAt) + 3_600_000).toISOString(),
+    durationMs: 3_600_000,
+    video: video(id, name),
+  });
+  const station = (id: number, name: string, extra = {}) => ({
+    id: uid(id),
+    name,
+    kind: "youtube",
+    ownerId: uid(1),
+    householdId: uid(1),
+    mine: true,
+    playlistId: uid(9),
+    order: "playlist",
+    visibility: "household",
+    timing: "continuous",
+    days: [],
+    times: [],
+    onAir: {
+      status: "on_air",
+      now: clip(60, "The dishwasher video", later(-10)),
+      positionMs: 600_000,
+      next: clip(61, "Soldering basics", later(50)),
+      upNext: [clip(61, "Soldering basics", later(50))],
+    },
+    createdAt: ts,
+    modifiedAt: ts,
+    ...extra,
+  });
+  const labels = (r: ParentNode) => [...r.querySelectorAll(".vt a")].map((a) => a.textContent);
+  const button = (r: ParentNode, label: string) =>
+    [...r.querySelectorAll<HTMLElement>("button, a, [role=menuitem]")].find(
+      (b) => b.textContent === label,
+    )!;
+
+  it("gives an adult Playlists and Stations beside Videos and Channels, even with no channel", async () => {
     await at("#/youtube");
     const r = root();
     await boot(r, { fetch: mockFetch({ ...base(), "GET /youtube/channels": page([]) }) });
     await until(() => r.querySelector(".vt"));
-    expect([...r.querySelectorAll(".vt a")].map((c) => c.textContent)).toEqual([
-      "Videos",
-      "Channels",
+    expect(labels(r)).toEqual(["Videos", "Channels", "Playlists", "Stations"]);
+    expect([...r.querySelectorAll(".vt a")].map((a) => a.getAttribute("href"))).toEqual([
+      "#/youtube",
+      "#/youtube?view=channels",
+      "#/youtube?view=playlists",
+      "#/youtube?view=stations",
     ]);
+  });
+
+  it("gives a kid Playlists only once a YouTube playlist is shared, and always Stations", async () => {
+    await at("#/youtube");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({ ...base(2), [`GET /profiles/${uid(2)}/playlists`]: page([]) }),
+    });
+    await until(() => r.querySelector(".vt"));
+    expect(labels(r)).toEqual(["Videos", "Channels", "Stations"]);
+    expect(calls.find((c) => c.key === `GET /profiles/${uid(2)}/playlists`)!.query).toContain(
+      "kind=youtube",
+    );
+
+    document.body.replaceChildren();
+    await at("#/youtube?view=playlists");
+    const k = root();
+    await boot(k, {
+      fetch: mockFetch({
+        ...base(2),
+        [`GET /profiles/${uid(2)}/playlists`]: page([
+          pl(5, "Shop tours", { profileId: uid(1), access: "read", ownerName: "Helga" }),
+        ]),
+      }),
+    });
+    await until(() => k.querySelector(".grid .poster"));
+    expect(labels(k)).toEqual(["Videos", "Channels", "Playlists", "Stations"]);
+    expect(k.querySelector(".grid .poster")!.textContent).toContain("Shared by Helga");
+    expect(button(k, "New playlist")).toBeUndefined();
+  });
+
+  it("lists YouTube playlists as tiles and creates one of kind youtube", async () => {
+    await at("#/youtube?view=playlists");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET ${P}`]: page([pl(9, "Shop tours")]),
+        [`POST ${P}`]: pl(10, "Late night"),
+        [`GET ${P}/${uid(10)}`]: pl(10, "Late night", { itemCount: 0 }),
+        [`GET ${P}/${uid(10)}/entries`]: page([]),
+        [`GET ${P}/${uid(10)}/play-order`]: page([]),
+      }),
+    });
+    await until(() => r.querySelector(".grid .poster"));
+    expect(calls.find((c) => c.key === `GET ${P}`)!.query).toContain("kind=youtube");
+    expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Playlists");
+    const tile = r.querySelector(".grid .poster")!;
+    expect(tile.getAttribute("href")).toBe(`#/playlist/${uid(9)}`);
+    expect(tile.textContent).toBe("Shop tours3 videos");
+    button(r, "New playlist").click();
+    const dlg = document.querySelector("[role=dialog]")!;
+    dlg.querySelector("input")!.value = "Late night";
+    dlg.querySelector("form")!.requestSubmit();
+    await until(() => r.querySelector("h1")?.textContent === "Late night");
+    expect(calls.find((c) => c.key === `POST ${P}`)!.body).toEqual({
+      name: "Late night",
+      kind: "youtube",
+    });
+    expect(calls.some((c) => c.key.endsWith("/rules"))).toBe(false);
+  });
+
+  it("starts a smart YouTube playlist on the YouTube rule fields, with every kind to choose", async () => {
+    await at("#/youtube?view=playlists");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET ${P}`]: page([]),
+        [`POST ${P}`]: pl(10, "Long ones"),
+        [`PUT ${P}/${uid(10)}/rules`]: { match: "all", groups: [] },
+        [`GET ${P}/${uid(10)}`]: pl(10, "Long ones", { smart: true }),
+        [`GET ${P}/${uid(10)}/entries`]: page([]),
+        [`GET ${P}/${uid(10)}/play-order`]: page([]),
+      }),
+    });
+    await until(() => button(r, "New playlist"));
+    button(r, "New playlist").click();
+    const named = document.querySelector("[role=dialog]")!;
+    named.querySelector<HTMLInputElement>("input[type=text]")!.value = "Long ones";
+    named.querySelector<HTMLInputElement>("input[role=switch][aria-label=Smart]")!.click();
+    named.querySelector("form")!.requestSubmit();
+    await until(() => document.querySelector("[role=dialog] select[aria-label=Field]"));
+    const dlg = document.querySelector("[role=dialog]")!;
+    const kind = dlg.querySelector<HTMLSelectElement>("select[aria-label=Kind]")!;
+    expect(kind.value).toBe("youtube");
+    expect([...kind.options].map((o) => o.textContent)).toEqual([
+      "Movies",
+      "TV",
+      "Music",
+      "YouTube",
+    ]);
+    const field = dlg.querySelector<HTMLSelectElement>("select[aria-label=Field]")!;
+    expect([...field.options].map((o) => o.value)).toContain("channel");
+    expect([...field.options].map((o) => o.value)).not.toContain("artist");
+    field.value = "channel";
+    field.dispatchEvent(new Event("change"));
+    const v = dlg.querySelector<HTMLInputElement>("input[aria-label=Value]")!;
+    v.value = "Workbench";
+    v.dispatchEvent(new Event("input"));
+    dlg.querySelector("form")!.requestSubmit();
+    await until(() => calls.some((c) => c.key === `PUT ${P}/${uid(10)}/rules`));
+    expect(calls.find((c) => c.key === `POST ${P}`)!.body).toEqual({
+      name: "Long ones",
+      kind: "youtube",
+    });
+  });
+
+  it("lists YouTube stations as 16:9 tiles of the video on, and offers an adult a New station", async () => {
+    await at("#/youtube?view=stations");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({ ...base(), "GET /stations": page([station(4, "Shop TV")]) }),
+    });
+    await until(() => r.querySelector(".grid.st .wide"));
+    expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=youtube");
+    expect(labels(r)).toEqual(["Videos", "Channels", "Playlists", "Stations"]);
+    expect(r.querySelector(".vt [aria-current=page]")!.textContent).toBe("Stations");
+    const tile = r.querySelector(".grid.st .wide")!;
+    expect(tile.getAttribute("href")).toBe(`#/station/${uid(4)}`);
+    expect(tile.querySelector(".art")!.getAttribute("data-art")).toBe(
+      `/api/v2/artwork/w500/${uid(60)}.jpg`,
+    );
+    expect([...tile.querySelectorAll(".sub")].map((e) => e.textContent)).toEqual([
+      "On now: The dishwasher video",
+      expect.stringMatching(/^Next: Soldering basics at /),
+    ]);
+    expect(r.querySelector(".grid.sq")).toBeNull();
+    expect(button(r, "New station").getAttribute("href")).toBe("#/station-new?kind=youtube");
+  });
+
+  it("lists them for a kid with no way to make one", async () => {
+    await at("#/youtube?view=stations");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(2),
+        [`GET /profiles/${uid(2)}/playlists`]: page([]),
+        "GET /stations": page([station(4, "Shop TV")]),
+      }),
+    });
+    await until(() => r.querySelector(".grid.st .wide"));
+    expect(button(r, "New station")).toBeUndefined();
+  });
+
+  it("makes a YouTube station with continuous timing, of the video presentation", async () => {
+    await at("#/station-new?kind=youtube");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        "POST /stations": station(8, "Shop TV"),
+        [`GET /stations/${uid(8)}`]: station(8, "Shop TV"),
+        [`GET /stations/${uid(8)}/schedule`]: page([]),
+        [`GET ${P}/${uid(9)}`]: pl(9, "Shop TV"),
+        [`GET ${P}/${uid(9)}/entries`]: page([]),
+        [`GET ${P}/${uid(9)}/play-order`]: page([]),
+      }),
+    });
+    await until(() => r.querySelector("form.station"));
+    const f = r.querySelector("form.station")!;
+    expect(f.querySelector<HTMLSelectElement>("select[name=kind]")!.value).toBe("youtube");
+    expect(f.querySelector<HTMLSelectElement>("select[name=timing]")!.value).toBe("continuous");
+    f.querySelector<HTMLInputElement>("input[name=name]")!.value = "Shop TV";
+    (f as HTMLFormElement).requestSubmit();
+    await until(() => location.hash === `#/station/${uid(8)}`);
+    expect(calls.find((c) => c.key === "POST /stations")!.body).toEqual({
+      name: "Shop TV",
+      kind: "youtube",
+      order: "playlist",
+      visibility: "private",
+      timing: "continuous",
+      days: [],
+      times: [],
+    });
+    await until(() => r.querySelector(".detail .art.st320"));
+    expect(r.querySelector(".detail .art.sq240")).toBeNull();
+    expect(r.querySelector(".detail .meta")!.textContent).toContain("YouTube station");
+    expect(calls.some((c) => c.key === `GET /stations/${uid(8)}/schedule`)).toBe(true);
+  });
+
+  it("names the videos of a YouTube station's schedule by their titles", async () => {
+    await at(`#/station/${uid(8)}`);
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        ...base(),
+        [`GET /stations/${uid(8)}`]: station(8, "Shop TV"),
+        [`GET /stations/${uid(8)}/schedule`]: page([
+          clip(60, "The dishwasher video", later(-10)),
+          clip(61, "Soldering basics", later(50)),
+        ]),
+        [`GET ${P}/${uid(9)}`]: pl(9, "Shop TV"),
+        [`GET ${P}/${uid(9)}/entries`]: page([]),
+        [`GET ${P}/${uid(9)}/play-order`]: page([]),
+      }),
+    });
+    await until(() => r.querySelector("ol.sched"));
+    expect([...r.querySelectorAll("ol.sched b")].map((b) => b.textContent)).toEqual([
+      "The dishwasher video",
+      "Soldering basics",
+    ]);
+  });
+
+  describe("Add to playlist and Add to station", () => {
+    const adds = () => ({
+      ...base(),
+      [`GET /youtube/videos/${uid(60)}`]: video(60, "The dishwasher video"),
+      "GET /media-files": page([]),
+      "GET /stations": page([station(4, "Shop TV")]),
+      [`GET ${P}`]: page([pl(9, "Shop tours"), pl(10, "Smart one", { smart: true })]),
+      [`POST ${P}/${uid(9)}/entries`]: { id: uid(1) },
+    });
+
+    it.each([
+      ["channel", `#/channel/${uid(40)}`, uid(40)],
+      ["video", `#/video/${uid(60)}`, uid(60)],
+    ])("from a %s lists YouTube playlists and adds to one", async (_n, hash, id) => {
+      await at(hash);
+      const r = root();
+      await boot(r, { fetch: mockFetch(adds()) });
+      await until(() => button(r, "Add to playlist"));
+      button(r, "Add to playlist").click();
+      await until(() => document.querySelector("[role=dialog] .choices button"));
+      expect(calls.find((c) => c.key === `GET ${P}`)!.query).toContain("kind=youtube");
+      expect([...document.querySelectorAll(".choices button")].map((b) => b.textContent)).toEqual([
+        "Shop tours",
+      ]);
+      button(document.querySelector("[role=dialog]")!, "Shop tours").click();
+      await until(() => calls.some((c) => c.key === `POST ${P}/${uid(9)}/entries`));
+      expect(calls.find((c) => c.key === `POST ${P}/${uid(9)}/entries`)!.body).toEqual({
+        itemId: id,
+      });
+    });
+
+    it("from a channel lists YouTube stations and makes one of kind youtube", async () => {
+      await at(`#/channel/${uid(40)}`);
+      const r = root();
+      await boot(r, {
+        fetch: mockFetch({
+          ...adds(),
+          "POST /stations": station(8, "Fresh"),
+          [`POST ${P}/${uid(9)}/entries`]: { id: uid(1) },
+        }),
+      });
+      await until(() => button(r, "Add to station"));
+      button(r, "Add to station").click();
+      await until(() => document.querySelector("[role=dialog] .choices button"));
+      expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=youtube");
+      const dlg = document.querySelector("[role=dialog]")!;
+      dlg.querySelector<HTMLInputElement>("input[type=text]")!.value = "Fresh";
+      dlg.querySelector("form")!.requestSubmit();
+      await until(() => calls.some((c) => c.key === "POST /stations"));
+      expect(calls.find((c) => c.key === "POST /stations")!.body).toEqual({
+        name: "Fresh",
+        kind: "youtube",
+        order: "playlist",
+      });
+    });
   });
 });
 
