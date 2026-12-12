@@ -1,7 +1,6 @@
 @./README.md
 @./docs/profile-visibility.md
 @./docs/memory.md
-@./docs/deprecations.md
 
 - `server/` and `web/` each own their ecosystem's tooling.
 - Only write succinct comments where necessary to explain intent, invariants and
@@ -14,7 +13,8 @@
 - Schema rules:
   - PKs are UUIDv7; `uid.ID` in Go, 16-byte BLOBs in SQLite, lowercase strings
     in the API.
-  - Tables carry `created_at` and `modified_at` (Unix ms set in Go).
+  - Tables carry `created_at` and `modified_at` (Unix ms set in Go), except
+    join and child tables.
   - Unless the data wouldn't reasonably have a user-actor, tables carry FKs for
     `created_by` and `modified_by`.
   - Store temporal values as UTC instants; convert to local time in the view.
@@ -25,7 +25,6 @@
   - Clients should expect to ignore new/unknown data.
   - When a new version needs to replace something, the original should stay but
     derived from the replacement, be marked `deprecated: true` (with an
-    `x-deprecated-reason` in the spec) and listed in
-    [deprecations.md](docs/deprecations.md).
+    `x-deprecated-reason` in the spec) and listed in `docs/deprecations.md`.
 - Don't assume or guess about the display or logic of a client, check it;
   particularly when it comes to a question of parity. If you're unsure, ask.
