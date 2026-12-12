@@ -208,7 +208,14 @@ func (s *HomeService) resuming(v station.Viewer, containers []*ProgressView) ([]
 		}
 	}
 	for _, vv := range videos {
-		out = append(out, HomeEntry{Video: vv})
+		en := HomeEntry{Video: vv}
+		for _, c := range containers {
+			if c.Status == ProgressResuming && c.Row.ItemID == vv.ID {
+				en.Container = c
+				break
+			}
+		}
+		out = append(out, en)
 	}
 	played := func(e HomeEntry) int64 {
 		var at *time.Time
@@ -289,6 +296,9 @@ func (s *HomeService) nextUp(v station.Viewer, progress []*watchstate.ShowProgre
 		if en.Item != nil {
 			seen[en.Item.ID] = true
 		}
+		if en.Video != nil {
+			seen[en.Video.ID] = true
+		}
 	}
 	out := []HomeEntry{}
 	for _, t := range tiles {
@@ -317,11 +327,11 @@ func (s *HomeService) nextUp(v station.Viewer, progress []*watchstate.ShowProgre
 		if err != nil {
 			return nil, err
 		}
-		en, err := s.entry(v, it, nil)
+		en, err := s.nextEntry(v, it)
 		if err != nil {
 			return nil, err
 		}
-		if en.State != nil && en.State.PositionMs > 0 {
+		if en.Item == nil && en.Video == nil {
 			continue
 		}
 		if c != nil {
@@ -331,6 +341,24 @@ func (s *HomeService) nextUp(v station.Viewer, progress []*watchstate.ShowProgre
 		out = append(out, en)
 	}
 	return out, nil
+}
+
+// nextEntry is the tile for it as a next item: a video's with the video, a
+// title's with its state. Empty when it is already in progress, or a video
+// the viewer may not see.
+func (s *HomeService) nextEntry(v station.Viewer, it *item.Item) (HomeEntry, error) {
+	if it.Kind == item.Video {
+		vs, err := s.youtube.Videos(youtube.VideoFilter{ID: &it.ID, AccountID: &v.ProfileID, Audience: v.Audience})
+		if err != nil || len(vs) == 0 || vs[0].PositionMs > 0 {
+			return HomeEntry{}, err
+		}
+		return HomeEntry{Video: vs[0]}, nil
+	}
+	en, err := s.entry(v, it, nil)
+	if err != nil || en.State != nil && en.State.PositionMs > 0 {
+		return HomeEntry{}, err
+	}
+	return en, nil
 }
 
 // showNext is the episode a played show's tile shows: the one p names

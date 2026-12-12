@@ -86,6 +86,9 @@ func (s *Server) homeRow(ctx context.Context, row service.HomeRow, a item.Audien
 		case en.Video != nil:
 			video := toYouTubeVideo(en.Video)
 			v.Video = &video
+			if err := s.homeContainer(ctx, en.Container, a, &v); err != nil {
+				return out, err
+			}
 		default:
 			st, err := s.stationAiring(ctx, en.Station, a, en.Airing)
 			if err != nil {

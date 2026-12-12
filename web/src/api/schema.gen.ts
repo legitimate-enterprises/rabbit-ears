@@ -1895,13 +1895,14 @@ export interface paths {
          *     - continue_watching: movies, episodes and YouTube videos with a
          *       resume position, watched or not, most recently played first;
          *       titles before videos on a tie. At most 20. Clients feature the
-         *       first. A title that is the current item of a playlist or
+         *       first. A title or video that is the current item of a playlist or
          *       collection whose progress is resuming carries it, the latest
          *       active of several (listPlaylistProgress).
          *     - next_up: of the shows the profile has played (ShowProgress
          *       lastPlayedAt), the episode ShowProgress.nextEpisodeId names, and
          *       of the playlists and collections with progress at status next,
-         *       the current item with its container; most recent activity first
+         *       the current item, a video of a YouTube playlist as video, with its
+         *       container; most recent activity first
          *       (a show's lastPlayedAt, a container's as listPlaylistProgress
          *       has it), then shows by Item.sortTitle. A show's episode every
          *       file of which is missing gives way to the first unwatched
@@ -5949,7 +5950,7 @@ export interface components {
             watchState?: components["schemas"]["WatchState"];
             /** @description A show's, as listShowProgress has it. */
             showProgress?: components["schemas"]["ShowProgress"];
-            /** @description The playlist whose current item item is, with playlistProgress: item plays there, startPlayback taking its playlistId and playlistProgress.index. */
+            /** @description The playlist whose current item item or video is, with playlistProgress: it plays there, startPlayback taking its playlistId and playlistProgress.index. */
             playlist?: components["schemas"]["Playlist"];
             playlistProgress?: components["schemas"]["PlaylistProgress"];
             /** @description The TMDB collection whose current movie item is, with collectionProgress: item plays there, startPlayback taking its collectionId. */

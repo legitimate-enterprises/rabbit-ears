@@ -199,3 +199,38 @@ func TestYouTubePlaylistsAndStationsForKids(t *testing.T) {
 		t.Fatalf("an own station %+v", own)
 	}
 }
+
+// A YouTube playlist keeps progress as a movies or tv one does: finishing a
+// row moves it on, and Home shows its video, with the playlist, in
+// continue watching while it resumes and in next up once it is next.
+func TestYouTubePlaylistKeepsProgress(t *testing.T) {
+	e := newEnv(t)
+	tb := e.youtubeLibrary()
+	tok, me := e.plain.token, e.plain.account.ID
+	pl, _ := e.youtubePlaylist(e.plain, "Workshop")
+	base := "/profiles/" + itoa(me) + "/playlists/" + itoa(pl.Id)
+	e.expect(201, "POST", base+"/entries", tok, map[string]any{"itemId": tb.channel}, nil)
+
+	sid := e.playIn(tb.older, rowOf(pl.Id, 0))
+	e.report(sid, 60_000)
+	cw := homeRow(e.home(tok, me), api.HomeRowKindContinueWatching)
+	if len(cw.Entries) != 1 || cw.Entries[0].Video == nil || cw.Entries[0].Video.Id != tb.older ||
+		cw.Entries[0].Playlist == nil || cw.Entries[0].Playlist.Id != pl.Id || cw.Entries[0].PlaylistProgress == nil ||
+		cw.Entries[0].PlaylistProgress.Status != api.Resuming {
+		t.Fatalf("continue watching: %+v", cw)
+	}
+	e.report(sid, 612_000*9/10)
+	p, code := e.playlistProgress(pl.Id)
+	stands(t, "finished", p, code, api.Next, 1, &tb.newer)
+	nu := homeRow(e.home(tok, me), api.HomeRowKindNextUp)
+	if len(nu.Entries) != 1 || nu.Entries[0].Video == nil || nu.Entries[0].Video.Id != tb.newer || nu.Entries[0].Item != nil ||
+		nu.Entries[0].Playlist == nil || nu.Entries[0].PlaylistProgress.Index != 1 {
+		t.Fatalf("next up: %+v", nu)
+	}
+	if got := e.upNext(tok, me, tb.older, "?playlistId="+itoa(pl.Id)+"&index=0"); got.ItemId != tb.newer || got.Video == nil {
+		t.Fatalf("up next %+v", got)
+	}
+	e.report(e.playIn(tb.newer, rowOf(pl.Id, 1)), 612_000*9/10)
+	p, code = e.playlistProgress(pl.Id)
+	stands(t, "complete", p, code, api.Complete, 2, nil)
+}
