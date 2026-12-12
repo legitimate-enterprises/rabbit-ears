@@ -1736,6 +1736,15 @@
     color: var(--nav);
     font-size: 12px;
   }
+  .menu .submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 12px;
+  }
+  .menu .submenu[hidden] {
+    display: none;
+  }
   .menu .rule {
     height: 1px;
     margin: 4px 6px;

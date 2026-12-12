@@ -35,6 +35,8 @@ test("an adult marks movies for an audience from the selection bar and a movie's
     await page.evaluate((id) => (location.hash = `#/movie/${id}`), ids[0]);
     await page.getByRole("button", { name: "More" }).click();
     const more = page.getByRole("menu", { name: "More" });
+    const openFor = () => more.getByRole("menuitem", { name: /^For:/ }).click();
+    await openFor();
     await expect(more.getByRole("menuitemradio", { name: "Kids" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -42,6 +44,7 @@ test("an adult marks movies for an audience from the selection bar and a movie's
     await more.getByRole("menuitemradio", { name: "Everyone" }).click();
     await expect.poll(() => audienceOf(ids[0])).toBe("everyone");
     await page.getByRole("button", { name: "More" }).click();
+    await openFor();
     await expect(more.getByRole("menuitemradio", { name: "Everyone" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -49,6 +52,7 @@ test("an adult marks movies for an audience from the selection bar and a movie's
     await more.getByRole("menuitem", { name: "Use rating" }).click();
     await expect.poll(() => audienceOf(ids[0])).toBeUndefined();
     await page.getByRole("button", { name: "More" }).click();
+    await openFor();
     await expect(more.getByRole("menuitem", { name: "Use rating" })).toHaveCount(0);
   } finally {
     for (const m of movies) await request.delete(`${api}/items/${m.id}/audience`, { headers });
@@ -85,6 +89,8 @@ test("an adult chooses who a channel is for", async ({ page, request }) => {
     await page.evaluate((id) => (location.hash = `#/channel/${id}`), channelId);
     await page.getByRole("button", { name: "More" }).click();
     const more = page.getByRole("menu", { name: "More" });
+    const openFor = () => more.getByRole("menuitem", { name: /^For:/ }).click();
+    await openFor();
     await expect(more.getByRole("menuitemradio", { name: "Adults" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -92,6 +98,7 @@ test("an adult chooses who a channel is for", async ({ page, request }) => {
     await more.getByRole("menuitemradio", { name: "Kids" }).click();
     await expect.poll(audienceOf).toBe("kids");
     await page.getByRole("button", { name: "More" }).click();
+    await openFor();
     await more.getByRole("menuitemradio", { name: "Everyone" }).click();
     await expect.poll(audienceOf).toBe("everyone");
   } finally {

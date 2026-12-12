@@ -3998,27 +3998,41 @@ describe("More on details", () => {
           : e.textContent,
     );
 
+  const subRows = (r: Element) =>
+    [...r.querySelectorAll("[role=menu][aria-label=For] > *")].map((e) =>
+      e.getAttribute("role") === "separator"
+        ? "---"
+        : e.getAttribute("aria-checked")
+          ? `${e.textContent} [${e.getAttribute("aria-checked")}]`
+          : e.textContent,
+    );
+
   it("holds who it is for, the allow lists, then Add to playlist and station", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
     await boot(r, {
-      fetch: routes(household, { kidsContent: true, audience: "kids" }),
+      fetch: routes(household, { kidsContent: true, audience: "kids", shownAudience: "kids" }),
     });
     await until(() => button(r, "More"));
     button(r, "More").click();
     expect(rows(r)).toEqual([
       "Watch together",
       "---",
-      "For",
-      "Adults [false]",
-      "Everyone [false]",
-      "Kids [true]",
-      "Use rating",
       "Allowed for kids on a list",
       "Ivy [true]",
       "---",
       "Add to playlist",
       "Add to station",
+      "---",
+      "For: Kids",
+    ]);
+    button(r, "For: Kids").click();
+    expect(subRows(r)).toEqual([
+      "Adults [false]",
+      "Everyone [false]",
+      "Kids [true]",
+      "---",
+      "Use rating",
     ]);
     const opt = (t: string) =>
       [...r.querySelectorAll<HTMLElement>("[role=menu] [role^=menuitem]")].find((e) =>
@@ -4108,20 +4122,21 @@ describe("More on details", () => {
   it("leaves out Use rating while unmarked, the allow lists when no kid is on one, and all but Watch together for a kid", async () => {
     await at(`#/movie/${uid(30)}`);
     const r = root();
-    await boot(r, { fetch: routes(me(1), { kidsContent: false }) });
+    await boot(r, {
+      fetch: routes(me(1), { kidsContent: false, shownAudience: "everyone" }),
+    });
     await until(() => button(r, "More"));
     button(r, "More").click();
     expect(rows(r)).toEqual([
       "Watch together",
       "---",
-      "For",
-      "Adults [false]",
-      "Everyone [false]",
-      "Kids [false]",
-      "---",
       "Add to playlist",
       "Add to station",
+      "---",
+      "For: Everyone",
     ]);
+    button(r, "For: Everyone").click();
+    expect(subRows(r)).toEqual(["Adults [false]", "Everyone [true]", "Kids [false]"]);
     expect(calls.some((c) => c.key === `GET /items/${uid(30)}/allowed-for`)).toBe(false);
 
     document.body.replaceChildren();

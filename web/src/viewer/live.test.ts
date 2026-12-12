@@ -759,6 +759,7 @@ describe("pages", () => {
           title: "Workbench Weekly",
           videoCount: 1,
           unwatchedCount: 1,
+          shownAudience: "adults",
           addedAt: ts,
         },
         [`GET /youtube/channels/${uid(40)}/allowed-profiles`]: page([]),

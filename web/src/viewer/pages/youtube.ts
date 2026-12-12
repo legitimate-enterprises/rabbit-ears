@@ -9,14 +9,16 @@ import { color, resumeFraction, type Ctx } from "../data";
 import { watchDot, watchStatus, watchToggle } from "../watched";
 import { plural, since, videoSub } from "../format";
 import {
+  actionRow,
   allowedRows,
-  audienceRows,
   back,
   empty,
+  forRows,
   icon,
   moreMenu,
   refresh,
   sel,
+  setOff,
   viewTabs,
   withWatched,
 } from "../ui";
@@ -293,8 +295,7 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
           h("span", `${c.unwatchedCount} unwatched`),
           c.lastVideoOn ? h("span", `Last video ${since(c.lastVideoOn)}`) : null,
         ),
-        h(
-          "div.actions",
+        actionRow(
           h(
             "button.btn.p",
             {
@@ -319,12 +320,12 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
               }),
             );
           }),
-          moreMenu([
-            ...(adult
-              ? [
-                  h("div.cap", { role: "presentation" }, "For"),
-                  // An unmarked channel is for adults.
-                  ...audienceRows(c.audience ?? "adults", async (audience) => {
+          null,
+          moreMenu(
+            setOff([
+              allowed,
+              adult
+                ? forRows(c.shownAudience, async (audience) => {
                     await ok(
                       ctx.api.PUT("/items/{itemId}/audience", {
                         params: { path: { itemId: channelId } },
@@ -332,11 +333,10 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
                       }),
                     );
                     refresh();
-                  }),
-                ]
-              : []),
-            ...allowed,
-          ]),
+                  })
+                : [],
+            ]),
+          ),
         ),
         c.overview ? h("p.synopsis", c.overview) : null,
       ),

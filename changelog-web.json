@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-12",
+    "changes": [
+      "In a More menu, who a movie, show or YouTube channel is for is one row at the bottom, For: Adults, Everyone or Kids, that opens the three choices; Use rating sits beneath them.",
+      "A YouTube channel's More sits in its controls row with Mark as watched, as on a title's page.",
+      "A YouTube video's More has Start over, and Audio when its file has more than one audio track."
+    ]
+  },
+  {
     "date": "2026-12-11",
     "changes": [
       "A movie's or episode's More has Audio when its file has more than one audio track: playback, Start over and Watch together start with the track picked, and choosing another edition drops the pick.",

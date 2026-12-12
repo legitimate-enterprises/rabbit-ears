@@ -36,12 +36,13 @@ import { resolutionLabel, mbps } from "../playback";
 import {
   allowedRows,
   art,
-  audienceRows,
+  actionRow,
   back,
   captionOf,
   castRow,
   crewRow,
   eyebrow,
+  forRows,
   formatLine,
   headline,
   icon,
@@ -49,7 +50,7 @@ import {
   meta,
   opt,
   refresh,
-  rule,
+  setOff,
   subline,
   tile,
   withWatched,
@@ -193,10 +194,6 @@ type Row = HTMLElement | null | false;
 /** The row Watch together's own buttons live in, kept whole so they redraw in place. */
 const together = (tg: { actions: HTMLElement }) => h("div", { role: "presentation" }, tg.actions);
 
-/** The action row: Play, then the watched toggle, Favorite and More as one group; nothing else. */
-const actionRow = (play: Row, watch: Row, fav: Row, more: Row) =>
-  h("div.actions", play, h("div.icons", watch, fav, more));
-
 /** A radio group for More, filling into. A pick runs on and leaves the menu open, the pick checked. */
 function radioRows(
   cap: string,
@@ -271,34 +268,25 @@ const withAudio = (href: string, audio: string) => {
 };
 
 /**
- * A movie's or show's More: lead, then for an adult who it is for and the kids' allow lists, then
- * what adds it elsewhere.
+ * A movie's or show's More: lead, the kids' allow lists, what adds it elsewhere, then for an
+ * adult who it is for; each group set off by a rule.
  */
 async function more(ctx: Ctx, i: Item, lead: Row[], add: Row[]) {
-  const adult = ctx.profile.kind === "adult";
   const path = { params: { path: { itemId: i.id } } };
-  const lit = lead.some(Boolean);
-  const rows: Row[] = [
-    ...lead,
-    ...(adult
-      ? [
-          lit && rule(),
-          h("div.cap", { role: "presentation" }, "For"),
-          ...audienceRows(i.audience, async (audience) => {
+  const audience =
+    ctx.profile.kind === "adult"
+      ? forRows(
+          i.shownAudience ?? "adults",
+          async (audience) => {
             await ok(ctx.api.PUT("/items/{itemId}/audience", { ...path, body: { audience } }));
             refresh();
-          }),
-        ]
-      : []),
-    adult &&
-      i.audience !== undefined &&
-      opt(
-        "Use rating",
-        async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
-      ),
-    ...(await allowedRows(ctx, i.id)),
-  ];
-  return moreMenu([...rows, ...(add.some(Boolean) ? [rows.some(Boolean) && rule(), ...add] : [])]);
+          },
+          i.audience === undefined
+            ? undefined
+            : async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
+        )
+      : [];
+  return moreMenu(setOff([lead, await allowedRows(ctx, i.id), add, audience]));
 }
 
 export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
@@ -737,7 +725,15 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     icon("play", 16),
     resumed ? "Resume" : "Play",
   );
-  const tg = await watchTogether(ctx, { id: v.id }, play);
+  const startOver = resumed && opt("Start over", `#/play/${v.id}?pos=0`);
+  let audioId: string | undefined;
+  const audio = h("div", { role: "presentation" });
+  audioRows(audio, f, undefined, (id) => {
+    audioId = id;
+    play.setAttribute("href", withAudio(`#/play/${v.id}`, id));
+    if (startOver) startOver.setAttribute("href", withAudio(`#/play/${v.id}?pos=0`, id));
+  });
+  const tg = await watchTogether(ctx, { id: v.id, audio: () => audioId }, play);
   return [
     back(v.channelTitle, `#/channel/${v.channelId}`),
     h(
@@ -767,6 +763,8 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           watchToggle(watchStatus(v), (watched) => put(ctx, v.id, watched)),
           star(ctx, "video", v.id),
           moreMenu([
+            startOver,
+            audio,
             resumed && opt("Dismiss", async () => (await dismiss(ctx, v.id), refresh())),
             together(tg),
           ]),

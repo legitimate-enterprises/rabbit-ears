@@ -277,6 +277,51 @@ export const audienceRows = (
     return r;
   });
 
+/** Groups of menu rows as one list, a rule between the groups that hold a row. */
+export const setOff = (groups: (HTMLElement | null | false)[][]) =>
+  groups
+    .map((g) => g.filter(Boolean))
+    .filter((g) => g.length)
+    .flatMap((g, n) => (n ? [rule(), ...g] : g));
+
+/**
+ * A More menu's last row, "For: current" with a ›, and beneath it the submenu it opens: an
+ * audience radio row each, current checked, then clear (Use rating) after a rule when given.
+ * Both rows go straight into the menu; the row keeps the menu open while it toggles the submenu.
+ */
+export function forRows(
+  current: Schemas["Audience"],
+  on: (audience: Schemas["Audience"]) => unknown,
+  clear?: () => unknown,
+): HTMLElement[] {
+  const name = AUDIENCES.find(([a]) => a === current)![1];
+  const sub = h(
+    "div.submenu",
+    { role: "menu", "aria-label": "For", hidden: true },
+    ...audienceRows(current, on),
+    ...(clear ? [rule(), opt("Use rating", clear)] : []),
+  );
+  const row = h(
+    "button.opt",
+    {
+      type: "button",
+      role: "menuitem",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "data-keep": "",
+      onclick: () => {
+        sub.hidden = !sub.hidden;
+        row.setAttribute("aria-expanded", String(!sub.hidden));
+        if (!sub.hidden) sub.querySelector<HTMLElement>("[role^=menuitem]")?.focus();
+      },
+    },
+    icon("users", 16),
+    h("span.grow", `For: ${name}`),
+    icon("ahead", 14),
+  );
+  return [row, sub];
+}
+
 /**
  * Menu rows for the household's kids on a manual allow list, each checked while its list holds
  * itemId; none for a kid active or a household with no such kid.
@@ -365,6 +410,14 @@ export function menu(trigger: HTMLElement, label: string, rows: (HTMLElement | n
   });
   return wrap;
 }
+
+/** The action row: Play, then the watched toggle, Favorite and More as one group; nothing else. */
+export const actionRow = (
+  play: HTMLElement | null | false,
+  watch: HTMLElement | null | false,
+  fav: HTMLElement | null | false,
+  more: HTMLElement | null | false,
+) => h("div.actions", play, h("div.icons", watch, fav, more));
 
 /** The More button, icon-only; its menu holds rows, and none when every row is empty. */
 export const moreMenu = (rows: (HTMLElement | null | false)[]) =>
