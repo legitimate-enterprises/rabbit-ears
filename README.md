@@ -1,5 +1,5 @@
 # Rabbit Ears
-A self-hosted open-source media server for movies, TV, music and YouTube videos. 
+A self-hosted open-source media server for movies, TV, music and YouTube videos.
 
 ------------------------------------------------------------------------
 ## What?

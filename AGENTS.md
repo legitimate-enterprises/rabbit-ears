@@ -17,7 +17,7 @@
   - Tables carry `created_at` and `modified_at` (Unix ms set in Go).
   - Unless the data wouldn't reasonably have a user-actor, tables carry FKs for
     `created_by` and `modified_by`.
-  - Store temporal values as UTC instants; convert to local time in ther view.
+  - Store temporal values as UTC instants; convert to local time in the view.
   - Model relationally; no JSON columns.
 - SemVer for the server, API, and sync schema:
   - Major for breaks & drops, minor for adds, patch for fixes.
@@ -26,6 +26,6 @@
   - When a new version needs to replace something, the original should stay but
     derived from the replacement, be marked `deprecated: true` (with an
     `x-deprecated-reason` in the spec) and listed in
-    [deprecations.md](deprecations.md).
+    [deprecations.md](docs/deprecations.md).
 - Don't assume or guess about the display or logic of a client, check it;
   particularly when it comes to a question of parity. If you're unsure, ask.
