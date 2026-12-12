@@ -96,4 +96,21 @@ describe("error reporter", () => {
     expect([x.message, x.context]).toEqual([long.message, "c".repeat(200)]);
     expect(sent[0].body.entries).toHaveLength(25);
   });
+
+  it("keeps the last 10 errors it took, newest first, for the Troubleshooting page", () => {
+    for (let i = 0; i < 12; i++) r.report("ctx", new Error(`e${i}`));
+    r.report("ctx", new Error("e11"));
+    expect(r.recent.map((e) => e.message)).toEqual([
+      "e11",
+      "e10",
+      "e9",
+      "e8",
+      "e7",
+      "e6",
+      "e5",
+      "e4",
+      "e3",
+      "e2",
+    ]);
+  });
 });

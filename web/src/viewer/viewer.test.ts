@@ -5102,6 +5102,7 @@ describe("preferences sections", () => {
       ["Household", "#/preferences/household"],
       ["Account", "#/preferences/account"],
       ["What's new", "#/preferences/whats-new"],
+      ["Troubleshooting", "#/preferences/troubleshooting"],
     ]);
   });
 

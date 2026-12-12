@@ -9,6 +9,7 @@ import { deleteAccountButton } from "./deleteAccount";
 import { friendsPane } from "./friends";
 import { householdPane, type HouseholdPage } from "./household";
 import { skipped, skipSelect } from "./who";
+import { troubleshooting } from "./troubleshooting";
 
 const SECTIONS = {
   browsing: "Browsing",
@@ -18,6 +19,7 @@ const SECTIONS = {
   household: "Household",
   account: "Account",
   "whats-new": "What's new",
+  troubleshooting: "Troubleshooting",
 } as const;
 type Section = keyof typeof SECTIONS;
 type Sub = "password" | "pin" | HouseholdPage;
@@ -488,11 +490,13 @@ export async function preferences(ctx: Ctx, args: string[]): Promise<HTMLElement
               ? await householdPane(ctx, heading, sub as HouseholdPage | undefined, id)
               : section === "whats-new"
                 ? whatsNew()
-                : sub === "password"
-                  ? password(ctx)
-                  : sub === "pin"
-                    ? pin(ctx)
-                    : account(ctx);
+                : section === "troubleshooting"
+                  ? troubleshooting(ctx)
+                  : sub === "password"
+                    ? password(ctx)
+                    : sub === "pin"
+                      ? pin(ctx)
+                      : account(ctx);
   if (section !== "friends" && !kid)
     ok(ctx.api.GET("/friend-requests")).then(
       (q) => badge(q.incoming.length),

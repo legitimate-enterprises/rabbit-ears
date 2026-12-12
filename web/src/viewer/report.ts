@@ -9,6 +9,7 @@ type Fetch = (req: Request) => Promise<Response>;
 
 /** The server's batch limit. */
 const HELD = 25;
+const RECENT = 10;
 
 export class Reporter {
   /** The app's version, the server's own, once /health has said it. */
@@ -16,6 +17,8 @@ export class Reporter {
   private held: Entry[] = [];
   /** Each error taken, by context and message, so none is taken twice. */
   private seen = new Set<string>();
+  /** The last RECENT errors taken, newest first, for the Troubleshooting page. */
+  recent: Entry[] = [];
 
   constructor(private now = () => Date.now()) {}
 
@@ -25,13 +28,15 @@ export class Reporter {
     const key = `${context}\n${message}`;
     if (this.seen.has(key) || this.held.length >= HELD) return;
     this.seen.add(key);
-    this.held.push({
+    const entry: Entry = {
       at: new Date(this.now()).toISOString(),
       message,
       context,
       level: "error",
       ...(err?.stack && { detail: err.stack }),
-    });
+    };
+    this.held.push(entry);
+    this.recent = [entry, ...this.recent].slice(0, RECENT);
   }
 
   /** fetch, sending what is held after each signed-in response that succeeds. */

@@ -2,6 +2,7 @@
   {
     "date": "2026-12-12",
     "changes": [
+      "Preferences > Troubleshooting shows this browser's versions, device, household, capabilities and recent errors, copies them or sends them to the server's log, and clears cached data or resets the browser, which signs out.",
       "Household has one Share a Profile button, which asks which profile to share and an adult's email in the other household; a profile's own page no longer has a Share row.",
       "A More menu no longer has an Audio group, and playing or starting over no longer carries an audio track.",
       "A season's, episode's or YouTube video's More has the For: row too; it sets the audience of its show or channel.",
