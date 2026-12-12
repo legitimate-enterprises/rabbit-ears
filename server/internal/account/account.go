@@ -178,10 +178,25 @@ func (r *Repo) ByEmail(email string) (*Account, error) {
 // Update writes every mutable field of a.
 func (r *Repo) Update(a *Account, by *uid.ID) error {
 	a.ModifiedAt, a.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
-	return db.ExecOne(r.d, `UPDATE account SET kind=?, email=?, name=?, is_admin=?, household_id=?, password_hash=?, birthday=?, pin_hash=?,
+	args := a.args()
+	// A statement that sets email or household_id compiles every sync
+	// trigger that follows them, tens of milliseconds; set them only when
+	// they change.
+	var moved bool
+	if err := r.d.QueryRow(`SELECT email IS NOT ? COLLATE BINARY OR household_id IS NOT ? FROM account WHERE id = ?`,
+		args[1], args[4], a.ID).Scan(&moved); err != nil {
+		return db.Wrap(err)
+	}
+	if moved {
+		return db.ExecOne(r.d, `UPDATE account SET kind=?, email=?, name=?, is_admin=?, household_id=?, password_hash=?, birthday=?, pin_hash=?,
+			pin_failures=?, pin_locked_until=?, filter_mode=?, movie_ceiling=?, tv_ceiling=?, color=?, hide_kids_content=?, no_autoplay=?,
+			skip_forward_seconds=?, skip_back_seconds=?, audio_language=?, subtitle_language=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
+			append(args, db.Ms(a.ModifiedAt), by, a.ID)...)
+	}
+	return db.ExecOne(r.d, `UPDATE account SET kind=?, name=?, is_admin=?, password_hash=?, birthday=?, pin_hash=?,
 		pin_failures=?, pin_locked_until=?, filter_mode=?, movie_ceiling=?, tv_ceiling=?, color=?, hide_kids_content=?, no_autoplay=?,
 		skip_forward_seconds=?, skip_back_seconds=?, audio_language=?, subtitle_language=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
-		append(a.args(), db.Ms(a.ModifiedAt), by, a.ID)...)
+		append(append([]any{args[0], args[2], args[3]}, args[5:]...), db.Ms(a.ModifiedAt), by, a.ID)...)
 }
 
 // Delete removes an account; its household (if it owns one), kids, devices,
