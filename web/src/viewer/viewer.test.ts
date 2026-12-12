@@ -1132,6 +1132,55 @@ describe("grids", () => {
     expect(r.querySelector(".grid .sub")!.textContent).toBe("1h \u00b7 1 season");
   });
 
+  const forShow = (active: number) => ({
+    ...tv(active),
+    "GET /media-files": page([]),
+    [`GET /items/${uid(10)}`]: {
+      ...shows[0],
+      audience: "everyone",
+      shownAudience: "everyone",
+    },
+    [`PUT /items/${uid(10)}/audience`]: () => new Response(null, { status: 204 }),
+    [`DELETE /items/${uid(10)}/audience`]: () => new Response(null, { status: 204 }),
+  });
+
+  it.each([
+    ["season", 11],
+    ["episode", 21],
+  ])("sets the show's audience from a %s's More, and a kid gets no row", async (kind, id) => {
+    await at(`#/${kind}/${uid(id)}`);
+    const r = root();
+    await boot(r, { fetch: mockFetch(forShow(1)) });
+    await until(() => button(r, "More"));
+    button(r, "More").click();
+    const row = button(r, "For: Everyone");
+    expect(row.parentElement!.lastElementChild!.previousElementSibling).toBe(row);
+    row.click();
+    const radios = [...r.querySelectorAll<HTMLElement>("[role=menuitemradio]")];
+    expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
+      ["Adults", "false"],
+      ["Everyone", "true"],
+      ["Kids", "false"],
+    ]);
+    radios[2].click();
+    await until(() => calls.some((c) => c.key === `PUT /items/${uid(10)}/audience`));
+    expect(calls.find((c) => c.key === `PUT /items/${uid(10)}/audience`)!.body).toEqual({
+      audience: "kids",
+    });
+    button(r, "Use rating").click();
+    await until(() => calls.some((c) => c.key === `DELETE /items/${uid(10)}/audience`));
+
+    document.body.replaceChildren();
+    const kid = root();
+    await boot(kid, { fetch: mockFetch(forShow(2)) });
+    await until(() => button(kid, "More"));
+    button(kid, "More").click();
+    expect(kid.querySelector("[role=menuitemradio]")).toBeNull();
+    expect([...kid.querySelectorAll("button")].some((b) => b.textContent!.startsWith("For:"))).toBe(
+      false,
+    );
+  });
+
   it("names season 0 Specials on an episode, as the season page does", async () => {
     await at(`#/episode/${uid(21)}`);
     const r = root();

@@ -88,6 +88,7 @@ const base = (active = 1) => ({
   "GET /items": page([]),
   "GET /youtube/channels": page([channel(40, "Workbench Weekly"), channel(41, "Clockwork Corner")]),
   "GET /youtube/videos": page([video(60, "The dishwasher video")]),
+  [`GET /youtube/channels/${uid(40)}`]: channel(40, "Workbench Weekly"),
 });
 
 beforeEach(async () => {
@@ -499,6 +500,45 @@ describe("Video details", () => {
     });
   });
 
+  it("sets the channel's audience from a video's More, and a kid gets no row", async () => {
+    const fetch = (active: number) =>
+      mockFetch({
+        ...base(active),
+        [`GET /youtube/videos/${uid(60)}`]: video(60, "The dishwasher video"),
+        [`GET /youtube/channels/${uid(40)}`]: channel(40, "Workbench Weekly", {
+          shownAudience: "everyone",
+        }),
+        [`PUT /items/${uid(40)}/audience`]: none,
+      });
+    await at(`#/video/${uid(60)}`);
+    const r = root();
+    await boot(r, { fetch: fetch(1) });
+    await until(() => r.querySelector(".actions [aria-label=More]"));
+    expect(r.querySelector(".actions [role=menu] [aria-haspopup]")!.textContent).toBe(
+      "For: Everyone",
+    );
+    r.querySelector<HTMLElement>(".actions [role=menu] [aria-haspopup]")!.click();
+    const radios = [...r.querySelectorAll<HTMLElement>(".actions [role=menuitemradio]")];
+    expect(radios.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
+      ["Adults", "false"],
+      ["Everyone", "true"],
+      ["Kids", "false"],
+    ]);
+    radios[2].click();
+    await until(() => calls.some((c) => c.key === `PUT /items/${uid(40)}/audience`));
+    expect(calls.find((c) => c.key === `PUT /items/${uid(40)}/audience`)!.body).toEqual({
+      audience: "kids",
+    });
+
+    document.body.replaceChildren();
+    calls.length = 0;
+    const kid = root();
+    await boot(kid, { fetch: fetch(2) });
+    await until(() => kid.querySelector(".actions [aria-label=More]"));
+    expect(kid.querySelector(".actions [role=menu] [aria-haspopup]")).toBeNull();
+    expect(calls.some((c) => c.key === `GET /youtube/channels/${uid(40)}`)).toBe(false);
+  });
+
   it("shows the video, its file facts and more from the channel", async () => {
     await at(`#/video/${uid(60)}`);
     const r = root();
@@ -637,9 +677,8 @@ describe("Video details", () => {
     });
     await until(() => r.querySelector(".actions [role=menu][aria-label=More] a"));
     const menu = r.querySelector(".actions [role=menu][aria-label=More]")!;
-    expect(rowsOf(menu)).toEqual(["Start over", "Dismiss", "Watch together"]);
+    expect(rowsOf(menu)).toEqual(["Start over", "Dismiss", "Watch together", "---", "For: Adults"]);
     expect(menu.textContent).not.toContain("Audio");
-    expect(menu.textContent).not.toContain("For");
     const start = [...menu.querySelectorAll("a")].find((a) => a.textContent === "Start over")!;
     expect(start.getAttribute("href")).toBe(`#/play/${uid(60)}?pos=0`);
     expect(r.querySelector(".actions .btn.p")!.getAttribute("href")).toBe(`#/play/${uid(60)}`);
@@ -667,7 +706,7 @@ describe("Video details", () => {
     ).toEqual(["Resume", "Mark as watched", "Favorite", "More"]);
     expect(
       [...r.querySelectorAll(".actions [role=menu] [role=menuitem]")].map((b) => b.textContent),
-    ).toEqual(["Start over", "Dismiss", "Watch together"]);
+    ).toEqual(["Start over", "Dismiss", "Watch together", "For: Adults"]);
     [...r.querySelectorAll("button")].find((b) => b.textContent === "Dismiss")!.click();
     await until(() =>
       calls.some((c) => c.key === `DELETE /profiles/${uid(1)}/watch-state/${uid(60)}/position`),

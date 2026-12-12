@@ -241,21 +241,24 @@ const editionRows = (
  * adult who it is for; each group set off by a rule.
  */
 async function more(ctx: Ctx, i: Item, lead: Row[], add: Row[]) {
+  return moreMenu(setOff([lead, await allowedRows(ctx, i.id), add, audienceOf(ctx, i)]));
+}
+
+/** The "For:" rows for an adult, setting the audience of the movie or show `i`; none for a kid. */
+function audienceOf(ctx: Ctx, i: Item) {
   const path = { params: { path: { itemId: i.id } } };
-  const audience =
-    ctx.profile.kind === "adult"
-      ? forRows(
-          i.shownAudience ?? "adults",
-          async (audience) => {
-            await ok(ctx.api.PUT("/items/{itemId}/audience", { ...path, body: { audience } }));
-            refresh();
-          },
-          i.audience === undefined
-            ? undefined
-            : async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
-        )
-      : [];
-  return moreMenu(setOff([lead, await allowedRows(ctx, i.id), add, audience]));
+  return ctx.profile.kind === "adult"
+    ? forRows(
+        i.shownAudience ?? "adults",
+        async (audience) => {
+          await ok(ctx.api.PUT("/items/{itemId}/audience", { ...path, body: { audience } }));
+          refresh();
+        },
+        i.audience === undefined
+          ? undefined
+          : async () => (await ok(ctx.api.DELETE("/items/{itemId}/audience", path)), refresh()),
+      )
+    : [];
 }
 
 export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
@@ -535,11 +538,16 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
             markWatched(ctx, [se.id], watched),
           ),
           star(ctx, "season", se.id),
-          moreMenu([
-            shuffleButton(ctx, eps, sh),
-            addToPlaylist(ctx, se.id, "tv"),
-            addToStation(ctx, se.id, "tv"),
-          ]),
+          moreMenu(
+            setOff([
+              [
+                shuffleButton(ctx, eps, sh),
+                addToPlaylist(ctx, se.id, "tv"),
+                addToStation(ctx, se.id, "tv"),
+              ],
+              audienceOf(ctx, sh),
+            ]),
+          ),
         ),
         synopsis(se),
       ),
@@ -619,13 +627,18 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           play,
           watchToggle(watchStatus(w), (watched) => put(ctx, e.id, watched)),
           star(ctx, "episode", e.id),
-          moreMenu([
-            startOver,
-            addToPlaylist(ctx, e.id, "tv"),
-            addToStation(ctx, e.id, "tv"),
-            inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, e.id), refresh())),
-            together(tg),
-          ]),
+          moreMenu(
+            setOff([
+              [
+                startOver,
+                addToPlaylist(ctx, e.id, "tv"),
+                addToStation(ctx, e.id, "tv"),
+                inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, e.id), refresh())),
+                together(tg),
+              ],
+              audienceOf(ctx, sh),
+            ]),
+          ),
         ),
         synopsis(e),
       ),
@@ -648,12 +661,19 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
 
 export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const videoId = id;
-  const [v, fs, rel] = await Promise.all([
-    ok(ctx.api.GET("/youtube/videos/{videoId}", { params: { path: { videoId } } })),
+  const v = await ok(ctx.api.GET("/youtube/videos/{videoId}", { params: { path: { videoId } } }));
+  const [fs, rel, channel] = await Promise.all([
     files(ctx, videoId).catch(() => [] as File[]),
     ok(ctx.api.GET("/youtube/videos/{videoId}/related", { params: { path: { videoId } } })).catch(
       (): Schemas["YouTubeVideoRelated"] => ({}),
     ),
+    ctx.profile.kind === "adult"
+      ? ok(
+          ctx.api.GET("/youtube/channels/{channelId}", {
+            params: { path: { channelId: v.channelId } },
+          }),
+        )
+      : undefined,
   ]);
   const more = (
     await ok(
@@ -676,6 +696,17 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   );
   const startOver = resumed && opt("Start over", `#/play/${v.id}?pos=0`);
   const tg = await watchTogether(ctx, { id: v.id }, play);
+  const audience = channel
+    ? forRows(channel.shownAudience, async (audience) => {
+        await ok(
+          ctx.api.PUT("/items/{itemId}/audience", {
+            params: { path: { itemId: v.channelId } },
+            body: { audience },
+          }),
+        );
+        refresh();
+      })
+    : [];
   return [
     back(v.channelTitle, `#/channel/${v.channelId}`),
     h(
@@ -704,11 +735,16 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           play,
           watchToggle(watchStatus(v), (watched) => put(ctx, v.id, watched)),
           star(ctx, "video", v.id),
-          moreMenu([
-            startOver,
-            resumed && opt("Dismiss", async () => (await dismiss(ctx, v.id), refresh())),
-            together(tg),
-          ]),
+          moreMenu(
+            setOff([
+              [
+                startOver,
+                resumed && opt("Dismiss", async () => (await dismiss(ctx, v.id), refresh())),
+                together(tg),
+              ],
+              audience,
+            ]),
+          ),
         ),
         v.overview ? h("p.synopsis", v.overview) : null,
       ),
