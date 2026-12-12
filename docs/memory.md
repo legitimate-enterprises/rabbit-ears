@@ -15,6 +15,20 @@ Standing rules for work that spans the server and the client repositories
     more restrictive design language).
 
 ------------------------------------------------------------------------
+## People Visibility
+Client code reads another person, a person's name, or a person id only through
+the active profile's `account_visible` pairs, as
+[profile-visibility.md](profile-visibility.md) requires.
+- Clients with a local database read people only from the views that filter by
+  `account_visible`; only the sync writer touches the tables beneath them, and
+  a test in each client fails on any other reference.
+- A new table or column that holds a person or a person id joins that filter
+  before any client reads it.
+- The server sends a person or a person id only to a profile that may see that
+  person, and the placeholder id `00000000-0000-7000-8000-000000000000` where a
+  required id is hidden.
+
+------------------------------------------------------------------------
 ## Full CRUD Exceptions
 Every domain model has create, read-one, list, update and delete in the REST
 API. Only the models below are excepted, each for the operations named. A row
