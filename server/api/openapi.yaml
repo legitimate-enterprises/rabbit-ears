@@ -11023,6 +11023,8 @@ components:
           description: When `playing` and `effectivePositionMs` take effect on every member, in Unix milliseconds on the server's clock. It may be ahead of serverTimeMs.
         effectivePositionMs: { type: integer, format: int64, minimum: 0, description: The shared position at effectiveAtMs. }
         hold: { $ref: "#/components/schemas/WatchTogetherHold" }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that opened it; absent when none did, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile whose join, play, pause, seek, leave or end last changed it; absent when none did, as when it ended for want of a poll, when that profile is gone, or, outside an admin operation, when the active profile does not see it." }
 
     WatchTogetherHold:
       type: object

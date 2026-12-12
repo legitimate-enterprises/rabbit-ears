@@ -29,6 +29,8 @@ type Together struct {
 	EndedBy     *uid.ID // the account that ended it for all
 	CreatedAt   time.Time
 	ModifiedAt  time.Time
+	CreatedBy   *uid.ID // the profile that opened it
+	ModifiedBy  *uid.ID // the profile whose action last changed it; nil for the server's own
 }
 
 // SharedAt is the shared position at t, which advances only while playing.
@@ -56,14 +58,14 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `w.id, w.household_id, w.item_id, w.playing, w.position_ms, w.position_at, w.paused_by, w.version, w.opened_at, w.started_at,
-	w.ended_at, w.ended_by, w.created_at, w.modified_at`
+	w.ended_at, w.ended_by, w.created_at, w.modified_at, w.created_by, w.modified_by`
 
 func scan(s db.Scanner) (*Together, error) {
 	var w Together
 	var started, ended sql.NullInt64
 	var at, opened, created, modified int64
 	if err := s.Scan(&w.ID, &w.HouseholdID, &w.ItemID, &w.Playing, &w.PositionMs, &at, &w.PausedBy, &w.Version, &opened, &started,
-		&ended, &w.EndedBy, &created, &modified); err != nil {
+		&ended, &w.EndedBy, &created, &modified, &w.CreatedBy, &w.ModifiedBy); err != nil {
 		return nil, db.Wrap(err)
 	}
 	w.PositionAt, w.OpenedAt, w.StartedAt = db.FromMs(at), db.FromMs(opened), db.FromNullMs(started)
@@ -72,7 +74,7 @@ func scan(s db.Scanner) (*Together, error) {
 }
 
 // Create inserts w with its first member, minting its ID unless set, and fills
-// Version and the audit fields.
+// Version and the audit fields, naming the first member as who made it.
 func (r *Repo) Create(w *Together, first *Member) error {
 	if w.ID.IsZero() {
 		w.ID = uid.New()
@@ -80,10 +82,12 @@ func (r *Repo) Create(w *Together, first *Member) error {
 	return db.InTx(r.d, func(d db.DBTX) error {
 		now := time.Now().UTC().Truncate(time.Millisecond)
 		w.Version, w.CreatedAt, w.ModifiedAt = 1, now, now
+		opener, editor := first.AccountID, first.AccountID
+		w.CreatedBy, w.ModifiedBy = &opener, &editor
 		_, err := d.Exec(`INSERT INTO watch_together (id, household_id, item_id, playing, position_ms, position_at, paused_by, version,
-			opened_at, started_at, ended_at, ended_by, created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, w.ID, w.HouseholdID, w.ItemID,
-			w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.Ms(w.OpenedAt), db.NullMs(w.StartedAt), db.NullMs(w.EndedAt),
-			w.EndedBy, db.Ms(now), db.Ms(now))
+			opened_at, started_at, ended_at, ended_by, created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			w.ID, w.HouseholdID, w.ItemID, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.Ms(w.OpenedAt),
+			db.NullMs(w.StartedAt), db.NullMs(w.EndedAt), w.EndedBy, db.Ms(now), db.Ms(now), w.CreatedBy, w.ModifiedBy)
 		if err != nil {
 			return db.Wrap(err)
 		}
@@ -120,12 +124,13 @@ func (r *Repo) ForDevice(deviceID uid.ID) ([]*Together, error) {
 	return db.Collect(rows, err, scan)
 }
 
-// Update writes w's play state, version, start and end as given.
-func (r *Repo) Update(w *Together) error {
-	w.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+// Update writes w's play state, version, start and end as given, naming by,
+// the profile whose action it is, as who changed it.
+func (r *Repo) Update(w *Together, by *uid.ID) error {
+	w.ModifiedAt, w.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
 	return db.ExecOne(r.d, `UPDATE watch_together SET playing=?, position_ms=?, position_at=?, paused_by=?, version=?, started_at=?, ended_at=?,
-		ended_by=?, modified_at=? WHERE id=?`, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.NullMs(w.StartedAt),
-		db.NullMs(w.EndedAt), w.EndedBy, db.Ms(w.ModifiedAt), w.ID)
+		ended_by=?, modified_at=?, modified_by=? WHERE id=?`, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.NullMs(w.StartedAt),
+		db.NullMs(w.EndedAt), w.EndedBy, db.Ms(w.ModifiedAt), by, w.ID)
 }
 
 // AddMember inserts m; a device that is already a member is db.ErrConflict.

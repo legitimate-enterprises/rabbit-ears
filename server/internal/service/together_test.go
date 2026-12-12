@@ -362,3 +362,52 @@ func TestWatchTogetherLogsEachAction(t *testing.T) {
 		}
 	}
 }
+
+// The opener creates a Watch together, and each profile's join, play, pause,
+// leave and end is the last change; a change nobody made names nobody.
+func TestWatchTogetherNamesWhoChangedIt(t *testing.T) {
+	p := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
+	none := item.Audience{}
+	host, guest, third := p.host.AccountID, p.guest.AccountID, p.third.AccountID
+	check := func(step string, modifiedBy *uid.ID) {
+		t.Helper()
+		v, err := p.s.Poll(third, p.id, none)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.W.CreatedBy == nil || *v.W.CreatedBy != host {
+			t.Errorf("%s: created by %v, want the opener", step, v.W.CreatedBy)
+		}
+		if got := v.W.ModifiedBy; (got == nil) != (modifiedBy == nil) || got != nil && *got != *modifiedBy {
+			t.Errorf("%s: modified by %v, want %v", step, got, modifiedBy)
+		}
+	}
+	check("joined", &guest)
+	p.set(t, p.host, true, 1000)
+	check("played", &host)
+	*p.now = p.now.Add(time.Second)
+	p.set(t, p.guest, false, 2000)
+	check("paused", &guest)
+	if err := p.s.Leave(guest, p.guest.DeviceID, p.id, false, none); err != nil {
+		t.Fatal(err)
+	}
+	check("left", &guest)
+	if err := p.s.Leave(host, p.host.DeviceID, p.id, false, none); err != nil {
+		t.Fatal(err)
+	}
+	check("last left", &host)
+
+	q := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
+	if err := q.s.Leave(q.guest.AccountID, q.guest.DeviceID, q.id, true, none); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := q.s.Poll(q.third.AccountID, q.id, none); err != nil || v.W.ModifiedBy == nil || *v.W.ModifiedBy != q.guest.AccountID {
+		t.Fatalf("ended for all: %+v %v", v.W, err)
+	}
+
+	r := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
+	*r.now = r.now.Add(service.QuietEnd)
+	if v, err := r.s.Poll(r.third.AccountID, r.id, none); err != nil || v.Status() != "ended" || v.W.ModifiedBy != nil {
+		t.Fatalf("ended by silence: %+v %v", v.W, err)
+	}
+}

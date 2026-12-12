@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-12",
+    "changes": [
+      "A Watch together, in the API, names the profile that opened it and the one whose join, play, pause, seek, leave or end last changed it, only to those who see that profile, outside admin operations."
+    ]
+  },
+  {
     "date": "2026-12-11",
     "changes": [
       "The API gives a YouTube video's previous and next video in its channel.",

@@ -94,12 +94,15 @@ func TestWatchTogether(t *testing.T) {
 
 	w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, 72_000, later, &people[1].account
 	w.Version++
-	if err := r.Update(w); err != nil {
+	if err := r.Update(w, &people[1].account); err != nil {
 		t.Fatal(err)
 	}
 	got, err := r.Get(w.ID)
 	if err != nil || got.PositionMs != 72_000 || *got.PausedBy != people[1].account || got.Version != 2 || got.EndedAt != nil {
 		t.Fatalf("%+v %v", got, err)
+	}
+	if *got.CreatedBy != people[0].account || *got.ModifiedBy != people[1].account {
+		t.Fatalf("created by %v, modified by %v", got.CreatedBy, got.ModifiedBy)
 	}
 	if got.SharedAt(later.Add(time.Hour)) != 72_000 {
 		t.Fatal("paused moved")
@@ -109,11 +112,14 @@ func TestWatchTogether(t *testing.T) {
 		t.Fatal("playing")
 	}
 	got.StartedAt, got.EndedAt, got.EndedBy = &now, &later, &people[0].account
-	if err := r.Update(got); err != nil {
+	if err := r.Update(got, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = r.Get(w.ID); err != nil || !got.StartedAt.Equal(now) || *got.EndedBy != people[0].account {
 		t.Fatalf("%+v %v", got, err)
+	}
+	if *got.CreatedBy != people[0].account || got.ModifiedBy != nil {
+		t.Fatalf("created by %v, modified by %v", got.CreatedBy, got.ModifiedBy)
 	}
 	if err := r.RemoveMember(w.ID, people[1].device); err != nil {
 		t.Fatal(err)

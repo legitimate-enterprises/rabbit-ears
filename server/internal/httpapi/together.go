@@ -93,6 +93,9 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 		}
 		out.PausedById, out.PausedByName = &a.ID, &a.Name
 	}
+	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, w.CreatedBy, w.ModifiedBy); err != nil {
+		return out, err
+	}
 	// The member who ended it may since have been deleted.
 	if w.EndedBy != nil {
 		if a, err := s.svc.Accounts.Repo().Get(*w.EndedBy); err == nil {

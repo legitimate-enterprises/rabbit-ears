@@ -166,13 +166,14 @@ func FindsTogether(accounts *account.Repo, accountID uid.ID, memberIDs []uid.ID)
 	return len(memberIDs) > 0, nil
 }
 
-// save writes w and wakes everyone waiting on it. Callers hold mu.
-func (s *WatchTogetherService) save(w *together.Together) error {
+// save writes w as changed by the profile by, nil when none acted, and
+// wakes everyone waiting on it. Callers hold mu.
+func (s *WatchTogetherService) save(w *together.Together, by *uid.ID) error {
 	if ch, ok := s.changed[w.ID]; ok {
 		close(ch)
 		delete(s.changed, w.ID)
 	}
-	return s.repo.Update(w)
+	return s.repo.Update(w, by)
 }
 
 // Report records what the device's poll or action says it needs, as the
@@ -245,8 +246,8 @@ func (s *WatchTogetherService) held(v Shared) *HoldState {
 }
 
 // settleHold starts v playing if its hold has every device ready, else
-// sets v.Hold. Callers hold mu.
-func (s *WatchTogetherService) settleHold(v *Shared) error {
+// sets v.Hold; by is the profile whose action it is. Callers hold mu.
+func (s *WatchTogetherService) settleHold(v *Shared, by *uid.ID) error {
 	v.Hold = s.held(*v)
 	if v.Hold == nil || v.W.EndedAt != nil {
 		return nil
@@ -266,7 +267,7 @@ func (s *WatchTogetherService) settleHold(v *Shared) error {
 	w.Version++
 	logstore.Msg(fmt.Sprintf("Watch together starts at %s, everyone ready", time.Duration(w.PositionMs)*time.Millisecond)).
 		Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
-	return s.save(w)
+	return s.save(w, by)
 }
 
 // hold pauses everyone on positionMs until every device that waits is
@@ -421,21 +422,21 @@ func (s *WatchTogetherService) settle(w *together.Together, now time.Time) (Shar
 		}
 	}
 	if quiet := last.Add(QuietEnd); !now.Before(quiet) {
-		return v, s.end(v, quiet, nil)
+		return v, s.end(v, quiet, nil, nil)
 	}
 	return v, nil
 }
 
 // end stops v for every member at at; by is the member who ended it, nil
-// when nobody did.
-func (s *WatchTogetherService) end(v Shared, at time.Time, by *uid.ID) error {
+// when nobody did, and actor the profile whose action it is.
+func (s *WatchTogetherService) end(v Shared, at time.Time, by, actor *uid.ID) error {
 	w := v.W
 	w.EndedAt, w.EndedBy = &at, by
 	w.Version++
 	delete(s.needs, w.ID)
 	delete(s.waits, w.ID)
 	delete(s.holds, w.ID)
-	if err := s.save(w); err != nil {
+	if err := s.save(w, actor); err != nil {
 		return err
 	}
 	s.announce(v, live.Ended, nil)
@@ -456,6 +457,8 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 	if len(rest) == len(v.Members) {
 		return nil
 	}
+	// gone picks one device or one profile's, so one profile leaves.
+	by := ref(v.Members[slices.IndexFunc(v.Members, gone)].AccountID)
 	for _, m := range v.Members {
 		if !gone(m) {
 			continue
@@ -470,15 +473,15 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 		s.logged(*v, m.AccountID, "left Watch together", "device_id", m.DeviceID)
 	}
 	if len(rest) == 0 {
-		return s.end(*v, now, nil)
+		return s.end(*v, now, nil, by)
 	}
 	v.Members = rest
 	v.W.Version++
-	if err := s.save(v.W); err != nil {
+	if err := s.save(v.W, by); err != nil {
 		return err
 	}
 	s.announce(*v, live.Left, nil)
-	return s.settleHold(v)
+	return s.settleHold(v, by)
 }
 
 // leaveAll takes the members gone picks out of every open Watch together in
@@ -582,7 +585,7 @@ func (s *WatchTogetherService) poll(accountID, id uid.ID, a item.Audience) (Shar
 		err = s.repo.Touch(id, accountID, now)
 	}
 	if err == nil {
-		err = s.settleHold(&v)
+		err = s.settleHold(&v, nil)
 	}
 	return v, err
 }
@@ -647,12 +650,12 @@ func (s *WatchTogetherService) Join(id uid.ID, guest together.Member, a item.Aud
 	v.Members = append(v.Members, &guest)
 	v.W.Version++
 	s.checkIn(id, guest.DeviceID, waits)
-	if err := s.save(v.W); err != nil {
+	if err := s.save(v.W, ref(guest.AccountID)); err != nil {
 		return v, err
 	}
 	s.announce(v, live.Joined, nil)
 	s.logged(v, guest.AccountID, "joined Watch together", "device_id", guest.DeviceID)
-	return v, s.settleHold(&v)
+	return v, s.settleHold(&v, ref(guest.AccountID))
 }
 
 // SetState applies a member's play, pause or seek to every member at one
@@ -683,7 +686,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 	h := s.holds[id]
 	if h != nil {
 		if off := h.positionMs - positionMs; playing && max(off, -off) <= Drift.Milliseconds() {
-			return v, s.settleHold(&v)
+			return v, s.settleHold(&v, ref(accountID))
 		}
 		// Any other action ends this hold: a pause, as a press of play or
 		// pause is, cancels the start; a play elsewhere is a seek, held again.
@@ -692,7 +695,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 			w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, now.Add(s.lead(v)), ref(accountID)
 			w.Version++
 			s.logged(v, accountID, fmt.Sprintf("paused Watch together at %s, before everyone was ready", time.Duration(positionMs)*time.Millisecond))
-			return v, s.save(w)
+			return v, s.save(w, ref(accountID))
 		}
 	} else if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
 		return v, nil
@@ -707,7 +710,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 	what = fmt.Sprintf("%s %s", what, time.Duration(positionMs)*time.Millisecond)
 	if playing && s.hold(&v, positionMs) {
 		s.logged(v, accountID, what)
-		return v, s.save(w)
+		return v, s.save(w, ref(accountID))
 	}
 	switch {
 	case playing:
@@ -726,7 +729,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 		w.StartedAt = &now
 	}
 	w.Version++
-	return v, s.save(w)
+	return v, s.save(w, ref(accountID))
 }
 
 // Ready records a member device's status in the hold holdID, which checks
@@ -748,11 +751,11 @@ func (s *WatchTogetherService) Ready(accountID, deviceID, id, holdID uid.ID, sta
 	if h := s.holds[id]; h != nil && h.id == holdID && h.status[deviceID] != status {
 		h.status[deviceID] = status
 		v.W.Version++
-		if err := s.save(v.W); err != nil {
+		if err := s.save(v.W, ref(accountID)); err != nil {
 			return v, err
 		}
 	}
-	return v, s.settleHold(&v)
+	return v, s.settleHold(&v, ref(accountID))
 }
 
 // Leave takes the profile's member on a device out of a Watch together,
@@ -771,7 +774,7 @@ func (s *WatchTogetherService) Leave(accountID, deviceID, id uid.ID, all bool, a
 	case v.W.EndedAt != nil:
 		return nil
 	case all:
-		return s.end(v, now, &accountID)
+		return s.end(v, now, &accountID, &accountID)
 	}
 	return s.drop(&v, now, func(m *together.Member) bool { return m.DeviceID == deviceID })
 }

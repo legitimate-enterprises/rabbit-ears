@@ -95,6 +95,9 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 		!w.JoinBy.Equal(w.OpenedAt.Add(5*time.Minute)) || w.EndedAt != nil || w.EndedById != nil {
 		t.Fatalf("opened %+v", w)
 	}
+	if w.CreatedBy == nil || *w.CreatedBy != e.plain.account.ID || w.ModifiedBy == nil || *w.ModifiedBy != e.plain.account.ID {
+		t.Fatalf("opened by Helga: created by %v, modified by %v", w.CreatedBy, w.ModifiedBy)
+	}
 	e.expect(409, "POST", togetherPath(w)+"/join", p.helga, nil, nil)
 
 	p.move(48 * time.Second)
@@ -117,18 +120,25 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 	}
 	e.expect(409, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
 
-	if s := p.state(200, p.joan, w, true, 0); !s.Playing || !s.Started || s.Version != 3 || s.PausedById != nil ||
+	s := p.state(200, p.joan, w, true, 0)
+	if !s.Playing || !s.Started || s.Version != 3 || s.PausedById != nil ||
 		s.EffectiveAtMs != s.ServerTimeMs+1000 || s.EffectivePositionMs != 0 {
 		t.Fatalf("play %+v", s)
+	}
+	if joan := s.Members[1].AccountId; s.ModifiedBy == nil || *s.ModifiedBy != joan || *s.CreatedBy != e.plain.account.ID {
+		t.Fatalf("Joan played: created by %v, modified by %v", s.CreatedBy, s.ModifiedBy)
 	}
 	p.move(11 * time.Second)
 	if s := p.poll(p.helga, w); !s.Playing || s.PositionMs != 10_000 || !s.ServerTime.After(w.ServerTime) {
 		t.Fatalf("the shared position advances while playing: %+v", s)
 	}
-	s := p.state(200, p.helga, w, false, 10_700)
+	s = p.state(200, p.helga, w, false, 10_700)
 	if s.Playing || s.PositionMs != 10_700 || s.Version != 4 || s.PausedById == nil || *s.PausedById != e.plain.account.ID ||
 		s.PausedByName == nil || *s.PausedByName != e.plain.account.Name {
 		t.Fatalf("Helga paused: %+v", s)
+	}
+	if s.ModifiedBy == nil || *s.ModifiedBy != e.plain.account.ID {
+		t.Fatalf("Helga paused: modified by %v", s.ModifiedBy)
 	}
 	p.move(5 * time.Second)
 	if s := p.poll(p.joan, w); s.PositionMs != 10_700 || s.Playing {

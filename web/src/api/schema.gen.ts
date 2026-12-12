@@ -7660,6 +7660,10 @@ export interface components {
              */
             effectivePositionMs: number;
             hold?: components["schemas"]["WatchTogetherHold"];
+            /** @description The profile that opened it; absent when none did, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+            createdBy?: components["schemas"]["Id"];
+            /** @description The profile whose join, play, pause, seek, leave or end last changed it; absent when none did, as when it ended for want of a poll, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
+            modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Playback held for everyone until every device that waits is ready, as getWatchTogether has it. Present only while one is in progress. */
         WatchTogetherHold: {
