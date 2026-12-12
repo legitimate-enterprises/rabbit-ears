@@ -239,3 +239,40 @@ func TestSyncHidesEditorsNoMemberSees(t *testing.T) {
 		t.Fatal("a household is not told of an editor a member sees")
 	}
 }
+
+// A household's replica names a server-wide station's owner, and the owner
+// of the playlist it plays, only when one of its members sees them: the
+// owner columns are NULL and the columns they replace hold the placeholder.
+func TestSyncHidesAServerWideStationsOwnerNoMemberSees(t *testing.T) {
+	e := synced(t)
+	e.stationClock()
+	pl := e.nightsPlaylist(map[uid.ID]int64{e.film(e.library("movies"), "Lantern", "2001-01-01", "PG"): 90})
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Nights", "playlistId": pl}, &st)
+	e.expect(200, "PUT", "/admin/stations/"+itoa(st.Id)+"/server-wide", e.admin.token, map[string]any{"serverWide": true}, nil)
+	friend := e.adult("friend@example.test", false)
+	e.makeFriends(e.plain.account.ID, friend.account.ID)
+	owner, household := e.plain.account.ID, e.plain.household.ID
+	zero, err := uid.Parse("00000000-0000-7000-8000-000000000000")
+	must(t, err)
+
+	named := func(who user) bool {
+		t.Helper()
+		n := e.replicaCount(who.token, `SELECT (SELECT COUNT(*) FROM station WHERE id = ?1 AND owner_id = ?2 AND account_id = ?2
+				AND owner_household_id = ?3 AND household_id = ?3)
+			+ (SELECT COUNT(*) FROM playlist WHERE id = ?4 AND owner_id = ?2 AND account_id = ?2)`, st.Id, owner, household, pl)
+		hidden := e.replicaCount(who.token, `SELECT (SELECT COUNT(*) FROM station WHERE id = ?1 AND owner_id IS NULL AND account_id = ?2
+				AND owner_household_id IS NULL AND household_id = ?2)
+			+ (SELECT COUNT(*) FROM playlist WHERE id = ?3 AND owner_id IS NULL AND account_id = ?2)`, st.Id, zero, pl)
+		if n+hidden != 2 || n != 0 && n != 2 {
+			t.Fatalf("%s: named %d, hidden %d", who.account.Email, n, hidden)
+		}
+		return n == 2
+	}
+	if !named(e.plain) || !named(friend) {
+		t.Fatal("a household is not told the owner a member sees")
+	}
+	if named(e.admin) || named(e.adult("stranger@example.test", false)) {
+		t.Fatal("a household learns who owns a server-wide station")
+	}
+}

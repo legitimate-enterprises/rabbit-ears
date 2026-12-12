@@ -314,8 +314,10 @@ var V1 = Schema{
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		// station_owned is not in a response, but which playlists the lists
 		// leave out is.
-		{Name: "playlist", Source: "playlist", Key: []string{"id"}, Cols: slices.Concat(plain("id", "account_id", "name", "kind", "last_played_at",
-			"created_at", "modified_at"), editors, plain("station_owned")), Scope: `id IN (` + playlists + ` UNION ` + aired + `)`},
+		// owner_id replaces account_id, which schema 1 keeps never NULL.
+		{Name: "playlist", Source: "playlist", Key: []string{"id"}, Cols: slices.Concat(plain("id"), ownerCol("account_id", "account_id"),
+			plain("name", "kind", "last_played_at", "created_at", "modified_at"), editors, plain("station_owned"),
+			ownerCol("owner_id", "account_id")), Scope: `id IN (` + playlists + ` UNION ` + aired + `)`},
 		{Name: "playlist_entry", Source: "playlist_entry", Key: []string{"id"}, Cols: slices.Concat(plain("id", "playlist_id", "item_id",
 			"collection_id", "rank", "added_at", "edition_id", "created_at", "modified_at"), editors), Scope: `playlist_id IN (` + playlists + ` UNION ` + aired + `)`},
 		// A smart list's rules are not synced: clients read which lists are
@@ -330,13 +332,13 @@ var V1 = Schema{
 			Cols:      plain("playlist_id", "household_id", "access", "created_at"),
 			Scope:     `household_id = ?1 OR playlist_id IN (` + owned + `)`,
 			TombScope: `k1 IN (` + playlists + `) OR k2 IN (` + households + `)`},
-		// household_id is the owner's, whose account another household's
-		// replica lacks; a change to it changes scope, so it reaches
-		// clients by snapshot.
-		{Name: "station", Source: "station", Key: []string{"id"}, Cols: slices.Concat(plain("id", "account_id", "playlist_id", "name", "shuffled",
-			"visibility", "rating", "loop", "created_at", "modified_at"), editors, plain("timing"),
-			[]Col{{Name: "household_id", Expr: `(SELECT o.household_id FROM account o WHERE o.id = station.account_id)`, Watch: []string{"account_id"},
-				Type: "BLOB"}}),
+		// owner_household_id is the owner's household, whose account
+		// another household's replica lacks; a change to it changes scope,
+		// so it reaches clients by snapshot. owner_id and it replace
+		// account_id and household_id, which schema 1 keeps never NULL.
+		{Name: "station", Source: "station", Key: []string{"id"}, Cols: slices.Concat(plain("id"), ownerCol("account_id", "account_id"),
+			plain("playlist_id", "name", "shuffled", "visibility", "rating", "loop", "created_at", "modified_at"), editors, plain("timing"),
+			ownerCol("household_id", ownerHousehold), ownerCol("owner_id", "account_id"), ownerCol("owner_household_id", ownerHousehold)),
 			Scope: `id IN (` + stations + `)`},
 		{Name: "station_day", Source: "station_day", Key: []string{"station_id", "weekday"}, Cols: plain("station_id", "weekday"),
 			Scope: `station_id IN (` + stations + `)`, TombScope: `k1 IN (` + stations + `) OR ` + gone("k1", "station")},
@@ -433,6 +435,24 @@ func holidayKey(c string) string { return `lower(hex(` + c + `))` }
 // every household: one scoped through it could no longer tell whether it
 // held them.
 func gone(k, table string) string { return k + ` NOT IN (SELECT id FROM ` + table + `)` }
+
+// ownerHousehold is a station's owner's household.
+const ownerHousehold = `(SELECT o.household_id FROM account o WHERE o.id = station.account_id)`
+
+// unseen stands for an owner the household may not see in a column schema 1
+// keeps never NULL: a UUIDv7 no row has.
+const unseen = `X'00000000000070008000000000000000'`
+
+// ownerCol is column name holding expr, an id of a row's owner or of what is
+// theirs, only when the owner, account_id, is one the household knows. The
+// columns schema 1 keeps never NULL hold unseen instead of NULL.
+func ownerCol(name, expr string) []Col {
+	e := `CASE WHEN account_id IN (` + known + `) THEN ` + expr + ` END`
+	if name == "account_id" || name == "household_id" {
+		e = `COALESCE(` + e + `, ` + unseen + `)`
+	}
+	return []Col{{Name: name, Expr: e, Watch: []string{"account_id"}, Type: "BLOB"}}
+}
 
 // pending marks an adult invited who has not yet joined.
 var pending = Col{Name: "pending", Expr: `kind = 'adult' AND COALESCE(password_hash, '') = ''`, Watch: []string{"kind", "password_hash"}}

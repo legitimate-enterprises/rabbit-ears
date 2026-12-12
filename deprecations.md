@@ -53,6 +53,9 @@ sync.
 | Column | Since | Replacement | Value now |
 |--------|-------|-------------|-----------|
 | `item.kids_content` | 0.41.0 | `item.audience` | On a channel, 1 when `audience` is `everyone` or `kids`. On any other item, 1 when it is `kids` and 0 when it is `everyone` or `adults`. NULL where `audience` is |
+| `station.account_id` | 0.48.0 | `station.owner_id` | `owner_id`, or `00000000-0000-7000-8000-000000000000` where it is NULL |
+| `station.household_id` | 0.48.0 | `station.owner_household_id` | `owner_household_id`, or `00000000-0000-7000-8000-000000000000` where it is NULL |
+| `playlist.account_id` | 0.48.0 | `playlist.owner_id` | `owner_id`, or `00000000-0000-7000-8000-000000000000` where it is NULL |
 
 The replica's views read `item.audience`, so a local write to
 `item.kids_content` changes what a profile sees only after that sync.
