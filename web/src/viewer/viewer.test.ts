@@ -1596,7 +1596,7 @@ describe("player", () => {
   });
 
   // The movie's largest file is another cut; file 9 is the one in play.
-  const subtitled = async (hash: string) => {
+  const subtitled = async (hash: string, sidecars: unknown[] = [], who: unknown = me(1)) => {
     const stream = {
       sessionId: uid(7),
       mediaFileId: uid(9),
@@ -1613,7 +1613,7 @@ describe("player", () => {
       positionMs: 0,
       negotiated: { verdict: "direct_play" },
       rungs: [],
-      sidecars: [],
+      sidecars,
     };
     const sub = (id: number, title: string) => ({
       id: uid(id),
@@ -1626,7 +1626,7 @@ describe("player", () => {
     await boot(r, {
       fetch: mockFetch({
         "GET /health": health,
-        "GET /me": me(1),
+        "GET /me": who,
         [`GET /items/${uid(5)}`]: item(5, "movie"),
         "GET /media-files": page([
           { id: uid(8), durationMs: 200_000, chapters: [], tracks: [sub(30, "Commentary")] },
@@ -1663,6 +1663,33 @@ describe("player", () => {
     vol.value = "0.65";
     vol.dispatchEvent(new Event("input"));
     await until(() => localStorage.getItem("rabbit-ears.volume") === "0.65");
+  });
+
+  it("checks the full subtitle the server started with for the profile's language", async () => {
+    const r = await subtitled(`#/play/${uid(5)}`, [
+      { trackId: uid(31), format: "webvtt", forced: false, language: "eng", url: "/s/31.vtt" },
+    ]);
+    const checked = () => r.querySelector(".menu.subs .opt[aria-checked=true] b")?.textContent;
+    expect(checked()).toBe("English");
+  });
+
+  it("plays a file's audio in the profile's language where the browser lists its tracks", async () => {
+    const tracks = [
+      { language: "en", enabled: true },
+      { language: "fr", enabled: false },
+    ];
+    Object.defineProperty(HTMLMediaElement.prototype, "audioTracks", {
+      configurable: true,
+      get: () => tracks,
+    });
+    try {
+      const fr = acct(1, "Helga", "adult", { hasPin: true, audioLanguage: "fra" });
+      const r = await subtitled(`#/play/${uid(5)}`, [], { ...me(1), profiles: [fr] });
+      r.querySelector("video")!.dispatchEvent(new Event("loadedmetadata"));
+      expect(tracks.map((t) => t.enabled)).toEqual([false, true]);
+    } finally {
+      Reflect.deleteProperty(HTMLMediaElement.prototype, "audioTracks");
+    }
   });
 
   it("keeps the audio track chosen at the start when a subtitle is picked", async () => {
@@ -4808,6 +4835,50 @@ describe("profile menu and preferences", () => {
     await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
     expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
       skipForwardSeconds: 20,
+    });
+  });
+
+  it("picks the audio and subtitle languages on Playback from the library's", async () => {
+    await at("#/preferences/playback");
+    const r = root();
+    const helga = acct(1, "Helga", "adult", { subtitleLanguage: "spa" });
+    await boot(r, {
+      fetch: shell(
+        { ...me(1), profiles: [helga] },
+        {
+          "GET /track-languages": { audio: ["eng", "fra"], subtitle: ["eng", "fra"] },
+          [`PUT /profiles/${uid(1)}/preferences`]: (b: unknown) => ({ ...helga, ...(b as object) }),
+        },
+      ),
+    });
+    await until(() => r.querySelector('select[aria-label="Audio language"] option[value=fra]'));
+    const audio = r.querySelector<HTMLSelectElement>('select[aria-label="Audio language"]')!;
+    const subs = r.querySelector<HTMLSelectElement>('select[aria-label="Subtitle language"]')!;
+    expect([...audio.options].map((o) => o.value)).toEqual(["", "eng", "fra"]);
+    expect([...audio.options].map((o) => o.textContent)).toEqual([
+      "File's default",
+      "English",
+      "French",
+    ]);
+    // The profile's own stays offered when the library no longer has it.
+    expect([...subs.options].map((o) => o.value)).toEqual(["", "eng", "fra", "spa"]);
+    expect([audio.value, subs.value]).toEqual(["", "spa"]);
+    audio.value = "fra";
+    audio.dispatchEvent(new Event("change"));
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
+      audioLanguage: "fra",
+    });
+    calls.length = 0;
+    const fresh = () =>
+      r.querySelector<HTMLSelectElement>('select[aria-label="Subtitle language"]');
+    await until(() => fresh() !== subs && fresh()?.querySelector("option[value=eng]"));
+    const again = fresh()!;
+    again.value = "";
+    again.dispatchEvent(new Event("change"));
+    await until(() => calls.some((c) => c.key === `PUT /profiles/${uid(1)}/preferences`));
+    expect(calls.find((c) => c.key === `PUT /profiles/${uid(1)}/preferences`)!.body).toEqual({
+      subtitleLanguage: "",
     });
   });
 

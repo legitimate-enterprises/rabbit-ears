@@ -155,6 +155,11 @@ export async function player(
 
   const video = h("video", { playsInline: true, preload: "auto" }) as HTMLVideoElement;
   const audioTrackId = query.get("audio") ?? undefined;
+  /** The language of the audio track chosen at the start, else the profile's. */
+  const audioLanguage = () =>
+    (audioTrackId
+      ? file()?.tracks?.find((t) => t.id === audioTrackId)?.language
+      : ctx.profile.audioLanguage) ?? undefined;
   let env!: Env;
   const pb: Playback =
     live?.pb ??
@@ -189,7 +194,8 @@ export async function player(
   let level: Level | undefined;
   // The Auto row's "Now …" line, kept current with level.
   let autoSub: HTMLElement | undefined;
-  let subId: string | undefined;
+  // The server may start a full track, as the profile's subtitle language picks one.
+  let subId = pb.stream.sidecars.find((s) => !s.forced)?.trackId;
   let subOff = false;
   let ended = false;
   let done = false;
@@ -288,6 +294,10 @@ export async function player(
         video.addEventListener("loadedmetadata", () => (video.currentTime = start), {
           once: true,
         });
+      // The file itself plays its default audio unless the browser lets the player choose.
+      video.addEventListener("loadedmetadata", () => playAudioIn(video, audioLanguage()), {
+        once: true,
+      });
     }
     paintPill(s);
     await sidecars(s);
@@ -1090,4 +1100,29 @@ export async function player(
 
   queueMicrotask(() => void attach(pb.stream, pb.stream.positionMs).then(wake));
   return [root];
+}
+
+/** Whether two language codes name one language, as eng and en do. */
+const sameLanguage = (a: string, b: string) => {
+  const base = (c: string) => {
+    try {
+      return new Intl.Locale(c).language;
+    } catch {
+      return c.toLowerCase();
+    }
+  };
+  return base(a) === base(b);
+};
+
+/**
+ * Enables the first audio track of the file in play in lang, where the browser lists them
+ * (HTMLMediaElement.audioTracks); elsewhere the file's default plays.
+ */
+function playAudioIn(video: HTMLVideoElement, lang: string | undefined) {
+  const list = (video as { audioTracks?: ArrayLike<{ language: string; enabled: boolean }> })
+    .audioTracks;
+  if (!lang || !list) return;
+  const tracks = Array.from(list);
+  const want = tracks.find((t) => sameLanguage(t.language, lang));
+  if (want) for (const t of tracks) t.enabled = t === want;
 }

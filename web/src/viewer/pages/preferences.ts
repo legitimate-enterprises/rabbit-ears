@@ -171,6 +171,45 @@ function browsing(ctx: Ctx, err: HTMLElement): Node[] {
   ];
 }
 
+/** A language's name in English, else its code. */
+const languageName = (code: string) => {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
+
+/**
+ * The languages of the library's tracks of a kind, and the profile's own when the library no
+ * longer has it, after blank; choosing one saves it at once.
+ */
+function languageSelect(
+  ctx: Ctx,
+  label: string,
+  key: "audioLanguage" | "subtitleLanguage",
+  blank: string,
+  save: (b: Schemas["ProfilePreferences"]) => Promise<void>,
+) {
+  const own = ctx.profile[key] ?? "";
+  const option = (code: string) =>
+    h("option", { value: code, selected: code === own }, code ? languageName(code) : blank);
+  const s = h(
+    "select.in",
+    { "aria-label": label, onchange: () => void save({ [key]: s.value }) },
+    option(""),
+    own ? option(own) : null,
+  ) as HTMLSelectElement;
+  void ok(ctx.api.GET("/track-languages"))
+    .then((l) => {
+      const codes = key === "audioLanguage" ? l.audio : l.subtitle;
+      const all = [...new Set([...codes, ...(own ? [own] : [])])].sort();
+      s.replaceChildren(option(""), ...all.map(option));
+    })
+    .catch(() => {});
+  return s;
+}
+
 function playback(ctx: Ctx, err: HTMLElement): Node[] {
   const save = saver(ctx, err);
   const auto = switchFor("Autoplay", ctx.profile.autoplay !== false, () =>
@@ -182,6 +221,16 @@ function playback(ctx: Ctx, err: HTMLElement): Node[] {
   };
   return [
     row("Autoplay", "Plays what's up next 10 seconds after a title ends.", auto),
+    row(
+      "Audio language",
+      "Plays a title's audio in this language when it has it.",
+      languageSelect(ctx, "Audio language", "audioLanguage", "File's default", save),
+    ),
+    row(
+      "Subtitle language",
+      "Shows subtitles in this language when the audio is in another, and its forced subtitles when not.",
+      languageSelect(ctx, "Subtitle language", "subtitleLanguage", "Forced only", save),
+    ),
     row(
       "Skip forward",
       "How far the player's forward button and → jump.",
