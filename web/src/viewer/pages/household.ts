@@ -17,7 +17,13 @@ const shared = (p: Account) => (p.households ?? 1) > 1;
 const path = (p: Account) => ({ params: { path: { profileId: p.id } } });
 
 // A confirm-style dialog around a form; submit runs act, errors stay in the dialog.
-function ask(title: string, text: string, go: string, extra: Node[], act: () => Promise<unknown>) {
+function ask(
+  title: string,
+  text: string | Node,
+  go: string,
+  extra: Node[],
+  act: () => Promise<unknown>,
+) {
   const e = errorLine();
   const d = dialog(
     title,
@@ -68,23 +74,36 @@ function toAdult(ctx: Ctx, p: Account, show: (jc: Schemas["JoinCode"]) => void) 
   });
 }
 
-// The offer sheet, as Add Friend: p is offered to whoever holds an email, and the answer says nothing of them.
-function offer(ctx: Ctx, p: Account) {
+// The offer sheet, as Add Friend: one of ps is offered to whoever holds an email, and the answer
+// says nothing of them.
+function offer(ctx: Ctx, ps: Account[]) {
+  const pick = h(
+    "select.in",
+    ...ps.map((p) => h("option", { value: p.id }, p.name)),
+  ) as HTMLSelectElement;
+  const chosen = () => ps.find((p) => p.id === pick.value)!;
+  const help = h("span");
+  const describe = () => {
+    const { name } = chosen();
+    help.textContent = `Offer ${name} to an adult in another household by their email. Once they accept, ${name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${name}'s settings as you can.`;
+  };
+  describe();
+  pick.onchange = describe;
   const email = input("email", {
     required: true,
     autocomplete: "off",
     placeholder: "name@example.com",
   });
   const d = ask(
-    `Share ${p.name}`,
-    `Offer ${p.name} to an adult in another household by their email. Once they accept, ${p.name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${p.name}'s settings as you can.`,
+    "Share a Profile",
+    help,
     "Send Offer",
-    [field("Email of an adult in the other household", email)],
+    [field("Profile", pick), field("Email of an adult in the other household", email)],
     async () => {
       try {
         await ok(
           ctx.api.POST("/household/offers", {
-            body: { profileId: p.id, email: email.value.trim() },
+            body: { profileId: chosen().id, email: email.value.trim() },
           }),
         );
       } catch (x) {
@@ -105,8 +124,8 @@ function offer(ctx: Ctx, p: Account) {
 }
 
 /**
- * A kid's Edit, below its form: Share, then what cannot be taken back, Make adult for the
- * owner and Remove. Make adult shows the join code in place of page.
+ * A kid's Edit, below its form: what cannot be taken back, Make adult for the owner and
+ * Remove. Make adult shows the join code in place of page.
  */
 function kidActions(ctx: Ctx, p: Account, page: HTMLElement): Node[] {
   const isOwner = ctx.profile.id === ctx.me.household?.adultId;
@@ -118,12 +137,6 @@ function kidActions(ctx: Ctx, p: Account, page: HTMLElement): Node[] {
       h(danger ? "button.btn.s.danger" : "button.btn.s", { type: "button", onclick: on }, go),
     );
   return [
-    row(
-      "Share with another household",
-      `Allow ${p.name}'s profile to appear in another household.`,
-      "Share…",
-      () => offer(ctx, p),
-    ),
     h(
       "div.dangers",
       isOwner &&
@@ -225,19 +238,19 @@ async function household(ctx: Ctx): Promise<Node[]> {
       await ok(ctx.api.PUT("/household", { body: { name: n } }));
       ctx.reload();
     });
-  const share = (p: Account) =>
-    !p.pending && !p.revokedAt && act("Share with another household…", () => offer(ctx, p));
+  // The profiles the server lets this adult offer: not one only visiting, nor one yet to join.
+  const shareable = members.filter((p) => !p.present && !p.pending && !p.revokedAt);
   const removeAct = (p: Account) =>
     act(shared(p) ? "Remove from this household…" : "Remove", () => remove(ctx, p, ctx.reload));
   const actions = (p: Account) => {
     if (visiting) return [];
     if (p.present) return [act("Remove from this household…", () => remove(ctx, p, ctx.reload))];
     const owned = isOwner && p.id !== ownerId;
-    // A kid's Share, Make adult and Remove are on their Edit.
+    // A kid's Make adult and Remove are on their Edit.
     if (p.kind === "kid")
       return [h("a.btn.s", { href: `#/preferences/household/kid/${p.id}` }, "Edit")];
-    if (!owned) return [share(p)];
-    return [p.pending && act("Resend code", () => resend(p)), share(p), removeAct(p)];
+    if (!owned) return [];
+    return [p.pending && act("Resend code", () => resend(p)), removeAct(p)];
   };
   const label = (p: Account) =>
     [
@@ -345,6 +358,12 @@ async function household(ctx: Ctx): Promise<Node[]> {
     add(!visiting && isOwner, "#/preferences/household/add-adult", "Add adult"),
     ...list("Kids", "kid"),
     add(!visiting, "#/preferences/household/add-kid", "Add kid"),
+    !visiting &&
+      shareable.length > 0 &&
+      h(
+        "div.end",
+        act("Share a Profile…", () => offer(ctx, shareable)),
+      ),
     members.some(shared) &&
       h(
         "p.sub",

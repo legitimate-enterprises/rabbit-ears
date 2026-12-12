@@ -3426,7 +3426,7 @@ describe("household", () => {
     }
   });
 
-  it("gives the owner every action on others and only sharing on themselves, then resends a code", async () => {
+  it("gives the owner Remove and Resend on others and nothing on themselves, then resends a code", async () => {
     await at("#/preferences/household");
     const r = root();
     await boot(r, {
@@ -3440,8 +3440,8 @@ describe("household", () => {
     });
     await until(() => r.querySelector(".members li"));
     expect(rows(r)).toEqual({
-      Helga: ["Share with another household…"],
-      Bea: ["Share with another household…", "Remove"],
+      Helga: [],
+      Bea: ["Remove"],
       Cy: ["Resend code", "Remove"],
       Jason: ["Edit"],
     });
@@ -3483,9 +3483,9 @@ describe("household", () => {
     };
     const labels = (r: Element) => texts(r, ".pane .dangers .row b");
 
-    it("holds Share, and Make adult for the owner and Remove in its dangerous section", async () => {
+    it("holds Make adult for the owner and Remove in its dangerous section, and no Share", async () => {
       let r = await editing(1);
-      expect(button(r.querySelector(".pane")!, "Share…")).toBeTruthy();
+      expect(button(r.querySelector(".pane")!, "Share…")).toBeUndefined();
       expect(labels(r)).toEqual(["Make Jason an adult", "Remove Jason"]);
       document.body.replaceChildren();
       window.onhashchange = null;
@@ -3527,6 +3527,24 @@ describe("household", () => {
     });
   });
 
+  it("shares only profiles that have joined, from one button", async () => {
+    await at("#/preferences/household");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({
+        "GET /health": health,
+        "GET /me": me(1, true, [members[1], members[2]]),
+        "GET /profiles": page([...members, acct(5, "Rev", "adult", { revokedAt: ts })]),
+        "GET /household/offers": noOffers,
+      }),
+    });
+    await until(() => r.querySelector(".members li"));
+    expect(texts(r, ".household .end button")).toEqual(["Share a Profile…"]);
+    button(r.querySelector(".household")!, "Share a Profile…").click();
+    const pick = document.querySelector<HTMLSelectElement>("[role=dialog] select")!;
+    expect([...pick.options].map((o) => o.text)).toEqual(["Helga", "Bea", "Jason"]);
+  });
+
   it("lets another adult edit kids only", async () => {
     await at("#/preferences/household");
     const r = root();
@@ -3540,13 +3558,9 @@ describe("household", () => {
       }),
     });
     await until(() => r.querySelector(".members li"));
-    const share = "Share with another household…";
-    expect(rows(r)).toEqual({
-      Helga: [share],
-      Bea: [share],
-      Jason: ["Edit"],
-    });
+    expect(rows(r)).toEqual({ Helga: [], Bea: [], Jason: ["Edit"] });
     expect(texts(r, ".household .end a")).toEqual(["Add kid"]);
+    expect(texts(r, ".household .end button")).toEqual(["Share a Profile…"]);
   });
 
   it.each([
@@ -3838,7 +3852,7 @@ describe("household", () => {
       ]);
       expect(r.querySelectorAll(".members li .sub svg")).toHaveLength(2);
       expect(rows(r)).toEqual({
-        Helga: ["Share with another household…"],
+        Helga: [],
         Jason: ["Edit"],
         Jo: ["Remove from this household…"],
       });
@@ -3852,13 +3866,18 @@ describe("household", () => {
       expect(r.textContent).not.toContain("A shared profile");
     });
 
-    it("offers a profile by email from the Share sheet, saying nothing of who holds it", async () => {
+    it("offers the chosen profile by email from the Share sheet, saying nothing of who holds it", async () => {
       const r = await open({ "POST /household/offers": () => json(offer(13), 202) });
-      button(r.querySelectorAll(".members li")[0], "Share with another household…").click();
+      button(r.querySelector(".household")!, "Share a Profile…").click();
       const dlg = document.querySelector("[role=dialog]")!;
-      expect(dlg.querySelector("h1")!.textContent).toBe("Share Helga");
+      expect(dlg.querySelector("h1")!.textContent).toBe("Share a Profile");
+      const pick = dlg.querySelector<HTMLSelectElement>("select")!;
+      expect([...pick.options].map((o) => o.text)).toEqual(["Helga", "Jason"]);
+      expect(dlg.textContent).toContain("Offer Helga to an adult in another household");
+      pick.value = uid(2);
+      pick.dispatchEvent(new Event("change"));
       expect(dlg.textContent).toContain(
-        "Offer Helga to an adult in another household by their email. Once they accept, Helga appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Helga's settings as you can.",
+        "Offer Jason to an adult in another household by their email. Once they accept, Jason appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change Jason's settings as you can.",
       );
       const send = button(dlg, "Send Offer") as HTMLButtonElement;
       expect(send.disabled).toBe(true);
@@ -3869,7 +3888,7 @@ describe("household", () => {
       send.click();
       await until(() => calls.some((c) => c.key === "POST /household/offers"));
       expect(calls.find((c) => c.key === "POST /household/offers")!.body).toEqual({
-        profileId: uid(1),
+        profileId: uid(2),
         email: "marcus@example.com",
       });
       await until(() => !document.querySelector("[role=dialog]"));
@@ -3889,7 +3908,7 @@ describe("household", () => {
       [409, "conflict", "not joined yet", "not joined yet"],
     ])("shows a refused offer (%i) in the Share sheet", async (status, code, message, shown) => {
       const r = await open({ "POST /household/offers": () => json({ code, message }, status) });
-      button(r.querySelectorAll(".members li")[0], "Share with another household…").click();
+      button(r.querySelector(".household")!, "Share a Profile…").click();
       const dlg = document.querySelector("[role=dialog]")!;
       const email = dlg.querySelector<HTMLInputElement>("input[type=email]")!;
       email.value = "marcus@example.com";

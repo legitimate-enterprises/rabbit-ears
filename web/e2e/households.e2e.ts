@@ -42,14 +42,12 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
   await offering.getByRole("button", { name: "Nora" }).click();
   await offering.getByRole("menuitem", { name: "Preferences" }).click();
   await offering.getByRole("link", { name: "Household" }).click();
-  const pip = offering.getByRole("listitem").filter({ hasText: "Pip" });
-  await pip.getByRole("link", { name: "Edit" }).click();
-  await offering.getByRole("button", { name: "Share…" }).click();
-  const sheet = offering.getByRole("dialog", { name: "Share Pip" });
+  await offering.getByRole("button", { name: "Share a Profile…" }).click();
+  const sheet = offering.getByRole("dialog", { name: "Share a Profile" });
+  await sheet.getByLabel("Profile").selectOption({ label: "Pip" });
   await expect(sheet.getByRole("button", { name: "Send Offer" })).toBeDisabled();
   await sheet.getByLabel("Email").fill("marcus@example.com");
   await sheet.getByRole("button", { name: "Send Offer" }).click();
-  await offering.getByRole("link", { name: "Cancel" }).click();
   const sent = offering
     .getByRole("list", { name: "Pending offers" })
     .getByRole("listitem")
