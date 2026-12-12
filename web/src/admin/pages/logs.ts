@@ -168,7 +168,9 @@ export async function logs(ctx: Ctx): Promise<HTMLElement[]> {
                         "p.sub",
                         `Device: ${c.deviceName ?? "removed"} · Profile: ${c.profileName ?? "removed"}`,
                       ),
-                      c.detail ? h(e.level === "troubleshooting" ? "pre.report" : "pre", c.detail) : null,
+                      c.detail
+                        ? h(e.level === "troubleshooting" ? "pre.report" : "pre", c.detail)
+                        : null,
                     ]
                   : []),
               ),
