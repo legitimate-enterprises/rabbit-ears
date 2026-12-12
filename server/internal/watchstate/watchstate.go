@@ -31,13 +31,24 @@ type State struct {
 // position must reach for the item to count as watched.
 const AutoWatched = 0.9
 
+// MinResumeMs is the least position kept to resume from; one short of it
+// is stored as 0, so a title opened by mistake is not in progress.
+const MinResumeMs = 5000
+
+func resumable(positionMs int64) int64 {
+	if positionMs < MinResumeMs {
+		return 0
+	}
+	return positionMs
+}
+
 // Mark sets whether the item is watched and where to resume, counting a
 // play when it becomes watched.
 func (w *State) Mark(watched bool, positionMs int64) {
 	if watched && !w.Watched {
 		w.PlayCount++
 	}
-	w.Watched, w.PositionMs = watched, positionMs
+	w.Watched, w.PositionMs = watched, resumable(positionMs)
 }
 
 // Progress records a playback position in a file of durationMs (nil or 0
@@ -48,7 +59,7 @@ func (w *State) Progress(positionMs int64, durationMs *int64) {
 		w.Mark(true, 0)
 		return
 	}
-	w.PositionMs = positionMs
+	w.PositionMs = resumable(positionMs)
 }
 
 // Repo persists watch state.

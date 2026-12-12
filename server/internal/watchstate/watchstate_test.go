@@ -202,3 +202,23 @@ func TestRecordPlayLogsEachPlay(t *testing.T) {
 		t.Errorf("plays outlived their state: %v", got)
 	}
 }
+
+func TestShortPositionsDoNotResume(t *testing.T) {
+	var w watchstate.State
+	w.Progress(watchstate.MinResumeMs-1, nil)
+	if w.PositionMs != 0 {
+		t.Fatalf("progress under the floor resumes at %d", w.PositionMs)
+	}
+	w.Mark(false, watchstate.MinResumeMs-1)
+	if w.PositionMs != 0 {
+		t.Fatalf("mark under the floor resumes at %d", w.PositionMs)
+	}
+	w.Progress(watchstate.MinResumeMs, nil)
+	if w.PositionMs != watchstate.MinResumeMs {
+		t.Fatalf("progress at the floor resumes at %d", w.PositionMs)
+	}
+	w.Mark(true, watchstate.MinResumeMs+1)
+	if w.PositionMs != watchstate.MinResumeMs+1 || !w.Watched {
+		t.Fatalf("mark over the floor: %+v", w)
+	}
+}
