@@ -725,8 +725,8 @@ describe("player", () => {
   });
 });
 
-describe("audio choice in More", () => {
-  // The Standard plays file 1, of two audio tracks, English the default; the Extended file 3, of one.
+describe("no audio choice in More", () => {
+  // The Standard plays file 1, of two audio tracks, English the default.
   const file = (id: number, audio: [string, boolean][]) => ({
     id: uid(id),
     itemId: uid(30),
@@ -751,15 +751,7 @@ describe("audio choice in More", () => {
     ]),
     file(3, [["German", true]]),
   ]);
-  const group = (r: HTMLElement, cap = "Audio") =>
-    [
-      ...r.querySelectorAll<HTMLElement>("[role=menu][aria-label=More] div[role=presentation]"),
-    ].find((d) => d.querySelector(".cap")?.textContent === cap && !d.hidden);
-  const row = (g: Element, label: string) => radios(g).find((o) => o.textContent === label)!;
-  const ticked = (g: Element) =>
-    radios(g)
-      .filter((o) => o.getAttribute("aria-checked") === "true")
-      .map((o) => o.textContent);
+  const caps = (r: HTMLElement) => text(r.querySelectorAll("[role=menu][aria-label=More] .cap"));
   const show = async (editions: unknown[], watch: unknown[] = [], extra = {}) => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
     await at(`#/movie/${uid(30)}`);
@@ -771,60 +763,18 @@ describe("audio choice in More", () => {
     return r;
   };
 
-  it("offers the chosen file's tracks, the default checked, and sends nothing until picked", async () => {
+  it("offers a movie of two audio tracks no Audio group, and plays without a track", async () => {
     const r = await show([STANDARD, EXTENDED], [position(401)]);
-    const g = group(r)!;
-    expect(text(radios(g))).toEqual(["French - AAC 5.1", "English - AAC 5.1"]);
-    expect(ticked(g)).toEqual(["English - AAC 5.1"]);
+    expect(caps(r)).toEqual(["Edition"]);
     expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
-    row(g, "French - AAC 5.1").click();
-    expect(ticked(g)).toEqual(["French - AAC 5.1"]);
-    expect(playLink(r).getAttribute("href")).toBe(
-      `#/play/${uid(30)}?edition=${uid(401)}&audio=${uid(10)}`,
-    );
     expect(button(r, "Start over").getAttribute("href")).toBe(
-      `#/play/${uid(30)}?edition=${uid(401)}&audio=${uid(10)}&pos=0`,
+      `#/play/${uid(30)}?edition=${uid(401)}&pos=0`,
     );
-  });
-
-  it("offers no choice for a file of one audio track", async () => {
-    const r = await show([EXTENDED]);
-    expect(group(r)).toBeUndefined();
-    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}`);
-  });
-
-  it("drops the pick when the edition changes", async () => {
-    const r = await show([STANDARD, EXTENDED]);
-    row(group(r)!, "French - AAC 5.1").click();
     choose(edition(r)!, 402);
-    expect(group(r)).toBeUndefined();
-    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(402)}`);
-    choose(edition(r)!, 401);
-    expect(ticked(group(r)!)).toEqual(["English - AAC 5.1"]);
-    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(30)}?edition=${uid(401)}`);
+    expect(caps(r)).toEqual(["Edition"]);
   });
 
-  it("starts playback with the picked track", async () => {
-    HTMLMediaElement.prototype.play = async () => {};
-    HTMLMediaElement.prototype.pause = () => {};
-    Object.defineProperty(navigator, "mediaCapabilities", {
-      configurable: true,
-      value: { decodingInfo: async () => ({ supported: false }) },
-    });
-    const r = await show([STANDARD, EXTENDED], [], {
-      "POST /playback/sessions": json({ code: "conflict", message: "nothing playable" }, 409),
-    });
-    row(group(r)!, "French - AAC 5.1").click();
-    location.hash = playLink(r).getAttribute("href")!;
-    await until(() => calls.find((c) => c.key === "POST /playback/sessions"));
-    expect(calls.find((c) => c.key === "POST /playback/sessions")!.body).toMatchObject({
-      itemId: uid(30),
-      editionId: uid(401),
-      audioTrackId: uid(10),
-    });
-  });
-
-  it("plays the pick on the default edition's file in a Watch together", async () => {
+  it("plays the default edition in a Watch together, with no track", async () => {
     const host = {
       accountId: uid(1),
       name: "Helga",
@@ -856,15 +806,12 @@ describe("audio choice in More", () => {
       [`PUT /watch-together/${uid(3)}/state`]: { ...waiting, playing: true, version: 2 },
     });
     await until(() => playLink(r).textContent === "Play together");
-    const g = group(r)!;
-    expect(ticked(g)).toEqual(["English - AAC 5.1"]);
-    row(g, "French - AAC 5.1").click();
     playLink(r).click();
     await until(() => location.hash.startsWith(`#/play/`));
-    expect(location.hash).toBe(`#/play/${uid(30)}?audio=${uid(10)}`);
+    expect(location.hash).toBe(`#/play/${uid(30)}`);
   });
 
-  it("offers an episode's tracks and sends the pick", async () => {
+  it("offers an episode of two audio tracks no Audio group", async () => {
     const ep = {
       id: uid(21),
       libraryId: uid(2),
@@ -890,12 +837,9 @@ describe("audio choice in More", () => {
         "GET /media-files": files,
       }),
     });
-    await until(() => group(r));
+    await until(() => button(r, "Start over"));
+    expect(caps(r)).toEqual([]);
     expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(21)}`);
-    row(group(r)!, "French - AAC 5.1").click();
-    expect(playLink(r).getAttribute("href")).toBe(`#/play/${uid(21)}?audio=${uid(10)}`);
-    expect(button(r, "Start over").getAttribute("href")).toBe(
-      `#/play/${uid(21)}?pos=0&audio=${uid(10)}`,
-    );
+    expect(button(r, "Start over").getAttribute("href")).toBe(`#/play/${uid(21)}?pos=0`);
   });
 });

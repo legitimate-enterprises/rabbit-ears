@@ -237,37 +237,6 @@ const editionRows = (
   );
 
 /**
- * Fills into with an Audio group of f's audio tracks, picked checked, else the file's default;
- * hidden for a file of fewer than two. Without a pick nothing is sent and the server plays the default.
- */
-function audioRows(
-  into: HTMLElement,
-  f: File | undefined,
-  picked: string | undefined,
-  on: (id: string) => void,
-) {
-  const a = f?.tracks.filter((t) => t.kind === "audio") ?? [];
-  into.hidden = a.length < 2;
-  if (into.hidden) return into.replaceChildren();
-  const current = picked ?? (a.find((t) => t.isDefault) ?? a[0]).id;
-  radioRows(
-    "Audio",
-    a.map((t) => [t.id, audioLabel(t)]),
-    current,
-    on,
-    into,
-  );
-}
-
-/** href with audio set in its query. */
-const withAudio = (href: string, audio: string) => {
-  const [path, query] = href.split("?");
-  const q = new URLSearchParams(query);
-  q.set("audio", audio);
-  return `${path}?${q}`;
-};
-
-/**
  * A movie's or show's More: lead, the kids' allow lists, what adds it elsewhere, then for an
  * adult who it is for; each group set off by a rule.
  */
@@ -300,10 +269,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   ]);
   const eds = m.editions ?? [];
   let editionId = eds.length > 1 ? preselect(eds, w)?.id : undefined;
-  // A track of the selected edition's file, so another edition drops it.
-  let audioId: string | undefined;
-  // Track ids, lines and file come from the copy the selected edition plays; the server
-  // ignores an audio id that is not in the file it picks.
+  // Track lines and file come from the copy the selected edition plays.
   const fileOf = () => {
     const e = eds.find((x) => x.id === editionId) ?? defaultEdition(eds);
     return e ? fs.find((x) => x.id === e.copies.find((c) => !c.unavailable)?.mediaFileId) : fs[0];
@@ -318,7 +284,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const update = () => {
     const q = new URLSearchParams();
     if (editionId) q.set("edition", editionId);
-    if (audioId) q.set("audio", audioId);
     play.setAttribute("href", `#/play/${m.id}${q.size ? `?${q}` : ""}`);
     q.set("pos", "0");
     startOver?.setAttribute("href", `#/play/${m.id}?${q}`);
@@ -352,15 +317,8 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   );
   let list = await rows();
   let fmt = formatLine(fileOf()?.tracks ?? []);
-  const audio = h("div", { role: "presentation" });
-  const pickAudio = (id: string) => ((audioId = id), update());
-  audioRows(audio, fileOf(), audioId, pickAudio);
   const choose = async (id: string) => {
-    if (id !== editionId) {
-      audioId = undefined;
-      editionId = id;
-      audioRows(audio, fileOf(), audioId, pickAudio);
-    }
+    editionId = id;
     update();
     const next = await rows();
     // A later pick has already moved on.
@@ -373,7 +331,7 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   };
   const edition = editionId ? editionRows(eds, editionId, (id) => void choose(id)) : undefined;
   // A Watch together plays the default edition, so the choice goes while inside one.
-  const tg = await watchTogether(ctx, { id: m.id, audio: () => audioId }, play, (yes) => {
+  const tg = await watchTogether(ctx, { id: m.id }, play, (yes) => {
     if (startOver) startOver.hidden = yes;
     if (!edition || edition.hidden === yes) return;
     edition.hidden = yes;
@@ -407,7 +365,6 @@ export async function movie(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
             [
               startOver,
               edition ?? null,
-              audio,
               inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, m.id), refresh())),
               together(tg),
             ],
@@ -628,14 +585,7 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
     inProgress(w) ? "Resume" : "Play",
   );
   const startOver = inProgress(w) && opt("Start over", `#/play/${e.id}?pos=0`);
-  let audioId: string | undefined;
-  const audio = h("div", { role: "presentation" });
-  audioRows(audio, f, undefined, (id) => {
-    audioId = id;
-    play.setAttribute("href", withAudio(resumeHref(e.id, w), id));
-    if (startOver) startOver.setAttribute("href", withAudio(`#/play/${e.id}?pos=0`, id));
-  });
-  const tg = await watchTogether(ctx, { id: e.id, audio: () => audioId }, play);
+  const tg = await watchTogether(ctx, { id: e.id }, play);
   return [
     back(seasonName(se), `#/season/${se.id}`),
     h(
@@ -671,7 +621,6 @@ export async function episode(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> 
           star(ctx, "episode", e.id),
           moreMenu([
             startOver,
-            audio,
             addToPlaylist(ctx, e.id, "tv"),
             addToStation(ctx, e.id, "tv"),
             inProgress(w) && opt("Dismiss", async () => (await dismiss(ctx, e.id), refresh())),
@@ -726,14 +675,7 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
     resumed ? "Resume" : "Play",
   );
   const startOver = resumed && opt("Start over", `#/play/${v.id}?pos=0`);
-  let audioId: string | undefined;
-  const audio = h("div", { role: "presentation" });
-  audioRows(audio, f, undefined, (id) => {
-    audioId = id;
-    play.setAttribute("href", withAudio(`#/play/${v.id}`, id));
-    if (startOver) startOver.setAttribute("href", withAudio(`#/play/${v.id}?pos=0`, id));
-  });
-  const tg = await watchTogether(ctx, { id: v.id, audio: () => audioId }, play);
+  const tg = await watchTogether(ctx, { id: v.id }, play);
   return [
     back(v.channelTitle, `#/channel/${v.channelId}`),
     h(
@@ -764,7 +706,6 @@ export async function video(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
           star(ctx, "video", v.id),
           moreMenu([
             startOver,
-            audio,
             resumed && opt("Dismiss", async () => (await dismiss(ctx, v.id), refresh())),
             together(tg),
           ]),

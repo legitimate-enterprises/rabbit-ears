@@ -3,6 +3,7 @@
     "date": "2026-12-12",
     "changes": [
       "Household has one Share a Profile button, which asks which profile to share and an adult's email in the other household; a profile's own page no longer has a Share row.",
+      "A More menu no longer has an Audio group, and playing or starting over no longer carries an audio track.",
       "In a More menu, who a movie, show or YouTube channel is for is one row at the bottom, For: Adults, Everyone or Kids, that opens the three choices; Use rating sits beneath them.",
       "A YouTube channel's More sits in its controls row with Mark as watched, as on a title's page.",
       "A YouTube video's More has Start over, and Audio when its file has more than one audio track."

@@ -586,7 +586,7 @@ describe("Video details", () => {
     );
   });
 
-  it("starts a started video over and picks its audio from More", async () => {
+  it("starts a started video over, with no audio choice in More", async () => {
     await at(`#/video/${uid(60)}`);
     const r = root();
     const track = (n: number, language: string) => ({
@@ -616,17 +616,14 @@ describe("Video details", () => {
         ]),
       }),
     });
-    await until(() => r.querySelector(".actions [role=menuitemradio]"));
+    await until(() => r.querySelector(".actions [role=menu][aria-label=More] a"));
     const menu = r.querySelector(".actions [role=menu][aria-label=More]")!;
-    expect(rowsOf(menu).slice(0, 2)).toEqual(["Start over", expect.stringContaining("Audio")]);
+    expect(rowsOf(menu)).toEqual(["Start over", "Dismiss", "Watch together"]);
+    expect(menu.textContent).not.toContain("Audio");
     expect(menu.textContent).not.toContain("For");
     const start = [...menu.querySelectorAll("a")].find((a) => a.textContent === "Start over")!;
     expect(start.getAttribute("href")).toBe(`#/play/${uid(60)}?pos=0`);
-    menu.querySelectorAll<HTMLElement>("[role=menuitemradio]")[1].click();
-    expect(r.querySelector(".actions .btn.p")!.getAttribute("href")).toBe(
-      `#/play/${uid(60)}?audio=${uid(3)}`,
-    );
-    expect(start.getAttribute("href")).toBe(`#/play/${uid(60)}?pos=0&audio=${uid(3)}`);
+    expect(r.querySelector(".actions .btn.p")!.getAttribute("href")).toBe(`#/play/${uid(60)}`);
   });
 
   it("dismisses a started video beside its watched mark", async () => {
