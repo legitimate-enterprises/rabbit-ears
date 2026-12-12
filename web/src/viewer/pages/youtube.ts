@@ -24,7 +24,7 @@ import {
 } from "../ui";
 import { selection } from "../select";
 import { controls, type State } from "../controls";
-import { favoriteIds } from "../favorites";
+import { favoriteIds, star } from "../favorites";
 
 type Video = Schemas["YouTubeVideo"];
 type Channel = Schemas["YouTubeChannel"];
@@ -320,7 +320,7 @@ export async function channel(ctx: Ctx, [id]: string[], query: URLSearchParams) 
               }),
             );
           }),
-          null,
+          star(ctx, "channel", channelId),
           moreMenu(
             setOff([
               allowed,

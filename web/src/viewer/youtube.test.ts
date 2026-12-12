@@ -342,8 +342,27 @@ describe("Channel", () => {
       row.map((b) =>
         b.classList.contains("dropwrap") ? "More" : b.getAttribute("aria-label") || b.textContent,
       ),
-    ).toEqual(["Play newest", "Mark as watched", "More"]);
+    ).toEqual(["Play newest", "Mark as watched", "Favorite", "More"]);
     expect(r.querySelector(".detail > .info > .dropwrap")).toBeNull();
+  });
+
+  it("favorites the channel with its star", async () => {
+    await at(`#/channel/${uid(40)}`);
+    const r = root();
+    const favs = `/profiles/${uid(1)}/favorites`;
+    await boot(r, {
+      fetch: mockFetch({
+        ...routes(),
+        [`GET ${favs}`]: { items: [] },
+        [`PUT ${favs}/${uid(40)}`]: none,
+      }),
+    });
+    const star = () => r.querySelector<HTMLButtonElement>(".actions button[aria-label=Favorite]");
+    await until(() => star() && !star()!.disabled);
+    expect(calls.find((c) => c.key === `GET ${favs}`)!.query).toContain("kind=channel");
+    star()!.click();
+    await until(() => star()!.getAttribute("aria-pressed") === "true");
+    expect(calls.some((c) => c.key === `PUT ${favs}/${uid(40)}`)).toBe(true);
   });
 
   it("marks every video watched, or unwatched once none are left", async () => {
