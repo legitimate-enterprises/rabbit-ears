@@ -269,80 +269,193 @@ func pairsWanted(t *testing.T, d *sql.DB) []string {
 	return out
 }
 
-// After every kind of write that changes who sees whom, the stored
-// account_visible holds exactly the pairs account.Repo.Sees and the
-// requests and offers answer, and every household's client catches up by
-// diff to what a fresh snapshot holds; a change of membership alone still
-// makes it snapshot.
+// holdings gives people what a household holds besides one another: items,
+// watch states and favorites, playlists of Curt, Helga and Bob, Helga's
+// private station on her playlist 503, and Zara's device with a download.
+const holdings = `
+INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (uid(1000), 'L', 'movies', 0, 0);
+WITH RECURSIVE n(x) AS (SELECT 1001 UNION ALL SELECT x + 1 FROM n WHERE x < 1100)
+INSERT INTO item (id, library_id, kind, parsed_title, path, added_at, created_at, modified_at)
+  SELECT uid(x), uid(1000), 'movie', 'M' || x, '/m/' || x, 0, 0, 0 FROM n;
+INSERT INTO watch_state (account_id, item_id, changed_at) SELECT id, uid(1001), 0 FROM account UNION ALL SELECT id, uid(1002), 0 FROM account;
+INSERT INTO favorite (account_id, item_id, created_at) SELECT id, uid(1003), 0 FROM account;
+INSERT INTO playlist (id, account_id, name, kind, created_at, modified_at, created_by, modified_by) VALUES
+  (uid(501), uid(101), 'Curt''s', 'movies', 0, 0, uid(101), uid(101)), (uid(503), uid(111), 'Helga''s', 'movies', 0, 0, uid(111), uid(111)),
+  (uid(504), uid(111), 'Helga''s other', 'movies', 0, 0, uid(111), uid(111)), (uid(505), uid(121), 'Bob''s', 'movies', 0, 0, uid(121), uid(121));
+INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at, created_by, modified_by) VALUES
+  (uid(2001), uid(501), uid(1001), 'a0', 0, 0, 0, uid(101), uid(102)), (uid(2002), uid(503), uid(1002), 'a0', 0, 0, 0, uid(111), uid(112)),
+  (uid(2003), uid(504), uid(1003), 'a0', 0, 0, 0, uid(111), uid(111)), (uid(2004), uid(505), uid(1004), 'a0', 0, 0, 0, uid(121), uid(121));
+INSERT INTO station (id, account_id, playlist_id, name, visibility, created_at, modified_at, created_by, modified_by) VALUES
+  (uid(701), uid(111), uid(503), 'Helga TV', 'private', 0, 0, uid(111), uid(111));
+INSERT INTO station_day (station_id, weekday) VALUES (uid(701), 1);
+INSERT INTO device (id, token_hash, name, platform, account_id, household_id, created_at, modified_at)
+  VALUES (uid(801), 't801', 'Zara TV', 'tvos', uid(131), uid(204), 0, 0);
+INSERT INTO media_file (id, path, size_bytes, file_modified_at, created_at, modified_at) VALUES (uid(901), '/m/1001.mp4', 1, 0, 0, 0);
+INSERT INTO download (id, device_id, account_id, item_id, media_file_id, quality, created_at, modified_at)
+  VALUES (uid(902), uid(801), uid(131), uid(1001), uid(901), 'original', 0, 0);
+`
+
+// scopeVersion is household's own scope version, 0 for none.
+func scopeVersion(t *testing.T, d *sql.DB, household int) int64 {
+	t.Helper()
+	return count(t, d, `SELECT COALESCE((SELECT version FROM sync_scope WHERE household_id = ?), 0)`, uid.N(household))
+}
+
+// After every kind of write that changes who sees whom or which rows a
+// household holds, the stored account_visible holds exactly the pairs
+// account.Repo.Sees and the requests and offers answer, and every
+// household's client catches up by diff to what a fresh snapshot holds,
+// whether it pulls after each write or only now and then. Only a device
+// moving makes a household snapshot, and only the one it moves to, whose
+// scope version alone moves.
 func TestStoredPairsFollowEveryWrite(t *testing.T) {
 	ctx := context.Background()
 	d := peopleDB(t)
+	mustExec(t, d, holdings)
 	s := syncOf(t, d)
 	households := []int{201, 202, 203, 204, 205}
+	exists := func(h int) bool { return count(t, d, `SELECT count(*) FROM household WHERE id = ?`, uid.N(h)) == 1 }
+	// copies pull after every write, lazy ones where a write says.
 	copies, versions := map[int]copyOf{}, map[int]*int64{}
+	lazy, lazyVersions, movedTo := map[int]copyOf{}, map[int]*int64{}, map[int]bool{}
 	for _, h := range households {
-		copies[h] = copyOf{}
+		copies[h], lazy[h] = copyOf{}, copyOf{}
 		v, err := pull(ctx, s, uid.N(h), copies[h], nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		versions[h] = v
+		if lazyVersions[h], err = pull(ctx, s, uid.N(h), lazy[h], nil); err != nil {
+			t.Fatal(err)
+		}
 	}
+	pullLazy := func(when string) {
+		for _, h := range households {
+			if !exists(h) {
+				continue
+			}
+			if movedTo[h] {
+				v, err := pull(ctx, s, uid.N(h), lazy[h], lazyVersions[h])
+				if err != nil {
+					t.Fatal(err)
+				}
+				lazyVersions[h] = v
+			} else {
+				lazyVersions[h] = diffPull(t, s, uid.N(h), lazy[h], lazyVersions[h], fmt.Sprintf("lazy %d %s", h, when))
+			}
+			converged(t, d, uid.N(h), lazy[h], lazyVersions[h], fmt.Sprintf("lazy %d %s", h, when))
+		}
+		clear(movedTo)
+	}
+	_, global := clock(t, d)
 	for _, w := range []struct {
-		write      string
-		membership bool
+		write string
+		// moves is the household a device moves to, which alone snapshots.
+		moves int
+		lazy  bool
 	}{
-		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(131)), max(uid(101), uid(131)), 0)`, false},
-		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(601), uid(141), 'partner@example.test', 9, 0, 0)`, false},
+		{write: `INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(131)), max(uid(101), uid(131)), 0)`},
+		{write: `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(601), uid(141), 'partner@example.test', 9, 0, 0)`},
 		// Accepting deletes the request and makes the friendship.
-		{`DELETE FROM friend_request WHERE id = uid(601);
-			INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(102), uid(141)), max(uid(102), uid(141)), 0)`, false},
-		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(602), uid(131), 'bob@example.test', 9, 0, 0)`, false},
-		{`INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (uid(121), uid(602), 0)`, false},
-		{`DELETE FROM friend_request WHERE expires_at <= 9`, false},
-		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0)`, false},
-		{`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
-			(uid(603), uid(142), uid(205), uid(141), 'bob@example.test', 9, 0, 0)`, false},
-		{`INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(121), uid(603), 0)`, false},
-		{`DELETE FROM profile_offer WHERE expires_at <= 9`, false},
-		{`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
-			(uid(604), uid(142), uid(205), uid(141), 'helga@example.test', 9, 0, 0)`, false},
+		{write: `DELETE FROM friend_request WHERE id = uid(601);
+			INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(102), uid(141)), max(uid(102), uid(141)), 0)`},
+		{write: `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(602), uid(131), 'bob@example.test', 9, 0, 0)`},
+		{write: `INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (uid(121), uid(602), 0)`},
+		{write: `DELETE FROM friend_request WHERE expires_at <= 9`},
+		{write: `INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0)`},
+		{write: `INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(603), uid(142), uid(205), uid(141), 'bob@example.test', 9, 0, 0)`},
+		{write: `INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(121), uid(603), 0)`},
+		{write: `DELETE FROM profile_offer WHERE expires_at <= 9`},
+		{write: `INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(604), uid(142), uid(205), uid(141), 'helga@example.test', 9, 0, 0)`},
 		// Accepting puts the profile into the receiver's household.
-		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(142), 0);
-			DELETE FROM profile_offer WHERE id = uid(604)`, true},
-		{`DELETE FROM household_member WHERE household_id = uid(202) AND account_id = uid(142)`, true},
-		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(151), 'adult', 'new@example.test', 'New', uid(203), 0, 0)`, false},
-		{`UPDATE account SET password_hash = 'h' WHERE id = uid(151)`, false},
-		{`UPDATE account SET kind = 'adult' WHERE id = uid(103)`, false},
-		{`UPDATE account SET kind = 'kid', email = NULL, password_hash = NULL WHERE id = uid(103)`, false},
-		{`UPDATE account SET revoked_at = 5 WHERE id = uid(121)`, false},
-		{`UPDATE account SET revoked_at = NULL WHERE id = uid(121)`, false},
-		{`UPDATE account SET email = 'bobby@example.test' WHERE id = uid(121)`, true},
-		{`UPDATE account SET household_id = uid(202) WHERE id = uid(103)`, true},
-		{`DELETE FROM account WHERE id = uid(142)`, false},
-		{`DELETE FROM friendship WHERE a_id = min(uid(101), uid(131)) AND b_id = max(uid(101), uid(131))`, false},
+		{write: `INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(142), 0);
+			DELETE FROM profile_offer WHERE id = uid(604)`},
+		{write: `DELETE FROM household_member WHERE household_id = uid(202) AND account_id = uid(142)`},
+		{write: `INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(501), uid(111), 'read', 0)`},
+		{write: `INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES (uid(503), uid(201), 'read', 0)`},
+		{write: `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(605), uid(141), 'zara@example.test', 99, 0, 0);
+			INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(606), uid(142), uid(205), uid(141), 'zara@example.test', 99, 0, 0)`},
+		// Zara joins Curt's household too, bringing her own, her friend and
+		// what is sent to her.
+		{write: `INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(201), uid(131), 0)`},
+		{write: `UPDATE station SET visibility = 'household' WHERE id = uid(701)`},
+		{write: `UPDATE station SET visibility = 'server' WHERE id = uid(701)`, lazy: true},
+		// Each deleted while a lazy client holds it, which then leaves
+		// that client's scope before it pulls again.
+		{write: `DELETE FROM watch_state WHERE account_id = uid(131) AND item_id = uid(1001)`},
+		{write: `DELETE FROM station_day WHERE station_id = uid(701)`},
+		{write: `UPDATE station SET playlist_id = uid(504) WHERE id = uid(701)`},
+		{write: `UPDATE station SET account_id = uid(112) WHERE id = uid(701)`},
+		{write: `UPDATE playlist SET account_id = uid(112) WHERE id = uid(503)`},
+		{write: `UPDATE station SET visibility = 'household' WHERE id = uid(701)`},
+		// Hank's household station and playlists move with him.
+		{write: `UPDATE account SET household_id = uid(203) WHERE id = uid(112)`},
+		{write: `DELETE FROM household_member WHERE household_id = uid(201) AND account_id = uid(131)`},
+		// Unfriending ends the shares between the two.
+		{write: `DELETE FROM playlist_share WHERE playlist_id = uid(501) AND account_id = uid(111);
+			DELETE FROM friendship WHERE a_id = min(uid(101), uid(111)) AND b_id = max(uid(101), uid(111))`},
+		{write: `DELETE FROM playlist_household_share WHERE playlist_id = uid(503)`},
+		{write: `UPDATE device SET household_id = uid(203) WHERE id = uid(801)`, moves: 203},
+		{write: `UPDATE station SET visibility = 'server' WHERE id = uid(701)`},
+		{write: `UPDATE station SET visibility = 'private' WHERE id = uid(701)`},
+		{write: `INSERT INTO station (id, account_id, playlist_id, name, visibility, created_at, modified_at) VALUES
+			(uid(702), uid(121), uid(505), 'Bob TV', 'server', 0, 0)`, lazy: true},
+		{write: `DELETE FROM station WHERE id = uid(701)`},
+		{write: `INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(151), 'adult', 'new@example.test', 'New', uid(203), 0, 0)`},
+		{write: `UPDATE account SET password_hash = 'h' WHERE id = uid(151)`},
+		{write: `UPDATE account SET kind = 'adult' WHERE id = uid(103)`},
+		{write: `UPDATE account SET kind = 'kid', email = NULL, password_hash = NULL WHERE id = uid(103)`},
+		{write: `UPDATE account SET revoked_at = 5 WHERE id = uid(121)`},
+		{write: `UPDATE account SET revoked_at = NULL WHERE id = uid(121)`},
+		{write: `UPDATE account SET email = 'bobby@example.test' WHERE id = uid(121)`},
+		{write: `UPDATE account SET household_id = uid(202) WHERE id = uid(103)`},
+		{write: `DELETE FROM account WHERE id = uid(142)`},
+		{write: `DELETE FROM friendship WHERE a_id = min(uid(101), uid(131)) AND b_id = max(uid(101), uid(131))`},
 		// Partner alone in 201 knows Bob, and Sam.
-		{`DELETE FROM account WHERE id = uid(102)`, false},
-		{`DELETE FROM household WHERE id = uid(205)`, true},
+		{write: `DELETE FROM account WHERE id = uid(102)`},
+		{write: `DELETE FROM household WHERE id = uid(205)`, lazy: true},
 	} {
+		scopes := map[int]int64{}
+		for _, h := range households {
+			scopes[h] = scopeVersion(t, d, h)
+		}
 		mustExec(t, d, w.write)
 		if got, want := pairs(t, d), pairsWanted(t, d); !slices.Equal(got, want) {
 			t.Errorf("after %s account_visible\n%v\nwant\n%v", w.write, got, want)
 		}
+		if _, g := clock(t, d); g != global {
+			t.Errorf("%s moved the server's scope version", w.write)
+		}
 		for _, h := range households {
-			if count(t, d, `SELECT count(*) FROM household WHERE id = ?`, uid.N(h)) == 0 {
+			if !exists(h) {
 				continue
 			}
-			if w.membership {
+			when := fmt.Sprintf("%d after %s", h, w.write)
+			if moved := scopeVersion(t, d, h) != scopes[h]; moved != (h == w.moves) {
+				t.Errorf("%s: scope version moved %v", when, moved)
+			}
+			if h == w.moves {
+				if p := changes(t, s, uid.N(h), versions[h], "", 1000); p.Mode != replica.Snapshot {
+					t.Errorf("%s: %s, not a snapshot", when, p.Mode)
+				}
 				v, err := pull(ctx, s, uid.N(h), copies[h], versions[h])
 				if err != nil {
 					t.Fatal(err)
 				}
 				versions[h] = v
 			} else {
-				versions[h] = diffPull(t, s, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, w.write))
+				versions[h] = diffPull(t, s, uid.N(h), copies[h], versions[h], when)
 			}
-			converged(t, d, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, w.write))
+			converged(t, d, uid.N(h), copies[h], versions[h], when)
+		}
+		if w.moves != 0 {
+			movedTo[w.moves] = true
+		}
+		if w.lazy {
+			pullLazy("after " + w.write)
 		}
 	}
 }

@@ -130,7 +130,7 @@ func (s Schema) Touch(tx db.DBTX, household uid.ID, name string, keys [][]any) e
 		if ok && rowid == 0 {
 			continue
 		}
-		if _, err := tx.Exec(bump("")); err != nil {
+		if _, err := tx.Exec(bump("", "")); err != nil {
 			return err
 		}
 		if ok {

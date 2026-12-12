@@ -100,7 +100,8 @@ func (s *Sync) changes(ctx context.Context, household uid.ID, since *int64, curs
 	}
 	defer func() { _ = tx.Rollback() }()
 	var version, scope, purged int64
-	if err := tx.QueryRowContext(ctx, `SELECT version, scope_version, purged_version FROM sync_clock`).Scan(&version, &scope, &purged); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT version, max(scope_version, COALESCE((SELECT version FROM sync_scope WHERE household_id = ?), 0)),
+		purged_version FROM sync_clock`, household).Scan(&version, &scope, &purged); err != nil {
 		return Page{}, err
 	}
 	// Ahead of the server is a replica of another database, or of this
@@ -185,6 +186,26 @@ func scoped(scope string) string {
 	return `(` + scope + `)`
 }
 
+// reach is the condition, over sync_tombstone, a tombstone of tb's Source
+// meets to reach the household ?1: one of a deleted row, by TombScope, or
+// one addressed to the household while the row is out of its scope and, if
+// deleted, its own tombstone does not reach it.
+func reach(tb Table) string {
+	n := len(tb.Key)
+	if tb.Scope == "" || n == 3 {
+		return scoped(tb.TombScope)
+	}
+	k := []string{"k1", "k2", "k3"}
+	match := make([]string, n)
+	for i, c := range tb.Key {
+		match[i] = tb.Source + `.` + c + ` = sync_tombstone.` + k[i]
+	}
+	row := `SELECT 1 FROM ` + tb.Source + ` WHERE ` + strings.Join(match, " AND ")
+	own := scoped(tb.TombScope)
+	return `(` + k[n] + ` = 0 AND ` + own + ` OR ` + k[n] + ` = ?1 AND NOT EXISTS (` + row + ` AND ` + scoped(tb.Scope) + `)
+		AND (EXISTS (` + row + `) OR NOT ` + own + `))`
+}
+
 // read is phase p's rows or tombstones of versions in (lo, hi], at most
 // limit, in version order, with the version of each.
 // It reads by version, which a page and a doorbell span narrowly, never
@@ -205,7 +226,7 @@ func read(ctx context.Context, tx *sql.Tx, p int, household uid.ID, lo, hi int64
 	} else {
 		width = len(tb.Key)
 		q = `SELECT version, ` + strings.Join([]string{"k1", "k2", "k3"}[:width], ", ") + ` FROM sync_tombstone
-			WHERE +tbl = '` + tb.Source + `' AND version > ?2 AND version <= ?3 AND ` + scoped(tb.TombScope) + ` ORDER BY version LIMIT ?4`
+			WHERE +tbl = '` + tb.Source + `' AND version > ?2 AND version <= ?3 AND ` + reach(tb) + ` ORDER BY version LIMIT ?4`
 	}
 	rows, err := tx.QueryContext(ctx, q, household, lo, hi, limit)
 	if err != nil {
@@ -252,7 +273,7 @@ func mostChanged(ctx context.Context, tx *sql.Tx, household uid.ID, lo, hi int64
 			return false, fmt.Errorf("%s: %w", tb.Name, err)
 		}
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM sync_tombstone WHERE +tbl = '`+tb.Source+
-			`' AND version > ?2 AND version <= ?3 AND `+scoped(tb.TombScope), household, lo, hi).Scan(&gone); err != nil {
+			`' AND version > ?2 AND version <= ?3 AND `+reach(tb), household, lo, hi).Scan(&gone); err != nil {
 			return false, fmt.Errorf("%s tombstones: %w", tb.Name, err)
 		}
 		changed += n + gone

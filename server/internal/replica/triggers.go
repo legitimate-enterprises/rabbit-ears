@@ -16,15 +16,59 @@ import (
 // none.
 
 // bump is the statement that moves the clock. scope, unless empty, is when
-// the change also alters some household's scope.
-func bump(scope string) string {
-	if scope == "" {
+// the change also makes clients snapshot: those of the households that
+// households selects, or, without it, every household's.
+func bump(scope, households string) string {
+	switch {
+	case scope == "":
 		return `UPDATE sync_clock SET version = version + 1;`
+	case households == "":
+		return `UPDATE sync_clock SET version = version + 1, scope_version = CASE WHEN ` + scope + ` THEN version + 1 ELSE scope_version END;`
 	}
-	// shortcut: one scope version for the server, so a change to one
-	// household's scope makes every household snapshot; keep a scope version
-	// per household when that proves too costly.
-	return `UPDATE sync_clock SET version = version + 1, scope_version = CASE WHEN ` + scope + ` THEN version + 1 ELSE scope_version END;`
+	return `UPDATE sync_clock SET version = version + 1; INSERT INTO sync_scope (household_id, version) SELECT id, (SELECT version FROM sync_clock)
+		FROM household WHERE (` + scope + `) AND id IN (` + households + `) ON CONFLICT (household_id) DO UPDATE SET version = excluded.version;`
+}
+
+// hold is the statements that, before the rows of source that where
+// selects change, address a tombstone of each to every household whose
+// scope of a table read from source holds it, the household's id in the key
+// part after the row's key; reach lets one reach the household only while
+// the row stays out of its scope. A deleted row's tombstone that reaches a
+// household by TombScope, which the change may make false, is addressed to
+// it too: for a table with a TombScope, where reads only key columns.
+func (s Schema) hold(source string, key []string, where string) string {
+	var held []string
+	var tomb string
+	for _, tb := range s.Tables {
+		if tb.Source == source {
+			held = append(held, scoped(tb.Scope))
+			if tb.TombScope != "" {
+				tomb = tb.TombScope
+			}
+		}
+	}
+	insert := `INSERT OR REPLACE INTO sync_tombstone (tbl, k1, k2, k3, version, at) SELECT '` + source + `', `
+	stamp := `, (SELECT version FROM sync_clock) + row_number() OVER (), CAST(strftime('%s', 'now') AS INTEGER) * 1000`
+	k := strings.Split(parts("c", key), ", ")
+	k[len(key)] = "holder.id"
+	out := insert + strings.Join(k, ", ") + stamp + `
+		FROM (SELECT rowid AS r, ` + strings.Join(key, ", ") + ` FROM ` + source + ` WHERE ` + where + `) c JOIN household holder
+		ON EXISTS (SELECT 1 FROM ` + source + ` WHERE rowid = c.r AND (` + strings.ReplaceAll(strings.Join(held, " OR "), "?1", "holder.id") + `));
+		UPDATE sync_clock SET version = version + changes();`
+	if tomb == "" {
+		return out
+	}
+	names := []string{"k1", "k2", "k3"}
+	as := make([]string, len(key))
+	for i, c := range key {
+		as[i] = names[i] + ` AS ` + c
+	}
+	k = []string{"t.k1", "t.k2", "t.k3"}
+	k[len(key)] = "holder.id"
+	return out + ` ` + insert + strings.Join(k, ", ") + stamp + `
+		FROM (SELECT * FROM (SELECT k1, k2, k3, ` + strings.Join(as, ", ") + ` FROM sync_tombstone WHERE tbl = '` + source + `' AND ` +
+		names[len(key)] + ` = 0) WHERE ` + where + `) t JOIN household holder ON ` + strings.ReplaceAll(scoped(tomb), "?1", "holder.id") + `;
+		UPDATE sync_clock SET version = version + changes();`
 }
 
 // Triggers returns the CREATE TRIGGER statement of every sync trigger, by
@@ -41,12 +85,16 @@ func (s Schema) Triggers() map[string]string {
 	for name, def := range s.Defines {
 		watch[name] = union(watch[name], def.Update)
 		if keys[name] == nil {
+			var households string
+			if def.Households != nil {
+				households = def.Households("NEW")
+			}
 			out["sync_"+name+"_update"] = `CREATE TRIGGER sync_` + name + `_update AFTER UPDATE OF ` + strings.Join(def.Update, ", ") +
-				` ON ` + name + ` WHEN ` + changed(def.Update) + ` BEGIN ` + bump(changed(def.Update)) + ` END`
+				` ON ` + name + ` WHEN ` + changed(def.Update) + ` BEGIN ` + bump(changed(def.Update), households) + ` END`
 			if def.Rows {
 				for _, ev := range []string{"insert", "delete"} {
 					out["sync_"+name+"_"+ev] = `CREATE TRIGGER sync_` + name + `_` + ev + ` AFTER ` + strings.ToUpper(ev) + ` ON ` + name +
-						` BEGIN ` + bump("1") + ` END`
+						` BEGIN ` + bump("1", "") + ` END`
 				}
 			}
 		}
@@ -73,12 +121,12 @@ func (s Schema) Triggers() map[string]string {
 			}
 		}
 		out["sync_"+name+"_insert"] = `CREATE TRIGGER sync_` + name + `_insert AFTER INSERT ON ` + name + ` BEGIN ` +
-			bump(rows) + ` ` + stampNew + ` ` + clearNew + ` END`
+			bump(rows, "") + ` ` + stampNew + ` ` + clearNew + ` END`
 		out["sync_"+name+"_update"] = `CREATE TRIGGER sync_` + name + `_update AFTER UPDATE OF ` + strings.Join(watch[name], ", ") +
-			` ON ` + name + ` WHEN ` + changed(watch[name]) + ` BEGIN ` + bump(scopeWhen) + ` ` + stampNew + ` ` +
+			` ON ` + name + ` WHEN ` + changed(watch[name]) + ` BEGIN ` + bump(scopeWhen, "") + ` ` + stampNew + ` ` +
 			clearOld + ` AND (` + changed(key) + `); ` + bury + ` WHERE ` + changed(key) + `; ` + clearNew + ` END`
 		out["sync_"+name+"_delete"] = `CREATE TRIGGER sync_` + name + `_delete AFTER DELETE ON ` + name + ` BEGIN ` +
-			bump(gone) + ` ` + clearOld + `; ` + bury + `; END`
+			bump(gone, "") + ` ` + clearOld + `; ` + bury + `; END`
 	}
 	for _, r := range s.Rereads {
 		// Each row re-sent takes a version of its own, as a page ends after
@@ -91,10 +139,18 @@ func (s Schema) Triggers() map[string]string {
 		if len(r.Update) > 0 {
 			out[name+"update"] = `CREATE TRIGGER ` + name + `update AFTER UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
 				` WHEN ` + changed(r.Update) + ` BEGIN ` + stamp(`(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
+			if r.Leave {
+				out[name+"hold_update"] = `CREATE TRIGGER ` + name + `hold_update BEFORE UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
+					` WHEN ` + changed(r.Update) + ` BEGIN ` + s.hold(r.Table, keys[r.Table], `(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
+			}
 		}
 		if r.Rows {
 			out[name+"insert"] = `CREATE TRIGGER ` + name + `insert AFTER INSERT ON ` + r.Source + ` BEGIN ` + stamp(r.Where("NEW")) + ` END`
 			out[name+"delete"] = `CREATE TRIGGER ` + name + `delete AFTER DELETE ON ` + r.Source + ` BEGIN ` + stamp(r.Where("OLD")) + ` END`
+			if r.Leave {
+				out[name+"hold_delete"] = `CREATE TRIGGER ` + name + `hold_delete BEFORE DELETE ON ` + r.Source + ` BEGIN ` +
+					s.hold(r.Table, keys[r.Table], r.Where("OLD")) + ` END`
+			}
 		}
 	}
 	for _, l := range s.Leaves {

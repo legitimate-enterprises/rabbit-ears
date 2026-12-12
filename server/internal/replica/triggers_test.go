@@ -239,6 +239,9 @@ func TestReinsertClearsTheTombstone(t *testing.T) {
 	}
 }
 
+// A change of which rows a household holds reaches it as a diff; only a
+// device moving, and an occasion's dates or activity, move a scope version:
+// the device's new household's own, or the server's.
 func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 	d := seeded(t)
 	mustExec(t, d, `INSERT INTO account (id, kind, email, name, password_hash, created_at, modified_at) VALUES (uid(3), 'adult', 'b@example.test', 'B', 'x', 0, 0)`)
@@ -249,45 +252,52 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 	for _, c := range []struct {
 		write         string
 		synced, scope bool
+		household     int
 	}{
-		{`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(2), uid(1), 0)`, true, false},
-		{`UPDATE account SET name = 'Kid' WHERE id = uid(2)`, true, false},
+		{`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(2), uid(1), 0)`, true, false, 0},
+		{`UPDATE account SET name = 'Kid' WHERE id = uid(2)`, true, false, 0},
 		// Who a profile sees: account_visible's rows and tombstones.
-		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(4), 'kid', 'L', uid(1), 0, 0)`, true, false},
-		{`UPDATE account SET revoked_at = 1 WHERE id = uid(4)`, true, false},
-		{`DELETE FROM account WHERE id = uid(4)`, true, false},
-		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(5), 'adult', 'c@example.test', 'C', uid(1), 0, 0)`, true, false},
-		{`UPDATE account SET password_hash = 'x' WHERE id = uid(5)`, true, false},
-		{`UPDATE account SET password_hash = 'y' WHERE id = uid(5)`, true, false},
-		{`UPDATE account SET kind = 'adult' WHERE id = uid(2)`, true, false},
-		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (uid(1), uid(3), 0)`, true, false},
-		{`DELETE FROM friendship`, true, false},
-		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(1), uid(3), 'a@example.test', 9, 0, 0)`, true, false},
-		{`DELETE FROM friend_request`, true, false},
-		{`UPDATE station SET name = 'T' WHERE id = uid(1)`, true, false},
-		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(2), uid(1), 0)`, true, true},
-		{`DELETE FROM household_member WHERE household_id = uid(2)`, true, true},
-		{`INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(1), uid(3), 'read', 0)`, true, true},
-		{`UPDATE playlist_share SET access = 'write'`, true, false},
+		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(4), 'kid', 'L', uid(1), 0, 0)`, true, false, 0},
+		{`UPDATE account SET revoked_at = 1 WHERE id = uid(4)`, true, false, 0},
+		{`DELETE FROM account WHERE id = uid(4)`, true, false, 0},
+		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(5), 'adult', 'c@example.test', 'C', uid(1), 0, 0)`, true, false, 0},
+		{`UPDATE account SET password_hash = 'x' WHERE id = uid(5)`, true, false, 0},
+		{`UPDATE account SET password_hash = 'y' WHERE id = uid(5)`, true, false, 0},
+		{`UPDATE account SET kind = 'adult' WHERE id = uid(2)`, true, false, 0},
+		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (uid(1), uid(3), 0)`, true, false, 0},
+		{`DELETE FROM friendship`, true, false, 0},
+		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(1), uid(3), 'a@example.test', 9, 0, 0)`, true, false, 0},
+		{`DELETE FROM friend_request`, true, false, 0},
+		{`UPDATE station SET name = 'T' WHERE id = uid(1)`, true, false, 0},
+		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(2), uid(1), 0)`, true, false, 0},
+		{`DELETE FROM household_member WHERE household_id = uid(2)`, true, false, 0},
+		{`INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(1), uid(3), 'read', 0)`, true, false, 0},
+		{`UPDATE playlist_share SET access = 'write'`, true, false, 0},
 		{`INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(2), uid(1), uid(1), 'a0', 0, 0, 0)`, true, false},
-		{`UPDATE playlist_entry SET rank = 'a1' WHERE id = uid(2)`, true, false},
+			VALUES (uid(2), uid(1), uid(1), 'a0', 0, 0, 0)`, true, false, 0},
+		{`UPDATE playlist_entry SET rank = 'a1' WHERE id = uid(2)`, true, false, 0},
 		{`INSERT INTO playlist_entry (id, playlist_id, item_id, rank, added_at, created_at, modified_at)
-			VALUES (uid(3), uid(1), uid(1), 'a2', 0, 0, 0)`, true, false},
-		{`UPDATE playlist_entry SET collection_id = NULL, item_id = uid(2) WHERE id = uid(2)`, true, false},
-		{`UPDATE station SET visibility = 'server' WHERE id = uid(1)`, true, true},
-		{`UPDATE account SET household_id = uid(2) WHERE id = uid(2)`, true, true},
-		{`UPDATE device SET household_id = uid(2) WHERE id = uid(1)`, true, true},
-		{`UPDATE device SET name = 'E' WHERE id = uid(1)`, false, false},
-		{`UPDATE occasion SET active = 0 WHERE name = 'Easter'`, true, true},
-		{`UPDATE occasion SET name = 'Eggs' WHERE name = 'Easter'`, true, false},
-		{`INSERT INTO occasion_date (occasion_id, at) SELECT id, 86400000 FROM occasion WHERE name = 'Eggs'`, true, true},
-		{`UPDATE occasion_date SET at = 2 * 86400000 WHERE at = 86400000`, true, true},
-		{`DELETE FROM occasion_date WHERE at = 2 * 86400000`, true, true},
+			VALUES (uid(3), uid(1), uid(1), 'a2', 0, 0, 0)`, true, false, 0},
+		{`UPDATE playlist_entry SET collection_id = NULL, item_id = uid(2) WHERE id = uid(2)`, true, false, 0},
+		{`UPDATE station SET visibility = 'server' WHERE id = uid(1)`, true, false, 0},
+		{`UPDATE account SET household_id = uid(2) WHERE id = uid(2)`, true, false, 0},
+		{`UPDATE device SET household_id = uid(2) WHERE id = uid(1)`, true, false, 2},
+		{`UPDATE device SET name = 'E' WHERE id = uid(1)`, false, false, 0},
+		{`UPDATE occasion SET active = 0 WHERE name = 'Easter'`, true, true, 0},
+		{`UPDATE occasion SET name = 'Eggs' WHERE name = 'Easter'`, true, false, 0},
+		{`INSERT INTO occasion_date (occasion_id, at) SELECT id, 86400000 FROM occasion WHERE name = 'Eggs'`, true, true, 0},
+		{`UPDATE occasion_date SET at = 2 * 86400000 WHERE at = 86400000`, true, true, 0},
+		{`DELETE FROM occasion_date WHERE at = 2 * 86400000`, true, true, 0},
 	} {
 		v0, s0 := clock(t, d)
+		h0 := map[int]int64{1: scopeVersion(t, d, 1), 2: scopeVersion(t, d, 2)}
 		mustExec(t, d, c.write)
 		v1, s1 := clock(t, d)
+		for h, was := range h0 {
+			if now := scopeVersion(t, d, h); (now != was) != (h == c.household) || now != was && (now <= v0 || now > v1) {
+				t.Errorf("%s: household %d's scope version %d to %d, clock %d", c.write, h, was, now, v1)
+			}
+		}
 		if moved := v1 != v0; moved != c.synced {
 			t.Errorf("%s: clock %d to %d", c.write, v0, v1)
 		}
@@ -504,8 +514,10 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The first schema's account has no skip amounts and its items no
-	// audience, so no trigger of that release reads them.
+	// audience, so no trigger of that release reads them; nor did one re-send
+	// rows leaving a household's scope, which reads later tables.
 	first := replica.V1
+	first.Rereads = slices.DeleteFunc(slices.Clone(first.Rereads), func(r replica.Reread) bool { return r.Leave })
 	first.Tables = slices.Clone(first.Tables)
 	for i, tb := range first.Tables {
 		first.Tables[i].Cols = slices.DeleteFunc(slices.Clone(tb.Cols), func(c replica.Col) bool {

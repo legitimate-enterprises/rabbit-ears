@@ -125,7 +125,7 @@ var (
 		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible"}
 	bookTables = []string{"server_info", "sync_clock",
-		"sync_tombstone", "sync_action", "schema_migration"}
+		"sync_tombstone", "sync_action", "schema_migration", "sync_scope"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
 		"collection_movie", "cover", "credit", "download", "edition", "edition_file", "favorite", "genre", "household",
 		"household_member", "item", "item_genre", "item_keyword", "item_metadata", "library", "media_file",

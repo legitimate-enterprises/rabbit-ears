@@ -20,13 +20,13 @@ type Schema struct {
 	// decision.
 	Unsynced map[string][]string
 	// Defines holds, per server table, the changes that alter which rows
-	// some household's replica holds. A table here without a Table is
-	// watched for those changes alone.
+	// some household's replica holds in a way no diff carries. A table here
+	// without a Table is watched for those changes alone.
 	Defines map[string]Defines
 	// NotSynced is every other server table.
 	NotSynced []string
 	// Rereads lists the changes that alter a column one table derives from
-	// another, which re-send its rows.
+	// another, or which rows a household holds, which re-send its rows.
 	Rereads []Reread
 	// Leaves lists the deletions after which rows may leave a household's
 	// scope without being deleted.
@@ -37,9 +37,9 @@ type Schema struct {
 // of the server table Table may have left some household's scope. Rows,
 // over the deleted row, selects each such row's key and that household's
 // id, as k1 onward: the row is buried for that household alone, its id in
-// the key part after the row's key, and Table's TombScope lets that
-// tombstone reach it only while the row stays out of its scope, and, once
-// the row is deleted, only where the row's own tombstone does not.
+// the key part after the row's key, and that tombstone reaches it only
+// while the row stays out of its scope, and, once the row is deleted, only
+// where the row's own tombstone does not.
 type Leave struct {
 	Source, Table string
 	Rows          func(row string) string
@@ -56,6 +56,11 @@ type Reread struct {
 	// Where is the condition over Table's row that the Source row, OLD or
 	// NEW, selects it by.
 	Where func(row string) string
+	// Leave is whether the change may also take those rows out of a
+	// household's scope: before it, each household holding one is addressed
+	// a tombstone of it, which reaches the household only while the row
+	// stays out of its scope.
+	Leave bool
 }
 
 // Table is one table of the replica, read from one server table.
@@ -68,8 +73,9 @@ type Table struct {
 	// Scope is the condition a Source row meets to be in a household's
 	// replica, ?1 being the household's id; empty, every row is.
 	Scope string
-	// TombScope is the condition, over sync_tombstone's k1 to k3, a Source
-	// tombstone meets to reach a household; empty, every one does.
+	// TombScope is the condition, over sync_tombstone's k1 to k3, a
+	// tombstone of a deleted Source row meets to reach a household; empty,
+	// every one does. reach decides one addressed to a household.
 	TombScope string
 }
 
@@ -83,16 +89,16 @@ type Col struct {
 	Type string
 }
 
-// Defines names the changes to a server table that alter a household's
-// scope. A row leaving scope without being deleted leaves no tombstone, and
-// one entering it may be older than the client's version, so either makes
-// clients snapshot.
+// Defines names the changes to a server table that make clients snapshot.
 type Defines struct {
 	Rows   bool     // inserting or deleting a row, or changing its key
 	Update []string // changing one of these columns
 	// When, if set, is the condition over the row, OLD or NEW, a change
 	// above alters a scope only for.
 	When func(row string) string
+	// Households, if set, selects over the changed row, NEW, the households
+	// that snapshot; otherwise every household does.
+	Households func(row string) string
 }
 
 func plain(names ...string) []Col {
@@ -248,25 +254,23 @@ var V1 = Schema{
 
 		{Name: "household", Source: "household", Key: []string{"id"}, Cols: plain("id", "name", "adult_id", "created_at", "modified_at", "created_by",
 			"modified_by"),
-			Scope: `id IN (` + households + `)`, TombScope: `k2 = 0 OR k2 = ?1 AND k1 NOT IN (` + households + `) AND k1 IN (SELECT id FROM household)`},
+			Scope: `id IN (` + households + `)`},
 		{Name: "account", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "kind", "email", "name", "is_admin",
 			"household_id", "birthday", "filter_mode", "movie_ceiling", "tv_ceiling", "revoked_at", "created_at", "modified_at",
 			"created_by", "modified_by", "hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds",
 			"audio_language", "subtitle_language"),
 			Col{Name: "has_pin", Expr: `COALESCE(pin_hash, '') <> ''`, Watch: []string{"pin_hash"}}, pending),
-			Scope: `id IN (` + members + `)`, TombScope: `k2 = 0`},
+			Scope: `id IN (` + members + `)`},
 		// The other accounts members see, as a share shows them.
 		{Name: "account_card", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "name", "kind", "color", "household_id",
-			"revoked_at"), pending), Scope: `id IN (` + known + `)`, TombScope: `k2 = 0 OR k2 = ?1 AND k1 NOT IN (` + known + `) AND k1 IN (SELECT id FROM account)`},
+			"revoked_at"), pending), Scope: `id IN (` + known + `)`},
 		// The email of members' friends, which no other account card shows.
 		{Name: "friend_card", Source: "account", Key: []string{"id"}, Cols: plain("id", "email"),
-			Scope:     `id IN (` + friends + `) AND id IN (` + known + `)`,
-			TombScope: `k2 = 0 OR k2 = ?1 AND NOT (k1 IN (` + friends + `) AND k1 IN (` + known + `)) AND k1 IN (SELECT id FROM account)`},
+			Scope: `id IN (` + friends + `) AND id IN (` + known + `)`},
 		// Each member paired with each account it may see.
 		{Name: "account_visible", Source: "account_visible", Key: []string{"profile_id", "account_id"}, Cols: plain("profile_id", "account_id"),
-			Scope: `profile_id IN (` + members + `)`,
-			TombScope: `k3 = ?1 AND (k1, k2) NOT IN (SELECT profile_id, account_id FROM account_visible WHERE profile_id IN (` +
-				members + `))`},
+			Scope:     `profile_id IN (` + members + `)`,
+			TombScope: `0`},
 		{Name: "household_member", Source: "household_member", Key: []string{"household_id", "account_id"},
 			Cols: plain("household_id", "account_id"), Scope: `household_id = ?1 OR account_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + households + `) OR k2 IN (` + known + `)`},
@@ -276,10 +280,8 @@ var V1 = Schema{
 			Scope:     `a_id IN (` + members + `) OR b_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
 		{Name: "friendship", Source: "friendship", Key: []string{"a_id", "b_id"}, Cols: plain("a_id", "b_id", "created_at"),
-			Scope: `(a_id IN (` + members + `) OR b_id IN (` + members + `)) AND a_id IN (` + known + `) AND b_id IN (` + known + `)`,
-			TombScope: `k3 = 0 AND (k1 IN (` + known + `) OR k2 IN (` + known + `)) OR k3 = ?1 AND NOT ((k1 IN (` + members + `) OR k2 IN (` +
-				members + `)) AND k1 IN (` + known + `) AND k2 IN (` + known + `)) AND ((k1, k2) IN (SELECT a_id, b_id FROM friendship) OR NOT (k1 IN (` +
-				known + `) OR k2 IN (` + known + `)))`},
+			Scope:     `(a_id IN (` + members + `) OR b_id IN (` + members + `)) AND a_id IN (` + known + `) AND b_id IN (` + known + `)`,
+			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
 		// Members' own requests, as they sent them: whatever the receiver
 		// does, none of these columns changes.
 		{Name: "friend_request", Source: "friend_request", Key: []string{"id"}, Cols: plain("id", "from_id", "email", "created_at",
@@ -338,8 +340,7 @@ var V1 = Schema{
 			Scope:     `household_id = ?1 OR playlist_id IN (` + owned + `)`,
 			TombScope: `k1 IN (` + playlists + `) OR k2 IN (` + households + `)`},
 		// owner_household_id is the owner's household, whose account
-		// another household's replica lacks; a change to it changes scope,
-		// so it reaches clients by snapshot. owner_id and it replace
+		// another household's replica lacks. owner_id and it replace
 		// account_id and household_id, which schema 1 keeps never NULL.
 		{Name: "station", Source: "station", Key: []string{"id"}, Cols: slices.Concat(plain("id"), ownerCol("account_id", "account_id"),
 			plain("playlist_id", "name", "shuffled", "visibility", "rating", "loop", "created_at", "modified_at"), editors, plain("timing"),
@@ -394,45 +395,64 @@ var V1 = Schema{
 		"occasion": {"active"},
 	},
 	Defines: map[string]Defines{
-		"household_member":         {Rows: true},
-		"adult_link":               {Rows: true, Update: []string{"tv"}},
-		"playlist_share":           {Rows: true},
-		"playlist_household_share": {Rows: true},
-		// email names who a request or an offer is to.
-		"account":  {Update: []string{"household_id", "email"}},
-		"playlist": {Update: []string{"account_id"}},
-		"station":  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
-		"device":   {Update: []string{"household_id"}},
+		"adult_link": {Rows: true, Update: []string{"tv"}},
+		// A device moving brings it a replica of another household, whose
+		// version means nothing to the one it moves to.
+		"device":   {Update: []string{"household_id"}, Households: func(row string) string { return `SELECT ` + row + `.household_id` }},
 		"occasion": {Update: []string{"active"}},
 		// A snapshot alone carries the dates, as holiday_date.
 		"occasion_date": {Rows: true, Update: []string{"at"}},
 	},
 	// item_shown, which shown_audience reads, takes a movie's or show's
 	// rating from its metadata rows by the server's metadata setting.
-	Rereads: []Reread{
-		{Source: "item_metadata", Rows: true, Update: []string{"item_id", "source", "content_rating"}, Table: "item",
-			Where: func(row string) string { return `id = ` + row + `.item_id` }},
-		{Source: "server_info", Update: []string{"metadata_source", "metadata_mode"}, Table: "item",
-			Where: func(string) string { return `kind IN ('` + item.Movie + `','` + item.Show + `')` }},
-		// A pair made or ended changes who knows the account it names: its
-		// card, households and friendships, and the owner of its playlists
-		// and stations.
-		{Source: "account_visible", Rows: true, Table: "account", Where: func(row string) string { return `id = ` + row + `.account_id` }},
-		{Source: "account_visible", Rows: true, Table: "household",
-			Where: func(row string) string {
-				return `id IN (SELECT household_id FROM membership WHERE account_id = ` + row + `.account_id)`
-			}},
-		{Source: "account_visible", Rows: true, Table: "friendship",
-			Where: func(row string) string { return row + `.account_id IN (a_id, b_id)` }},
-		{Source: "account_visible", Rows: true, Table: "playlist", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
-		{Source: "account_visible", Rows: true, Table: "station", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
-		// A friendship made or ended changes the friend cards of the two,
-		// and the editors their households are named.
-		{Source: "friendship", Rows: true, Table: "account", Where: func(row string) string { return `id IN (` + row + `.a_id, ` + row + `.b_id)` }},
-		{Source: "friendship", Rows: true, Table: "playlist", Where: editedBy},
-		{Source: "friendship", Rows: true, Table: "playlist_entry", Where: editedBy},
-		{Source: "friendship", Rows: true, Table: "station", Where: editedBy},
-	},
+	Rereads: slices.Concat(joins("household_member", "account_id", "household_id", nil), joins("account", "id", "household_id", []string{"household_id"}),
+		shares("playlist_share", "account_id"), shares("playlist_household_share", "household_id"), []Reread{
+			{Source: "item_metadata", Rows: true, Update: []string{"item_id", "source", "content_rating"}, Table: "item",
+				Where: func(row string) string { return `id = ` + row + `.item_id` }},
+			{Source: "server_info", Update: []string{"metadata_source", "metadata_mode"}, Table: "item",
+				Where: func(string) string { return `kind IN ('` + item.Movie + `','` + item.Show + `')` }},
+			// A pair made or ended changes who knows the account it names: its
+			// card, households and friendships, and the owner of its playlists
+			// and stations.
+			{Source: "account_visible", Rows: true, Table: "account", Where: func(row string) string { return `id = ` + row + `.account_id` }},
+			{Source: "account_visible", Rows: true, Table: "household",
+				Where: func(row string) string {
+					return `id IN (SELECT household_id FROM membership WHERE account_id = ` + row + `.account_id)`
+				}},
+			{Source: "account_visible", Rows: true, Table: "friendship",
+				Where: func(row string) string { return row + `.account_id IN (a_id, b_id)` }},
+			{Source: "account_visible", Rows: true, Table: "playlist", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
+			{Source: "account_visible", Rows: true, Table: "station", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
+			// A friendship made or ended changes the friend cards of the two,
+			// and the editors their households are named.
+			{Source: "friendship", Rows: true, Table: "account", Where: func(row string) string { return `id IN (` + row + `.a_id, ` + row + `.b_id)` }},
+			{Source: "friendship", Rows: true, Table: "playlist", Where: editedBy},
+			{Source: "friendship", Rows: true, Table: "playlist_entry", Where: editedBy},
+			{Source: "friendship", Rows: true, Table: "station", Where: editedBy},
+			// email names who a request or an offer is to.
+			{Source: "account", Update: []string{"email"}, Table: "friend_request", Where: byEmail, Leave: true},
+			{Source: "account", Update: []string{"email"}, Table: "profile_offer", Where: byEmail, Leave: true},
+			// A playlist's owner's households hold it and what is its.
+			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist", Where: is("id", "id"), Leave: true},
+			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist_entry", Where: is("playlist_id", "id"), Leave: true},
+			{Source: "playlist", Update: []string{"account_id"}, Table: "smart_list", Where: is("playlist_id", "id"), Leave: true},
+			{Source: "playlist", Update: []string{"account_id"}, Table: "cover", Where: is("playlist_id", "id"), Leave: true},
+			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist_share", Where: is("playlist_id", "id"), Leave: true},
+			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist_household_share", Where: is("playlist_id", "id"), Leave: true},
+			// Who may tune to a station holds it, what is its, and its playlist.
+			{Source: "station", Rows: true, Update: stationScope, Table: "station", Where: is("id", "id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "station_day", Where: is("station_id", "id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "station_time", Where: is("station_id", "id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "station_program", Where: is("station_id", "id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "station_loop", Where: is("station_id", "id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "cover", Leave: true,
+				Where: func(row string) string { return `station_id = ` + row + `.id OR playlist_id = ` + row + `.playlist_id` }},
+			{Source: "station", Rows: true, Update: stationScope, Table: "playlist", Where: is("id", "playlist_id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "playlist_entry", Where: is("playlist_id", "playlist_id"), Leave: true},
+			{Source: "station", Rows: true, Update: stationScope, Table: "smart_list", Where: is("playlist_id", "playlist_id"), Leave: true},
+			// A device's downloads are its household's.
+			{Source: "device", Update: []string{"household_id"}, Table: "download", Where: is("device_id", "id"), Leave: true},
+		}),
 	Leaves: []Leave{
 		// A pair ended may end its profile's households knowing the pair,
 		// the account it names, that account's households and its
@@ -464,7 +484,7 @@ var V1 = Schema{
 		"account_identity", "client_log_entry", "conversion", "device_link", "identity_evidence", "identity_review", "join_code",
 		"library_folder", "log_entry", "log_part", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
-		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
+		"schema_migration", "sync_clock", "sync_scope", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
 		"play", "default_playlist_given", "password_reset", "api_key",
 	},
 }
@@ -508,3 +528,107 @@ func ownerCol(name, expr string) []Col {
 
 // pending marks an adult invited who has not yet joined.
 var pending = Col{Name: "pending", Expr: `kind = 'adult' AND COALESCE(password_hash, '') = ''`, Watch: []string{"kind", "password_hash"}}
+
+// is selects a row whose column col holds the source row's column of.
+func is(col, of string) func(row string) string {
+	return func(row string) string { return col + ` = ` + row + `.` + of }
+}
+
+// byEmail selects a request or an offer to the account row's email.
+func byEmail(row string) string { return `email = ` + row + `.email` }
+
+// stationScope are the columns of a station that decide who may tune to it.
+var stationScope = []string{"visibility", "account_id", "playlist_id"}
+
+// shares are the Rereads of a playlist shared, or no longer, by the share
+// table source, other being its key column besides playlist_id: the
+// playlist and what is its reach or leave whom the share names.
+func shares(source, other string) []Reread {
+	var out []Reread
+	for _, t := range []struct{ table, col string }{{"playlist", "id"}, {"playlist_entry", "playlist_id"}, {"smart_list", "playlist_id"},
+		{"cover", "playlist_id"}} {
+		out = append(out, Reread{Source: source, Rows: true, Update: []string{"playlist_id", other}, Table: t.table,
+			Where: is(t.col, "playlist_id"), Leave: true})
+	}
+	return out
+}
+
+// joins are the Rereads of a profile, the source row's column profile,
+// joining or leaving the household in its column household: by an insert
+// or delete, or with update, by a change of those columns. What is the
+// profile's, and what reaches it, enter or leave that household's scope;
+// what is of whom the profile sees or shares a household with, and of that
+// household's members, enter or leave the scope of the profile's
+// households, or name an owner or editor some household may now see or
+// no longer.
+func joins(source, profile, household string, update []string) []Reread {
+	type sel = func(row string) string
+	p := func(row string) string { return row + `.` + profile }
+	h := func(row string) string { return row + `.` + household }
+	people := func(row string) string {
+		return `SELECT ` + p(row) + ` UNION SELECT account_id FROM account_visible WHERE profile_id = ` + p(row) +
+			` UNION SELECT q.account_id FROM membership m JOIN membership q ON q.household_id = m.household_id WHERE m.account_id = ` + p(row) +
+			` UNION SELECT account_id FROM membership WHERE household_id = ` + h(row)
+	}
+	among := func(cols ...string) sel {
+		return func(row string) string {
+			out := make([]string, len(cols))
+			for i, c := range cols {
+				out[i] = c + ` IN (` + people(row) + `)`
+			}
+			return strings.Join(out, " OR ")
+		}
+	}
+	own := func(row string) string { return `account_id = ` + p(row) }
+	stations := func(row string) string {
+		return `SELECT id FROM station WHERE ` + among("account_id", "created_by", "modified_by")(row)
+	}
+	playlists := func(row string) string {
+		return `SELECT id FROM playlist WHERE ` + among("account_id", "created_by", "modified_by")(row) +
+			` OR id IN (SELECT playlist_id FROM playlist_share WHERE account_id = ` + p(row) + `)
+			OR id IN (SELECT playlist_id FROM playlist_household_share WHERE household_id = ` + h(row) + `
+				OR household_id IN (SELECT household_id FROM membership WHERE account_id = ` + p(row) + `))
+			OR id IN (SELECT playlist_id FROM station WHERE id IN (` + stations(row) + `))`
+	}
+	in := func(col string, set sel) sel {
+		return func(row string) string { return col + ` IN (` + set(row) + `)` }
+	}
+	either := func(a, b sel) sel { return func(row string) string { return `(` + a(row) + `) OR (` + b(row) + `)` } }
+	emailed := func(row string) string { return `email IN (SELECT email FROM account WHERE id = ` + p(row) + `)` }
+	var out []Reread
+	for _, t := range []struct {
+		table string
+		where sel
+	}{
+		{"account", among("id")},
+		{"household", either(is("id", household), in("id", func(row string) string {
+			return `SELECT household_id FROM membership WHERE account_id IN (` + people(row) + `)`
+		}))},
+		{"account_visible", is("profile_id", profile)},
+		{"household_member", either(is("household_id", household), among("account_id"))},
+		{"adult_link", either(is("a_id", profile), is("b_id", profile))},
+		{"friendship", among("a_id", "b_id")},
+		{"friend_request", either(is("from_id", profile), emailed)},
+		{"friend_request_decline", own},
+		{"profile_offer", emailed},
+		{"profile_offer_decline", own},
+		{"account_allow", own},
+		{"watch_state", own},
+		{"favorite", own},
+		{"home_row", own},
+		{"playlist", in("id", playlists)},
+		{"playlist_entry", either(in("playlist_id", playlists), among("created_by", "modified_by"))},
+		{"smart_list", in("playlist_id", playlists)},
+		{"cover", either(in("playlist_id", playlists), in("station_id", stations))},
+		{"playlist_share", either(own, in("playlist_id", playlists))},
+		{"playlist_household_share", either(is("household_id", household), in("playlist_id", playlists))},
+		{"station", in("id", stations)},
+		{"station_day", in("station_id", stations)},
+		{"station_time", in("station_id", stations)},
+		{"station_program", in("station_id", stations)},
+		{"station_loop", in("station_id", stations)},
+	} {
+		out = append(out, Reread{Source: source, Rows: update == nil, Update: update, Table: t.table, Where: t.where, Leave: true})
+	}
+	return out
+}

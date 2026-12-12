@@ -116,14 +116,24 @@ func TestChangesSnapshotWhen(t *testing.T) {
 	if p := changes(t, s, uid.N(201), &v, "", 100); p.Mode != replica.Diff {
 		t.Errorf("at the purge: %s", p.Mode)
 	}
-	// Another household's membership changes which rows some household
-	// holds, and is told to every household.
+	// A profile joining another household reaches both as a diff.
 	mustExec(t, d, `INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(101), 0)`)
-	if p := changes(t, s, uid.N(201), &v, "", 100); p.Mode != replica.Snapshot {
-		t.Errorf("after a scope change: %s", p.Mode)
+	for _, h := range []int{201, 202} {
+		if p := changes(t, s, uid.N(h), &v, "", 100); p.Mode != replica.Diff {
+			t.Errorf("%d after a membership: %s", h, p.Mode)
+		}
 	}
-	if p := changes(t, s, uid.N(201), &v, "1.2.3", 100); p.Mode != replica.Snapshot {
-		t.Errorf("after a scope change, on a later page: %s", p.Mode)
+	// A device moving makes the household it moves to snapshot, and no
+	// other.
+	mustExec(t, d, `UPDATE device SET household_id = uid(202) WHERE id = uid(1)`)
+	if p := changes(t, s, uid.N(202), &v, "", 100); p.Mode != replica.Snapshot {
+		t.Errorf("after a device moved in: %s", p.Mode)
+	}
+	if p := changes(t, s, uid.N(202), &v, "1.2.3", 100); p.Mode != replica.Snapshot {
+		t.Errorf("after a device moved in, on a later page: %s", p.Mode)
+	}
+	if p := changes(t, s, uid.N(201), &v, "", 100); p.Mode != replica.Diff {
+		t.Errorf("after a device moved out: %s", p.Mode)
 	}
 }
 
