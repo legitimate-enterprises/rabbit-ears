@@ -136,7 +136,7 @@ func TestChannelAndVideoViews(t *testing.T) {
 
 	// A watched video played again partway is in progress too.
 	time.Sleep(2 * time.Millisecond)
-	w.watch(t, b1, true, 4000)
+	w.watch(t, b1, true, 6000)
 	if vs, _ := w.r.Videos(youtube.VideoFilter{AccountID: &w.viewer, InProgress: true, Sort: "played"}); !slices.Equal(ids(vs), []uid.ID{b1, a2}) {
 		t.Fatalf("in progress, latest played first: %v", ids(vs))
 	}

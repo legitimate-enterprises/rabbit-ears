@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -56,6 +57,25 @@ func TestNearTheEndMarksWatched(t *testing.T) {
 	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 5_000}, nil)
 	if ws := e.watchState(m); !ws.Watched || ws.PositionMs != 5_000 || ws.PlayCount != 1 {
 		t.Fatalf("credits, then a rewatch: %+v", ws)
+	}
+}
+
+// A position under five seconds is stored as 0, so a title opened by mistake
+// is not in Continue watching; five seconds is.
+func TestShortPositionLeavesNoResumePoint(t *testing.T) {
+	e := newEnv(t)
+	dur := int64(100_000)
+	m, sid, _ := e.timed(&dur)
+	continuing := func() bool {
+		return slices.Contains(homeIDs(homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindContinueWatching)), m)
+	}
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 4_999}, nil)
+	if ws := e.watchState(m); ws.PositionMs != 0 || continuing() {
+		t.Fatalf("just under five seconds: %+v", ws)
+	}
+	e.expect(204, "PUT", sid+"/position", e.plain.token, map[string]any{"positionMs": 5_000}, nil)
+	if ws := e.watchState(m); ws.PositionMs != 5_000 || !continuing() {
+		t.Fatalf("at five seconds: %+v", ws)
 	}
 }
 

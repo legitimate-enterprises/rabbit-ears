@@ -834,7 +834,7 @@ func TestResolveDownloadsMixesQualitiesAcrossLibraries(t *testing.T) {
 	a, b := e.wide(movies), e.wide(films)
 	_, ep := e.show(tv, "Show", "TV-G")
 	e.fileOf(ep, e.wideClip(), "")
-	e.mark(ep, false, 4000)
+	e.mark(ep, false, 6000)
 	res, _ := e.resolveTitles(200, map[string]any{"itemId": a, "quality": "480p"}, map[string]any{"itemId": b, "quality": "360p"},
 		map[string]any{"itemId": ep, "quality": "720p"})
 	if len(res.Titles) != 3 {
@@ -861,7 +861,7 @@ func TestResolveDownloadsMixesQualitiesAcrossLibraries(t *testing.T) {
 		}
 		sum += *got.SizeBytes
 	}
-	if *res.Titles[0].SizeBytes <= *res.Titles[1].SizeBytes || res.Titles[2].PositionMs != 4000 || res.SizeBytes != sum {
+	if *res.Titles[0].SizeBytes <= *res.Titles[1].SizeBytes || res.Titles[2].PositionMs != 6000 || res.SizeBytes != sum {
 		t.Fatalf("%+v", res)
 	}
 }

@@ -59,7 +59,7 @@ test("an adult plays a fixture, by direct play where the browser decodes it in h
   await page.getByRole("link", { name: "Play", exact: true }).click();
 
   await expect(pill(page)).toContainText(hardware ? "Direct play" : "Video transcode");
-  await played(page, 1);
+  await played(page, 5);
   await page.getByRole("button", { name: "Pause" }).click();
   const at = await page.evaluate(() => document.querySelector("video")!.currentTime);
 

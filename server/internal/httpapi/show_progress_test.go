@@ -106,7 +106,7 @@ func TestShowProgress(t *testing.T) {
 	if a := at(e.showProgress(me, ""), 0); a.Unwatched != 1 || a.InProgress {
 		t.Fatalf("an earlier unwatched episode is not next: %+v", a)
 	}
-	e.mark(s1e1, true, 3000)
+	e.mark(s1e1, true, 6000)
 	next(&s1e1)
 	if a := at(e.showProgress(me, ""), 0); !a.InProgress {
 		t.Fatalf("a watched episode played again partway is in progress: %+v", a)

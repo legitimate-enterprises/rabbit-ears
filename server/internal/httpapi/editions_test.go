@@ -74,23 +74,23 @@ func TestEditionsInDetailsPlaybackAndResume(t *testing.T) {
 	if e.sessionFile(st.SessionId) != cut {
 		t.Fatalf("extended played file %s", e.sessionFile(st.SessionId))
 	}
-	e.expect(204, "PUT", "/playback/sessions/"+itoa(st.SessionId)+"/position", e.plain.token, map[string]any{"positionMs": 3000}, nil)
+	e.expect(204, "PUT", "/playback/sessions/"+itoa(st.SessionId)+"/position", e.plain.token, map[string]any{"positionMs": 6000}, nil)
 	var ws api.WatchState
 	e.expect(200, "GET", "/profiles/"+itoa(e.plain.account.ID)+"/watch-state/"+itoa(m), e.plain.token, nil, &ws)
-	if ws.EditionId == nil || *ws.EditionId != ext.Id || ws.PositionMs != 3000 {
+	if ws.EditionId == nil || *ws.EditionId != ext.Id || ws.PositionMs != 6000 {
 		t.Fatalf("watch state %+v", ws)
 	}
 	if st := e.start(m, sdrWeb()); st.PositionMs != 0 {
 		t.Fatalf("the default edition resumed the extended one's position: %d", st.PositionMs)
 	}
-	if st := e.startEdition(m, ext.Id, sdrWeb()); st.PositionMs != 3000 {
+	if st := e.startEdition(m, ext.Id, sdrWeb()); st.PositionMs != 6000 {
 		t.Fatalf("the extended edition did not resume: %d", st.PositionMs)
 	}
 	w, err := e.svc.WatchStates.Repo().Get(e.plain.account.ID, m)
 	must(t, err)
 	w.Watched = true
 	must(t, e.svc.WatchStates.Repo().Save(w))
-	if st := e.startEdition(m, ext.Id, sdrWeb()); st.PositionMs != 3000 {
+	if st := e.startEdition(m, ext.Id, sdrWeb()); st.PositionMs != 6000 {
 		t.Fatalf("a watched title did not resume its position: %d", st.PositionMs)
 	}
 

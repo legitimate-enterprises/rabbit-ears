@@ -142,25 +142,25 @@ func TestHomeContinueWatching(t *testing.T) {
 	tb := e.youtubeLibrary()
 	song := e.song(e.library("music"), "Hum")
 
-	e.mark(older, false, 1000)
+	e.mark(older, false, 6000)
 	e.mark(done, true, 0)
-	e.mark(tb.older, false, 2000)
-	e.mark(ep, false, 3000)
-	e.mark(song, false, 4000)
-	e.mark(rewatch, true, 5000)
+	e.mark(tb.older, false, 7000)
+	e.mark(ep, false, 8000)
+	e.mark(song, false, 9000)
+	e.mark(rewatch, true, 10000)
 
 	row := homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindContinueWatching)
 	if got, want := homeIDs(row), []uid.ID{rewatch, ep, tb.older, older}; !slices.Equal(got, want) {
 		t.Fatalf("in progress, latest played first, no song and nothing finished: %v, want %v", got, want)
 	}
 	en := row.Entries[1]
-	if en.Show == nil || en.Show.Id != show || en.WatchState == nil || en.WatchState.PositionMs != 3000 {
+	if en.Show == nil || en.Show.Id != show || en.WatchState == nil || en.WatchState.PositionMs != 8000 {
 		t.Fatalf("an episode carries its show and state: %+v", en)
 	}
-	if v := row.Entries[2].Video; v == nil || v.PositionMs != 2000 || row.Entries[2].Item != nil {
+	if v := row.Entries[2].Video; v == nil || v.PositionMs != 7000 || row.Entries[2].Item != nil {
 		t.Fatalf("a video carries its own position: %+v", row.Entries[2])
 	}
-	if w := row.Entries[0].WatchState; w == nil || !w.Watched || w.PositionMs != 5000 {
+	if w := row.Entries[0].WatchState; w == nil || !w.Watched || w.PositionMs != 10000 {
 		t.Fatalf("a watched title played again is in progress: %+v", row.Entries[0])
 	}
 
@@ -178,13 +178,13 @@ func TestHomeContinueWatchingHoldsTwenty(t *testing.T) {
 		ids = append(ids, e.movie(films, "Film "+itoa(i)))
 	}
 	for _, id := range ids[:20] {
-		e.mark(id, false, 1000)
+		e.mark(id, false, 6000)
 	}
 	row := homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindContinueWatching)
 	if len(row.Entries) != 20 || row.Entries[0].Item.Id != ids[19] {
 		t.Fatalf("twenty: %v", homeIDs(row))
 	}
-	e.mark(ids[20], false, 1000)
+	e.mark(ids[20], false, 6000)
 	got := homeIDs(homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindContinueWatching))
 	if len(got) != 20 || got[0] != ids[20] || slices.Contains(got, ids[0]) {
 		t.Fatalf("the twenty latest of twenty-one: %v", got)
@@ -309,7 +309,7 @@ func TestHomeRecentlyAdded(t *testing.T) {
 	}
 	order = slices.Insert(order, 3, show)
 	e.added(append(order, *e.parentOf(ep), ep)...)
-	e.mark(order[0], false, 1000)
+	e.mark(order[0], false, 6000)
 
 	row := homeRow(e.home(e.plain.token, e.plain.account.ID), api.HomeRowKindRecentlyAdded)
 	if got := homeIDs(row); !slices.Equal(got, order[:20]) {
@@ -318,7 +318,7 @@ func TestHomeRecentlyAdded(t *testing.T) {
 	if p := row.Entries[3].ShowProgress; p == nil || p.ShowId != show || p.Episodes != 1 || p.Seasons != 1 {
 		t.Fatalf("a show carries its progress: %+v", row.Entries[3])
 	}
-	if w := row.Entries[0].WatchState; w == nil || w.PositionMs != 1000 {
+	if w := row.Entries[0].WatchState; w == nil || w.PositionMs != 6000 {
 		t.Fatalf("a movie carries its state: %+v", row.Entries[0])
 	}
 }

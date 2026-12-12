@@ -27,9 +27,9 @@ test("one profile on two devices: live rows, Move here and Watch together", asyn
     const resume = other.locator(".hero", { hasText: title }).getByRole("link", { name: "Resume" });
     await expect(resume).toHaveCount(0);
 
-    // The fixture is 10 s long: paused, its session stays open on that device.
+    // The fixture is 10 s long: paused past 5 s, its session stays open on that device.
     const hold = async (p: Page) => {
-      await expect.poll(() => time(p), { timeout: 30_000 }).toBeGreaterThan(1);
+      await expect.poll(() => time(p), { timeout: 30_000 }).toBeGreaterThan(5);
       await p.evaluate(() => document.querySelector("video")!.pause());
     };
     await page.evaluate((id) => (location.hash = `#/play/${id}`), movie.id);
