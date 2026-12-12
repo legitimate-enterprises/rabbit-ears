@@ -419,7 +419,7 @@ var V1 = Schema{
 		"library_folder", "log_entry", "log_part", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
-		"play", "default_playlist_given", "password_reset", "api_key",
+		"play", "default_playlist_given", "password_reset", "api_key", "account_visible",
 	},
 }
 

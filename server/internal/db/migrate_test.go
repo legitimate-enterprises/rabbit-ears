@@ -123,7 +123,7 @@ var (
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
-		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row"}
+		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -132,7 +132,7 @@ var (
 		"occasion", "occasion_exclusion", "occasion_item", "occasion_keyword", "occasion_phrase", "person",
 		"playlist", "playlist_entry", "playlist_household_share", "playlist_share", "profile_offer", "profile_offer_decline",
 		"server_info", "station", "station_day", "station_loop", "station_program", "station_time", "track",
-		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row"}
+		"watch_state", "friendship", "friend_request", "friend_request_decline", "smart_list", "home_row", "account_visible"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
 	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "log_part.ref_id", "station_loop.entry_id",
 		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
@@ -302,7 +302,7 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 			t.Errorf("index %s_sync missing", tb)
 		}
 	}
-	if got := names(t, d, "view"); !slices.Equal(got, []string{"credit_shown", "item_file", "item_genre_shown",
+	if got := names(t, d, "view"); !slices.Equal(got, []string{"account_visible_rule", "credit_shown", "item_file", "item_genre_shown",
 		"item_keyword_shown", "item_shown", "item_sort", "membership", "metadata_setting", "playlist_reach", "profile_home_row"}) {
 		t.Errorf("views %v", got)
 	}
@@ -315,7 +315,11 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 		"smart_item_genre_delete", "smart_item_genre_insert", "smart_item_genre_update", "smart_item_insert", "smart_item_update",
 		"smart_library_insert", "smart_media_file_update", "smart_metadata_delete", "smart_metadata_insert", "smart_metadata_update",
 		"smart_person_update", "smart_play_delete", "smart_play_insert", "smart_playlist_owner", "smart_server_info_update", "smart_track_delete", "smart_track_insert",
-		"smart_track_update", "smart_watch_delete", "smart_watch_insert", "smart_watch_update"}) {
+		"smart_track_update", "smart_watch_delete", "smart_watch_insert", "smart_watch_update",
+		"visible_account_delete", "visible_account_insert", "visible_account_update", "visible_friend_request_delete",
+		"visible_friend_request_insert", "visible_friend_request_update", "visible_friendship_delete", "visible_friendship_insert",
+		"visible_household_member_delete", "visible_household_member_insert", "visible_profile_offer_delete",
+		"visible_profile_offer_insert", "visible_profile_offer_update"}) {
 		t.Errorf("triggers %v", got)
 	}
 }
@@ -804,5 +808,65 @@ func TestMigrationTurnsKidsContentIntoAnAudience(t *testing.T) {
 	}
 	if _, err := d.Exec(`UPDATE item SET audience = 'teens'`); err == nil {
 		t.Error("an audience outside the three is allowed")
+	}
+}
+
+// The migration fills account_visible with every pair of a profile and an
+// account it may see, from the people, friendships, requests and offers
+// already there.
+func TestMigrationPairsEachProfileWithWhomItSees(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 27); err != nil {
+		t.Fatal(err)
+	}
+	// Household 1 has adult A, kid K and pending adult P; household 2 adult B,
+	// revoked adult R and kid L; household 3 adult C. A is friends with B and
+	// R; C asks A to be friends; B offers A the kid L.
+	const a, k, p, b, r, l, c = 1, 2, 3, 4, 5, 7, 6
+	for _, q := range []struct {
+		q    string
+		args []any
+	}{
+		{`INSERT INTO account (id, kind, email, name, password_hash, revoked_at, created_at, modified_at) VALUES
+			(?, 'adult', 'a@example.test', 'A', 'h', NULL, 0, 0), (?, 'adult', 'p@example.test', 'P', NULL, NULL, 0, 0),
+			(?, 'adult', 'b@example.test', 'B', 'h', NULL, 0, 0), (?, 'adult', 'r@example.test', 'R', 'h', 5, 0, 0),
+			(?, 'adult', 'c@example.test', 'C', 'h', NULL, 0, 0)`, []any{uid.N(a), uid.N(p), uid.N(b), uid.N(r), uid.N(c)}},
+		{`INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (?, 'One', ?, 0, 0), (?, 'Two', ?, 0, 0), (?, 'Three', ?, 0, 0)`,
+			[]any{uid.N(1), uid.N(a), uid.N(2), uid.N(b), uid.N(3), uid.N(c)}},
+		{`UPDATE account SET household_id = CASE WHEN id IN (?, ?) THEN ? WHEN id IN (?, ?) THEN ? ELSE ? END`,
+			[]any{uid.N(a), uid.N(p), uid.N(1), uid.N(b), uid.N(r), uid.N(2), uid.N(3)}},
+		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (?, 'kid', 'K', ?, 0, 0), (?, 'kid', 'L', ?, 0, 0)`,
+			[]any{uid.N(k), uid.N(1), uid.N(l), uid.N(2)}},
+		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (?, ?, 0), (?, ?, 0)`, []any{uid.N(a), uid.N(b), uid.N(a), uid.N(r)}},
+		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (?, ?, 'A@example.test', 9, 0, 0)`,
+			[]any{uid.N(1), uid.N(c)}},
+		{`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at)
+			VALUES (?, ?, ?, ?, 'a@example.test', 9, 0, 0)`, []any{uid.N(1), uid.N(l), uid.N(2), uid.N(b)}},
+	} {
+		if _, err := d.Exec(q.q, q.args...); err != nil {
+			t.Fatalf("%s: %v", q.q, err)
+		}
+	}
+	if err := db.MigrateTo(d, 28); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Query(`SELECT profile_id, account_id FROM account_visible`)
+	type pair struct{ p, a uid.ID }
+	got, err := db.Collect(rows, err, func(s db.Scanner) (pair, error) {
+		var v pair
+		return v, s.Scan(&v.p, &v.a)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var have []string
+	for _, v := range got {
+		have = append(have, fmt.Sprintf("%d>%d", v.p[15], v.a[15]))
+	}
+	slices.Sort(have)
+	want := []string{"1>2", "2>1", "3>1", "3>2", "1>4", "4>1", "5>1", "4>7", "7>4", "5>4", "5>7", "1>6", "1>7"}
+	slices.Sort(want)
+	if !slices.Equal(have, want) {
+		t.Errorf("account_visible %v, want %v", have, want)
 	}
 }
