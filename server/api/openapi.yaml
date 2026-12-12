@@ -6332,9 +6332,17 @@ paths:
     post:
       operationId: resolveDownloads
       tags: [downloads]
-      summary: What downloading the targets at a quality would keep on this device.
+      summary: What downloading the titles, each at its quality, would keep on this device.
       description: |
-        A movie, episode, song or YouTube video stands for itself, playing
+        Each of titles, a movie, episode, song or YouTube video playing
+        editionId or else its default edition, answers once per entry, in
+        request order, at its own quality. A title the profile may not see
+        answers 404, as one that does not exist does; an item that is no
+        such title answers 400 with the field titles.N.itemId.
+
+        The deprecated targets with quality answer as before, every title
+        at that quality, and cannot be combined with titles. A target: a
+        movie, episode, song or YouTube video stands for itself, playing
         editionId or else its default edition; a show, season, artist,
         album or channel for its episodes, songs or videos as they are now,
         in play order, a channel's by publish date, oldest first; a
@@ -6345,7 +6353,7 @@ paths:
         covering more than 5000 titles answers 400 with the field targets.
 
         Each title says what this device, as snapshot describes it, would
-        keep at quality: the file itself when it plays it (direct_play,
+        keep at its quality: the file itself when it plays it (direct_play,
         sizeBytes exact), else one MP4, or an M4A for a song, that the
         server converts (sizeBytes estimated). The snapshot's network group
         is not read. A size converts the picture to that rung, never above
@@ -11689,16 +11697,38 @@ components:
         collectionId: { $ref: "#/components/schemas/Id" }
         playlistId: { $ref: "#/components/schemas/Id" }
 
+    DownloadResolveTitle:
+      type: object
+      required: [itemId, quality]
+      properties:
+        itemId: { $ref: "#/components/schemas/Id" }
+        editionId:
+          $ref: "#/components/schemas/Id"
+          description: An edition of the item; absent is the default.
+        quality: { $ref: "#/components/schemas/DownloadQuality" }
+
     DownloadResolveInput:
       type: object
-      required: [targets, quality, snapshot]
+      description: Either titles, or the deprecated targets with quality.
+      required: [snapshot]
       properties:
+        titles:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/DownloadResolveTitle" }
         targets:
           type: array
           minItems: 1
           maxItems: 200
           items: { $ref: "#/components/schemas/DownloadTarget" }
-        quality: { $ref: "#/components/schemas/DownloadQuality" }
+          deprecated: true
+          x-deprecated-reason: Clients send titles, each with its own quality.
+        quality:
+          $ref: "#/components/schemas/DownloadQuality"
+          deprecated: true
+          x-deprecated-reason: Clients send titles, each with its own quality.
+          description: Every target's quality; only with targets.
         snapshot: { $ref: "#/components/schemas/CapabilitySnapshot" }
 
     DownloadTitle:

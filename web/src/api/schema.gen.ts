@@ -4236,8 +4236,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * What downloading the targets at a quality would keep on this device.
-         * @description A movie, episode, song or YouTube video stands for itself, playing
+         * What downloading the titles, each at its quality, would keep on this device.
+         * @description Each of titles, a movie, episode, song or YouTube video playing
+         *     editionId or else its default edition, answers once per entry, in
+         *     request order, at its own quality. A title the profile may not see
+         *     answers 404, as one that does not exist does; an item that is no
+         *     such title answers 400 with the field titles.N.itemId.
+         *
+         *     The deprecated targets with quality answer as before, every title
+         *     at that quality, and cannot be combined with titles. A target: a
+         *     movie, episode, song or YouTube video stands for itself, playing
          *     editionId or else its default edition; a show, season, artist,
          *     album or channel for its episodes, songs or videos as they are now,
          *     in play order, a channel's by publish date, oldest first; a
@@ -4248,7 +4256,7 @@ export interface paths {
          *     covering more than 5000 titles answers 400 with the field targets.
          *
          *     Each title says what this device, as snapshot describes it, would
-         *     keep at quality: the file itself when it plays it (direct_play,
+         *     keep at its quality: the file itself when it plays it (direct_play,
          *     sizeBytes exact), else one MP4, or an M4A for a song, that the
          *     server converts (sizeBytes estimated). The snapshot's network group
          *     is not read. A size converts the picture to that rung, never above
@@ -8088,9 +8096,22 @@ export interface components {
             collectionId?: components["schemas"]["Id"];
             playlistId?: components["schemas"]["Id"];
         };
-        DownloadResolveInput: {
-            targets: components["schemas"]["DownloadTarget"][];
+        DownloadResolveTitle: {
+            itemId: components["schemas"]["Id"];
+            /** @description An edition of the item; absent is the default. */
+            editionId?: components["schemas"]["Id"];
             quality: components["schemas"]["DownloadQuality"];
+        };
+        /** @description Either titles, or the deprecated targets with quality. */
+        DownloadResolveInput: {
+            titles?: components["schemas"]["DownloadResolveTitle"][];
+            /** @deprecated */
+            targets?: components["schemas"]["DownloadTarget"][];
+            /**
+             * @deprecated
+             * @description Every target's quality; only with targets.
+             */
+            quality?: components["schemas"]["DownloadQuality"];
             snapshot: components["schemas"]["CapabilitySnapshot"];
         };
         /** @description One title a request covers, and what the device would keep of it: quality to available, estimated set while sizeBytes is a prediction. watched and positionMs are the profile's progress, as WatchState has it for the edition named. */

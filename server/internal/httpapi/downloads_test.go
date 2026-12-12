@@ -718,13 +718,19 @@ func TestCreateDownloadsClaimsEachTitleOnItsOwn(t *testing.T) {
 // wide is a movie in lib of a 1280x720 file, larger than every fixture.
 func (e *env) wide(lib uid.ID) uid.ID {
 	e.t.Helper()
+	return e.probedIn(lib, e.wideClip(), "")
+}
+
+// wideClip is a new 1280x720 H.264 clip.
+func (e *env) wideClip() string {
+	e.t.Helper()
 	fixturePath(e.t, "h264-high41.mp4")
 	src := filepath.Join(e.t.TempDir(), "wide.mp4")
 	//nolint:gosec // a temp path
 	if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=1", "-c:v", "libx264", src).CombinedOutput(); err != nil {
 		e.t.Fatalf("%v: %s", err, out)
 	}
-	return e.probedIn(lib, src, "")
+	return src
 }
 
 // A batch takes one quality for every title, the deprecated way, or one on
@@ -801,6 +807,119 @@ func TestCreateDownloadsMixesQualitiesAcrossLibraries(t *testing.T) {
 	}
 	if fmt.Sprint(got) != "[original 480p 360p]" {
 		t.Fatal(got)
+	}
+}
+
+// resolveTitles resolves titles, each {itemId, quality} with an optional
+// editionId, for the plain adult on a browser.
+func (e *env) resolveTitles(status int, titles ...map[string]any) (api.DownloadResolution, []byte) {
+	e.t.Helper()
+	var res api.DownloadResolution
+	raw := e.expect(status, "POST", downloadsOf(e.plain.account.ID)+"/resolve", e.plain.token,
+		map[string]any{"titles": titles, "snapshot": sdrWeb()}, nil)
+	if status == 200 {
+		must(e.t, json.Unmarshal(raw, &res))
+	}
+	return res, raw
+}
+
+// One resolve answers titles of two movie libraries and a TV library, each
+// at its own quality, as each alone at that quality answers.
+func TestResolveDownloadsMixesQualitiesAcrossLibraries(t *testing.T) {
+	e := newEnv(t)
+	movies, tv := e.library("movies"), e.library("tv")
+	var lib api.Library
+	e.expect(201, "POST", "/libraries", e.admin.token, map[string]any{"name": "Films", "kind": "movies"}, &lib)
+	films := lib.Id
+	a, b := e.wide(movies), e.wide(films)
+	_, ep := e.show(tv, "Show", "TV-G")
+	e.fileOf(ep, e.wideClip(), "")
+	e.mark(ep, false, 4000)
+	res, _ := e.resolveTitles(200, map[string]any{"itemId": a, "quality": "480p"}, map[string]any{"itemId": b, "quality": "360p"},
+		map[string]any{"itemId": ep, "quality": "720p"})
+	if len(res.Titles) != 3 {
+		t.Fatalf("%+v", res)
+	}
+	var sum int64
+	for i, c := range []struct {
+		id      uid.ID
+		quality string
+		kind    api.DownloadTitleKind
+		lib     uid.ID
+		kept    string
+	}{{a, "480p", api.DownloadTitleKindMovie, movies, "480p"}, {b, "360p", api.DownloadTitleKindMovie, films, "360p"},
+		{ep, "720p", api.DownloadTitleKindEpisode, tv, "original"}} {
+		got := res.Titles[i]
+		var alone api.DownloadResolution
+		e.expect(200, "POST", downloadsOf(e.plain.account.ID)+"/resolve", e.plain.token,
+			map[string]any{"targets": []map[string]any{{"itemId": c.id}}, "quality": c.quality, "snapshot": sdrWeb()}, &alone)
+		want := alone.Titles[0]
+		if got.ItemId != c.id || got.Kind != c.kind || got.LibraryId != c.lib || !got.Available || *got.Quality != api.DownloadQuality(c.kept) ||
+			*got.SizeBytes != *want.SizeBytes || *got.Verdict != *want.Verdict || *got.Container != *want.Container ||
+			got.PositionMs != want.PositionMs || got.Watched != want.Watched {
+			t.Fatalf("%d: %+v, alone %+v", i, got, want)
+		}
+		sum += *got.SizeBytes
+	}
+	if *res.Titles[0].SizeBytes <= *res.Titles[1].SizeBytes || res.Titles[2].PositionMs != 4000 || res.SizeBytes != sum {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// titles is the only form besides the deprecated targets with quality;
+// mixing them, or giving neither, answers 400, and a title must be one.
+func TestResolveDownloadsTakesTitles(t *testing.T) {
+	e := newEnv(t)
+	m := e.probed("h264-high41.mp4", "")
+	it, err := e.svc.Items.Repo().Get(m)
+	must(t, err)
+	tv := e.library("tv")
+	show, _ := e.show(tv, "Show", "TV-G")
+	r := e.movie(it.LibraryID, "R")
+	e.rate(r, "R")
+	k := e.kid(e.plain, "Kid")
+	kid := e.kidDevice(e.plain, k.Id)
+	base := downloadsOf(e.plain.account.ID) + "/resolve"
+	title := map[string]any{"itemId": m, "quality": "original"}
+	var res api.DownloadResolution
+	if e.expect(200, "POST", base, e.plain.token, map[string]any{"targets": []map[string]any{{"itemId": m}}, "quality": "original",
+		"snapshot": sdrWeb()}, &res); len(res.Titles) != 1 || res.Titles[0].ItemId != m {
+		t.Fatalf("the deprecated form: %+v", res)
+	}
+	if res, _ := e.resolveTitles(200, title, title); len(res.Titles) != 2 || res.SizeBytes != 2 {
+		t.Fatalf("each title as asked: %+v", res)
+	}
+	ed, err := e.svc.Editions.Repo().Default(m)
+	must(t, err)
+	if res, _ := e.resolveTitles(200, map[string]any{"itemId": m, "editionId": ed.ID, "quality": "original"}); len(res.Titles) != 1 ||
+		res.Titles[0].EditionId == nil || *res.Titles[0].EditionId != ed.ID {
+		t.Fatalf("an edition: %+v", res)
+	}
+	e.resolveTitles(404, title, map[string]any{"itemId": m, "editionId": uid.N(999999), "quality": "original"})
+	e.resolveTitles(404, title, map[string]any{"itemId": uid.N(999999), "quality": "original"})
+	e.expect(404, "POST", downloadsOf(k.Id)+"/resolve", kid, map[string]any{"titles": []map[string]any{{"itemId": r, "quality": "original"}},
+		"snapshot": sdrWeb()}, nil)
+	for name, c := range map[string]struct {
+		body  map[string]any
+		field string
+		msg   string
+	}{
+		"a show": {map[string]any{"titles": []map[string]any{title, {"itemId": show, "quality": "original"}}, "snapshot": sdrWeb()},
+			"titles.1.itemId", "movie, episode, song or video"},
+		"with targets": {map[string]any{"titles": []map[string]any{title}, "targets": []map[string]any{{"itemId": m}}, "snapshot": sdrWeb()},
+			"targets", "cannot be combined with titles"},
+		"with quality": {map[string]any{"titles": []map[string]any{title}, "quality": "original", "snapshot": sdrWeb()},
+			"quality", "cannot be combined with titles"},
+		"neither":       {map[string]any{"snapshot": sdrWeb()}, "titles", "required"},
+		"targets alone": {map[string]any{"targets": []map[string]any{{"itemId": m}}, "snapshot": sdrWeb()}, "quality", "required"},
+		"quality alone": {map[string]any{"quality": "original", "snapshot": sdrWeb()}, "titles", "required"},
+	} {
+		raw := e.expect(400, "POST", base, e.plain.token, c.body, nil)
+		var er api.Error
+		must(t, json.Unmarshal(raw, &er))
+		if er.Fields == nil || len(*er.Fields) != 1 || (*er.Fields)[0].Field != c.field || !strings.Contains((*er.Fields)[0].Message, c.msg) {
+			t.Fatalf("%s: %s", name, raw)
+		}
 	}
 }
 

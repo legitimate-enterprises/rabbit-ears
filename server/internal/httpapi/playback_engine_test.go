@@ -56,10 +56,17 @@ func (e *env) probed(name, path string) uid.ID {
 // probedIn is a movie in lib of src as probed, its file at path or else src.
 func (e *env) probedIn(lib uid.ID, src, path string) uid.ID {
 	e.t.Helper()
-	r, err := probe.Run(context.Background(), src)
-	must(e.t, err)
 	m := e.movie(lib, filepath.Base(src))
 	e.rate(m, "G")
+	e.fileOf(m, src, path)
+	return m
+}
+
+// fileOf gives item m a file of src as probed, at path or else src.
+func (e *env) fileOf(m uid.ID, src, path string) {
+	e.t.Helper()
+	r, err := probe.Run(context.Background(), src)
+	must(e.t, err)
 	if path == "" {
 		path = src
 	}
@@ -67,7 +74,6 @@ func (e *env) probedIn(lib uid.ID, src, path string) uid.ID {
 	f := &mediafile.File{ItemID: &m, Path: path, SizeBytes: 1, FileModifiedAt: now, Container: r.Container, DurationMs: r.DurationMs, Bitrate: r.Bitrate, ProbedAt: &now}
 	must(e.t, e.svc.MediaFiles.Repo().CreateFile(f))
 	must(e.t, e.svc.MediaFiles.Repo().ReplaceTracks(f.ID, r.Tracks))
-	return m
 }
 
 // sdrWeb is a local browser with hardware H.264 and HEVC, on an SDR display.

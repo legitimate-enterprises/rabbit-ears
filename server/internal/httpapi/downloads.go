@@ -29,16 +29,55 @@ func isTitle(kind string) bool {
 	return slices.Contains([]string{item.Movie, item.Episode, item.Song, item.Video}, kind)
 }
 
-// ResolveDownloads answers what downloading the targets would keep.
+// ResolveDownloads answers what downloading the titles, or the deprecated
+// targets, would keep.
 func (s *Server) ResolveDownloads(ctx context.Context, r api.ResolveDownloadsRequestObject) (api.ResolveDownloadsResponseObject, error) {
 	who, err := s.profile(ctx, r.ProfileId)
 	if err != nil {
 		return nil, err
 	}
+	in, snap, sel := r.Body, toSnapshot(ctx, r.Body.Snapshot, false), languages(playback.Selection{}, who)
+	targets := in.Targets //nolint:staticcheck // still answered for clients that predate titles
+	var titles []*service.DownloadTitle
+	switch {
+	case in.Titles != nil && targets != nil:
+		return nil, invalid("targets", "the deprecated targets cannot be combined with titles")
+	case in.Titles != nil && in.Quality != nil:
+		return nil, invalid("quality", "the deprecated quality cannot be combined with titles")
+	case in.Titles != nil:
+		for i, t := range *in.Titles {
+			got, err := s.downloadTitle(who, t.ItemId, t.EditionId, snap, sel, string(t.Quality), fmt.Sprintf("titles.%d.itemId", i))
+			if err != nil {
+				return nil, err
+			}
+			titles = append(titles, got)
+		}
+	case targets == nil:
+		return nil, invalid("titles", "required, or the deprecated targets with quality")
+	case in.Quality == nil:
+		return nil, invalid("quality", "required with the deprecated targets")
+	default:
+		if titles, err = s.targetTitles(ctx, who, *targets, snap, sel, string(*in.Quality)); err != nil {
+			return nil, err
+		}
+	}
+	out := api.ResolveDownloads200JSONResponse{Titles: make([]api.DownloadTitle, 0, len(titles))}
+	for _, t := range titles {
+		out.Titles = append(out.Titles, toDownloadTitle(t))
+		if t.Plan != nil {
+			out.SizeBytes += t.Plan.Bytes
+		}
+	}
+	return out, nil
+}
+
+// targetTitles is the titles the targets stand for, once each in target
+// order, at one quality.
+func (s *Server) targetTitles(ctx context.Context, who *account.Account, targets []api.DownloadTarget, snap playback.Snapshot, sel playback.Selection, quality string) ([]*service.DownloadTitle, error) {
 	a := service.AudienceFor(who)
 	seen := map[uid.ID]bool{}
 	var rows []playlist.Row
-	for _, t := range r.Body.Targets {
+	for _, t := range targets {
 		got, err := s.downloadTarget(ctx, who, a, t)
 		if err != nil {
 			return nil, err
@@ -53,18 +92,7 @@ func (s *Server) ResolveDownloads(ctx context.Context, r api.ResolveDownloadsReq
 			return nil, invalid("targets", fmt.Sprintf("cover more than %d titles", maxDownloadTitles))
 		}
 	}
-	titles, err := s.svc.Downloads.Titles(rows, who.ID, toSnapshot(ctx, r.Body.Snapshot, false), languages(playback.Selection{}, who), string(r.Body.Quality))
-	if err != nil {
-		return nil, err
-	}
-	out := api.ResolveDownloads200JSONResponse{Titles: make([]api.DownloadTitle, 0, len(titles))}
-	for _, t := range titles {
-		out.Titles = append(out.Titles, toDownloadTitle(t))
-		if t.Plan != nil {
-			out.SizeBytes += t.Plan.Bytes
-		}
-	}
-	return out, nil
+	return s.svc.Downloads.Titles(rows, who.ID, snap, sel, quality)
 }
 
 // downloadTarget is the rows a target stands for to the audience; a target
@@ -261,28 +289,34 @@ func batchQualities(in *api.DownloadBatchInput) ([]string, error) {
 	return qs, nil
 }
 
-// claim claims a title's file for the profile on this device.
-func (s *Server) claim(ctx context.Context, who *account.Account, in api.DownloadBatchTitle, snap playback.Snapshot, quality string) (api.Download, error) {
-	it, err := s.visibleTo(service.AudienceFor(who), in.ItemId)
+// downloadTitle is what the device would keep of a title the profile may
+// see; an item that is no title is invalid at field.
+func (s *Server) downloadTitle(who *account.Account, itemID uid.ID, editionID *uid.ID, snap playback.Snapshot, sel playback.Selection, quality, field string) (*service.DownloadTitle, error) {
+	it, err := s.visibleTo(service.AudienceFor(who), itemID)
 	if err != nil {
-		return api.Download{}, err
+		return nil, err
 	}
 	if !isTitle(it.Kind) {
-		return api.Download{}, invalid("itemId", "a download is of a movie, episode, song or video")
+		return nil, invalid(field, "a download is of a movie, episode, song or video")
 	}
 	var ed *uid.ID
-	if in.EditionId != nil {
-		e, err := s.edition(it.ID, *in.EditionId)
+	if editionID != nil {
+		e, err := s.edition(it.ID, *editionID)
 		if err != nil {
-			return api.Download{}, err
+			return nil, err
 		}
 		ed = &e
 	}
 	row, err := s.svc.Downloads.Row(it, ed)
 	if err != nil {
-		return api.Download{}, err
+		return nil, err
 	}
-	t, err := s.svc.Downloads.Title(row, who.ID, snap, languages(playback.Selection{AudioTrackID: in.AudioTrackId}, who), quality)
+	return s.svc.Downloads.Title(row, who.ID, snap, sel, quality)
+}
+
+// claim claims a title's file for the profile on this device.
+func (s *Server) claim(ctx context.Context, who *account.Account, in api.DownloadBatchTitle, snap playback.Snapshot, quality string) (api.Download, error) {
+	t, err := s.downloadTitle(who, in.ItemId, in.EditionId, snap, languages(playback.Selection{AudioTrackID: in.AudioTrackId}, who), quality, "itemId")
 	if err != nil {
 		return api.Download{}, err
 	}
