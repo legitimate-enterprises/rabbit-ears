@@ -43,6 +43,8 @@ convenience, which don't often go together.
 - `web/` TypeScript web client (distributed with the server).
 - `scripts/` internal & dev tooling.
 - `fixtures/` CC media for integration tests.
+- [docs/deprecations.md](docs/deprecations.md) what the API and sync schema
+  deprecate, and how each still serves older clients.
 
 The other clients have repositories of their own, each built against one
 server release:
