@@ -58,12 +58,14 @@ interface Route {
 }
 
 const WATCHED: Live[] = ["watch_state", "playback"];
+/** What moves a container's rows and Home's watching rows: watching, and a container's progress. */
+const PROGRESSED: Live[] = [...WATCHED, "progress"];
 /** Every route by its hash's first segment; admin pages by "admin/<slug>", in nav order. */
 const ROUTES: Record<string, Route> = {
   home: {
     page: (c, _a, _q, changed) =>
-      home(c, !!changed?.size && [...changed].every((k) => WATCHED.includes(k))),
-    live: [...WATCHED, "station", "library"],
+      home(c, !!changed?.size && [...changed].every((k) => PROGRESSED.includes(k))),
+    live: [...PROGRESSED, "station", "library"],
   },
   tv: {
     page: (c, _a, q) => grid(c, "tv", q),
@@ -74,7 +76,7 @@ const ROUTES: Record<string, Route> = {
     live: [...WATCHED, "station", "playlist", "library"],
   },
   movie: { page: movie, section: "movies", live: [...WATCHED, "watch_together"] },
-  collection: { page: collection, section: "movies", live: WATCHED },
+  collection: { page: collection, section: "movies", live: PROGRESSED },
   occasion: { page: occasion },
   station: { page: stationPage, section: "stations", live: ["station"] },
   stations: { page: stations, live: ["station"] },
@@ -93,7 +95,7 @@ const ROUTES: Record<string, Route> = {
   artist: { page: artist, section: "music" },
   album: { page: album, section: "music" },
   "now-playing": { page: nowPlaying, section: "music" },
-  playlist: { page: playlist, live: ["playlist"] },
+  playlist: { page: playlist, live: ["playlist", ...PROGRESSED] },
   youtube: { page: youtube, live: WATCHED },
   channel: { page: channel, section: "youtube", live: WATCHED },
   video: { page: video, section: "youtube", live: [...WATCHED, "watch_together"] },

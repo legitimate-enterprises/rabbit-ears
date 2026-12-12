@@ -2,12 +2,23 @@ import { h } from "../../shared/dom";
 import { ok } from "../../shared/api";
 import type { Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
-import { color, epCode, resumeFraction, title, today, type Ctx, type Item } from "../data";
+import {
+  color,
+  epCode,
+  inProgress,
+  resumeFraction,
+  title,
+  today,
+  type Ctx,
+  type Item,
+  type WatchState,
+} from "../data";
 import { episodeSubOut, join, left, movieSub, runtime, showSub } from "../format";
 import { art, empty, playmark, section, watched } from "../ui";
 import { resumeHref } from "../editions";
 import { showStatus, watchDot, watchStatus, type WatchStatus } from "../watched";
 import { artKey, artOf, placeholderKind, type PlaceholderKind } from "../artwork";
+import { placeIn, startHref, type Container, type Progress } from "../progress";
 import { videoTile } from "./youtube";
 import { onNowTile } from "./stations";
 
@@ -29,7 +40,32 @@ type Card = {
   ph: PlaceholderKind;
   done?: number;
   status: WatchStatus;
+  /** Where the container it plays in has got to, as "4 of 27 in <name>". */
+  span?: string;
 };
+
+type In = { c: Container; name: string; p: Progress };
+
+/** The playlist or collection an entry is the current row of, with its progress. */
+const containerOf = (e: Entry): In | undefined =>
+  e.playlist && e.playlistProgress
+    ? { c: { kind: "playlist", id: e.playlist.id }, name: e.playlist.name, p: e.playlistProgress }
+    : e.collection && e.collectionProgress
+      ? {
+          c: { kind: "collection", id: e.collection.id },
+          name: e.collection.name,
+          p: e.collectionProgress,
+        }
+      : undefined;
+
+/** Plays itemId as the container's current row; a collection's movie resumes in its saved edition, a playlist's row leaves it to the player. */
+const playIn = ({ c, p }: In, itemId: string, w?: WatchState) =>
+  startHref(
+    c,
+    itemId,
+    p.index,
+    c.kind === "collection" && inProgress(w) ? w!.editionId : undefined,
+  );
 
 /** The rows watching changes. */
 const WATCHING: Schemas["HomeRowKind"][] = ["continue_watching", "next_up", "on_now"];
@@ -96,9 +132,13 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
     status: watchStatus(v),
   });
 
-  const progress = entries("continue_watching").map((e) =>
-    e.video ? videoCard(e.video) : itemCard(e as Entry & { item: Item }),
-  );
+  const progress = entries("continue_watching").map((e) => {
+    const card = e.video ? videoCard(e.video) : itemCard(e as Entry & { item: Item });
+    const k = containerOf(e);
+    return k
+      ? { ...card, play: playIn(k, card.id, e.watchState), span: placeIn(k.p, k.name) }
+      : card;
+  });
 
   const sections: HTMLElement[] = [];
   const latest = entries("recently_added").find((e) => e.item?.kind === "movie");
@@ -127,6 +167,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
               h("span.kicker", resuming ? "Continue watching" : "Featured"),
               h("h1.big", featured.head),
               h("p.line", featured.line),
+              featured.span ? h("p.line", featured.span) : null,
               h(
                 "div.actions",
                 h("a.btn.p", { href: featured.play }, resuming ? "Resume" : "Play"),
@@ -179,7 +220,36 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
       h("b", title(i!)),
       h("span.sub", i!.kind === "movie" ? movieSub(i!) : showSub(i!, showProgress?.seasons)),
     );
-  const nextUp = ({ item: e, show, watchState }: Entry) =>
+  const containerTile = ({ item: i, video: v, watchState: w }: Entry, k: In) => {
+    const name = v ? v.title : title(i!);
+    const span = placeIn(k.p, k.name);
+    const dot = watchDot(watchStatus(v ?? w));
+    return h(
+      "a.wide",
+      { href: playIn(k, (v ?? i)!.id, w), "aria-label": `Play ${name}, ${span}` },
+      withPlaymark(
+        v
+          ? h(
+              "div.art.w",
+              {
+                "aria-hidden": "true",
+                style: `background:${color(v.id)}`,
+                "data-art": artOf(v.posterUrl),
+                "data-ph": "video",
+              },
+              dot,
+            )
+          : art(i!, "w", dot),
+      ),
+      h("b", name),
+      h("span.sub", span),
+    );
+  };
+  const nextUp = (entry: Entry) => {
+    const k = containerOf(entry);
+    return k ? containerTile(entry, k) : showTile(entry);
+  };
+  const showTile = ({ item: e, show, watchState }: Entry) =>
     h(
       "a.wide",
       {
