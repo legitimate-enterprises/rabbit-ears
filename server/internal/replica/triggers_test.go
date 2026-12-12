@@ -541,3 +541,18 @@ func TestSortTitlesReachReplicas(t *testing.T) {
 		t.Errorf("after a title change %v", got)
 	}
 }
+
+// Rows re-sent together each take a version of their own, so no page of a
+// pass ends inside a version and skips the rest of it.
+func TestRereadsGiveEachRowItsOwnVersion(t *testing.T) {
+	d := seeded(t)
+	mustExec(t, d, `INSERT INTO server_info (id, name, metadata_source, metadata_mode, created_at, modified_at) VALUES (1, 'S', 'local', 'preferred', 0, 0)`)
+	v0, _ := clock(t, d)
+	mustExec(t, d, `UPDATE server_info SET metadata_source = 'remote'`)
+	v1, _ := clock(t, d)
+	got := strs(t, d, `SELECT sync_version FROM item WHERE id IN (uid(1), uid(2)) ORDER BY sync_version`)
+	if len(got) != 2 || got[0] == got[1] || stamp(t, d, `SELECT min(sync_version) FROM item`) <= v0 ||
+		stamp(t, d, `SELECT max(sync_version) FROM item`) > v1 {
+		t.Errorf("movies re-sent at %v, clock %d to %d", got, v0, v1)
+	}
+}

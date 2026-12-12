@@ -87,12 +87,17 @@ func (s Schema) Triggers() map[string]string {
 			bump(gone) + ` ` + clearOld + `; ` + bury + `; END`
 	}
 	for _, r := range s.Rereads {
+		// Each row re-sent takes a version of its own, as a page ends after
+		// a whole version.
 		stamp := func(where string) string {
-			return `UPDATE sync_clock SET version = version + 1; UPDATE ` + r.Table + ` SET sync_version = (SELECT version FROM sync_clock) WHERE ` + where + `;`
+			return `UPDATE ` + r.Table + ` SET sync_version = v.n FROM (SELECT rowid AS r, (SELECT version FROM sync_clock) + row_number() OVER () AS n
+				FROM ` + r.Table + ` WHERE ` + where + `) v WHERE ` + r.Table + `.rowid = v.r; UPDATE sync_clock SET version = version + changes();`
 		}
 		name := "sync_" + r.Source + "_" + r.Table + "_"
-		out[name+"update"] = `CREATE TRIGGER ` + name + `update AFTER UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
-			` WHEN ` + changed(r.Update) + ` BEGIN ` + stamp(`(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
+		if len(r.Update) > 0 {
+			out[name+"update"] = `CREATE TRIGGER ` + name + `update AFTER UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
+				` WHEN ` + changed(r.Update) + ` BEGIN ` + stamp(`(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
+		}
 		if r.Rows {
 			out[name+"insert"] = `CREATE TRIGGER ` + name + `insert AFTER INSERT ON ` + r.Source + ` BEGIN ` + stamp(r.Where("NEW")) + ` END`
 			out[name+"delete"] = `CREATE TRIGGER ` + name + `delete AFTER DELETE ON ` + r.Source + ` BEGIN ` + stamp(r.Where("OLD")) + ` END`
