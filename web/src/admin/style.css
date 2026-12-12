@@ -246,6 +246,10 @@
     background: rgba(255, 107, 107, 0.18);
     color: var(--err);
   }
+  .tag.report {
+    background: rgba(100, 168, 255, 0.18);
+    color: #64a8ff;
+  }
   .tag.admin {
     background: rgba(242, 179, 61, 0.18);
     color: var(--amber);
@@ -591,6 +595,10 @@
     background: rgba(0, 0, 0, 0.25);
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 12px;
+  }
+  tr.detail pre.report {
+    word-break: normal;
+    overflow-wrap: anywhere;
   }
   .gauges {
     display: grid;

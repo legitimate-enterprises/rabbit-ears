@@ -2371,6 +2371,29 @@ describe("logs", () => {
     expect(detail.querySelector("pre")?.textContent).toBe("TypeError: x is undefined\n  at render");
   });
 
+  it("shows a troubleshooting report under its own level, its text in full, and filters to reports", async () => {
+    const text = Array.from({ length: 80 }, (_, i) => `Line ${i}: ${"ok ".repeat(10)}`).join("\n");
+    const report = {
+      ...reported,
+      level: "troubleshooting",
+      message: "Troubleshooting report",
+      client: { ...reported.client, context: "troubleshooting", detail: text },
+    };
+    let query = new URL("http://x");
+    await boot_({
+      "GET /logs": (_b: unknown, url: URL) => ((query = url), page([report, ...entries])),
+    });
+    const tag = root.querySelector("tbody tr .tag")!;
+    expect(tag.textContent).toBe("Troubleshooting");
+    expect(tag.classList.contains("report")).toBe(true);
+    expect(tag.classList.contains("err")).toBe(false);
+    click(byText("button", "Show details"));
+    expect(root.querySelector("tr.detail pre.report")?.textContent).toBe(text);
+    select("Level", "troubleshooting");
+    await settle();
+    expect(query.searchParams.get("level")).toBe("troubleshooting");
+  });
+
   it("says a client's device and profile are gone once they are", async () => {
     const { platform, appVersion, osVersion, context } = reported.client;
     await boot_({

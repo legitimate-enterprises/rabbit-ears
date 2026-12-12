@@ -12,6 +12,7 @@ const LEVELS: [string, string][] = [
   ["info", "Info"],
   ["warn", "Warning"],
   ["error", "Error"],
+  ["troubleshooting", "Troubleshooting"],
 ];
 const SOURCES: [string, string][] = [
   ["", "All"],
@@ -46,6 +47,7 @@ const LEVEL_TAG: Record<string, [string, string]> = {
   info: ["Info", ""],
   warn: ["Warning", "warn"],
   error: ["Error", "err"],
+  troubleshooting: ["Troubleshooting", "report"],
 };
 const PAGE = 100;
 const KINDS: Record<Schemas["LogRefKind"], string> = {
@@ -166,7 +168,7 @@ export async function logs(ctx: Ctx): Promise<HTMLElement[]> {
                         "p.sub",
                         `Device: ${c.deviceName ?? "removed"} · Profile: ${c.profileName ?? "removed"}`,
                       ),
-                      c.detail ? h("pre", c.detail) : null,
+                      c.detail ? h(e.level === "troubleshooting" ? "pre.report" : "pre", c.detail) : null,
                     ]
                   : []),
               ),
