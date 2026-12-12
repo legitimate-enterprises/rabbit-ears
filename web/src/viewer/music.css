@@ -109,6 +109,10 @@ li[aria-current="true"] .tr .n {
 .qrow .pb {
   color: var(--text);
 }
+.qrow .star,
+.qrow .dropwrap {
+  flex: none;
+}
 .qrow.cur {
   background: rgba(242, 179, 61, 0.08);
 }

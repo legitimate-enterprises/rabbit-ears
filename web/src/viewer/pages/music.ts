@@ -6,7 +6,7 @@ import { color, type Ctx } from "../data";
 import { audioDetails, clock, minutes, plural } from "../format";
 import type { Song } from "../queue";
 import { caption, programTitle } from "../stations";
-import { back, btn, empty, icon, logo, meta, viewTabs } from "../ui";
+import { actionRow, back, btn, empty, guard, icon, logo, meta, opt, viewTabs } from "../ui";
 import {
   addToPlaylist,
   addToStation,
@@ -17,7 +17,8 @@ import {
 import { stationTiles } from "./stations";
 import { selection } from "../select";
 import { artOf } from "../artwork";
-import { favoriteIds, star } from "../favorites";
+import { favoriteIds, star, starFrom } from "../favorites";
+import { more, type MoreKind } from "../more";
 import { controls, type State } from "../controls";
 
 type Album = Schemas["MusicAlbum"];
@@ -58,8 +59,10 @@ interface Row {
   id?: string;
   on: () => void;
   remove?: () => void;
+  /** Controls after the time, beside the play button so a click on them plays nothing. */
+  end?: HTMLElement[];
 }
-/** One song-like row: a button that plays or opens it, and an optional remove. */
+/** One song-like row: a button that plays or opens it, an optional remove, and end controls. */
 export const row = (r: Row) =>
   h(
     `li.qrow${r.current ? ".cur" : ""}`,
@@ -79,7 +82,32 @@ export const row = (r: Row) =>
           icon("x", 16),
         )
       : null,
+    ...(r.end ?? []),
   );
+
+/** The ids of the songs the profile favorited, read once for a page of song rows; none on a failed read. */
+export const songStars = (ctx: Ctx) => favoriteIds(ctx, "song").catch(() => new Set<string>());
+
+/** A song row's star, after its length, and its More menu; page leaves out the Go to for itself. */
+export const songEnd = (
+  ctx: Ctx,
+  s: { id: string; artistId: string; albumId: string },
+  starred: Set<string>,
+  page?: "artist" | "album",
+) =>
+  [
+    starFrom(ctx, "song", s.id, starred.has(s.id)),
+    more(
+      "song",
+      { adult: ctx.profile.kind === "adult", started: false, page },
+      {
+        goArtist: () => opt("Go to artist", `#/artist/${s.artistId}`),
+        goAlbum: () => opt("Go to album", `#/album/${s.albumId}`),
+        addPlaylist: () => addToPlaylist(ctx, s.id, "music"),
+        addStation: () => addToStation(ctx, s.id, "music"),
+      },
+    ),
+  ].filter((e): e is HTMLElement => !!e);
 
 /** Rows that move by drag, or by Alt+Up and Alt+Down; move gets indexes into rows. */
 export function reorder(rows: HTMLElement[], move: (from: number, to: number) => void) {
@@ -126,20 +154,42 @@ const markPlaying = (list: HTMLElement) =>
 
 export const play = (songs: Song[], i: number, from: string, href: string, shuffle = false) =>
   void engine()?.play(songs, i, from, href, { shuffle });
-const playAll = (
+/** Play, an icon-only Shuffle, the Favorite star and More of an album or artist page. */
+const playRow = (
   songs: () => Promise<Song[]>,
   from: string,
   href: string,
-  ...extra: (HTMLElement | null)[]
+  fav: HTMLElement,
+  menu: HTMLElement | null,
 ) =>
-  h(
-    "div.actions",
-    btn("Play", "play", "p", async () => play(await songs(), 0, from, href)),
-    btn("Shuffle", "shuffle", "s", async () => {
-      const all = await songs();
-      play(all, Math.floor(Math.random() * all.length), from, href, true);
-    }),
-    ...extra,
+  actionRow({
+    play: btn("Play", "play", "p", async () => play(await songs(), 0, from, href)),
+    shuffle: h(
+      "button.btn.s.ico",
+      {
+        type: "button",
+        "aria-label": "Shuffle",
+        title: "Shuffle",
+        onclick: guard(async () => {
+          const all = await songs();
+          play(all, Math.floor(Math.random() * all.length), from, href, true);
+        }),
+      },
+      icon("shuffle", 16),
+    ),
+    fav,
+    more: menu,
+  });
+
+const moreOf = (ctx: Ctx, kind: MoreKind, id: string, goArtist?: string) =>
+  more(
+    kind,
+    { adult: ctx.profile.kind === "adult", started: false },
+    {
+      goArtist: () => (goArtist ? opt("Go to artist", `#/artist/${goArtist}`) : null),
+      addPlaylist: () => addToPlaylist(ctx, id, "music"),
+      addStation: () => addToStation(ctx, id, "music"),
+    },
   );
 
 const albumsOf = (ctx: Ctx, query: { artistId?: string; sort?: Schemas["MusicAlbumSort"] }) =>
@@ -377,7 +427,7 @@ export async function music(ctx: Ctx, _a: string[], query: URLSearchParams) {
 
 export async function artist(ctx: Ctx, [id]: string[]) {
   const artistId = id;
-  const [a, popular, albums] = await Promise.all([
+  const [a, popular, albums, starred] = await Promise.all([
     ok(ctx.api.GET("/music/artists/{artistId}", { params: { path: { artistId } } })),
     ok(
       ctx.api.GET("/music/songs", {
@@ -385,6 +435,7 @@ export async function artist(ctx: Ctx, [id]: string[]) {
       }),
     ).then((p) => p.items),
     albumsOf(ctx, { artistId, sort: "year" }),
+    songStars(ctx),
   ]);
   const href = `#/artist/${a.id}`;
   const top = h(
@@ -396,6 +447,7 @@ export async function artist(ctx: Ctx, [id]: string[]) {
         title: s.title,
         ms: s.durationMs,
         on: () => play(popular, i, a.name, href),
+        end: songEnd(ctx, s, starred, "artist"),
       }),
     ),
   );
@@ -418,13 +470,12 @@ export async function artist(ctx: Ctx, [id]: string[]) {
           plural(a.songCount, "song"),
           a.genres.map((g) => g.name).join(", "),
         ),
-        playAll(
+        playRow(
           () => songsOf(ctx, { artistId, sort: "album" }),
           a.name,
           href,
           star(ctx, "artist", a.id),
-          addToPlaylist(ctx, a.id, "music"),
-          addToStation(ctx, a.id, "music"),
+          moreOf(ctx, "artist", a.id),
         ),
         a.overview ? h("p.synopsis", a.overview) : null,
       ),
@@ -444,9 +495,10 @@ export async function artist(ctx: Ctx, [id]: string[]) {
 export async function album(ctx: Ctx, [id]: string[]) {
   const albumId = id;
   const al = await ok(ctx.api.GET("/music/albums/{albumId}", { params: { path: { albumId } } }));
-  const [songs, more] = await Promise.all([
+  const [songs, byArtist, starred] = await Promise.all([
     songsOf(ctx, { albumId }),
     albumsOf(ctx, { artistId: al.artistId, sort: "year" }),
+    songStars(ctx),
   ]);
   const href = `#/album/${al.id}`;
   const list = h(
@@ -460,11 +512,12 @@ export async function album(ctx: Ctx, [id]: string[]) {
         sub: s.artistId !== al.artistId ? s.artistName : undefined,
         ms: s.durationMs,
         on: () => play(songs, i, al.title, href),
+        end: songEnd(ctx, s, starred, "album"),
       }),
     ),
   );
   markPlaying(list);
-  const others = more.filter((m) => m.id !== al.id);
+  const others = byArtist.filter((m) => m.id !== al.id);
   return [
     back(al.artistName, `#/artist/${al.artistId}`),
     h(
@@ -480,13 +533,12 @@ export async function album(ctx: Ctx, [id]: string[]) {
           minutes(al.durationMs),
           al.lossless && h("span.tag", "Lossless"),
         ),
-        playAll(
+        playRow(
           async () => songs,
           al.title,
           href,
           star(ctx, "album", al.id),
-          addToPlaylist(ctx, al.id, "music"),
-          addToStation(ctx, al.id, "music"),
+          moreOf(ctx, "album", al.id, al.artistId),
         ),
         al.overview ? h("p.synopsis", al.overview) : null,
       ),

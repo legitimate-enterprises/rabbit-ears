@@ -5,6 +5,8 @@ import { setToken } from "../shared/api";
 import { boot } from "../app";
 import { at, calls, mockFetch, none, root, tag, tags, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import type { Ctx } from "./data";
+import { starFrom } from "./favorites";
 
 vi.mock("hls.js", () => ({
   default: class {
@@ -168,5 +170,30 @@ describe("the old Favorites page", () => {
     await until(() => r.querySelector("nav [aria-current=page]"));
     expect(r.querySelector("nav [aria-current=page]")!.textContent).toBe("Home");
     expect(text(r.querySelectorAll("header nav a"))).not.toContain("Favorites");
+  });
+});
+
+describe("starFrom", () => {
+  it("shows the state it is given, enabled, and toggles without reading favorites", async () => {
+    const answer = async () => ({ response: new Response(null, { status: 204 }) });
+    const api = { GET: vi.fn(), PUT: vi.fn(answer), DELETE: vi.fn(answer) };
+    const ctx = { profile: { id: uid(1) }, api } as unknown as Ctx;
+    const on = starFrom(ctx, "song", uid(5), true);
+    const off = starFrom(ctx, "song", uid(6), false);
+    expect([on, off].map((b) => [b.disabled, b.getAttribute("aria-pressed")])).toEqual([
+      [false, "true"],
+      [false, "false"],
+    ]);
+    on.click();
+    await vi.waitFor(() => expect(on.getAttribute("aria-pressed")).toBe("false"));
+    off.click();
+    await vi.waitFor(() => expect(off.getAttribute("aria-pressed")).toBe("true"));
+    expect(api.DELETE).toHaveBeenCalledWith("/profiles/{profileId}/favorites/{itemId}", {
+      params: { path: { profileId: uid(1), itemId: uid(5) } },
+    });
+    expect(api.PUT).toHaveBeenCalledWith("/profiles/{profileId}/favorites/{itemId}", {
+      params: { path: { profileId: uid(1), itemId: uid(6) } },
+    });
+    expect(api.GET).not.toHaveBeenCalled();
   });
 });

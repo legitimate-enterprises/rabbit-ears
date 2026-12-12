@@ -21,22 +21,20 @@ export const favorites = (ctx: Ctx, kind?: FavoriteKind) =>
 export const favoriteIds = async (ctx: Ctx, kind: FavoriteKind) =>
   new Set((await favorites(ctx, kind)).map((f) => f.itemId));
 
-/**
- * The Favorite toggle for item id, outlined off and filled on. It stays disabled until the
- * profile's favorites say which it is, and for good when they cannot be read.
- */
-export function star(ctx: Ctx, kind: FavoriteKind, id: string) {
+/** The Favorite button for item id, outlined off and filled on; set paints a state read elsewhere. */
+function toggle(ctx: Ctx, id: string) {
   let on = false;
   const b = h(
     "button.btn.s.star",
     { type: "button", "aria-label": "Favorite", title: "Favorite", disabled: true },
     icon("star", 16),
   ) as HTMLButtonElement;
-  const paint = () => {
+  const set = (v: boolean) => {
+    on = v;
     b.setAttribute("aria-pressed", String(on));
     b.querySelector("svg")!.setAttribute("fill", on ? "currentColor" : "none");
   };
-  paint();
+  set(false);
   const p = { params: { path: { profileId: ctx.profile.id, itemId: id } } };
   b.onclick = guard(async () => {
     await ok(
@@ -44,16 +42,31 @@ export function star(ctx: Ctx, kind: FavoriteKind, id: string) {
         ? ctx.api.DELETE("/profiles/{profileId}/favorites/{itemId}", p)
         : ctx.api.PUT("/profiles/{profileId}/favorites/{itemId}", p),
     );
-    on = !on;
-    paint();
+    set(!on);
   });
+  return { b, set };
+}
+
+/**
+ * The Favorite toggle for item id. It stays disabled until the profile's favorites say which it
+ * is, and for good when they cannot be read.
+ */
+export function star(ctx: Ctx, kind: FavoriteKind, id: string) {
+  const { b, set } = toggle(ctx, id);
   favorites(ctx, kind).then(
     (all) => {
-      on = all.some((f) => f.itemId === id);
-      paint();
+      set(all.some((f) => f.itemId === id));
       b.disabled = false;
     },
     () => {},
   );
+  return b;
+}
+
+/** The Favorite toggle for item id when the caller already read which it is, as a list does once. */
+export function starFrom(ctx: Ctx, _kind: FavoriteKind, id: string, initial: boolean) {
+  const { b, set } = toggle(ctx, id);
+  set(initial);
+  b.disabled = false;
   return b;
 }
