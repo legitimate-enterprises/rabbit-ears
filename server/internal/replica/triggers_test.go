@@ -252,15 +252,18 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 	}{
 		{`INSERT INTO watch_state (account_id, item_id, changed_at) VALUES (uid(2), uid(1), 0)`, true, false},
 		{`UPDATE account SET name = 'Kid' WHERE id = uid(2)`, true, false},
-		// Who a profile sees: account_visible changes by snapshot alone.
-		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(4), 'kid', 'L', uid(1), 0, 0)`, true, true},
-		{`UPDATE account SET revoked_at = 1 WHERE id = uid(4)`, true, true},
-		// A pair naming a deleted account names no card.
+		// Who a profile sees: account_visible's rows and tombstones.
+		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(4), 'kid', 'L', uid(1), 0, 0)`, true, false},
+		{`UPDATE account SET revoked_at = 1 WHERE id = uid(4)`, true, false},
 		{`DELETE FROM account WHERE id = uid(4)`, true, false},
-		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(5), 'adult', 'c@example.test', 'C', uid(1), 0, 0)`, true, true},
-		{`UPDATE account SET password_hash = 'x' WHERE id = uid(5)`, true, true},
+		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(5), 'adult', 'c@example.test', 'C', uid(1), 0, 0)`, true, false},
+		{`UPDATE account SET password_hash = 'x' WHERE id = uid(5)`, true, false},
 		{`UPDATE account SET password_hash = 'y' WHERE id = uid(5)`, true, false},
-		{`UPDATE account SET kind = 'adult' WHERE id = uid(2)`, true, true},
+		{`UPDATE account SET kind = 'adult' WHERE id = uid(2)`, true, false},
+		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (uid(1), uid(3), 0)`, true, false},
+		{`DELETE FROM friendship`, true, false},
+		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(1), uid(3), 'a@example.test', 9, 0, 0)`, true, false},
+		{`DELETE FROM friend_request`, true, false},
 		{`UPDATE station SET name = 'T' WHERE id = uid(1)`, true, false},
 		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(2), uid(1), 0)`, true, true},
 		{`DELETE FROM household_member WHERE household_id = uid(2)`, true, true},
@@ -288,7 +291,8 @@ func TestScopeDefiningChangesMoveScopeVersion(t *testing.T) {
 		if moved := v1 != v0; moved != c.synced {
 			t.Errorf("%s: clock %d to %d", c.write, v0, v1)
 		}
-		if moved := s1 != s0; moved != c.scope || moved && s1 != v1 {
+		// The scope version is one of the write's own versions.
+		if moved := s1 != s0; moved != c.scope || moved && (s1 <= v0 || s1 > v1) {
 			t.Errorf("%s: scope version %d to %d, clock %d", c.write, s0, s1, v1)
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 )
 
@@ -29,6 +28,21 @@ type Schema struct {
 	// Rereads lists the changes that alter a column one table derives from
 	// another, which re-send its rows.
 	Rereads []Reread
+	// Leaves lists the deletions after which rows may leave a household's
+	// scope without being deleted.
+	Leaves []Leave
+}
+
+// Leave names the deletions from the server table Source after which rows
+// of the server table Table may have left some household's scope. Rows,
+// over the deleted row, selects each such row's key and that household's
+// id, as k1 onward: the row is buried for that household alone, its id in
+// the key part after the row's key, and Table's TombScope lets that
+// tombstone reach it only while the row stays out of its scope, and, once
+// the row is deleted, only where the row's own tombstone does not.
+type Leave struct {
+	Source, Table string
+	Rows          func(row string) string
 }
 
 // Reread names the changes to the server table Source, a change of Update's
@@ -74,17 +88,11 @@ type Col struct {
 // one entering it may be older than the client's version, so either makes
 // clients snapshot.
 type Defines struct {
-	Rows bool // inserting or deleting a row, or changing its key
-	// Inserts is inserting a row; a deletion leaves what referred to the
-	// row naming nothing.
-	Inserts bool
-	Update  []string // changing one of these columns
+	Rows   bool     // inserting or deleting a row, or changing its key
+	Update []string // changing one of these columns
 	// When, if set, is the condition over the row, OLD or NEW, a change
 	// above alters a scope only for.
 	When func(row string) string
-	// Also, if set, is a condition over OLD and NEW under which an update
-	// of a synced column alters a scope too.
-	Also string
 }
 
 func plain(names ...string) []Col {
@@ -176,21 +184,9 @@ const (
 )
 
 var (
-	// visible pairs each member, profile_id, with each account it may see,
-	// account_id: those it sees as account.Repo.Sees answers, a stranger who
-	// asked it to be friends, and one who offered it a profile and that
-	// profile. It is the snapshot's account_visible.
-	visible = `SELECT m.account_id AS profile_id, a.id AS account_id FROM membership m JOIN account a ON a.id IN (` + related + `)
-			WHERE m.household_id = ?1 AND ` + account.SeesOf("m.account_id", "a") + `
-		UNION SELECT a.id, r.from_id FROM friend_request r JOIN account a ON a.email = r.email AND a.id <> r.from_id
-			WHERE a.id IN (` + members + `)
-		UNION SELECT a.id, o.from_id FROM profile_offer o JOIN account a ON a.email = o.email AND a.id <> o.from_id
-			WHERE a.id IN (` + members + `)
-		UNION SELECT a.id, o.profile_id FROM profile_offer o JOIN account a ON a.email = o.email AND a.id <> o.from_id
-			WHERE a.id IN (` + members + `)`
 	// known are members and the accounts some member may see: no other
 	// person reaches the replica.
-	known = members + ` UNION SELECT account_id FROM (` + visible + `)`
+	known = members + ` UNION SELECT account_id FROM account_visible WHERE profile_id IN (` + members + `)`
 	// households are this one and those of known accounts.
 	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + known + `)`
 )
@@ -252,18 +248,24 @@ var V1 = Schema{
 
 		{Name: "household", Source: "household", Key: []string{"id"}, Cols: plain("id", "name", "adult_id", "created_at", "modified_at", "created_by",
 			"modified_by"),
-			Scope: `id IN (` + households + `)`},
+			Scope: `id IN (` + households + `)`, TombScope: `k2 = 0 OR k2 = ?1 AND k1 NOT IN (` + households + `) AND k1 IN (SELECT id FROM household)`},
 		{Name: "account", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "kind", "email", "name", "is_admin",
 			"household_id", "birthday", "filter_mode", "movie_ceiling", "tv_ceiling", "revoked_at", "created_at", "modified_at",
 			"created_by", "modified_by", "hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds"),
 			Col{Name: "has_pin", Expr: `COALESCE(pin_hash, '') <> ''`, Watch: []string{"pin_hash"}}, pending),
-			Scope: `id IN (` + members + `)`},
+			Scope: `id IN (` + members + `)`, TombScope: `k2 = 0`},
 		// The other accounts members see, as a share shows them.
 		{Name: "account_card", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "name", "kind", "color", "household_id",
-			"revoked_at"), pending), Scope: `id IN (` + known + `)`},
+			"revoked_at"), pending), Scope: `id IN (` + known + `)`, TombScope: `k2 = 0 OR k2 = ?1 AND k1 NOT IN (` + known + `) AND k1 IN (SELECT id FROM account)`},
 		// The email of members' friends, which no other account card shows.
 		{Name: "friend_card", Source: "account", Key: []string{"id"}, Cols: plain("id", "email"),
-			Scope: `id IN (` + friends + `) AND id IN (` + known + `)`},
+			Scope:     `id IN (` + friends + `) AND id IN (` + known + `)`,
+			TombScope: `k2 = 0 OR k2 = ?1 AND NOT (k1 IN (` + friends + `) AND k1 IN (` + known + `)) AND k1 IN (SELECT id FROM account)`},
+		// Each member paired with each account it may see.
+		{Name: "account_visible", Source: "account_visible", Key: []string{"profile_id", "account_id"}, Cols: plain("profile_id", "account_id"),
+			Scope: `profile_id IN (` + members + `)`,
+			TombScope: `k3 = ?1 AND (k1, k2) NOT IN (SELECT profile_id, account_id FROM account_visible WHERE profile_id IN (` +
+				members + `))`},
 		{Name: "household_member", Source: "household_member", Key: []string{"household_id", "account_id"},
 			Cols: plain("household_id", "account_id"), Scope: `household_id = ?1 OR account_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + households + `) OR k2 IN (` + known + `)`},
@@ -273,8 +275,10 @@ var V1 = Schema{
 			Scope:     `a_id IN (` + members + `) OR b_id IN (` + members + `)`,
 			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
 		{Name: "friendship", Source: "friendship", Key: []string{"a_id", "b_id"}, Cols: plain("a_id", "b_id", "created_at"),
-			Scope:     `(a_id IN (` + members + `) OR b_id IN (` + members + `)) AND a_id IN (` + known + `) AND b_id IN (` + known + `)`,
-			TombScope: `k1 IN (` + known + `) OR k2 IN (` + known + `)`},
+			Scope: `(a_id IN (` + members + `) OR b_id IN (` + members + `)) AND a_id IN (` + known + `) AND b_id IN (` + known + `)`,
+			TombScope: `k3 = 0 AND (k1 IN (` + known + `) OR k2 IN (` + known + `)) OR k3 = ?1 AND NOT ((k1 IN (` + members + `) OR k2 IN (` +
+				members + `)) AND k1 IN (` + known + `) AND k2 IN (` + known + `)) AND ((k1, k2) IN (SELECT a_id, b_id FROM friendship) OR NOT (k1 IN (` +
+				known + `) OR k2 IN (` + known + `)))`},
 		// Members' own requests, as they sent them: whatever the receiver
 		// does, none of these columns changes.
 		{Name: "friend_request", Source: "friend_request", Key: []string{"id"}, Cols: plain("id", "from_id", "email", "created_at",
@@ -391,14 +395,10 @@ var V1 = Schema{
 	Defines: map[string]Defines{
 		"household_member":         {Rows: true},
 		"adult_link":               {Rows: true, Update: []string{"tv"}},
-		"friendship":               {Rows: true},
-		"friend_request":           {Rows: true},
-		"profile_offer":            {Rows: true},
 		"playlist_share":           {Rows: true},
 		"playlist_household_share": {Rows: true},
-		// Which accounts a member sees: account.SeesOf.
-		"account": {Inserts: true, Update: []string{"household_id", "email", "revoked_at", "kind"},
-			Also: `(OLD.password_hash IS NULL) IS NOT (NEW.password_hash IS NULL)`},
+		// email names who a request or an offer is to.
+		"account":  {Update: []string{"household_id", "email"}},
 		"playlist": {Update: []string{"account_id"}},
 		"station":  {Rows: true, Update: []string{"visibility", "account_id", "playlist_id"}},
 		"device":   {Update: []string{"household_id"}},
@@ -413,14 +413,65 @@ var V1 = Schema{
 			Where: func(row string) string { return `id = ` + row + `.item_id` }},
 		{Source: "server_info", Update: []string{"metadata_source", "metadata_mode"}, Table: "item",
 			Where: func(string) string { return `kind IN ('` + item.Movie + `','` + item.Show + `')` }},
+		// A pair made or ended changes who knows the account it names: its
+		// card, households and friendships, and the owner of its playlists
+		// and stations.
+		{Source: "account_visible", Rows: true, Table: "account", Where: func(row string) string { return `id = ` + row + `.account_id` }},
+		{Source: "account_visible", Rows: true, Table: "household",
+			Where: func(row string) string {
+				return `id IN (SELECT household_id FROM membership WHERE account_id = ` + row + `.account_id)`
+			}},
+		{Source: "account_visible", Rows: true, Table: "friendship",
+			Where: func(row string) string { return row + `.account_id IN (a_id, b_id)` }},
+		{Source: "account_visible", Rows: true, Table: "playlist", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
+		{Source: "account_visible", Rows: true, Table: "station", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
+		// A friendship made or ended changes the friend cards of the two,
+		// and the editors their households are named.
+		{Source: "friendship", Rows: true, Table: "account", Where: func(row string) string { return `id IN (` + row + `.a_id, ` + row + `.b_id)` }},
+		{Source: "friendship", Rows: true, Table: "playlist", Where: editedBy},
+		{Source: "friendship", Rows: true, Table: "playlist_entry", Where: editedBy},
+		{Source: "friendship", Rows: true, Table: "station", Where: editedBy},
+	},
+	Leaves: []Leave{
+		// A pair ended may end its profile's households knowing the pair,
+		// the account it names, that account's households and its
+		// friendships with their members.
+		{Source: "account_visible", Table: "account_visible", Rows: func(row string) string {
+			return `SELECT ` + row + `.profile_id AS k1, ` + row + `.account_id AS k2, household_id AS k3 FROM membership WHERE account_id = ` +
+				row + `.profile_id`
+		}},
+		{Source: "account_visible", Table: "account", Rows: func(row string) string {
+			return `SELECT ` + row + `.account_id AS k1, household_id AS k2 FROM membership WHERE account_id = ` + row + `.profile_id`
+		}},
+		{Source: "account_visible", Table: "household", Rows: func(row string) string {
+			return `SELECT q.household_id AS k1, p.household_id AS k2 FROM membership p, membership q WHERE p.account_id = ` + row +
+				`.profile_id AND q.account_id = ` + row + `.account_id`
+		}},
+		{Source: "account_visible", Table: "friendship", Rows: func(row string) string {
+			return `SELECT f.a_id AS k1, f.b_id AS k2, p.household_id AS k3 FROM membership p JOIN friendship f ON ` + row +
+				`.account_id IN (f.a_id, f.b_id) WHERE p.account_id = ` + row + `.profile_id AND CASE WHEN f.a_id = ` + row +
+				`.account_id THEN f.b_id ELSE f.a_id END IN (SELECT account_id FROM membership WHERE household_id = p.household_id)`
+		}},
+		// A friendship ended ends each one's households knowing the other's
+		// email.
+		{Source: "friendship", Table: "account", Rows: func(row string) string {
+			return `SELECT ` + row + `.b_id AS k1, household_id AS k2 FROM membership WHERE account_id = ` + row + `.a_id
+				UNION SELECT ` + row + `.a_id, household_id FROM membership WHERE account_id = ` + row + `.b_id`
+		}},
 	},
 	NotSynced: []string{
 		"account_identity", "client_log_entry", "conversion", "device_link", "identity_evidence", "identity_review", "join_code",
 		"library_folder", "log_entry", "log_part", "playback_session", "seek_preview", "session_plan_entry", "song_release",
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
-		"play", "default_playlist_given", "password_reset", "api_key", "account_visible",
+		"play", "default_playlist_given", "password_reset", "api_key",
 	},
+}
+
+// editedBy is whether a row's editors include either of the friendship
+// row's two, whom editors names only to who relates to them.
+func editedBy(row string) string {
+	return `created_by IN (` + row + `.a_id, ` + row + `.b_id) OR modified_by IN (` + row + `.a_id, ` + row + `.b_id)`
 }
 
 // activeOccasion is whether the row's occasion is active, as only those

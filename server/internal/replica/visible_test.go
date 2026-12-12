@@ -3,11 +3,13 @@ package replica_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"slices"
 	"strconv"
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -111,39 +113,237 @@ func TestAccountVisibleIsEachProfilesOwn(t *testing.T) {
 	}
 }
 
-// Unfriending makes clients snapshot, and the snapshot drops the pair and,
-// once no profile sees her, the card.
-func TestUnfriendingDropsThePairAndTheCard(t *testing.T) {
+// diffPull pulls household's c from since as pull does, failing if the
+// server asks it to snapshot.
+func diffPull(t *testing.T, s *replica.Sync, household uid.ID, c copyOf, since *int64, when string) *int64 {
+	t.Helper()
+	ctx := context.Background()
+	if p, err := s.Changes(ctx, household, since, "", 1000); err != nil || p.Mode != replica.Diff {
+		t.Fatalf("%s: %v asks for %v", when, err, p.Mode)
+	}
+	since, err := pull(ctx, s, household, c, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return since
+}
+
+// pairKey is the copyOf key of account_visible's pair of fixture ids.
+func pairKey(p, a int) string { return "[" + u(p) + " " + u(a) + "]" }
+
+// A friendship reaches its households as a diff: the pair and the friend's
+// card, household and friendship. Unfriending tombstones the pair and, once
+// no profile sees her, those.
+func TestAFriendshipReachesItsHouseholdsAsADiff(t *testing.T) {
 	ctx := context.Background()
 	d := peopleDB(t)
 	s := syncOf(t, d)
-	_, f := snapshotOf(t, s, uid.N(201))
+	c := copyOf{}
+	since, err := pull(ctx, s, uid.N(201), c, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, d, `INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(131)), max(uid(101), uid(131)), 0)`)
+	since = diffPull(t, s, uid.N(201), c, since, "befriending Zara")
+	if c["account_visible"][pairKey(101, 131)] == "" || c["account_card"][key(131)] == "" || c["friend_card"][key(131)] == "" ||
+		c["household"][key(204)] == "" {
+		t.Error("befriending Zara brings no pair, card or household of hers")
+	}
+	converged(t, d, uid.N(201), c, since, "after befriending Zara")
+
 	unfriend := `DELETE FROM friendship WHERE a_id = min(uid(101), uid(111)) AND b_id = max(uid(101), uid(111))`
 	mustExec(t, d, unfriend)
-	if p, err := s.Changes(ctx, uid.N(201), &f.Version, "", 100); err != nil || p.Mode != replica.Snapshot {
-		t.Fatalf("after unfriending: %v, %v", p.Mode, err)
+	since = diffPull(t, s, uid.N(201), c, since, "unfriending Helga")
+	if c["account_visible"][pairKey(101, 111)] != "" || c["account_card"][key(111)] != "" || c["friend_card"][key(111)] != "" ||
+		c["household"][key(202)] != "" {
+		t.Error("unfriending Helga leaves her pair, card or household")
 	}
-	r, _ := snapshotOf(t, s, uid.N(201))
-	if got, w := pairs(t, r), want(append([]string{"102>121"}, home...)...); !slices.Equal(got, w) {
-		t.Errorf("account_visible %v, want %v", got, w)
-	}
-	for _, q := range []string{`account_card WHERE id = uid(111)`, `friend_card WHERE id = uid(111)`, `household WHERE id = uid(202)`,
-		`friendship WHERE uid(111) IN (a_id, b_id)`} {
-		if count(t, r, `SELECT count(*) FROM `+q) != 0 {
-			t.Errorf("%s survives unfriending", q)
-		}
-	}
+	converged(t, d, uid.N(201), c, since, "after unfriending Helga")
 
-	// Another profile still seeing her keeps her card.
+	// Another profile still seeing her keeps her card, not Curt's pair.
 	mustExec(t, d, `INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(111)), max(uid(101), uid(111)), 0),
 		(min(uid(102), uid(111)), max(uid(102), uid(111)), 0)`)
+	since = diffPull(t, s, uid.N(201), c, since, "befriending Helga twice")
 	mustExec(t, d, unfriend)
-	r, _ = snapshotOf(t, s, uid.N(201))
-	if got, w := pairs(t, r), want(append([]string{"102>111", "102>121"}, home...)...); !slices.Equal(got, w) {
-		t.Errorf("account_visible %v, want %v", got, w)
+	since = diffPull(t, s, uid.N(201), c, since, "unfriending Helga again")
+	if c["account_visible"][pairKey(101, 111)] != "" || c["account_card"][key(111)] == "" {
+		t.Error("Curt keeps the pair, or Partner's friend lost her card")
 	}
-	if count(t, r, `SELECT count(*) FROM account_card WHERE id = uid(111)`) != 1 {
-		t.Error("Partner's friend lost her card")
+	converged(t, d, uid.N(201), c, since, "after unfriending Helga again")
+}
+
+// A profile made, joining, changing kind, revoked or deleted in one
+// household makes no household snapshot; every one catches up by diff.
+func TestAProfileElsewhereMakesNoOneSnapshot(t *testing.T) {
+	ctx := context.Background()
+	d := peopleDB(t)
+	s := syncOf(t, d)
+	households := []int{201, 202, 203, 204, 205}
+	copies, versions := map[int]copyOf{}, map[int]*int64{}
+	for _, h := range households {
+		copies[h] = copyOf{}
+		v, err := pull(ctx, s, uid.N(h), copies[h], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		versions[h] = v
+	}
+	for _, q := range []string{
+		`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0)`,
+		`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(151), 'adult', 'new@example.test', 'New', uid(203), 0, 0)`,
+		`UPDATE account SET password_hash = 'h' WHERE id = uid(151)`,
+		`UPDATE account SET kind = 'adult' WHERE id = uid(103)`,
+		`UPDATE account SET revoked_at = 5 WHERE id = uid(121)`,
+		`UPDATE account SET revoked_at = NULL WHERE id = uid(121)`,
+		`DELETE FROM account WHERE id = uid(142)`,
+	} {
+		mustExec(t, d, q)
+		for _, h := range households {
+			versions[h] = diffPull(t, s, uid.N(h), copies[h], versions[h], q)
+			converged(t, d, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, q))
+		}
+	}
+}
+
+// pairsWanted is every pair account.Repo.Sees answers among d's profiles
+// and accounts, with each stranger's friend request or profile offer to a
+// profile, as pairs names them.
+func pairsWanted(t *testing.T, d *sql.DB) []string {
+	t.Helper()
+	ids := func(q string) []uid.ID {
+		rows, err := d.Query(q)
+		out, err := db.Collect(rows, err, db.Column[uid.ID])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	name := func(id uid.ID) string {
+		for _, n := range []int{101, 102, 103, 111, 112, 121, 131, 141, 142, 151} {
+			if uid.N(n) == id {
+				return strconv.Itoa(n)
+			}
+		}
+		return ""
+	}
+	repo := account.New(d)
+	var out []string
+	for _, p := range ids(`SELECT DISTINCT account_id FROM membership`) {
+		a, err := repo.Get(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range ids(`SELECT id FROM account`) {
+			if sees, err := repo.Sees(a, x); err != nil {
+				t.Fatal(err)
+			} else if sees {
+				out = append(out, name(p)+">"+name(x))
+			}
+		}
+	}
+	addressed := `SELECT a.id FROM account a WHERE a.email = %[1]s.email AND a.id <> %[1]s.from_id AND a.id IN (SELECT account_id FROM membership)`
+	for _, q := range []string{
+		`SELECT (` + fmt.Sprintf(addressed, "r") + `), from_id FROM friend_request r`,
+		`SELECT (` + fmt.Sprintf(addressed, "o") + `), from_id FROM profile_offer o`,
+		`SELECT (` + fmt.Sprintf(addressed, "o") + `), profile_id FROM profile_offer o`,
+	} {
+		rows, err := d.Query(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var p *uid.ID
+			var x uid.ID
+			if err := rows.Scan(&p, &x); err != nil {
+				t.Fatal(err)
+			}
+			if p != nil && !slices.Contains(out, name(*p)+">"+name(x)) {
+				out = append(out, name(*p)+">"+name(x))
+			}
+		}
+		if err := rows.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// After every kind of write that changes who sees whom, the stored
+// account_visible holds exactly the pairs account.Repo.Sees and the
+// requests and offers answer, and every household's client catches up by
+// diff to what a fresh snapshot holds; a change of membership alone still
+// makes it snapshot.
+func TestStoredPairsFollowEveryWrite(t *testing.T) {
+	ctx := context.Background()
+	d := peopleDB(t)
+	s := syncOf(t, d)
+	households := []int{201, 202, 203, 204, 205}
+	copies, versions := map[int]copyOf{}, map[int]*int64{}
+	for _, h := range households {
+		copies[h] = copyOf{}
+		v, err := pull(ctx, s, uid.N(h), copies[h], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		versions[h] = v
+	}
+	for _, w := range []struct {
+		write      string
+		membership bool
+	}{
+		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(131)), max(uid(101), uid(131)), 0)`, false},
+		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(601), uid(141), 'partner@example.test', 9, 0, 0)`, false},
+		// Accepting deletes the request and makes the friendship.
+		{`DELETE FROM friend_request WHERE id = uid(601);
+			INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(102), uid(141)), max(uid(102), uid(141)), 0)`, false},
+		{`INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(602), uid(131), 'bob@example.test', 9, 0, 0)`, false},
+		{`INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (uid(121), uid(602), 0)`, false},
+		{`DELETE FROM friend_request WHERE expires_at <= 9`, false},
+		{`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0)`, false},
+		{`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(603), uid(142), uid(205), uid(141), 'bob@example.test', 9, 0, 0)`, false},
+		{`INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(121), uid(603), 0)`, false},
+		{`DELETE FROM profile_offer WHERE expires_at <= 9`, false},
+		{`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(604), uid(142), uid(205), uid(141), 'helga@example.test', 9, 0, 0)`, false},
+		// Accepting puts the profile into the receiver's household.
+		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(142), 0);
+			DELETE FROM profile_offer WHERE id = uid(604)`, true},
+		{`DELETE FROM household_member WHERE household_id = uid(202) AND account_id = uid(142)`, true},
+		{`INSERT INTO account (id, kind, email, name, household_id, created_at, modified_at) VALUES (uid(151), 'adult', 'new@example.test', 'New', uid(203), 0, 0)`, false},
+		{`UPDATE account SET password_hash = 'h' WHERE id = uid(151)`, false},
+		{`UPDATE account SET kind = 'adult' WHERE id = uid(103)`, false},
+		{`UPDATE account SET kind = 'kid', email = NULL, password_hash = NULL WHERE id = uid(103)`, false},
+		{`UPDATE account SET revoked_at = 5 WHERE id = uid(121)`, false},
+		{`UPDATE account SET revoked_at = NULL WHERE id = uid(121)`, false},
+		{`UPDATE account SET email = 'bobby@example.test' WHERE id = uid(121)`, true},
+		{`UPDATE account SET household_id = uid(202) WHERE id = uid(103)`, true},
+		{`DELETE FROM account WHERE id = uid(142)`, false},
+		{`DELETE FROM friendship WHERE a_id = min(uid(101), uid(131)) AND b_id = max(uid(101), uid(131))`, false},
+		// Partner alone in 201 knows Bob, and Sam.
+		{`DELETE FROM account WHERE id = uid(102)`, false},
+		{`DELETE FROM household WHERE id = uid(205)`, true},
+	} {
+		mustExec(t, d, w.write)
+		if got, want := pairs(t, d), pairsWanted(t, d); !slices.Equal(got, want) {
+			t.Errorf("after %s account_visible\n%v\nwant\n%v", w.write, got, want)
+		}
+		for _, h := range households {
+			if count(t, d, `SELECT count(*) FROM household WHERE id = ?`, uid.N(h)) == 0 {
+				continue
+			}
+			if w.membership {
+				v, err := pull(ctx, s, uid.N(h), copies[h], versions[h])
+				if err != nil {
+					t.Fatal(err)
+				}
+				versions[h] = v
+			} else {
+				versions[h] = diffPull(t, s, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, w.write))
+			}
+			converged(t, d, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, w.write))
+		}
 	}
 }
 

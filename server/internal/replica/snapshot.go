@@ -118,7 +118,6 @@ var static = []string{
 	`CREATE TABLE holiday_date (key TEXT, day TEXT, PRIMARY KEY (key, day))`,
 	`CREATE TABLE holiday_color (key TEXT, position INTEGER, color TEXT, PRIMARY KEY (key, position))`,
 	`CREATE TABLE replica_meta (schema INTEGER, version INTEGER, household_id BLOB)`,
-	`CREATE TABLE account_visible (profile_id BLOB, account_id BLOB, PRIMARY KEY (profile_id, account_id))`,
 }
 
 // schema is every statement that defines V1's replica, read from the
@@ -277,9 +276,6 @@ func (s *Sync) fill(ctx context.Context, path string, household uid.ID) (version
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return 0, fmt.Errorf("holidays: %w", err)
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO snap.account_visible (profile_id, account_id) `+visible, household); err != nil {
-		return 0, fmt.Errorf("account_visible: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO snap.replica_meta (schema, version, household_id) VALUES (?, ?, ?)`,
 		V1.Version, version, household); err != nil {

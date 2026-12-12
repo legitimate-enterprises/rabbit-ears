@@ -60,9 +60,6 @@ func (s Schema) Triggers() map[string]string {
 				rows, gone = def.When("NEW"), def.When("OLD")
 			}
 		}
-		if def.Inserts {
-			rows = "1"
-		}
 		stampNew := `UPDATE ` + name + ` SET sync_version = (SELECT version FROM sync_clock) WHERE rowid = NEW.rowid;`
 		clearNew := `DELETE FROM sync_tombstone WHERE ` + match(name, "NEW", key) + `;`
 		clearOld := `DELETE FROM sync_tombstone WHERE ` + match(name, "OLD", key)
@@ -74,9 +71,6 @@ func (s Schema) Triggers() map[string]string {
 			if def.When != nil {
 				scopeWhen = `(` + scopeWhen + `) AND (` + def.When("OLD") + ` OR ` + def.When("NEW") + `)`
 			}
-		}
-		if def.Also != "" {
-			scopeWhen = `(` + scopeWhen + `) OR ` + def.Also
 		}
 		out["sync_"+name+"_insert"] = `CREATE TRIGGER sync_` + name + `_insert AFTER INSERT ON ` + name + ` BEGIN ` +
 			bump(rows) + ` ` + stampNew + ` ` + clearNew + ` END`
@@ -102,6 +96,16 @@ func (s Schema) Triggers() map[string]string {
 			out[name+"insert"] = `CREATE TRIGGER ` + name + `insert AFTER INSERT ON ` + r.Source + ` BEGIN ` + stamp(r.Where("NEW")) + ` END`
 			out[name+"delete"] = `CREATE TRIGGER ` + name + `delete AFTER DELETE ON ` + r.Source + ` BEGIN ` + stamp(r.Where("OLD")) + ` END`
 		}
+	}
+	for _, l := range s.Leaves {
+		k := []string{"k1", "k2", "k3"}[:len(keys[l.Table])+1]
+		for len(k) < 3 {
+			k = append(k, "0")
+		}
+		name := "sync_" + l.Source + "_" + l.Table + "_leave"
+		out[name] = `CREATE TRIGGER ` + name + ` AFTER DELETE ON ` + l.Source + ` BEGIN INSERT OR REPLACE INTO sync_tombstone (tbl, k1, k2, k3, version, at)
+			SELECT '` + l.Table + `', ` + strings.Join(k, ", ") + `, (SELECT version FROM sync_clock) + row_number() OVER (),
+			CAST(strftime('%s', 'now') AS INTEGER) * 1000 FROM (` + l.Rows("OLD") + `); UPDATE sync_clock SET version = version + changes(); END`
 	}
 	return out
 }
