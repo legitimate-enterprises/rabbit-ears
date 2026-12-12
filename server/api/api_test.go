@@ -100,6 +100,7 @@ func TestReplayableOperations(t *testing.T) {
 		"setAudience", "clearAudience", "setAudiences",
 		"setProfilePreferences", "putFavorite", "deleteFavorite", "sendFriendRequest", "deleteFriendRequest", "deleteFriend", "sendProfileOffer", "deleteProfileOffer",
 		"reportClientErrors",
+		"putPlaylistProgress", "deletePlaylistProgress", "putCollectionProgress", "deleteCollectionProgress",
 	}
 	doc, err := api.GetSpec()
 	if err != nil {

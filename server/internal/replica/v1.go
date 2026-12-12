@@ -315,6 +315,14 @@ var V1 = Schema{
 		{Name: "watch_state", Source: "watch_state", Key: []string{"account_id", "item_id"}, Cols: plain("account_id", "item_id",
 			"position_ms", "watched", "play_count", "last_played_at", "changed_at", "edition_id"),
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
+		// A member's place in a playlist or collection; the client derives
+		// what plays next from it as getPlaylistProgress does.
+		{Name: "playlist_progress", Source: "playlist_progress", Key: []string{"account_id", "playlist_id"}, Cols: plain("account_id",
+			"playlist_id", "entry_id", "item_id", "seq", "started_at", "changed_at"),
+			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
+		{Name: "collection_progress", Source: "collection_progress", Key: []string{"account_id", "collection_id"}, Cols: plain("account_id",
+			"collection_id", "item_id", "seq", "started_at", "changed_at"),
+			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		{Name: "favorite", Source: "favorite", Key: []string{"account_id", "item_id"}, Cols: plain("account_id", "item_id", "created_at"),
 			Scope: `account_id IN (` + members + `)`, TombScope: `k1 IN (` + members + `) OR ` + gone("k1", "account")},
 		{Name: "home_row", Source: "home_row", Key: []string{"account_id", "kind"}, Cols: plain("account_id", "kind", "position", "enabled"),
@@ -614,6 +622,8 @@ func joins(source, profile, household string, update []string) []Reread {
 		{"profile_offer_decline", own},
 		{"account_allow", own},
 		{"watch_state", own},
+		{"playlist_progress", own},
+		{"collection_progress", own},
 		{"favorite", own},
 		{"home_row", own},
 		{"playlist", in("id", playlists)},

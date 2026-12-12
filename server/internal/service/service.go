@@ -88,6 +88,7 @@ type Services struct {
 	Together     *WatchTogetherService
 	Local        *LocalCheckService
 	UpNext       *UpNextService
+	Progress     *ProgressService
 	Home         *HomeService
 	Related      *RelatedService
 	Downloads    *DownloadService
@@ -179,7 +180,8 @@ func New(d *sql.DB) *Services {
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
 	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
-	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations)
+	s.Progress = NewProgressService(d, s.Playlists)
+	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations, s.Progress)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s
 }

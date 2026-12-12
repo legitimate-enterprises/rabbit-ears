@@ -70,7 +70,7 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 	var tell []uid.ID
 	err = s.svc.WatchStates.Repo().InTx(func(repo *watchstate.Repo) error {
 		for _, id := range marks {
-			_, changed, err := saveWatchStateIn(repo, r.ProfileId, id, at, func(w *watchstate.State) { w.Mark(r.Body.Watched, 0) })
+			_, changed, err := saveWatchStateIn(repo, r.ProfileId, id, at, watchstate.Play{}, func(w *watchstate.State) { w.Mark(r.Body.Watched, 0) })
 			if err != nil {
 				return err
 			}

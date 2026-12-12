@@ -663,7 +663,7 @@ func (s *Server) PutWatchState(ctx context.Context, r api.PutWatchStateRequestOb
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.saveWatchStateAt(r.ProfileId, r.ItemId, watchedAt(r.Body.At), func(w *watchstate.State) {
+	w, err := s.saveWatchStateAt(r.ProfileId, r.ItemId, watchedAt(r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
 		w.Mark(r.Body.Watched, or(r.Body.PositionMs, 0))
 		w.EditionID = def
 	})
@@ -718,9 +718,9 @@ func (s *Server) watchable(ctx context.Context, profileID, itemID uid.ID) error 
 }
 
 // saveWatchState loads or starts a state, applies change, stamps it played
-// now and saves it.
-func (s *Server) saveWatchState(accountID, itemID uid.ID, change func(*watchstate.State)) (*watchstate.State, error) {
-	return s.saveWatchStateAt(accountID, itemID, nil, change)
+// now and saves it, logging a play it counts as play.
+func (s *Server) saveWatchState(accountID, itemID uid.ID, play watchstate.Play, change func(*watchstate.State)) (*watchstate.State, error) {
+	return s.saveWatchStateAt(accountID, itemID, nil, play, change)
 }
 
 // watchedAt is the instant a client says a change happened, to the
@@ -739,12 +739,12 @@ func watchedAt(at *time.Time) *time.Time {
 // saveWatchStateAt is saveWatchState as of at, nil for now. A change as of
 // an earlier instant than the stored state's is dropped, and the stored
 // state answered.
-func (s *Server) saveWatchStateAt(accountID, itemID uid.ID, at *time.Time, change func(*watchstate.State)) (*watchstate.State, error) {
+func (s *Server) saveWatchStateAt(accountID, itemID uid.ID, at *time.Time, play watchstate.Play, change func(*watchstate.State)) (*watchstate.State, error) {
 	var w *watchstate.State
 	var tell bool
 	err := s.svc.WatchStates.Repo().InTx(func(repo *watchstate.Repo) error {
 		var err error
-		w, tell, err = saveWatchStateIn(repo, accountID, itemID, at, change)
+		w, tell, err = saveWatchStateIn(repo, accountID, itemID, at, play, change)
 		return err
 	})
 	if tell && err == nil {
@@ -756,7 +756,8 @@ func (s *Server) saveWatchStateAt(accountID, itemID uid.ID, at *time.Time, chang
 // saveWatchStateIn is saveWatchStateAt through repo, reporting whether the
 // change is to be told instead of telling it, so a caller in a transaction
 // tells only what commits.
-func saveWatchStateIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.Time, change func(*watchstate.State)) (*watchstate.State, bool, error) {
+func saveWatchStateIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.Time, play watchstate.Play,
+	change func(*watchstate.State)) (*watchstate.State, bool, error) {
 	w, err := repo.Get(accountID, itemID)
 	if errors.Is(err, db.ErrNotFound) {
 		w, err = &watchstate.State{AccountID: accountID, ItemID: itemID}, nil
@@ -779,7 +780,7 @@ func saveWatchStateIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.
 		}
 	}
 	if err == nil && w.PlayCount > was.PlayCount {
-		err = repo.LogPlay(accountID, itemID, *w.LastPlayedAt)
+		err = repo.LogPlay(accountID, itemID, *w.LastPlayedAt, play)
 	}
 	if err != nil {
 		return nil, false, err

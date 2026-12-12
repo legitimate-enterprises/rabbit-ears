@@ -47,8 +47,8 @@ func (s *Server) hears(ctx context.Context, e live.Event) (bool, error) {
 
 func toEvent(e live.Event) api.Event {
 	return api.Event{Kind: api.EventKind(e.Kind), Change: optStr(e.Change), ItemId: e.ItemID, SessionId: e.SessionID,
-		DeviceId: e.DeviceID, StationId: e.StationID, PlaylistId: e.PlaylistID, WatchTogetherId: e.WatchTogetherID,
-		LibraryId: e.LibraryID}
+		DeviceId: e.DeviceID, StationId: e.StationID, PlaylistId: e.PlaylistID, CollectionId: e.CollectionID,
+		WatchTogetherId: e.WatchTogetherID, LibraryId: e.LibraryID}
 }
 
 // ListEvents answers what the active profile is to hear since a cursor,
@@ -163,7 +163,9 @@ func (s *Server) playlistAudience(id uid.ID) []uid.ID {
 func (s *Server) announcePlaylists(f api.StrictHandlerFunc, operationID string) api.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		id, named := idField(request, "PlaylistId")
-		if r.Method == http.MethodGet || !named && operationID != "CreatePlaylist" {
+		// A profile's progress through a playlist is its own, told by a progress event.
+		mine := operationID == "PutPlaylistProgress" || operationID == "DeletePlaylistProgress"
+		if r.Method == http.MethodGet || mine || !named && operationID != "CreatePlaylist" {
 			return f(ctx, w, r, request)
 		}
 		before := s.playlistAudience(id)

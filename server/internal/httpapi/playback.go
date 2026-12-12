@@ -15,6 +15,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -89,6 +90,12 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 	if err != nil {
 		return nil, err
 	}
+	switch {
+	case in.Index != nil && in.PlaylistId == nil:
+		return nil, invalid("index", "only with playlistId")
+	case in.CollectionId != nil && in.PlaylistId != nil:
+		return nil, invalid("collectionId", "not with playlistId")
+	}
 	var from *playlist.Playlist
 	if in.PlaylistId != nil {
 		if from, err = s.svc.Playlists.Repo().Get(*in.PlaylistId); err != nil {
@@ -98,10 +105,33 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 			return nil, playlistError(err)
 		}
 	}
+	browsing := service.BrowseAudienceFor(who)
+	if in.CollectionId != nil {
+		if _, err := s.svc.Collections.Repo().Seen(*in.CollectionId, browsing); err != nil {
+			return nil, err
+		}
+	}
 	snap, sel := toSnapshot(ctx, in.Snapshot, s.home(ctx)), languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, who)
 	ed, file, err := s.playFile(it.ID, in.EditionId, snap, sel)
 	if err != nil {
 		return nil, err
+	}
+	// Playing a row of a container moves the profile's place there, and a
+	// finish of the session moves it on.
+	var inPlaylist, inCollection *uid.ID
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if in.Index != nil && service.KeepsProgress(from) {
+		m := service.ProgressMove{Index: *in.Index, ItemID: it.ID}
+		if _, err := s.moveProgress(progress.Playlist, in.ProfileId, from.ID, m, now, browsing); err != nil {
+			return nil, err
+		}
+		inPlaylist = &from.ID
+	}
+	if in.CollectionId != nil {
+		if _, err := s.moveProgress(progress.Collection, in.ProfileId, *in.CollectionId, service.ProgressMove{ItemID: it.ID}, now, browsing); err != nil {
+			return nil, err
+		}
+		inCollection = in.CollectionId
 	}
 	pos := or(in.PositionMs, -1)
 	if pos < 0 {
@@ -111,7 +141,7 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 		}
 	}
 	sess := &session.Session{DeviceID: caller(ctx).device.ID, AccountID: in.ProfileId, ItemID: it.ID, MediaFileID: file.ID, PositionMs: pos,
-		ClientIP: clientAddr(ctx)}
+		ClientIP: clientAddr(ctx), PlaylistID: inPlaylist, CollectionID: inCollection}
 	if err := s.svc.Playback.Start(sess, snap, sel); err != nil {
 		return nil, err
 	}
@@ -493,11 +523,15 @@ func (s *Server) ReportPlaybackPosition(ctx context.Context, r api.ReportPlaybac
 // recordPosition sets the session's position, which keeps it live, and
 // the profile's watch state, which may mark the item watched near the end;
 // a station session leaves the watch state alone. A video's position paces
-// its encoder; a song's encoder paces from its requests alone.
+// its encoder; a song's encoder paces from its requests alone. A report
+// that reaches the end from short of it finishes a play, counted and
+// logged with the session's container even when the item was already
+// watched.
 func (s *Server) recordPosition(v *session.Session, positionMs int64) error {
 	if err := s.svc.Sessions.Repo().SetPosition(v.ID, positionMs, time.Now().UTC()); err != nil {
 		return err
 	}
+	was := v.PositionMs
 	v.PositionMs = positionMs
 	if v.Station {
 		return nil
@@ -516,16 +550,22 @@ func (s *Server) recordPosition(v *session.Session, positionMs int64) error {
 	} else if !errors.Is(err, db.ErrNotFound) {
 		return err
 	}
+	end := func(ms int64) bool { return watchstate.Ends(ms, f.DurationMs) }
+	finished := end(positionMs) && !end(was)
 	change := func(w *watchstate.State) {
+		if finished && w.Watched {
+			w.PlayCount++
+		}
 		w.Progress(positionMs, f.DurationMs)
 		w.EditionID = ed
 	}
+	play := watchstate.Play{Finished: true, PlaylistID: v.PlaylistID, CollectionID: v.CollectionID}
 	if song {
 		// A song's play reloads no screen anywhere, so its state is saved untold.
-		_, _, err = saveWatchStateIn(s.svc.WatchStates.Repo(), v.AccountID, v.ItemID, nil, change)
+		_, _, err = saveWatchStateIn(s.svc.WatchStates.Repo(), v.AccountID, v.ItemID, nil, play, change)
 		return err
 	}
-	_, err = s.saveWatchState(v.AccountID, v.ItemID, change)
+	_, err = s.saveWatchState(v.AccountID, v.ItemID, play, change)
 	return err
 }
 

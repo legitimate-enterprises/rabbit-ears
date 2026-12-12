@@ -1139,7 +1139,7 @@ export interface paths {
         put?: never;
         /**
          * Count one finished play the server did not see.
-         * @description For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play only when it marks the item watched, so a client sends no putWatchState with watched true for a play it records.
+         * @description For a play the server did not stream, such as of a downloaded file, sent once per play when it ends. playCount goes up by one, and lastPlayedAt becomes the latest play, in whatever order plays and putWatchState arrive. Over a state that changed no later than at, the item is watched and resumes from the start of the edition played; a state that changed later stays. Playback the server streams counts a play each time a session's reported position reaches the end (90% of the file), whether or not the item was already watched, so a client sends no putWatchState with watched true for a play it records.
          */
         post: operations["recordPlay"];
         delete?: never;
@@ -1186,11 +1186,112 @@ export interface paths {
         /**
          * What plays when a movie, episode or video ends.
          * @description From a playlist, the next row of its play order (listPlaylistPlayOrder): after row index when given, else after the item's first row. Otherwise an episode's next episode in play order, seasons by number with specials (season 0 or none) last, then by episode number; a movie's next movie in its TMDB collection as listCollectionMovies orders them; a video's next video in its channel by publish date, oldest first. Only what the active profile may see and with a file on disk counts; anything else is skipped. A client asks for neither a station nor a Watch together, which close at their end.
+         *     From a playlist or collectionId where the item is the anchor of the profile's progress (ContainerProgressStatus), the first row after the anchor row that was not played to the end there in the run and has a file on disk, in the play order the profile browses; none answers 204.
          */
         get: operations["getUpNext"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profileId}/playlist-progress": {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The profile's progress through playlists, latest activity first.
+         * @description Only playlists the profile may still play and that keep progress: movies and tv, not music, not a station's own. Activity is the later of changedAt and the last play of the item progress was last moved to.
+         */
+        get: operations["listPlaylistProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profileId}/collection-progress": {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The profile's progress through TMDB collections, latest activity first.
+         * @description Only collections the profile may see, with activity as listPlaylistProgress has it.
+         */
+        get: operations["listCollectionProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profileId}/playlists/{playlistId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                playlistId: components["parameters"]["PlaylistId"];
+            };
+            cookie?: never;
+        };
+        /** @description The profile's progress through the playlist, as ContainerProgressStatus explains. A playlist with none, or one that keeps none (music, a station's own), is not found. */
+        get: operations["getPlaylistProgress"];
+        /**
+         * Move the profile's place in the playlist.
+         * @description Moves it to the row of the play order at index, or the item's first row when that row is not the item's; skip moves it to the row after that one instead (Skip to next). An item not in the play order the profile sees answers 400 with the field itemId; a music or station playlist answers 409. startPlayback with an index moves it too, as this does without restart or skip.
+         */
+        put: operations["putPlaylistProgress"];
+        post?: never;
+        /** Clear the profile's progress through the playlist. */
+        delete: operations["deletePlaylistProgress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/{profileId}/collections/{collectionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                collectionId: components["parameters"]["CollectionId"];
+            };
+            cookie?: never;
+        };
+        /** @description The profile's progress through the collection's movies it may see, in listCollectionMovies order, as ContainerProgressStatus explains. A collection with none, or one getCollection would not find, is not found. */
+        get: operations["getCollectionProgress"];
+        /**
+         * Move the profile's place in the collection.
+         * @description As putPlaylistProgress, over the collection's movies. startPlayback with a collectionId moves it too.
+         */
+        put: operations["putCollectionProgress"];
+        post?: never;
+        /** Clear the profile's progress through the collection. */
+        delete: operations["deleteCollectionProgress"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1791,16 +1892,23 @@ export interface paths {
          *     - continue_watching: movies, episodes and YouTube videos with a
          *       resume position, watched or not, most recently played first;
          *       titles before videos on a tie. At most 20. Clients feature the
-         *       first.
+         *       first. A title that is the current item of a playlist or
+         *       collection whose progress is resuming carries it, the latest
+         *       active of several (listPlaylistProgress).
          *     - next_up: of the shows the profile has played (ShowProgress
-         *       lastPlayedAt), the episode ShowProgress.nextEpisodeId names,
-         *       most recently played show first, then by Item.sortTitle. One
-         *       every file of which is missing gives way to the first unwatched
+         *       lastPlayedAt), the episode ShowProgress.nextEpisodeId names, and
+         *       of the playlists and collections with progress at status next,
+         *       the current item with its container; most recent activity first
+         *       (a show's lastPlayedAt, a container's as listPlaylistProgress
+         *       has it), then shows by Item.sortTitle. A show's episode every
+         *       file of which is missing gives way to the first unwatched
          *       episode after it in play order that has a file on disk, as
          *       getUpNext skips; a show with none is left out. A show whose next
          *       episode is in progress is left out, since continue_watching
-         *       holds it. Specials (season 0) are in play order, last. At most
-         *       12.
+         *       holds it. Specials (season 0) are in play order, last. An item
+         *       in continue_watching or earlier in next_up is left out; where a
+         *       show and a container would show the same item, the container's
+         *       entry takes the show's place. At most 12.
          *     - on_now: the stations listStations lists with something on air,
          *       by name. At most 20.
          *     - occasion: one row per occasion listActiveOccasions lists for
@@ -5835,6 +5943,12 @@ export interface components {
             watchState?: components["schemas"]["WatchState"];
             /** @description A show's, as listShowProgress has it. */
             showProgress?: components["schemas"]["ShowProgress"];
+            /** @description The playlist whose current item item is, with playlistProgress: item plays there, startPlayback taking its playlistId and playlistProgress.index. */
+            playlist?: components["schemas"]["Playlist"];
+            playlistProgress?: components["schemas"]["PlaylistProgress"];
+            /** @description The TMDB collection whose current movie item is, with collectionProgress: item plays there, startPlayback taking its collectionId. */
+            collection?: components["schemas"]["Collection"];
+            collectionProgress?: components["schemas"]["CollectionProgress"];
             /** @description A video, with the profile's watch state. */
             video?: components["schemas"]["YouTubeVideo"];
             /** @description A station, with what is on air. */
@@ -6169,7 +6283,7 @@ export interface components {
             /** @description The episode in progress, the latest played of several. Else the first unwatched episode after the latest played watched one, or none and this is absent. With no episode watched or in progress, the first episode. putWatchState and putWatchStates count as playing: marking an episode watched moves this to the first unwatched one after it, unless another is in progress, and marking one unwatched makes it this when it is the first unwatched one after the latest played watched one and none is in progress. */
             nextEpisodeId?: components["schemas"]["Id"];
         };
-        /** @description What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId it came from. */
+        /** @description What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId and index, or collectionId, it came from. */
         UpNext: {
             itemId: components["schemas"]["Id"];
             /** @enum {string} */
@@ -6180,8 +6294,106 @@ export interface components {
             editionId?: components["schemas"]["Id"];
             /** @description From a playlist, the row's index in the play order, which the next getUpNext passes. */
             index?: number;
+            /** @description The collection getUpNext was asked with, which startPlayback passes to play it there. */
+            collectionId?: components["schemas"]["Id"];
             item?: components["schemas"]["Item"];
             video?: components["schemas"]["YouTubeVideo"];
+        };
+        /**
+         * @description A profile's progress through a playlist (movies or tv) or a TMDB
+         *     collection is the row of the play order it last started from or
+         *     moved to, the anchor, and when its run began. What plays now is
+         *     derived from it whenever it is read, over the play order the
+         *     profile browses (listPlaylistPlayOrder, listCollectionMovies). Only
+         *     two things move it on: an item played to the end (as marks it
+         *     watched) in a session startPlayback began in the container, and
+         *     skip. Marking watched or unwatched never moves it, and it never
+         *     changes a watch state.
+         *
+         *     The anchor row is the anchor's entry with its item, else the item's
+         *     first row. It is current until it is played to the end in the
+         *     container after it was moved there, or has no file on disk; then
+         *     the first row after it that was not played to the end in the
+         *     container during the run and has a file on disk is. With no anchor
+         *     row left (its entry and item removed, or not seen), the rows from
+         *     its former index are those candidates.
+         *
+         *     - resuming: the current item has a resume position.
+         *     - next: it has none.
+         *     - complete: no row is current; the next move begins a new run.
+         * @enum {string}
+         */
+        ContainerProgressStatus: "resuming" | "next" | "complete";
+        PlaylistProgress: {
+            playlistId: components["schemas"]["Id"];
+            status: components["schemas"]["ContainerProgressStatus"];
+            /** @description The current row's entry; absent when complete. */
+            entryId?: components["schemas"]["Id"];
+            /** @description The current row's item; absent when complete. */
+            itemId?: components["schemas"]["Id"];
+            /** @description The current row's index in the play order, from 0; count when complete. */
+            index: number;
+            /** @description Rows of the play order. */
+            count: number;
+            /**
+             * Format: date-time
+             * @description When the current run began.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When the anchor last moved.
+             */
+            changedAt: string;
+        };
+        CollectionProgress: {
+            collectionId: components["schemas"]["Id"];
+            status: components["schemas"]["ContainerProgressStatus"];
+            /** @description The current movie; absent when complete. */
+            itemId?: components["schemas"]["Id"];
+            /** @description The current movie's index in listCollectionMovies order, from 0; count when complete. */
+            index: number;
+            /** @description Movies of the collection the profile may see. */
+            count: number;
+            /**
+             * Format: date-time
+             * @description When the current run began.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When the anchor last moved.
+             */
+            changedAt: string;
+        };
+        PlaylistProgressPage: {
+            items: components["schemas"]["PlaylistProgress"][];
+            nextOffset?: number;
+        };
+        CollectionProgressPage: {
+            items: components["schemas"]["CollectionProgress"][];
+            nextOffset?: number;
+        };
+        ContainerProgressInput: {
+            /** @description The row moved to, from 0. */
+            index: number;
+            /** @description That row's item. */
+            itemId: components["schemas"]["Id"];
+            /**
+             * @description Begin a new run (Start over), whether or not the stored one is complete. Otherwise a move continues the run unless there is none or it is complete.
+             * @default false
+             */
+            restart: boolean;
+            /**
+             * @description Move to the row after it (Skip to next); after the last row, the run is complete.
+             * @default false
+             */
+            skip: boolean;
+            /**
+             * Format: date-time
+             * @description When the move happened, as a device that was offline knows it; absent is now, and a time ahead of the server's is taken as now. The move applies only over progress that changed no later; otherwise the stored progress stays and is the answer.
+             */
+            at?: string;
         };
         ShowProgressPage: {
             items: components["schemas"]["ShowProgress"][];
@@ -6769,6 +6981,10 @@ export interface components {
             positionMs?: number;
             /** @description The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
             playlistId?: components["schemas"]["Id"];
+            /** @description With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId. */
+            index?: number;
+            /** @description The TMDB collection, one the profile may see, this movie plays in: progress through it moves to the movie, as putCollectionProgress, and playing it to the end moves that progress on. Not with playlistId. A collection the profile may not see is not found; one without the movie answers 400 with the field itemId. */
+            collectionId?: components["schemas"]["Id"];
             snapshot: components["schemas"]["CapabilitySnapshot"];
         };
         TrackSelection: {
@@ -7947,10 +8163,12 @@ export interface components {
          *     playlists. library: a scan of `libraryId` finished having added,
          *     updated or removed something in it, once per scan. household: the
          *     device household's profiles, a profile's preferences or profile
-         *     offers changed, or the offers made to the profile.
+         *     offers changed, or the offers made to the profile. progress: the
+         *     profile's progress through `playlistId` or `collectionId` moved or
+         *     was cleared.
          * @enum {string}
          */
-        EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household";
+        EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household" | "progress";
         Event: {
             kind: components["schemas"]["EventKind"];
             /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. */
@@ -7962,6 +8180,7 @@ export interface components {
             deviceId?: components["schemas"]["Id"];
             stationId?: components["schemas"]["Id"];
             playlistId?: components["schemas"]["Id"];
+            collectionId?: components["schemas"]["Id"];
             watchTogetherId?: components["schemas"]["Id"];
             libraryId?: components["schemas"]["Id"];
         };
@@ -8462,6 +8681,8 @@ export interface components {
         /** @description The household the playlist is shared with. */
         ShareHouseholdId: components["schemas"]["Id"];
         CollectionId: components["schemas"]["Id"];
+        /** @description When it was cleared, as a device that was offline knows it; a time ahead of the server's is taken as now. Progress that changed later stays, and the answer is still 204. */
+        ProgressAt: string;
         WatchTogetherId: components["schemas"]["Id"];
         /** @description The member's latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. */
         WatchTogetherRttMs: number;
@@ -10261,6 +10482,8 @@ export interface operations {
             query?: {
                 /** @description The playlist the item was played from, a row of its play order. */
                 playlistId?: components["schemas"]["Id"];
+                /** @description The TMDB collection the item was played in, as startPlayback's collectionId; not with playlistId. A collection the profile may not see, or that does not hold the item, is not found. */
+                collectionId?: components["schemas"]["Id"];
                 /** @description The row of the play order playing, counted from 0; with playlistId only. */
                 index?: number;
             };
@@ -10292,6 +10515,227 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPlaylistProgress: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Playlist progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistProgressPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCollectionProgress: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collection progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProgressPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPlaylistProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                playlistId: components["parameters"]["PlaylistId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistProgress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putPlaylistProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                playlistId: components["parameters"]["PlaylistId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContainerProgressInput"];
+            };
+        };
+        responses: {
+            /** @description The progress stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistProgress"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deletePlaylistProgress: {
+        parameters: {
+            query?: {
+                /** @description When it was cleared, as a device that was offline knows it; a time ahead of the server's is taken as now. Progress that changed later stays, and the answer is still 204. */
+                at?: components["parameters"]["ProgressAt"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                playlistId: components["parameters"]["PlaylistId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCollectionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                collectionId: components["parameters"]["CollectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProgress"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putCollectionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                collectionId: components["parameters"]["CollectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContainerProgressInput"];
+            };
+        };
+        responses: {
+            /** @description The progress stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionProgress"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCollectionProgress: {
+        parameters: {
+            query?: {
+                /** @description When it was cleared, as a device that was offline knows it; a time ahead of the server's is taken as now. Progress that changed later stays, and the answer is still 204. */
+                at?: components["parameters"]["ProgressAt"];
+            };
+            header?: never;
+            path: {
+                profileId: components["parameters"]["ProfileId"];
+                collectionId: components["parameters"]["CollectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
     };

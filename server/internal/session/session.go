@@ -75,6 +75,11 @@ type Session struct {
 	// what they told its viewer; "" for every other end.
 	EndReason  string
 	EndMessage string
+	// PlaylistID or CollectionID is the container the session was started
+	// in, at a row of its play order, whose progress its finish moves; nil
+	// for none.
+	PlaylistID   *uid.ID
+	CollectionID *uid.ID
 }
 
 // PlanEntry is one rung of the ordered fallback plan.
@@ -136,11 +141,12 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 const cols = `id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at, modified_at, ended_at, stream_key, station,
-	moved_to_device_id, created_at, station_id, client_ip, local, paused, paused_changed_at, end_reason, end_message`
+	moved_to_device_id, created_at, station_id, client_ip, local, paused, paused_changed_at, end_reason, end_message,
+	playlist_id, collection_id`
 
 const scols = `s.id, s.device_id, s.account_id, s.item_id, s.media_file_id, s.position_ms, s.current_entry, s.started_at, s.modified_at,
 	s.ended_at, s.stream_key, s.station, s.moved_to_device_id, s.created_at, s.station_id, s.client_ip, s.local, s.paused, s.paused_changed_at,
-	s.end_reason, s.end_message`
+	s.end_reason, s.end_message, s.playlist_id, s.collection_id`
 
 func scan(s db.Scanner) (*Session, error) {
 	var v Session
@@ -149,7 +155,8 @@ func scan(s db.Scanner) (*Session, error) {
 	var key, ip, reason, message sql.NullString
 	var local, paused sql.NullBool
 	if err := s.Scan(&v.ID, &v.DeviceID, &v.AccountID, &v.ItemID, &v.MediaFileID, &v.PositionMs, &v.CurrentEntry, &started, &modified, &ended, &key, &v.Station,
-		&v.MovedTo, &created, &v.StationID, &ip, &local, &paused, &pausedAt, &reason, &message); err != nil {
+		&v.MovedTo, &created, &v.StationID, &ip, &local, &paused, &pausedAt, &reason, &message,
+		&v.PlaylistID, &v.CollectionID); err != nil {
 		return nil, db.Wrap(err)
 	}
 	v.StreamKey, v.ClientIP, v.Paused, v.EndReason, v.EndMessage = key.String, ip.String, paused.Bool, reason.String, message.String
@@ -185,9 +192,9 @@ func (r *Repo) Create(s *Session, plan []*PlanEntry) error {
 	s.StartedAt, s.CreatedAt, s.ModifiedAt = now, now, now
 	return db.InTx(r.d, func(d db.DBTX) error {
 		_, err := d.Exec(`INSERT INTO playback_session (id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at,
-			created_at, modified_at, stream_key, station, station_id, client_ip, local) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, s.ID, s.DeviceID,
+			created_at, modified_at, stream_key, station, station_id, client_ip, local, playlist_id, collection_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, s.ID, s.DeviceID,
 			s.AccountID, s.ItemID, s.MediaFileID, s.PositionMs, s.CurrentEntry, db.Ms(now), db.Ms(now), db.Ms(now), db.NullStr(s.StreamKey), s.Station,
-			s.StationID, db.NullStr(s.ClientIP), s.Local)
+			s.StationID, db.NullStr(s.ClientIP), s.Local, s.PlaylistID, s.CollectionID)
 		if err != nil {
 			return db.Wrap(err)
 		}

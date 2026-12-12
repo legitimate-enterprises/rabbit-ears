@@ -51,11 +51,17 @@ func (w *State) Mark(watched bool, positionMs int64) {
 	w.Watched, w.PositionMs = watched, resumable(positionMs)
 }
 
+// Ends reports whether positionMs is at the end of a file of durationMs
+// (nil or 0 when unknown): from AutoWatched of it.
+func Ends(positionMs int64, durationMs *int64) bool {
+	return durationMs != nil && *durationMs > 0 && float64(positionMs) >= AutoWatched*float64(*durationMs)
+}
+
 // Progress records a playback position in a file of durationMs (nil or 0
 // when unknown). From AutoWatched of the duration it marks the item watched
 // from the start; before that an item already watched stays watched.
 func (w *State) Progress(positionMs int64, durationMs *int64) {
-	if durationMs != nil && *durationMs > 0 && float64(positionMs) >= AutoWatched*float64(*durationMs) {
+	if Ends(positionMs, durationMs) {
 		w.Mark(true, 0)
 		return
 	}
@@ -157,10 +163,20 @@ func (r *Repo) DismissAt(accountID, itemID uid.ID, at time.Time) error {
 	return err
 }
 
+// Play is how a counted play came about. Finished is playback that reached
+// the end, not a mark by hand; PlaylistID or CollectionID is the container
+// such playback was started in, nil for none.
+type Play struct {
+	Finished     bool
+	PlaylistID   *uid.ID
+	CollectionID *uid.ID
+}
+
 // LogPlay logs one play of the item, by then counted in its state, that
 // ended at instant at.
-func (r *Repo) LogPlay(accountID, itemID uid.ID, at time.Time) error {
-	_, err := r.d.Exec(`INSERT OR IGNORE INTO play (account_id, item_id, played_at) VALUES (?, ?, ?)`, accountID, itemID, db.Ms(at))
+func (r *Repo) LogPlay(accountID, itemID uid.ID, at time.Time, p Play) error {
+	_, err := r.d.Exec(`INSERT OR IGNORE INTO play (account_id, item_id, played_at, finished, playlist_id, collection_id) VALUES (?, ?, ?, ?, ?, ?)`,
+		accountID, itemID, db.Ms(at), p.Finished, p.PlaylistID, p.CollectionID)
 	return db.Wrap(err)
 }
 
@@ -180,7 +196,7 @@ func (r *Repo) RecordPlay(accountID, itemID uid.ID, editionID *uid.ID, at time.T
 			accountID, itemID, db.Ms(at), editionID); err != nil {
 			return db.Wrap(err)
 		}
-		return r.LogPlay(accountID, itemID, at)
+		return r.LogPlay(accountID, itemID, at, Play{Finished: true})
 	})
 	if err != nil {
 		return nil, err

@@ -80,6 +80,9 @@ func (s *Server) homeRow(ctx context.Context, row service.HomeRow, a item.Audien
 				p := toShowProgress(en.Progress)
 				v.ShowProgress = &p
 			}
+			if err := s.homeContainer(ctx, en.Container, a, &v); err != nil {
+				return out, err
+			}
 		case en.Video != nil:
 			video := toYouTubeVideo(en.Video)
 			v.Video = &video
@@ -93,4 +96,26 @@ func (s *Server) homeRow(ctx context.Context, row service.HomeRow, a item.Audien
 		out.Entries = append(out.Entries, v)
 	}
 	return out, nil
+}
+
+// homeContainer sets the playlist or collection an entry plays in, with the
+// profile's progress through it; c nil sets nothing.
+func (s *Server) homeContainer(ctx context.Context, c *service.ProgressView, a item.Audience, v *api.HomeEntry) error {
+	switch {
+	case c == nil:
+	case c.Playlist != nil:
+		pl, err := s.toPlaylist(ctx, c.Playlist, c.AccountID)
+		if err != nil {
+			return err
+		}
+		p := toPlaylistProgress(c)
+		v.Playlist, v.PlaylistProgress = &pl, &p
+	case c.Collection != nil:
+		if err := s.svc.Collections.Repo().Watch(&c.AccountID, a, c.Collection); err != nil {
+			return err
+		}
+		col, p := toCollection(c.Collection), toCollectionProgress(c)
+		v.Collection, v.CollectionProgress = &col, &p
+	}
+	return nil
 }

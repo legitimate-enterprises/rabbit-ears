@@ -33,7 +33,7 @@ func TestWatchStateChangesDoNotLoseEachOther(t *testing.T) {
 	entered := make(chan struct{})
 	first := make(chan error, 1)
 	go func() {
-		_, err := s.saveWatchState(a.ID, it.ID, func(w *watchstate.State) {
+		_, err := s.saveWatchState(a.ID, it.ID, watchstate.Play{}, func(w *watchstate.State) {
 			close(entered)
 			time.Sleep(200 * time.Millisecond) // long enough for the second to save, were it let through
 			w.PlayCount++
@@ -41,7 +41,7 @@ func TestWatchStateChangesDoNotLoseEachOther(t *testing.T) {
 		first <- err
 	}()
 	<-entered
-	if _, err := s.saveWatchState(a.ID, it.ID, func(w *watchstate.State) { w.PlayCount++ }); err != nil {
+	if _, err := s.saveWatchState(a.ID, it.ID, watchstate.Play{}, func(w *watchstate.State) { w.PlayCount++ }); err != nil {
 		t.Fatal(err)
 	}
 	if err := <-first; err != nil {
