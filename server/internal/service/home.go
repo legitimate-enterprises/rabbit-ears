@@ -163,15 +163,13 @@ func (s *HomeService) resuming(v station.Viewer) ([]HomeEntry, error) {
 	}
 	out := []HomeEntry{}
 	for _, w := range states {
-		it, err := s.items.Get(w.ItemID)
+		en, ok, err := s.resumingEntry(v, w)
 		if err != nil {
 			return nil, err
 		}
-		en, err := s.entry(v, it, nil)
-		if err != nil {
-			return nil, err
+		if ok {
+			out = append(out, en)
 		}
-		out = append(out, en)
 	}
 	for _, vv := range videos {
 		out = append(out, HomeEntry{Video: vv})
@@ -190,6 +188,24 @@ func (s *HomeService) resuming(v station.Viewer) ([]HomeEntry, error) {
 	}
 	slices.SortStableFunc(out, func(a, b HomeEntry) int { return cmp.Compare(played(b), played(a)) })
 	return out[:min(len(out), homeResuming)], nil
+}
+
+// resumingEntry is w's entry, with w as its state: reading the state again
+// could find it deleted meanwhile. Not ok when the item is gone.
+func (s *HomeService) resumingEntry(v station.Viewer, w *watchstate.State) (HomeEntry, bool, error) {
+	it, err := s.items.Get(w.ItemID)
+	if errors.Is(err, db.ErrNotFound) {
+		return HomeEntry{}, false, nil
+	}
+	if err != nil {
+		return HomeEntry{}, false, err
+	}
+	en, err := s.entry(v, it, nil)
+	if err != nil {
+		return HomeEntry{}, false, err
+	}
+	en.State = w
+	return en, true, nil
 }
 
 // nextUp is each played show at the episode ShowProgress names next, latest

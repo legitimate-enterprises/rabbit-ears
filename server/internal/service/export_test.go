@@ -6,9 +6,11 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
 )
 
 // Waited is how many Watch togethers have a channel for their next change.
@@ -71,3 +73,8 @@ func (s *AuthService) Tracked() int {
 
 // Headline is headline.
 var Headline = headline
+
+// ResumingEntry exposes HomeService.resumingEntry.
+func (s *HomeService) ResumingEntry(v station.Viewer, w *watchstate.State) (HomeEntry, bool, error) {
+	return s.resumingEntry(v, w)
+}

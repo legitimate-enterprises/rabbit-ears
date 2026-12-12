@@ -8,7 +8,8 @@
       "A profile favorites a YouTube channel it may see as it does any other item: FavoriteKind has channel, listFavorites lists channels and filters by kind=channel, and the sync carries them as every favorite.",
       "A show's next episode, and so Home's Next up, stays on an episode in progress when another episode of the show is marked watched; before, marking a later episode watched moved it past the one in progress.",
       "createDownloads takes a quality on each title, so one batch can claim titles at different qualities. The batch-level quality is deprecated and optional: given alone it is every title's, as before; combined with per-title qualities, or with neither, the request answers 400.",
-      "resolveDownloads takes titles, each a movie, episode, song or YouTube video with an optional edition and its own quality, and answers each in request order at that quality, so one call covers titles of different libraries at different qualities. targets and the request-wide quality are deprecated and optional: given together they answer as before; combined with titles, or with neither form, the request answers 400."
+      "resolveDownloads takes titles, each a movie, episode, song or YouTube video with an optional edition and its own quality, and answers each in request order at that quality, so one call covers titles of different libraries at different qualities. targets and the request-wide quality are deprecated and optional: given together they answer as before; combined with titles, or with neither form, the request answers 400.",
+      "Home no longer fails when a Continue watching state is deleted while Home loads."
     ]
   },
   {
