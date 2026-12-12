@@ -5066,7 +5066,7 @@ export interface components {
          * @description The kinds of item a profile favorites.
          * @enum {string}
          */
-        FavoriteKind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "song" | "video";
+        FavoriteKind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "song" | "video" | "channel";
         Favorite: {
             itemId: components["schemas"]["Id"];
             kind: components["schemas"]["FavoriteKind"];

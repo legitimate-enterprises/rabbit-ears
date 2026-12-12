@@ -12,7 +12,7 @@ import (
 )
 
 // Kinds are the kinds of item a profile favorites.
-var Kinds = []string{item.Movie, item.Show, item.Season, item.Episode, item.Artist, item.Album, item.Song, item.Video}
+var Kinds = []string{item.Movie, item.Show, item.Season, item.Episode, item.Artist, item.Album, item.Song, item.Video, item.Channel}
 
 // Takes reports whether an item of kind may be a favorite.
 func Takes(kind string) bool { return slices.Contains(Kinds, kind) }

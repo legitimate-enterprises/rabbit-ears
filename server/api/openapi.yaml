@@ -7839,7 +7839,7 @@ components:
     FavoriteKind:
       type: string
       description: The kinds of item a profile favorites.
-      enum: [movie, show, season, episode, artist, album, song, video]
+      enum: [movie, show, season, episode, artist, album, song, video, channel]
 
     Favorite:
       type: object

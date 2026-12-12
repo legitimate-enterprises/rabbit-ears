@@ -78,9 +78,9 @@ func TestAFavoriteIsSetAndUnsetIdempotently(t *testing.T) {
 	e.expect(204, "DELETE", favoritesOf(me)+"/"+itoa(uid.N(999)), e.plain.token, nil, nil)
 }
 
-// Movies, shows, seasons, episodes, artists, albums, songs and videos are
-// favorites; a channel is not. The list is newest first, by kind on request.
-func TestTheEightKindsAreFavorites(t *testing.T) {
+// Movies, shows, seasons, episodes, artists, albums, songs, videos and
+// channels are favorites. The list is newest first, by kind on request.
+func TestTheNineKindsAreFavorites(t *testing.T) {
 	e := newEnv(t)
 	tb := e.youtubeLibrary()
 	music := e.library("music")
@@ -97,11 +97,10 @@ func TestTheEightKindsAreFavorites(t *testing.T) {
 
 	me := e.plain.account.ID
 	base := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
-	order := []uid.ID{m, show, *season, ep, artist.ID, album.ID, song.ID, tb.newer}
+	order := []uid.ID{m, show, *season, ep, artist.ID, album.ID, song.ID, tb.newer, tb.channel}
 	for i, id := range order {
 		e.expect(204, "PUT", favoritesOf(me)+"/"+itoa(id)+at(base.Add(time.Duration(i)*time.Second)), e.plain.token, nil, nil)
 	}
-	e.expect(400, "PUT", favoritesOf(me)+"/"+itoa(tb.channel), e.plain.token, nil, nil)
 
 	page := e.favorites(e.plain, me, "")
 	want := slices.Clone(order)
@@ -113,13 +112,16 @@ func TestTheEightKindsAreFavorites(t *testing.T) {
 	for _, f := range page.Items {
 		kinds = append(kinds, f.Kind)
 	}
-	if !slices.Equal(kinds, []api.FavoriteKind{"video", "song", "album", "artist", "episode", "season", "show", "movie"}) {
+	if !slices.Equal(kinds, []api.FavoriteKind{"channel", "video", "song", "album", "artist", "episode", "season", "show", "movie"}) {
 		t.Fatalf("kinds %v", kinds)
 	}
 	if got := favoriteIDs(e.favorites(e.plain, me, "?kind=song")); !slices.Equal(got, []uid.ID{song.ID}) {
 		t.Fatalf("songs %v", got)
 	}
-	e.expect(400, "GET", favoritesOf(me)+"?kind=channel", e.plain.token, nil, nil)
+	if got := favoriteIDs(e.favorites(e.plain, me, "?kind=channel")); !slices.Equal(got, []uid.ID{tb.channel}) {
+		t.Fatalf("channels %v", got)
+	}
+	e.expect(400, "GET", favoritesOf(me)+"?kind=playlist", e.plain.token, nil, nil)
 	paged := e.favorites(e.plain, me, "?limit=3&offset=3")
 	if got := favoriteIDs(paged); !slices.Equal(got, want[3:6]) || paged.NextOffset == nil || *paged.NextOffset != 6 {
 		t.Fatalf("a page %v next %v", got, paged.NextOffset)
@@ -203,5 +205,23 @@ func TestFavoritesReplay(t *testing.T) {
 	if e.count(`SELECT COUNT(*) FROM favorite`) != 0 ||
 		e.count(`SELECT COUNT(*) FROM sync_tombstone WHERE tbl = 'favorite' AND k1 = ? AND k2 = ?`, me, c.pg) != 1 {
 		t.Fatal("the unstarred row is not marked deleted")
+	}
+}
+
+// A kid favorites a channel only once it is for them, and lists it only
+// while it is.
+func TestAKidFavoritesOnlyAChannelForThem(t *testing.T) {
+	e := newEnv(t)
+	tb := e.youtubeLibrary()
+	kid := e.kid(e.plain, "Mia").Id
+	e.expect(404, "PUT", favoritesOf(kid)+"/"+itoa(tb.channel), e.plain.token, nil, nil)
+	e.expect(204, "PUT", "/items/"+itoa(tb.channel)+"/audience", e.plain.token, map[string]any{"audience": "kids"}, nil)
+	e.expect(204, "PUT", favoritesOf(kid)+"/"+itoa(tb.channel), e.plain.token, nil, nil)
+	if got := favoriteIDs(e.favorites(e.plain, kid, "?kind=channel")); !slices.Equal(got, []uid.ID{tb.channel}) {
+		t.Fatalf("the kid's channels %v", got)
+	}
+	e.expect(204, "PUT", "/items/"+itoa(tb.channel)+"/audience", e.plain.token, map[string]any{"audience": "adults"}, nil)
+	if got := favoriteIDs(e.favorites(e.plain, kid, "")); len(got) != 0 {
+		t.Fatalf("a channel for adults is listed: %v", got)
 	}
 }
