@@ -133,3 +133,64 @@ func TestShowProgress(t *testing.T) {
 	}
 	e.expect(403, "GET", "/profiles/"+itoa(me)+"/show-progress", e.plain.token, nil, nil)
 }
+
+// Marking an episode watched moves its show's next episode past it, unless
+// another episode of the show is in progress, which stays next. Marking one
+// unwatched makes it next again when it is the first unwatched episode after
+// the latest watched one and nothing of the show is in progress.
+func TestNextUpFollowsWatchedToggles(t *testing.T) {
+	e := newEnv(t)
+	tv := e.library("tv")
+	newShow := func(title string) uid.ID {
+		var s api.Item
+		e.expect(201, "POST", "/items", e.admin.token, map[string]any{"libraryId": tv, "kind": "show", "parsedTitle": title}, &s)
+		return s.Id
+	}
+	next := func(show uid.ID, want *uid.ID) {
+		t.Helper()
+		for _, p := range e.showProgress(e.plain.account.ID, "").Items {
+			if p.ShowId != show {
+				continue
+			}
+			if (p.NextEpisodeId == nil) != (want == nil) || want != nil && *p.NextEpisodeId != *want {
+				t.Fatalf("next episode %v, want %v", p.NextEpisodeId, want)
+			}
+			return
+		}
+		t.Fatalf("show %v not listed", show)
+	}
+
+	a := newShow("Alpha")
+	a1, a2 := e.episodes(tv, a, 1, 3), e.episodes(tv, a, 2, 2)
+	e.mark(a1[0], true, 0)
+	next(a, &a1[1])
+	e.mark(a1[1], true, 0) // the next episode itself
+	next(a, &a1[2])
+	e.mark(a1[2], true, 0) // the last of a season
+	next(a, &a2[0])
+	if h := e.home(e.plain.token, e.plain.account.ID); len(h.Rows) == 0 || h.Rows[0].Kind != api.HomeRowKindNextUp ||
+		h.Rows[0].Entries[0].Item.Id != a2[0] {
+		t.Fatalf("Home's next up %+v", h.Rows)
+	}
+	e.mark(a2[0], true, 0)
+	e.mark(a2[1], true, 0) // the last of the show
+	next(a, nil)
+	e.mark(a2[1], false, 0)
+	next(a, &a2[1])
+	e.mark(a1[1], false, 0) // before the latest watched
+	next(a, &a2[1])
+
+	b := newShow("Beta")
+	b1 := e.episodes(tv, b, 1, 4)
+	e.mark(b1[0], true, 0)
+	e.mark(b1[2], false, 5000)
+	next(b, &b1[2])
+	e.mark(b1[3], true, 0) // after the one in progress
+	next(b, &b1[2])
+	e.mark(b1[1], true, 0) // before it
+	next(b, &b1[2])
+	e.mark(b1[0], false, 0)
+	next(b, &b1[2])
+	e.mark(b1[2], true, 0) // the one in progress
+	next(b, nil)
+}

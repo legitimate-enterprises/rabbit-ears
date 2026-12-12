@@ -6148,7 +6148,7 @@ export interface components {
              * @description Latest across the show's episodes; absent when none was played.
              */
             lastPlayedAt?: string;
-            /** @description Of the episodes watched or in progress, the latest played is next if it is in progress, else the first unwatched episode after it, else none and this is absent. With no episode watched or in progress, the first episode. */
+            /** @description The episode in progress, the latest played of several. Else the first unwatched episode after the latest played watched one, or none and this is absent. With no episode watched or in progress, the first episode. putWatchState and putWatchStates count as playing: marking an episode watched moves this to the first unwatched one after it, unless another is in progress, and marking one unwatched makes it this when it is the first unwatched one after the latest played watched one and none is in progress. */
             nextEpisodeId?: components["schemas"]["Id"];
         };
         /** @description What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId it came from. */

@@ -218,10 +218,11 @@ type ShowProgress struct {
 // showProgress pages the visible shows by sort title, which every show
 // has, so the page walks item_kind_sort. Episodes are numbered in
 // play order: seasons by number with specials (0 or none) last, then by
-// episode number. The next episode follows the clients' rule: of the
-// episodes watched or in progress, the latest played (the earliest in play
-// order on a tie, never-played last) is next if in progress, else the first
-// unwatched one after it; with none, nothing is watched, so the first.
+// episode number. The next episode follows the clients' rule: the episode
+// in progress, the latest played of several; else the first unwatched one
+// after the latest played watched one (the earliest in play order on a tie,
+// never-played last); with none, nothing is watched, so the first. Marking
+// an episode watched or unwatched stamps it played, so it moves next on.
 // Seasons and episodes are found from the page's shows by parent; +kind
 // keeps the planner off the kind index, which would walk every episode.
 var showProgress = `WITH page AS (
@@ -242,7 +243,7 @@ var showProgress = `WITH page AS (
 	WHERE +item.kind = 'episode' AND se.parent_id IN (SELECT id FROM page) AND ` + item.VisibleWhere + `
 ), latest AS (
 	SELECT show_id, pos, going FROM (SELECT show_id, pos, going,
-		ROW_NUMBER() OVER (PARTITION BY show_id ORDER BY at IS NULL, at DESC, pos) AS k FROM eps WHERE watched OR going)
+		ROW_NUMBER() OVER (PARTITION BY show_id ORDER BY going DESC, at IS NULL, at DESC, pos) AS k FROM eps WHERE watched OR going)
 	WHERE k = 1
 ), sums AS (
 	SELECT page.id AS show_id, page.sort_title, COUNT(eps.id) AS episodes, COALESCE(SUM(NOT eps.watched), 0) AS unwatched,
