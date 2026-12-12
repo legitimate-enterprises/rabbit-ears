@@ -159,7 +159,7 @@ function answer(path: string, u: URL): unknown {
       lib.states.find((w) => w.itemId === m![1]) ?? json({ code: "not_found", message: "x" }, 404)
     );
   if (path === `/profiles/${uid(1)}/show-progress`) return pageOf(lib.progress, u);
-  if (path === `/profiles/${uid(1)}/home`)
+  if (path === `/v3/profiles/${uid(1)}/home`)
     return {
       rows: [
         {
@@ -175,7 +175,7 @@ function answer(path: string, u: URL): unknown {
     [
       "/genres",
       "/youtube/videos",
-      "/stations",
+      "/v3/stations",
       `/profiles/${uid(1)}/playlists`,
       "/collections",
     ].includes(path)

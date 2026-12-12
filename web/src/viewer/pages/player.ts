@@ -1038,7 +1038,7 @@ export async function player(
     followTimer = setTimeout(
       async () => {
         const s = await ok(
-          ctx.api.GET("/stations/{stationId}", {
+          ctx.api.GET("/v3/stations/{stationId}", {
             params: { path: { stationId: live.station.id } },
           }),
         ).catch(() => undefined);

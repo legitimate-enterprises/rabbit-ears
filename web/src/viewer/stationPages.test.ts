@@ -114,6 +114,7 @@ const station = (id: number, name: string, extra: Record<string, unknown> = {}) 
   kind: "movies",
   ownerId: uid(1),
   householdId: uid(1),
+  mine: true,
   playlistId: uid(9),
   order: "playlist",
   visibility: "household",
@@ -203,7 +204,7 @@ describe("Stations lists", () => {
   it("lists a kind's stations as 16:9 tiles drawn from what is on, for an adult who can make one", async () => {
     await at("#/movies?view=stations");
     const r = root();
-    await boot(r, { fetch: mockFetch({ ...base(), "GET /stations": list }) });
+    await boot(r, { fetch: mockFetch({ ...base(), "GET /v3/stations": list }) });
     await until(() => r.querySelector(".grid .wide"));
     expect(text(r.querySelectorAll(".vt a"))).toEqual([
       "Movies",
@@ -211,7 +212,7 @@ describe("Stations lists", () => {
       "Playlists",
       "Stations",
     ]);
-    expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=movies");
+    expect(calls.find((c) => c.key === "GET /v3/stations")!.query).toContain("kind=movies");
     expect(text(r.querySelectorAll(".grid .wide b"))).toEqual([
       "The Big Screen",
       "Small Wonders",
@@ -236,7 +237,7 @@ describe("Stations lists", () => {
   it("lists them for a kid, with no Playlists and no way to make one", async () => {
     await at("#/movies?view=stations");
     const r = root();
-    await boot(r, { fetch: mockFetch({ ...base(2), "GET /stations": list }) });
+    await boot(r, { fetch: mockFetch({ ...base(2), "GET /v3/stations": list }) });
     await until(() => r.querySelector(".grid .wide"));
     expect(text(r.querySelectorAll(".vt a"))).toEqual(["Movies", "Collections", "Stations"]);
     expect(button(r, "New station")).toBeUndefined();
@@ -245,13 +246,13 @@ describe("Stations lists", () => {
   it("gives TV a Stations tab", async () => {
     await at("#/tv?view=stations");
     const r = root();
-    await boot(r, { fetch: mockFetch({ ...base(), "GET /stations": list }) });
+    await boot(r, { fetch: mockFetch({ ...base(), "GET /v3/stations": list }) });
     await until(() => r.querySelector(".grid .wide"));
     expect(text(r.querySelectorAll(".vt a"))).toEqual(["Shows", "Playlists", "Stations"]);
     expect(r.querySelector(".vt [aria-current=page]")!.getAttribute("href")).toBe(
       "#/tv?view=stations",
     );
-    expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=tv");
+    expect(calls.find((c) => c.key === "GET /v3/stations")!.query).toContain("kind=tv");
   });
 
   it("marks a smart station's tile, of either kind, and no plain one", async () => {
@@ -265,7 +266,7 @@ describe("Stations lists", () => {
       await boot(r, {
         fetch: mockFetch({
           ...base(),
-          "GET /stations": page([
+          "GET /v3/stations": page([
             station(4, "Rules", { kind, smart: true }),
             station(5, "Plain", { kind }),
           ]),
@@ -282,7 +283,7 @@ describe("Stations lists", () => {
   it("lists music stations as square tiles, the next song with no time", async () => {
     await at("#/music?view=stations");
     const r = root();
-    await boot(r, { fetch: mockFetch({ ...base(), "GET /stations": list }) });
+    await boot(r, { fetch: mockFetch({ ...base(), "GET /v3/stations": list }) });
     await until(() => r.querySelector(".grid.sq .poster"));
     expect(text(r.querySelectorAll(".vt a"))).toEqual([
       "Albums",
@@ -304,7 +305,9 @@ describe("Stations lists", () => {
 describe("Home's On now row", () => {
   const homeOf = (rows: [string, unknown[]][]) => ({
     ...base(),
-    [`GET /profiles/${uid(1)}/home`]: { rows: rows.map(([kind, entries]) => ({ kind, entries })) },
+    [`GET /v3/profiles/${uid(1)}/home`]: {
+      rows: rows.map(([kind, entries]) => ({ kind, entries })),
+    },
   });
 
   it("leads Home without a hero and lists the server's stations, kinds mixed", async () => {
@@ -358,7 +361,7 @@ describe("Home's On now row", () => {
       "Listen to Music: Kitchen Radio",
     ]);
     expect(row.querySelectorAll(".art .playmark")).toHaveLength(2);
-    expect(calls.some((c) => c.key === "GET /stations")).toBe(false);
+    expect(calls.some((c) => c.key === "GET /v3/stations")).toBe(false);
   });
 
   it("draws the rows in the server's order", async () => {
@@ -415,7 +418,10 @@ describe("Station page", () => {
   const routes = (extra: Record<string, unknown> = {}) => ({
     [`GET /profiles/${uid(1)}/playlists/${uid(9)}/entries`]: () => page(entries),
     [`GET /profiles/${uid(1)}/playlists/${uid(9)}/play-order`]: page([]),
-    [`GET /stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow(lantern), ...extra }),
+    [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen", {
+      onAir: onNow(lantern),
+      ...extra,
+    }),
     [`GET /stations/${uid(4)}/schedule`]: page([
       program(29, "Northbound", later(-120), later(-30)),
       lantern,
@@ -556,7 +562,7 @@ describe("Station page", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(3),
-        ...routes({ rating: "PG-13" }),
+        ...routes({ rating: "PG-13", mine: false }),
         [`GET /profiles/${uid(3)}/watch-state`]: page([]),
       }),
     });
@@ -579,7 +585,7 @@ describe("music station page", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(5)}`]: station(5, "Kitchen Radio", {
+        [`GET /v3/stations/${uid(5)}`]: station(5, "Kitchen Radio", {
           kind: "music",
           onAir: onNow(
             songProgram(40, "Paper Lanterns", later(-1)),
@@ -606,7 +612,7 @@ describe("Station editor", () => {
     [`GET /profiles/${uid(1)}/playlists/${uid(10)}`]: playlist(10, "Creature features"),
     [`GET /profiles/${uid(1)}/playlists/${uid(10)}/entries`]: page([]),
     [`GET /profiles/${uid(1)}/playlists/${uid(10)}/play-order`]: page([]),
-    [`GET /stations/${uid(8)}`]: station(8, "Creature Double"),
+    [`GET /v3/stations/${uid(8)}`]: station(8, "Creature Double"),
     [`GET /stations/${uid(8)}/schedule`]: page([]),
   };
 
@@ -617,7 +623,7 @@ describe("Station editor", () => {
       fetch: mockFetch({
         ...base(),
         ...editorRoutes,
-        "GET /stations": page([]),
+        "GET /v3/stations": page([]),
         "POST /stations": station(8, "Creature Double", { kind: "tv" }),
       }),
     });
@@ -706,11 +712,11 @@ describe("Station editor", () => {
       fetch: mockFetch({
         ...base(),
         ...editorRoutes,
-        [`GET /stations/${uid(8)}`]: server,
+        [`GET /v3/stations/${uid(8)}`]: server,
         [`PUT /stations/${uid(8)}`]: server,
         [`POST /stations/${uid(8)}/reschedule`]: server,
         [`DELETE /stations/${uid(8)}`]: none,
-        "GET /stations": page([]),
+        "GET /v3/stations": page([]),
       }),
     });
     await until(() => r.querySelector("form.station"));
@@ -789,7 +795,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
+        [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
         [`POST /stations/${uid(4)}/playback`]: { stream: stream(7), onAir: onNow() },
         [`PUT /playback/sessions/${uid(7)}/position`]: none,
         [`DELETE /playback/sessions/${uid(7)}`]: none,
@@ -818,7 +824,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: () =>
+        [`GET /v3/stations/${uid(4)}`]: () =>
           station(4, "The Big Screen", {
             onAir:
               n < 2
@@ -883,7 +889,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: () =>
+        [`GET /v3/stations/${uid(4)}`]: () =>
           station(4, "The Big Screen", {
             onAir:
               asked++ === 0
@@ -921,7 +927,7 @@ describe("tuned in to a video station", () => {
             : told++ === 0
               ? { cursor: "c1", resync: false, events: [{ kind: "station", stationId: uid(4) }] }
               : new Promise(() => {}),
-        [`GET /stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
+        [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
         [`POST /stations/${uid(4)}/playback`]: {
           stream: { ...stream(7), live: true },
           onAir: onNow(),
@@ -948,7 +954,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: between }),
+        [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: between }),
         [`POST /stations/${uid(4)}/playback`]: {
           stream: { ...stream(7), live: true },
           onAir: between,
@@ -972,7 +978,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: station(4, "The Big Screen"),
+        [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen"),
         [`POST /stations/${uid(4)}/playback`]: async () => {
           await gate;
           return json({ stream: stream(7), onAir: onNow() }, 201);
@@ -995,7 +1001,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(6)}`]: station(6, "Small Wonders", {
+        [`GET /v3/stations/${uid(6)}`]: station(6, "Small Wonders", {
           onAir: { status: "between_programs", next, upNext: [next] },
         }),
         [`POST /stations/${uid(6)}/playback`]: () => {
@@ -1022,7 +1028,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(6)}`]: station(6, "Small Wonders", {
+        [`GET /v3/stations/${uid(6)}`]: station(6, "Small Wonders", {
           onAir: { status: "between_programs", next, upNext: [next] },
         }),
         [`POST /stations/${uid(6)}/playback`]: () =>
@@ -1051,7 +1057,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(6)}`]: station(6, "Small Wonders", {
+        [`GET /v3/stations/${uid(6)}`]: station(6, "Small Wonders", {
           onAir: { status: "between_programs", next, upNext: [next] },
         }),
         [`POST /stations/${uid(6)}/playback`]: () => {
@@ -1078,7 +1084,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(7)}`]: station(7, "Creature Double", {
+        [`GET /v3/stations/${uid(7)}`]: station(7, "Creature Double", {
           onAir: {
             status: "off_schedule",
             next: program(33, "Them", later(3 * 1440)),
@@ -1101,7 +1107,7 @@ describe("tuned in to a video station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
+        [`GET /v3/stations/${uid(4)}`]: station(4, "The Big Screen", { onAir: onNow() }),
         [`POST /stations/${uid(4)}/playback`]: json({ code: "unplayable", message: "no" }, 409),
       }),
     });
@@ -1120,8 +1126,8 @@ describe("tuned in to a music station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        "GET /stations": page([]),
-        [`GET /stations/${uid(5)}`]: () => new Promise((done) => (answer = () => done(kitchen))),
+        "GET /v3/stations": page([]),
+        [`GET /v3/stations/${uid(5)}`]: () => new Promise((done) => (answer = () => done(kitchen))),
         [`POST /stations/${uid(5)}/playback`]: { stream: stream(8), onAir: kitchen.onAir },
       }),
     });
@@ -1150,7 +1156,7 @@ describe("tuned in to a music station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(5)}`]: kitchen,
+        [`GET /v3/stations/${uid(5)}`]: kitchen,
         [`GET /stations/${uid(5)}/schedule`]: page([]),
         [`POST /stations/${uid(5)}/playback`]: { stream: stream(8), onAir },
         "POST /playback/sessions": stream(9),
@@ -1208,7 +1214,7 @@ describe("tuned in to a music station", () => {
     await boot(r, {
       fetch: mockFetch({
         ...base(),
-        [`GET /stations/${uid(5)}`]: station(5, "Kitchen Radio", { kind: "music", onAir }),
+        [`GET /v3/stations/${uid(5)}`]: station(5, "Kitchen Radio", { kind: "music", onAir }),
         [`GET /stations/${uid(5)}/schedule`]: page([]),
         [`POST /stations/${uid(5)}/playback`]: { stream: stream(8), onAir },
         [`POST /playback/sessions/${uid(8)}/events`]: () =>

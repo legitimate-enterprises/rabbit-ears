@@ -592,7 +592,9 @@ describe("Home and kids", () => {
   /** Home answering rows, each a kind and its entries. */
   const homeOf = (rows: [string, unknown[]][]) => ({
     ...base(),
-    [`GET /profiles/${uid(1)}/home`]: { rows: rows.map(([kind, entries]) => ({ kind, entries })) },
+    [`GET /v3/profiles/${uid(1)}/home`]: {
+      rows: rows.map(([kind, entries]) => ({ kind, entries })),
+    },
   });
 
   it("shows New from your channels, without a See all", async () => {

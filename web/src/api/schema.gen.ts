@@ -4661,6 +4661,16 @@ export interface paths {
          *     pairs stay until the next snapshot, naming an account the replica no
          *     longer holds, which every read joining account_visible to account or
          *     account_card leaves out.
+         *
+         *     A station's `owner_id` and `owner_household_id`, its owner and the
+         *     owner's household, and a playlist's `owner_id`, its owner, are NULL
+         *     unless the owner is one of the household's profiles or an account
+         *     some account_visible pair names; a client names an owner as it
+         *     names any other person, through account_visible. They replace
+         *     `account_id` and `household_id`, which schema 1 keeps never NULL:
+         *     where its replacement is NULL each holds
+         *     00000000-0000-7000-8000-000000000000, which names no row. A station
+         *     is the active profile's own when `owner_id` is that profile.
          */
         get: operations["getSyncSnapshot"];
         put?: never;

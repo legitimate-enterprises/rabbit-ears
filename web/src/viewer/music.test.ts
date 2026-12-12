@@ -882,7 +882,7 @@ describe("playlists", () => {
         id: uid(id),
         name,
         kind: "music",
-        ownerId: uid(1),
+        mine: true,
         playlistId: uid(id + 50),
         smart,
       });
@@ -890,7 +890,7 @@ describe("playlists", () => {
         fetch: mockFetch({
           ...base(),
           [`GET ${P}`]: page([pl(9, "Road trip"), { ...pl(10, "Only Radiohead"), smart: true }]),
-          "GET /stations": page([station(20, "Hand picked", false), station(21, "Ruled", true)]),
+          "GET /v3/stations": page([station(20, "Hand picked", false), station(21, "Ruled", true)]),
         }),
       });
       await until(() => button(r, "Add to playlist"));
@@ -1157,9 +1157,9 @@ describe("playlists", () => {
           genres: [],
           addedAt: ts,
         },
-        "GET /stations": page([
-          { id: uid(4), name: "Mine", kind, ownerId: uid(1), playlistId: uid(40) },
-          { id: uid(5), name: "Theirs", kind, ownerId: uid(3), playlistId: uid(50) },
+        "GET /v3/stations": page([
+          { id: uid(4), name: "Mine", kind, mine: true, playlistId: uid(40) },
+          { id: uid(5), name: "Theirs", kind, mine: false, playlistId: uid(50) },
         ]),
       }),
     });
@@ -1171,7 +1171,7 @@ describe("playlists", () => {
     await until(() => button(r, "Add to station"));
     button(r, "Add to station").click();
     await until(() => document.querySelector("[role=dialog] .choices button"));
-    expect(calls.findLast((c) => c.key === "GET /stations")!.query).toContain(`kind=${kind}`);
+    expect(calls.findLast((c) => c.key === "GET /v3/stations")!.query).toContain(`kind=${kind}`);
     expect(text(document.querySelectorAll("[role=dialog] .choices button"))).toEqual(["Mine"]);
   });
 
@@ -1183,8 +1183,8 @@ describe("playlists", () => {
         ...base(),
         ...TREE,
         "GET /media-files": page([]),
-        "GET /stations": page([
-          { id: uid(4), name: "Mine", kind: "music", ownerId: uid(1), playlistId: uid(40) },
+        "GET /v3/stations": page([
+          { id: uid(4), name: "Mine", kind: "music", mine: true, playlistId: uid(40) },
         ]),
         [`POST /profiles/${uid(1)}/playlists/${uid(40)}/entries`]: { id: uid(1) },
       }),

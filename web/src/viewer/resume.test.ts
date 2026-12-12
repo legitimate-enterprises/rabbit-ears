@@ -125,7 +125,7 @@ const routes = {
   },
   "GET /youtube/videos": page([]),
   // Episode 22 halfway, then movie 30 a quarter in.
-  [`GET /profiles/${uid(1)}/home`]: {
+  [`GET /v3/profiles/${uid(1)}/home`]: {
     rows: [
       {
         kind: "continue_watching",

@@ -102,7 +102,7 @@ const stationTile = (s: Station, home = false) => {
 
 const list = (ctx: Ctx, kind?: Kind) =>
   paged((offset) =>
-    ok(ctx.api.GET("/stations", { params: { query: { kind, limit: 200, offset } } })),
+    ok(ctx.api.GET("/v3/stations", { params: { query: { kind, limit: 200, offset } } })),
   );
 
 /** A kind's stations as a grid, and for an adult a New station link. */
@@ -146,7 +146,7 @@ export const onNowTile = (s: Station) => stationTile(s, true);
 
 export async function stationPage(ctx: Ctx, [id]: string[]) {
   const stationId = id;
-  const s = await ok(ctx.api.GET("/stations/{stationId}", path(stationId)));
+  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(stationId)));
   // shortcut: a music station's day is hundreds of songs and the schedule has no "from now"
   // filter, so its page shows only what is on and next; list it once the server can page from now.
   const music = s.kind === "music";
@@ -162,10 +162,9 @@ export async function stationPage(ctx: Ctx, [id]: string[]) {
   // Only the owner reads the station's playlist: it lives under their profile, theirs or shared
   // with them, and they edit it as that playlist allows.
   const own = { params: { path: { profileId: ctx.profile.id, playlistId: s.playlistId } } };
-  const pl =
-    s.ownerId === ctx.profile.id
-      ? await ok(ctx.api.GET("/profiles/{profileId}/playlists/{playlistId}", own))
-      : undefined;
+  const pl = s.mine
+    ? await ok(ctx.api.GET("/profiles/{profileId}/playlists/{playlistId}", own))
+    : undefined;
   const contents = pl
     ? await entryRows(
         ctx,
@@ -248,11 +247,9 @@ export async function stationPage(ctx: Ctx, [id]: string[]) {
         h(
           "div.actions",
           h("a.btn.p", { href: `#/tune/${s.id}` }, icon("play", 16), "Tune in"),
-          s.ownerId === ctx.profile.id
-            ? h("a.btn.s", { href: `#/station-edit/${s.id}` }, "Edit station")
-            : null,
+          s.mine ? h("a.btn.s", { href: `#/station-edit/${s.id}` }, "Edit station") : null,
           rulesButton,
-          ...(s.ownerId === ctx.profile.id
+          ...(s.mine
             ? imageButtons(
                 ctx.api,
                 { station: { stationId } },
@@ -310,7 +307,7 @@ export async function tune(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
   const stationId = id;
   let left = false;
   window.addEventListener("hashchange", () => (left = true), { once: true });
-  const s = await ok(ctx.api.GET("/stations/{stationId}", path(stationId)));
+  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(stationId)));
   if (left) return [];
   if (s.kind === "music") {
     void engine()?.tune(s);
@@ -351,7 +348,7 @@ export const newStation = async (ctx: Ctx, _a: string[], q: URLSearchParams) =>
   editor(ctx, undefined, (q.get("kind") ?? "movies") as Kind);
 
 export async function editStation(ctx: Ctx, [id]: string[]) {
-  const s = await ok(ctx.api.GET("/stations/{stationId}", path(id)));
+  const s = await ok(ctx.api.GET("/v3/stations/{stationId}", path(id)));
   return editor(ctx, s, s.kind);
 }
 
@@ -496,7 +493,7 @@ function editor(ctx: Ctx, s: Station | undefined, kind: Kind) {
     if (!server) f.visibility = visibility.value as typeof f.visibility;
   };
   /** Saves the form; undefined when refused, with the reasons shown on their fields. */
-  const save = async (): Promise<Station | undefined> => {
+  const save = async (): Promise<Schemas["Station"] | undefined> => {
     read();
     Object.values(errs).forEach((e) => showError(e));
     showError(err);

@@ -11,7 +11,7 @@ import { artKey, artOf, placeholderKind, type PlaceholderKind } from "../artwork
 import { videoTile } from "./youtube";
 import { onNowTile } from "./stations";
 
-type Entry = Schemas["HomeEntry"];
+type Entry = Schemas["HomeEntryV3"];
 
 const href = (i: Item) => `#/${i.kind}/${i.id}`;
 /** With nothing in progress, whether the hero features the newest movie instead of leaving Home without one. */
@@ -34,7 +34,7 @@ type Card = {
 /** The rows watching changes. */
 const WATCHING: Schemas["HomeRowKind"][] = ["continue_watching", "next_up", "on_now"];
 /** Home as last read, for a profile on a day. */
-let last: { key: string; rows: Schemas["HomeRow"][] } | undefined;
+let last: { key: string; rows: Schemas["HomeRowV3"][] } | undefined;
 
 /**
  * Home's rows. watching reads only those watching changes into Home as last read; a row that
@@ -44,12 +44,12 @@ async function rowsOf(ctx: Ctx, watching: boolean) {
   const key = `${ctx.profile.id} ${today()}`;
   const read = (only?: Schemas["HomeRowKind"][]) =>
     ok(
-      ctx.api.GET("/profiles/{profileId}/home", {
+      ctx.api.GET("/v3/profiles/{profileId}/home", {
         params: { path: { profileId: ctx.profile.id }, query: { date: today(), rows: only } },
       }),
     ).then((x) => x.rows);
   const was = last?.key === key ? last.rows : undefined;
-  let rows: Schemas["HomeRow"][] | undefined;
+  let rows: Schemas["HomeRowV3"][] | undefined;
   if (watching && was) {
     const fresh = await read(WATCHING);
     if (fresh.every((f) => was.some((r) => r.kind === f.kind)))

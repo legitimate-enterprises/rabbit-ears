@@ -92,7 +92,7 @@ const server = async (req: Request) => {
       household: { id: uid(1), name: "Bea", adultId: uid(1), createdAt: ts },
       profiles: [acct],
     },
-    [`GET /profiles/${uid(1)}/home`]: { rows },
+    [`GET /v3/profiles/${uid(1)}/home`]: { rows },
     "GET /items": { items: [{ ...item(10, "movie", "Unwatched Movie"), ...timed }] },
     [`GET /profiles/${uid(1)}/watch-state`]: { items: [] },
     "GET /genres": { items: [] },

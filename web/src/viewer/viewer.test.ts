@@ -1302,7 +1302,7 @@ describe("grids", () => {
           if (!u.searchParams.has("sort")) kinds.push(u.searchParams.get("kind")!);
           return page(u.searchParams.get("kind") === "movie" ? [item(30, "movie")] : []);
         },
-        [`GET /profiles/${uid(1)}/home`]: {
+        [`GET /v3/profiles/${uid(1)}/home`]: {
           rows: [{ kind: "recently_added", entries: [{ item: item(30, "movie") }] }],
         },
       }),
@@ -3960,8 +3960,8 @@ describe("More on details", () => {
     id: uid(id),
     name,
     kind: "movies",
-    ownerId: uid(ownerId),
-    householdId: uid(1),
+    ...(ownerId === 1 ? { ownerId: uid(1), householdId: uid(1) } : {}),
+    mine: ownerId === 1,
     playlistId: uid(id * 10),
     order: "playlist",
     visibility: "private",
@@ -3986,7 +3986,7 @@ describe("More on details", () => {
       [`DELETE /items/${uid(30)}/audience`]: () => new Response(null, { status: 204 }),
       [`DELETE /profiles/${uid(5)}/allowed-items/${uid(30)}`]: () =>
         new Response(null, { status: 204 }),
-      "GET /stations": page([station(4, "Mine"), station(6, "Someone else's", 3)]),
+      "GET /v3/stations": page([station(4, "Mine"), station(6, "Someone else's", 3)]),
       [`POST /profiles/${uid(1)}/playlists/${uid(40)}/entries`]: { id: uid(1) },
     });
   const rows = (r: Element) =>
@@ -4033,7 +4033,7 @@ describe("More on details", () => {
     await until(() => document.querySelector("[role=dialog] .choices button"));
     const dlg = document.querySelector("[role=dialog]")!;
     expect(texts(dlg, ".choices button")).toEqual(["Mine"]);
-    expect(calls.find((c) => c.key === "GET /stations")!.query).toContain("kind=movies");
+    expect(calls.find((c) => c.key === "GET /v3/stations")!.query).toContain("kind=movies");
     button(dlg as HTMLElement, "Mine").click();
     await until(() =>
       calls.some((c) => c.key === `POST /profiles/${uid(1)}/playlists/${uid(40)}/entries`),
@@ -4494,7 +4494,7 @@ describe("primary navigation", () => {
         "GET /health": health,
         "GET /me": me(1),
         "GET /libraries": libraries,
-        "GET /stations": page([]),
+        "GET /v3/stations": page([]),
       }),
     });
     return r;
@@ -4592,7 +4592,7 @@ describe("keyboard shortcuts", () => {
       fetch: mockFetch({
         "GET /health": health,
         "GET /me": me(1),
-        "GET /stations": page([]),
+        "GET /v3/stations": page([]),
       }),
     });
     await until(() => r.querySelector("h1"));

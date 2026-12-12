@@ -9,7 +9,7 @@ import { named } from "./editions";
 import { KIND } from "./format";
 import { Playback } from "./playback";
 
-export type Station = Schemas["Station"];
+export type Station = Schemas["StationV3"];
 export type OnAir = Schemas["StationOnAir"];
 export type Program = Schemas["StationProgram"];
 export type Weekday = Schemas["Weekday"];
@@ -122,7 +122,7 @@ export async function tuneIn(
     return { state: "on_air", pb, onAir: pb.onAir! };
   } catch (e) {
     if (!(e instanceof ApiError && e.code === "off_air")) throw e;
-    const r = await api.GET("/stations/{stationId}", { params: { path: { stationId } } });
+    const r = await api.GET("/v3/stations/{stationId}", { params: { path: { stationId } } });
     const date = Date.parse(r.response.headers.get("Date") ?? "");
     if (date) skew = date - Date.now();
     const { onAir } = await ok(Promise.resolve(r));

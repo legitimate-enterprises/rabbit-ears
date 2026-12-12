@@ -387,7 +387,7 @@ describe("resuming from the watch state", () => {
   ];
   /** Home continuing watch, each state with its title and an episode's show. */
   const home = (states: ReturnType<typeof at2>[]) => ({
-    [`GET /profiles/${uid(1)}/home`]: {
+    [`GET /v3/profiles/${uid(1)}/home`]: {
       rows: [
         {
           kind: "continue_watching",

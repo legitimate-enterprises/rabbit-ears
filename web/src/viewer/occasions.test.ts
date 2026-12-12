@@ -59,7 +59,7 @@ const server =
         return page(url.searchParams.get("kind") === "movie" ? [title(10, "Dune")] : []);
       },
       [`GET /profiles/${uid(1)}/occasions`]: occasions,
-      [`GET /profiles/${uid(1)}/home`]: () => {
+      [`GET /v3/profiles/${uid(1)}/home`]: () => {
         const o = occasions() as { items: { id: string }[] };
         const member = (id: string) =>
           id === uid(7) ? title(70, "Elf") : title(80, "Hocus Pocus");
@@ -77,7 +77,7 @@ const server =
       [`GET /profiles/${uid(1)}/watch-state`]: () => page([]),
       [`GET /profiles/${uid(1)}/show-progress`]: () => page([]),
       "GET /youtube/videos": () => page([]),
-      "GET /stations": () => page([]),
+      "GET /v3/stations": () => page([]),
       ...Object.fromEntries(Object.entries(extra).map(([k, f]) => [k, () => f(url)])),
     };
     const r = routes[key];
@@ -118,7 +118,7 @@ describe("Home occasions", () => {
   it("sends the device's calendar date", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 5, 23, 59) });
     await home(() => page([]));
-    expect(asked).toContain(`GET /profiles/${uid(1)}/home?date=2026-12-05`);
+    expect(asked).toContain(`GET /v3/profiles/${uid(1)}/home?date=2026-12-05`);
   });
 
   it("adds nothing when none is in season", async () => {
