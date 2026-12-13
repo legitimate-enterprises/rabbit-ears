@@ -553,7 +553,12 @@ describe("dashboard", () => {
       // The poll's refresh and the one Stop asks for overlap; polls alone never do.
       vi.advanceTimersByTime(5000);
       await settle();
-      click(byText("button", "Stop"));
+      const stop = root.querySelector<HTMLElement>(
+        "[aria-label='Now playing'] button[aria-label=Stop]",
+      )!;
+      expect(stop.textContent).toBe("");
+      expect(stop.title).toBe("Stop");
+      click(stop);
       await settle();
       vi.advanceTimersByTime(10_000);
       await settle();

@@ -82,6 +82,8 @@ async function nowPlaying(ctx: Ctx, onStop: () => void, k: Known) {
         h(
           "button.ib",
           {
+            "aria-label": "Stop",
+            title: "Stop",
             onclick: async () => {
               await ok(
                 api.DELETE("/sessions/{sessionId}", { params: { path: { sessionId: s.id } } }),
@@ -89,7 +91,7 @@ async function nowPlaying(ctx: Ctx, onStop: () => void, k: Known) {
               onStop();
             },
           },
-          "Stop",
+          icon("stop", 14),
         ),
       ];
     }),

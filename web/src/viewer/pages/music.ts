@@ -6,7 +6,19 @@ import { color, type Ctx } from "../data";
 import { audioDetails, clock, minutes, plural } from "../format";
 import type { Song } from "../queue";
 import { caption, programTitle } from "../stations";
-import { actionRow, back, btn, empty, guard, icon, logo, meta, opt, viewTabs } from "../ui";
+import {
+  actionRow,
+  back,
+  btn,
+  empty,
+  guard,
+  icon,
+  iconBtn,
+  logo,
+  meta,
+  opt,
+  viewTabs,
+} from "../ui";
 import {
   addToPlaylist,
   addToStation,
@@ -656,7 +668,7 @@ export async function nowPlaying(ctx: Ctx) {
       left.querySelectorAll<HTMLElement>("[aria-pressed]:not(.star)").forEach((b) => {
         b.setAttribute(
           "aria-pressed",
-          String(b.textContent === "Shuffle" ? m.q.shuffle : m.q.repeat),
+          String(b.getAttribute("aria-label") === "Shuffle" ? m.q.shuffle : m.q.repeat),
         );
       });
     const up = m.q.upNext.map((song, k) => ({ song, i: m.q.index + 1 + k }));
@@ -718,7 +730,7 @@ function station(m: Music, backEl: HTMLElement, left: HTMLElement, right: HTMLEl
     m.error ? h("p.err", { role: "alert" }, m.error) : "",
     h(
       "div.actions",
-      btn("Stop", "stop", "s", () => m.end()),
+      iconBtn("Stop", "stop", () => m.end()),
     ),
   );
   right.replaceChildren(
@@ -744,7 +756,7 @@ function station(m: Music, backEl: HTMLElement, left: HTMLElement, right: HTMLEl
 }
 
 const toggle = (label: string, ic: string, on: boolean, flip: () => void) => {
-  const b = btn(label, ic, "s", () => {
+  const b = iconBtn(label, ic, () => {
     flip();
     engine()?.changed();
   });

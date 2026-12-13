@@ -521,8 +521,14 @@ describe("music playback", () => {
     await until(() => star().getAttribute("aria-pressed") === "true");
     expect(calls.some((c) => c.key === `PUT ${favs}/${uid(2)}`)).toBe(true);
     // Shuffle and Repeat repaint their own pressed state, never the star's.
-    button(r, "Repeat").click();
-    button(r, "Repeat").click();
+    const named = (label: string) =>
+      r.querySelector<HTMLElement>(`.actions [aria-label=${label}]`)!;
+    for (const label of ["Shuffle", "Repeat"]) {
+      expect(named(label).textContent).toBe("");
+      expect(named(label).title).toBe(label);
+    }
+    named("Repeat").click();
+    named("Repeat").click();
     expect(star().getAttribute("aria-pressed")).toBe("true");
   });
 

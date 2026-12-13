@@ -1196,7 +1196,10 @@ describe("tuned in to a music station", () => {
     ]);
     expect(up.querySelector("button.pb")).toBeNull();
     expect(up.querySelector("[draggable=true]")).toBeNull();
-    expect(text(r.querySelectorAll("section[aria-label='Now playing'] button"))).toEqual(["Stop"]);
+    const stop = r.querySelectorAll<HTMLElement>("section[aria-label='Now playing'] button");
+    expect(text(stop)).toEqual([""]);
+    expect(stop[0].getAttribute("aria-label")).toBe("Stop");
+    expect(stop[0].title).toBe("Stop");
     expect(m.q.current?.title).toBe("Mine");
     expect(m.q.upNext.map((s) => s.title)).toEqual(["Also mine"]);
 

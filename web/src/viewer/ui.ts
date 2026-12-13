@@ -449,6 +449,14 @@ export const formEnd = (close: () => void, label: string) =>
 export const btn = (label: string, ic: string, cls: string, on: () => unknown) =>
   h(`button.btn.${cls}`, { type: "button", onclick: guard(on) }, icon(ic, 16), label);
 
+/** A secondary button that is only an icon, named by label. */
+export const iconBtn = (label: string, ic: string, on: () => unknown) =>
+  h(
+    "button.btn.s.ico",
+    { type: "button", "aria-label": label, title: label, onclick: guard(on) },
+    icon(ic, 16),
+  );
+
 export const meta = (...bits: (string | Node | false | undefined)[]) =>
   h(
     "div.meta",
