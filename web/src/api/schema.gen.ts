@@ -2416,6 +2416,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/{accountId}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Any adult's Gravatar picture, which listAccounts' avatarUrl points at.
+         * @description As getProfileAvatar serves it, for an admin: not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off.
+         */
+        get: operations["getAccountAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{accountId}/household": {
         parameters: {
             query?: never;
@@ -5075,7 +5097,7 @@ export interface components {
             tvCeiling?: components["schemas"]["TvRating"];
             /** @description Always present. The profile's own color, else the one the server gives it. */
             color?: components["schemas"]["ProfileColor"];
-            /** @description Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles, getProfile and listFriends only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
+            /** @description Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork; on listAccounts, by getAccountAvatar. Present on getMe, listProfiles, getProfile, listFriends and listAccounts only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
             avatarUrl?: string;
             /** @description Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and channels whose YouTubeChannel.audience is kids with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences. */
             hideKidsContent?: boolean;
@@ -7498,6 +7520,8 @@ export interface components {
             color?: components["schemas"]["ProfileColor"];
             /** @description The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent. */
             householdId?: components["schemas"]["Id"];
+            /** @description The profile's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar. */
+            avatarUrl?: string;
         };
         PlaylistShareInput: {
             profileId: components["schemas"]["Id"];
@@ -7538,6 +7562,8 @@ export interface components {
             color?: components["schemas"]["ProfileColor"];
             /** @description The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent. */
             householdId?: components["schemas"]["Id"];
+            /** @description The profile's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar. */
+            avatarUrl?: string;
         };
         ShareCandidatePage: {
             items: components["schemas"]["ShareCandidate"][];
@@ -12957,6 +12983,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image bytes. */
+            200: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     moveAccountHousehold: {

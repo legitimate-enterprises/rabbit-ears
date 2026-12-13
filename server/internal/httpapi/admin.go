@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -78,7 +80,7 @@ func (s *Server) withHouseholds(a *account.Account) (api.Account, error) {
 }
 
 // ListAccounts pages accounts by name.
-func (s *Server) ListAccounts(_ context.Context, r api.ListAccountsRequestObject) (api.ListAccountsResponseObject, error) {
+func (s *Server) ListAccounts(ctx context.Context, r api.ListAccountsRequestObject) (api.ListAccountsResponseObject, error) {
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
 	rows, err := s.svc.Accounts.Repo().List(enumStr(r.Params.Kind), limit+1, offset)
 	if err != nil {
@@ -90,6 +92,9 @@ func (s *Server) ListAccounts(_ context.Context, r api.ListAccountsRequestObject
 		v, err := s.withHouseholds(a)
 		if err != nil {
 			return nil, err
+		}
+		if s.avatarURL(ctx, a.ID, a.Kind, a.Email) != nil {
+			v.AvatarUrl = optStr(fmt.Sprintf("%s/accounts/%s/avatar", BasePath, a.ID))
 		}
 		out.Items = append(out.Items, v)
 	}
@@ -922,4 +927,18 @@ func (s *Server) SetAccountPassword(ctx context.Context, r api.SetAccountPasswor
 	}
 	audit(ctx, "Set a new password for ", logstore.Profile.Of(a.ID, a.Name))
 	return api.SetAccountPassword204Response{}, nil
+}
+
+// GetAccountAvatar serves any adult's Gravatar picture to an admin.
+func (s *Server) GetAccountAvatar(ctx context.Context, r api.GetAccountAvatarRequestObject) (api.GetAccountAvatarResponseObject, error) {
+	a, err := s.svc.Accounts.Repo().Get(r.AccountId)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.avatarBytes(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAccountAvatar200ImageResponse{Body: bytes.NewReader(b), ContentType: http.DetectContentType(b), ContentLength: int64(len(b)),
+		Headers: api.GetAccountAvatar200ResponseHeaders{CacheControl: artworkCache}}, nil
 }

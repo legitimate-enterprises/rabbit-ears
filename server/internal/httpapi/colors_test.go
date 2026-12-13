@@ -226,3 +226,57 @@ func TestAvatarsBeyondTheHousehold(t *testing.T) {
 	e.expect(404, "GET", avatar(frank), carol.token, nil, nil)
 	e.expect(404, "GET", avatar(alice), frank.token, nil, nil)
 }
+
+// Share candidates and shares carry each person's picture the owner may
+// fetch, and no one else may; an admin's account list carries every adult's,
+// which only an admin fetches, through the admin operation.
+func TestAvatarsOfSharesAndAccounts(t *testing.T) {
+	e := newEnv(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("\x89PNG\r\n\x1a\nany"))
+	}))
+	t.Cleanup(srv.Close)
+	c := gravatar.New(t.TempDir())
+	c.Base, c.Client = srv.URL+"/avatar", srv.Client()
+	e.svc.Avatars = c
+	must(t, e.svc.Server.Save("Den"))
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "gravatar": true}, nil)
+	alice, bob, carol := e.adult("alice@example.test", false), e.adult("bob@example.test", false), e.adult("carol@example.test", false)
+	e.makeFriends(alice.account.ID, bob.account.ID)
+	avatar := func(u user) string { return "/profiles/" + itoa(u.account.ID) + "/avatar" }
+
+	var cands api.ShareCandidatePage
+	e.expect(200, "GET", "/profiles/"+itoa(alice.account.ID)+"/share-candidates", alice.token, nil, &cands)
+	if len(cands.Items) != 1 || cands.Items[0].ProfileId != bob.account.ID || cands.Items[0].AvatarUrl == nil ||
+		*cands.Items[0].AvatarUrl != httpapi.BasePath+avatar(bob) {
+		t.Fatalf("%+v", cands.Items)
+	}
+	var pl api.Playlist
+	mine := "/profiles/" + itoa(alice.account.ID) + "/playlists"
+	e.expect(201, "POST", mine, alice.token, map[string]any{"name": "Heat", "kind": "movies"}, &pl)
+	var sh api.PlaylistShare
+	e.expect(201, "POST", mine+"/"+itoa(pl.Id)+"/shares", alice.token, map[string]any{"profileId": bob.account.ID, "access": "read"}, &sh)
+	var shares api.PlaylistSharePage
+	e.expect(200, "GET", mine+"/"+itoa(pl.Id)+"/shares", alice.token, nil, &shares)
+	for _, got := range []api.PlaylistShare{sh, shares.Items[0]} {
+		if got.AvatarUrl == nil || *got.AvatarUrl != httpapi.BasePath+avatar(bob) {
+			t.Fatalf("%+v", got)
+		}
+	}
+	e.expect(200, "GET", avatar(bob), alice.token, nil, nil)
+	e.expect(404, "GET", avatar(bob), carol.token, nil, nil)
+
+	k := e.kid(e.plain, "Kid")
+	var page api.AccountPage
+	e.expect(200, "GET", "/accounts?limit=200", e.admin.token, nil, &page)
+	for _, a := range page.Items {
+		want := "/accounts/" + itoa(a.Id) + "/avatar"
+		if a.Kind == api.Kid && a.AvatarUrl != nil || a.Id == carol.account.ID && (a.AvatarUrl == nil || *a.AvatarUrl != httpapi.BasePath+want) {
+			t.Fatalf("%+v", a)
+		}
+	}
+	e.expect(200, "GET", "/accounts/"+itoa(carol.account.ID)+"/avatar", e.admin.token, nil, nil)
+	e.expect(404, "GET", "/accounts/"+itoa(k.Id)+"/avatar", e.admin.token, nil, nil)
+	e.expect(403, "GET", "/accounts/"+itoa(carol.account.ID)+"/avatar", alice.token, nil, nil)
+	e.expect(404, "GET", avatar(carol), e.admin.token, nil, nil)
+}

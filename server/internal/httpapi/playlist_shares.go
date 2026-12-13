@@ -60,14 +60,16 @@ func (s *Server) toPlaylist(ctx context.Context, p *playlist.Playlist, profileID
 }
 
 // toShare is sh with to, labeled with its household in labels.
-func toShare(sh *playlist.Share, to *account.Account, labels map[uid.ID]account.Label) api.PlaylistShare {
+func (s *Server) toShare(ctx context.Context, sh *playlist.Share, to *account.Account, labels map[uid.ID]account.Label) (api.PlaylistShare, error) {
 	color := to.ShownColor()
 	out := api.PlaylistShare{PlaylistId: sh.PlaylistID, ProfileId: sh.AccountID, Name: to.Name, Kind: api.AccountKind(to.Kind),
 		Access: api.PlaylistShareAccess(sh.Access), CreatedAt: sh.CreatedAt, Color: &color}
 	if l, ok := labels[to.ID]; ok {
 		out.HouseholdId = &l.HouseholdID
 	}
-	return out
+	var err error
+	out.AvatarUrl, err = s.shownAvatarURL(ctx, to)
+	return out, err
 }
 
 // labels is the household each of ids is labeled with to the owner.
@@ -80,9 +82,12 @@ func (s *Server) labels(ownerID uid.ID, ids ...uid.ID) (map[uid.ID]account.Label
 }
 
 // oneShare is sh with to as the owner sees it.
-func (s *Server) oneShare(ownerID uid.ID, sh *playlist.Share, to *account.Account) (api.PlaylistShare, error) {
+func (s *Server) oneShare(ctx context.Context, ownerID uid.ID, sh *playlist.Share, to *account.Account) (api.PlaylistShare, error) {
 	labels, err := s.labels(ownerID, to.ID)
-	return toShare(sh, to, labels), err
+	if err != nil {
+		return api.PlaylistShare{}, err
+	}
+	return s.toShare(ctx, sh, to, labels)
 }
 
 // shareOf finds the owned playlist's share with a profile, and that profile.
@@ -124,7 +129,11 @@ func (s *Server) ListPlaylistShares(ctx context.Context, r api.ListPlaylistShare
 		return nil, err
 	}
 	for i, sh := range rows {
-		out.Items = append(out.Items, toShare(sh, tos[i], labels))
+		v, err := s.toShare(ctx, sh, tos[i], labels)
+		if err != nil {
+			return nil, err
+		}
+		out.Items = append(out.Items, v)
 	}
 	return out, nil
 }
@@ -149,7 +158,7 @@ func (s *Server) CreatePlaylistShare(ctx context.Context, r api.CreatePlaylistSh
 	if err != nil {
 		return nil, playlistError(err)
 	}
-	v, err := s.oneShare(owner.ID, sh, to)
+	v, err := s.oneShare(ctx, owner.ID, sh, to)
 	return api.CreatePlaylistShare201JSONResponse(v), err
 }
 
@@ -159,7 +168,7 @@ func (s *Server) GetPlaylistShare(ctx context.Context, r api.GetPlaylistShareReq
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.oneShare(r.ProfileId, sh, to)
+	v, err := s.oneShare(ctx, r.ProfileId, sh, to)
 	return api.GetPlaylistShare200JSONResponse(v), err
 }
 
@@ -172,7 +181,7 @@ func (s *Server) ReplacePlaylistShare(ctx context.Context, r api.ReplacePlaylist
 	if err := s.svc.Playlists.SetAccess(sh, to, string(r.Body.Access)); err != nil {
 		return nil, playlistError(err)
 	}
-	v, err := s.oneShare(r.ProfileId, sh, to)
+	v, err := s.oneShare(ctx, r.ProfileId, sh, to)
 	return api.ReplacePlaylistShare200JSONResponse(v), err
 }
 
@@ -304,8 +313,12 @@ func (s *Server) ListShareCandidates(ctx context.Context, r api.ListShareCandida
 	}
 	for _, a := range rows {
 		l, color := labels[a.ID], a.ShownColor()
+		avatar, err := s.shownAvatarURL(ctx, a)
+		if err != nil {
+			return nil, err
+		}
 		out.Items = append(out.Items, api.ShareCandidate{ProfileId: a.ID, Name: a.Name, Kind: api.AccountKind(a.Kind),
-			HouseholdName: l.HouseholdName, HouseholdId: &l.HouseholdID, Color: &color})
+			HouseholdName: l.HouseholdName, HouseholdId: &l.HouseholdID, Color: &color, AvatarUrl: avatar})
 	}
 	return out, nil
 }
