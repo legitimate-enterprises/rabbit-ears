@@ -2,80 +2,69 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "Each profile keeps its place in a movies or tv playlist and in a TMDB collection: getPlaylistProgress, putPlaylistProgress, deletePlaylistProgress and listPlaylistProgress, and the same for collections, answer its status (resuming, next or complete), the current row's index and item, and the play order's length. startPlayback takes an index with playlistId, or a collectionId, to play a row there; only playing it to the end in that session, or putting skip, moves the place on, never a watched mark. getUpNext takes collectionId and answers the row after the place's anchor; Home's Continue watching carries the playlist or collection a resuming title plays in, and Next up adds each playlist and collection at its next item, by latest activity with the shows. A new event kind progress tells the profile of a move, and the sync carries playlist_progress and collection_progress as it does watch_state. Every play to the end counts a play, a watched title's too.",
-      "A playback position under 5 s is stored as 0, whether reported by reportPlaybackPosition, a session's telemetry or ending, or put by putWatchState, so a title opened by mistake is not in progress: not in Continue watching, with no Resume, and not a show's in-progress episode in Next up.",
-      "A client reports a troubleshooting report with reportClientErrors, setting an entry's level to troubleshooting (error when absent, as before). listLogs and downloadLogs show it at the new log level troubleshooting, which no minimum level hides, and level=troubleshooting lists only reports. The admin Logs page filters to them and shows each report's text in full.",
-      "A Watch together, in the API, names the profile that opened it and the one whose join, play, pause, seek, leave or end last changed it, only to those who see that profile, outside admin operations.",
-      "The /v3 operations listStationsV3, getStationV3 and getHomeV3 are gone, and listStations, getStation and getHome are no longer deprecated. Outside admin operations, a Station's ownerId and householdId are 00000000-0000-7000-8000-000000000000 for a profile that does not see its owner, as the sync's station account_id and household_id are; mine says whether it is the active profile's own. Station's ownerId and householdId are deprecated in favor of mine.",
-      "Every profile, kids too, has a default audio language and a default subtitle language, blank until set with setProfilePreferences and synced on its account row as audio_language and subtitle_language. Playback, station playback and downloads pick a track the request leaves out by them: audio in the audio language when the title has it; a full subtitle in the subtitle language under audio in another, else a forced one in it. The new listTrackLanguages lists the languages of the library's audio and subtitle tracks.",
-      "A profile favorites a YouTube channel it may see as it does any other item: FavoriteKind has channel, listFavorites lists channels and filters by kind=channel, and the sync carries them as every favorite.",
-      "A show's next episode, and so Home's Next up, stays on an episode in progress when another episode of the show is marked watched; before, marking a later episode watched moved it past the one in progress.",
-      "createDownloads takes a quality on each title, so one batch can claim titles at different qualities. The batch-level quality is deprecated and optional: given alone it is every title's, as before; combined with per-title qualities, or with neither, the request answers 400.",
-      "resolveDownloads takes titles, each a movie, episode, song or YouTube video with an optional edition and its own quality, and answers each in request order at that quality, so one call covers titles of different libraries at different qualities. targets and the request-wide quality are deprecated and optional: given together they answer as before; combined with titles, or with neither form, the request answers 400.",
-      "Home no longer fails when a Continue watching state is deleted while Home loads.",
-      "A profile joining or leaving a household (as by accepting a profile offer, a move to another household or a household deleted), a playlist share made or ended, an account's email changing, and a station made, deleted or changing visibility, owner or playlist reach each household's sync as rows and tombstones; none makes a client snapshot. A device moving to another household makes that household's clients snapshot, no other's. An occasion's dates changing, or one made active or inactive, still makes every client snapshot.",
-      "A playlist can be a YouTube playlist: PlaylistKind has youtube, taking videos and channels (a channel stands for its videos by publish date, oldest first). PlaylistEntry has video and channel, PlaylistPlayOrderItem and StationProgram have video, and the smart fields have channel and published. Sharing, covers, up next, progress (Home shows its video with the playlist), kids' visibility and stations work as for the other kinds, and a station takes its playlist's kind.",
-      "A profile favorites a playlist it reaches or a collection it may see: FavoriteKind has playlist and collection, listFavorites lists them and filters by kind, and the sync carries them in the new tables favorite_playlist and favorite_collection.",
-      "putWatchStates takes a collection, which marks the movies of it the profile may see, and a movies, tv or youtube playlist, which marks the items of its play order the profile may see; a music playlist answers 400. Playlist has unwatchedCount, absent for a music playlist."
+      "Playlists and collections remember where you left off.",
+      "Playback positions under 5 seconds count as not started.",
+      "Clients can send troubleshooting reports, shown in the admin Logs.",
+      "A Watch together names who opened it and who last changed it, only to people who can see them.",
+      "Station owners are shown only to people who can see them.",
+      "Every profile has a default audio language and subtitle language.",
+      "YouTube channels, playlists and collections can be favorited.",
+      "A show's next episode stays on the one in progress when a later one is marked watched.",
+      "One download request can mix titles at different qualities.",
+      "Home no longer fails when a Continue watching item is deleted while it loads.",
+      "Households sync joins, leaves, shares and station changes without a full resync.",
+      "Playlists can hold YouTube videos and channels.",
+      "Whole collections and playlists can be marked watched."
     ]
   },
   {
     "date": "2026-12-11",
     "changes": [
-      "The API gives a YouTube video's previous and next video in its channel.",
-      "Auto's 240p floor rung ignores stalls in the first 6 seconds after the encoder starts or a Watch together sync jump, and is lifted once three reports in a row measure twice the bottom standard rung's bitrate with no new stall.",
-      "Throughput reports are kept after their session ends, as long as log entries are, and every Watch together open, join, play, pause, seek, leave, end and sync jump is logged.",
-      "A Watch together can wait for everyone: a play, a seek while playing, and a device joining one that plays hold every player paused there until each device that waits reports ready, then all start together. Devices opt in with waits=true and report with the new readiness operation; others count as ready.",
-      "A device that joins a Watch together while it plays, or joins it again, catches up on its own: the others play on and no hold starts.",
-      "A profile finds a Watch together, and may join it or hear of it, only as a member or by seeing every one of its members through a household or a friendship; the device's household and seeing its first member no longer count. One whose last member leaves ends with its members kept, so they still read it ended.",
-      "A playlist shared with someone stops being shared with them when its owner and they no longer share a household and are not friends, and one shared with a household stops when its owner leaves it; their stations playing it go with it.",
-      "A shared playlist and its entries, in the API and the sync, name who made or last changed them only to those who see that profile; a household's sync carries a card only for those its members see, not for everyone else a playlist reaching it is shared with.",
-      "A server-wide station, in the API and the sync, names who made or last changed it, its playlist and that playlist's entries only to those who see that profile, outside admin operations.",
-      "A snapshot pairs each profile of the household with every other account it may see in the new table account_visible: its households, its friends, and a stranger's friend request or profile offer to it alone. Clients read other people through it for the active profile.",
-      "A household's sync carries a card, a friend's email, a friendship or another household only for someone one of its profiles may see; the owners of playlists that reach it and who its playlists are shared with no longer count. A profile made, revoked, joining or changing kind makes clients snapshot.",
-      "New station operations under /v3, listStationsV3, getStationV3 and getHomeV3, name a station's owner and household only to a profile that sees the owner, and say with mine whether it is the active profile's own; every Station carries mine too. listStations, getStation and getHome are deprecated and still name them to everyone.",
-      "A household's sync names a station's owner and household, and a playlist's owner, in the new columns owner_id and owner_household_id, only when one of its profiles may see the owner. The columns they replace, account_id and household_id, are deprecated and hold a placeholder id where those are NULL, so the sync no longer tells a stranger who owns a server-wide station.",
-      "The sync carries account_visible's rows and tombstones as changes, as it does every other table's: a friendship, friend request or profile offer made or ended, or a profile made, revoked, joining, changing kind or deleted, no longer makes any client snapshot. Each household catches up by diff on its pairs and on the cards, friend cards, friendships and households they bring or take away; a profile joining or leaving a household, a share made or ended, or an email changing still makes clients snapshot."
+      "YouTube videos link to the previous and next video in their channel.",
+      "Auto quality drops to 240p less eagerly right after playback starts.",
+      "Watch together activity is logged.",
+      "A Watch together can wait until everyone is ready.",
+      "Joining a Watch together in progress catches up on its own.",
+      "Watch together is found only by people who can see its members.",
+      "A playlist stops being shared when the owner and recipient no longer share a household or friendship.",
+      "Shared playlists and server-wide stations name their makers only to people who can see them.",
+      "People are shown only to profiles that may see them, across households and friends."
     ]
   },
   {
     "date": "2026-12-10",
     "changes": [
       "Each device names the profile it is acting as.",
-      "Health says when the server is for development, which RABBIT_EARS_DEVELOPMENT=1 sets and make run sets.",
-      "Deleting a household forgets the Gravatar copies of the profiles it deletes and releases their conversions, as deleting each account does.",
-      "An admin adds an adult or a kid to any household.",
-      "Deleting a household, or its owner, deletes everyone whose own household it is, the owner and profiles other households hold too among them; a profile that is only also in it leaves it.",
-      "An admin moves a profile to another household as its own.",
-      "An admin makes a kid of any household an adult, as its owner does.",
-      "Log entries name the profiles, households, devices, sessions and other objects they mention by reference, with each one's kind, id and name when logged; the downloaded log follows each name with its kind and id."
+      "Health says when the server is for development.",
+      "Deleting a household cleans up its profiles' data.",
+      "An admin can add adults and kids to any household, move a profile to another household, and make a kid an adult.",
+      "Log entries name the people and objects they mention."
     ]
   },
   {
     "date": "2026-12-09",
     "changes": [
-      "Every movie, show and channel says who it is for, by its mark or else its rating, in the API and the sync.",
-      "Each collection says how many of its movies a profile has not watched and whether one is in progress.",
-      "Each season and episode names its show.",
-      "Every crew credit TMDB lists is kept, for movies, shows and episodes, with guest stars on episodes; titles gain them as they refresh."
+      "Every movie, show and channel says who it is for.",
+      "Each collection shows how many of its movies are unwatched.",
+      "Seasons and episodes name their show.",
+      "Every crew credit TMDB lists is kept, and episodes gain guest stars."
     ]
   },
   {
     "date": "2026-12-08",
     "changes": [
-      "Movies, shows and channels are marked for adults, everyone or kids; apps not yet updated keep their kids' toggles.",
-      "A channel marked for kids stays in view for adults who hide kids' content.",
-      "A title marked kids' content shows to kids whatever its rating."
+      "Movies, shows and channels are marked for adults, everyone or kids.",
+      "A title marked for kids shows to kids whatever its rating."
     ]
   },
   {
     "date": "2026-12-07",
     "changes": [
-      "The server stops advertising itself on the network when it stops, however it stops.",
-      "Apps on the local network connect to the server encrypted, with no setup.",
-      "Apps find the server again when its address changes or the internet is down.",
-      "Names and labels are trimmed, and one of only spaces is refused.",
-      "Friends see each other's email and when they became friends.",
+      "The server stops advertising itself on the network when it stops.",
+      "Apps on the local network connect encrypted, with no setup.",
+      "Apps find the server again when its address changes.",
+      "Names and labels are trimmed, and blank ones are refused.",
+      "Friends see each other's email and friendship date.",
       "Any adult of a household can rename it.",
       "Admin dialogs keep space between their fields and buttons.",
       "Release downloads are named rabbit-ears-server-v<version>-<platform>."
@@ -84,9 +73,9 @@
   {
     "date": "2026-12-06",
     "changes": [
-      "Sessions show each device's model, app version and client, whether it is paused and how it streams, and update live.",
-      "Session history is kept after a session stops or its device is deleted.",
-      "Watch Together is a lobby that any number of people can join and leave.",
+      "Sessions show each device's model, app, state and streaming, live.",
+      "Session history is kept after a session stops.",
+      "Watch Together is a lobby anyone can join and leave.",
       "Next up leaves out a show with nothing watched."
     ]
   },

@@ -2,84 +2,71 @@
   {
     "date": "2026-12-12",
     "changes": [
-      "Every page's controls row is Play or Resume, then Shuffle as an icon, Watched, Favorite and More. A show's or season's Resume has its place beside it, such as S4 E7 · title, and a playlist's or collection's has 4 of 27 · title.",
-      "A page's More is in the same sections everywhere: Start over and Dismiss, then Watch together, then Go to the show, season, artist, album or channel (not the page you are on), then Add to playlist and Add to station, with a playlist's own Share, Rename, images and Delete last.",
-      "For, in More for an adult, is a heading with the three or four choices indented beneath it, each checked when it is the title's audience: Adults, Everyone, Kids and, for a movie or show, By rating. A season's or episode's sets its show's audience and a YouTube video's its channel's.",
-      "A playlist and a collection keep the viewer's place: Resume plays from it and sends the row to the server so the next one follows, the current row is marked with a play glyph, an amber title and a band, and More has Start over, Skip to next and Clear progress while there is a place. Rows show their watched state, and the page refreshes when another device moves the place.",
-      "Home's Continue watching names the playlist or collection a title plays in, as 4 of 27 in Name, and resumes inside it; Next up has a tile for each playlist and collection in place of the show line. The player's Up next card names the same place and plays the next row in the container.",
-      "A playlist and a collection have a Favorite star and a Watched button, which marks each of its titles; a YouTube video or channel can be added to a playlist or station from More, YouTube has Playlists and Stations views, and a playlist or station of videos shows their titles and pictures.",
-      "An album's and an artist's songs, and a playlist's, have a Favorite star after the length and a More with Go to artist, Go to album, Add to playlist and Add to station.",
-      "Preferences > Troubleshooting shows this browser's versions, device, household, capabilities and recent errors, copies them or sends them to the server's log, and clears cached data or resets the browser, which signs out.",
-      "Household has one Share a Profile button, which asks which profile to share and an adult's email in the other household; a profile's own page no longer has a Share row.",
-      "A More menu no longer has an Audio group, and playing or starting over no longer carries an audio track.",
-      "A YouTube video's More has Start over, and Audio when its file has more than one audio track.",
-      "Preferences > Playback has Audio language and Subtitle language, from the languages in the library: a title plays its audio in that language when it has it, and shows subtitles in the subtitle language when the audio is in another, or its forced subtitles when not. The Subtitles menu shows the track playback started with.",
-      "Preferences > Playback has Audio language and Subtitle language, from the languages in the library: a title plays its audio in that language when it has it, and shows subtitles in the subtitle language when the audio is in another, or its forced subtitles when not. The Subtitles menu shows the track playback started with.",
-      "A YouTube channel's page has the Favorite star."
+      "Every page has the same controls: Play or Resume, Shuffle, Watched, Favorite and More.",
+      "More is organized the same way on every page.",
+      "More has a For setting that picks a title's audience.",
+      "Playlists and collections remember where you left off.",
+      "Home's Continue watching and Next up include playlists and collections.",
+      "Playlists and collections have Favorite and Watched buttons.",
+      "YouTube has Playlists and Stations, and videos and channels can be added to them.",
+      "Songs have a Favorite star and a More menu.",
+      "Preferences has a Troubleshooting page.",
+      "Household has one Share a Profile button.",
+      "A YouTube video's More has Start over, and Audio when it has several tracks.",
+      "Preferences has Audio language and Subtitle language.",
+      "A YouTube channel's page has a Favorite star."
     ]
   },
   {
     "date": "2026-12-11",
     "changes": [
-      "A movie's or episode's More has Audio when its file has more than one audio track: playback, Start over and Watch together start with the track picked, and choosing another edition drops the pick.",
-      "A movie's, episode's or YouTube video's page ends with the next and the previous title, a card each; More no longer has Previous and Next.",
-      "Home's Show details button beside Resume is now Details, and opens an episode's own page rather than its show's.",
-      "In Watch together, a transcoded stream seeks back into sync only when more than 3 seconds off, and tells the server of each sync jump, so a slow link is not sent into a stall by each small correction.",
-      "Watch together waits for everyone: starting together, after a seek, and on resume, every player stays paused until each device is ready, and a card names whoever is still opening, starting, buffering or not responding when the wait passes a second. Play or pause during the wait cancels the start.",
-      "Joining a Watch together while it plays opens the player at the shared position, where it waits until it can play at once and then plays in sync; the others play on and see no card.",
-      "Going to another page from a title's details or the player while in a Watch together leaves it, as Leave does; the Join banner offers it again, and rejoining catches up.",
-      "Stations and Home name a station's owner only to those who see them, and offer Edit station by whether the station is the profile's own."
+      "A movie's or episode's More has Audio when it has several audio tracks.",
+      "Titles end with next and previous cards.",
+      "Home's Show details button is now Details and opens the episode.",
+      "Watch together stays in sync with fewer jumps.",
+      "Watch together waits for everyone to be ready.",
+      "Joining a Watch together in progress catches up on its own.",
+      "Leaving a title's page leaves the Watch together.",
+      "Stations name their owner only to people who can see them."
     ]
   },
   {
     "date": "2026-12-10",
     "changes": [
-      "An episode's page has a Cast row of its guest stars, above Crew.",
-      "Admin Users & profiles is now Households: households, profiles and devices in three tables, each sortable by column and counted beside its title, with a household picker on servers with more than one.",
-      "Admin edits a household's name or deletes it from its own side sheet, and signs an adult out everywhere from theirs; destructive controls sit last in a side sheet, and deleting a profile is labeled Delete.",
-      "Clicking outside a dialog or side sheet, or pressing Escape wherever focus is, closes it without saving; Escape closes only the topmost.",
+      "An episode's page has a Cast row of guest stars.",
+      "Admin Users & profiles is now Households, with sortable tables.",
+      "Admin edits households, profiles and devices from side sheets.",
+      "Clicking outside a dialog or pressing Escape closes it.",
       "The admin sidebar marks a development server.",
-      "Admin cards carry their titles above them, with a table's row count beside the title.",
-      "Admin adds a profile to any household from the Profiles title, or to a new household named there with its adult as owner; Add adult is gone.",
-      "A profile's Edit has Move, for an admin to make another household its own; Delete on a household says it deletes every account whose primary household it is.",
-      "Admin makes a kid an adult from their Edit, with the warning, email and join code the household owner sees; both say Make adult and warn that it cannot be undone.",
-      "Admin Delete on a profile is labeled Delete account or Delete profile, and its confirmation lists what is permanently deleted and which devices are signed out.",
-      "Admin Stations, Awaiting sign-in, API keys, Single sign-on, Occasions and Scheduled tasks sort by a click on a column header, a refreshing page keeping the sort chosen; Stations has the household picker; API keys and single sign-on providers edit in a side sheet with their destructive actions last; Delete occasion sits last on its page.",
-      "Admin Scheduled tasks list Next run before Last run, with the last run's time and summary in a Details column.",
-      "Kid rating ceilings read Max movie rating and Max TV rating, in admin and on Preferences.",
-      "Admin hides a kid's rating ceilings while their Filter is Allow list.",
-      "A kid sets their own Autoplay and skip amounts in Preferences, which shows them Playback alone; the kid form no longer sets skips, and says only what it needs.",
-      "A kid on Household shows just their ratings, such as PG-13 / TV-14, and only Edit: Share is on their Edit, with Make adult and Remove last, below a rule.",
-      "Add an adult says Adult accounts have no content restrictions and can manage kid profiles.",
-      "Admin Logs shows the objects an entry names, such as profiles, households and sessions, marked, with each one's kind and id on hover."
+      "Admin can add profiles to any household and move or promote them.",
+      "Admin tables sort by column header.",
+      "Kid rating ceilings read Max movie rating and Max TV rating.",
+      "A kid sets their own Autoplay and skip amounts.",
+      "Admin Logs shows the objects each entry names."
     ]
   },
   {
     "date": "2026-12-09",
     "changes": [
-      "Watch status is a dot on tiles: full for unwatched, half for partly watched, none once watched; the check marks and \"new\" counts are gone.",
-      "Detail pages have an icon button beside Favorite to mark watched or unwatched, and a More button holding Watch together and Start over.",
-      "Progress bars appear only on individual videos, never on shows or seasons.",
-      "The Manage household item is gone from the profile menu; Household is in Preferences.",
-      "Smart playlist and Shared badges say \"Smart Playlist\" and \"Shared\" on hover.",
-      "Sort sits on the same row as the filters.",
-      "Tile captions follow one format: movies \"1h 54m · 2026\", shows \"45m · 3 seasons\", seasons \"45m · 10 episodes · 2019\", episodes \"28m · Oct 31, 1999\" or, away from their show, \"28m · Show\", videos \"18m · yesterday · Channel\".",
-      "Captions stay on one line, cut with an ellipsis.",
-      "Episode tiles are named by the episode, not the show; a collection tile carries the watch dot; Up next on an episode is Next episode."
+      "Watch status is a dot on tiles.",
+      "Detail pages have Watched and More buttons.",
+      "Progress bars appear only on individual videos.",
+      "Household moved from the profile menu to Preferences.",
+      "Tile captions follow one format and stay on one line."
     ]
   },
   {
     "date": "2026-12-08",
     "changes": [
-      "Movies, shows and channels are marked for adults, everyone or kids, in place of kids' content: in a title's More menu, on a channel's page, and from Select."
+      "Movies, shows and channels are marked for adults, everyone or kids."
     ]
   },
   {
     "date": "2026-12-07",
     "changes": [
-      "Household is a section of Preferences: its name, adults, kids and pending offers.",
+      "Household is a section of Preferences.",
       "Any adult of a household can rename it.",
-      "Friends show their email and how long you have been friends.",
+      "Friends show their email and friendship length.",
       "Subtitles use your browser's caption style.",
       "A profile with a picture has no color picker."
     ]
@@ -87,9 +74,9 @@
   {
     "date": "2026-12-06",
     "changes": [
-      "Watch Together is a lobby that anyone you watch with can join, before or after it starts.",
-      "A banner offers to join a Watch Together someone started.",
-      "Leaving the player while others watch asks whether to keep watching, leave, or end it for everyone.",
+      "Watch Together is a lobby anyone you watch with can join.",
+      "A banner offers to join a Watch Together.",
+      "Leaving the player while others watch asks what to do.",
       "The player's controls fade again after the other viewer resumes."
     ]
   },
