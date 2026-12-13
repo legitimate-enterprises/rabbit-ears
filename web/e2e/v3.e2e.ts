@@ -332,8 +332,8 @@ test("two adults watch a movie together: the banner, play, pause and Leave", asy
     ).toBeVisible();
 
     // The guest hears of it wherever they are, with no reload.
-    const banner = guest.getByRole("status").filter({ hasText: "started a Watch Together" });
-    await expect(banner).toContainText("Ada started a Watch Together for", { timeout: 20_000 });
+    const banner = guest.getByRole("status").filter({ hasText: "in a Watch Together" });
+    await expect(banner).toContainText("Ada is in a Watch Together for", { timeout: 20_000 });
     await banner.getByRole("button", { name: "Join", exact: true }).click();
     await expect(guest.getByText("Watch Together · 2 here")).toBeVisible();
     await expect(banner).toBeHidden();
