@@ -334,6 +334,7 @@ describe("the owner's Share sheet", () => {
           kind: "adult",
           householdName: "Helga's household",
           householdId: uid(99),
+          avatarUrl: `/api/v2/profiles/${uid(9)}/avatar`,
         },
         {
           profileId: uid(7),
@@ -346,7 +347,10 @@ describe("the owner's Share sheet", () => {
       ]),
       [`GET /profiles/${uid(1)}/playlists/${uid(5)}/shares`]: page([
         share(7, "Ann", "write", "adult", { householdId: uid(4), color: "#6b3a2e" }),
-        share(3, "Sam", "read", "adult", { householdId: uid(1) }),
+        share(3, "Sam", "read", "adult", {
+          householdId: uid(1),
+          avatarUrl: `/api/v2/profiles/${uid(3)}/avatar`,
+        }),
         share(2, "Jason", "read", "kid", { householdId: uid(1) }),
       ]),
     });
@@ -366,6 +370,13 @@ describe("the owner's Share sheet", () => {
     const blank = document.createElement("i");
     blank.style.background = color(uid(2));
     expect(avatars[0].style.background).toBe(blank.style.background);
+    // Each picture is the Gravatar the server sends with the candidate or share.
+    expect(avatars.map((a) => a.getAttribute("data-art"))).toEqual([
+      null,
+      `/api/v2/profiles/${uid(9)}/avatar`,
+      null,
+      `/api/v2/profiles/${uid(3)}/avatar`,
+    ]);
   });
 
   it("names no household when the owner is in only one", async () => {

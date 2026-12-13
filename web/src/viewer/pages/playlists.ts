@@ -970,14 +970,7 @@ async function shareDialog(ctx: Ctx, pl: Playlist) {
       ...who.map((c) => {
         const one = { params: { path: { ...base.params.path, shareProfileId: c.profileId } } };
         return shareRow(
-          avatar(
-            ctx.me.profiles.find((p) => p.id === c.profileId) ?? {
-              id: c.profileId,
-              name: c.name,
-              color: c.color,
-            },
-            36,
-          ),
+          avatar({ id: c.profileId, name: c.name, color: c.color, avatarUrl: c.avatarUrl }, 36),
           c.name,
           [named.get(c.householdId!), c.kind === "kid" && "Kid"].filter(Boolean).join(" · "),
           control(

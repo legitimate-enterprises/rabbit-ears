@@ -1467,10 +1467,9 @@ describe("households", () => {
       expect(pic("Mark")).toBe(avatar({ ...mark, color: teal }, 24).outerHTML);
     });
 
-    it("shows a Gravatar the admin's own household has, not the initial", async () => {
-      const url = "/api/v2/profiles/1/avatar";
-      const mine = { ...me(), profiles: [{ ...adult, avatarUrl: url }] };
-      await open({ "GET /me": mine });
+    it("shows each profile's Gravatar, not the initial", async () => {
+      const url = `/api/v2/accounts/${uid(1)}/avatar`;
+      await open({ "GET /accounts": page([{ ...ada, avatarUrl: url }, joan, mark]) });
       const pic = row(card("Profiles"), "Ada").querySelector(".avatar")!;
       expect(pic.querySelector("img.artimg")?.getAttribute("src")).toBe(url);
     });
