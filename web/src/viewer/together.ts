@@ -40,9 +40,19 @@ const memberAvatar = (ctx: Ctx, m: Member, size: number) =>
     ctx.me.profiles.find((p) => p.id === m.accountId) ?? { id: m.accountId, name: m.name },
     size,
   );
+/**
+ * Who is in it, earliest first, each person once whichever devices they are on; the profile's own
+ * other devices stay apart, as named names them. Every banner, lobby and player line lists these.
+ */
+export const people = (wt: Together, me: string) => {
+  const key = (m: Member) => (m.accountId === me && !mine(m, me) ? m.deviceName : m.accountId);
+  return wt.members.filter((m, i, all) => all.findIndex((o) => key(o) === key(m)) === i);
+};
 /** The other members' names, earliest first. */
 export const others = (wt: Together, me: string) =>
-  wt.members.filter((m) => !mine(m, me)).map((m) => named(m, me));
+  people(wt, me)
+    .filter((m) => !mine(m, me))
+    .map((m) => named(m, me));
 /** "Helga", "Helga and Jason", "Helga, Jason and Wren". */
 export const listed = (names: string[]) =>
   names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
@@ -522,8 +532,11 @@ export async function watchTogether(
       note.replaceChildren(
         h(
           "div.lobby",
-          h("h3", icon("users", 16), `Watch Together · ${w.members.length} here`),
-          h("div.ppl", ...w.members.map((m) => h("span", memberAvatar(ctx, m, 22), named(m, me)))),
+          h("h3", icon("users", 16), `Watch Together · ${people(w, me).length} here`),
+          h(
+            "div.ppl",
+            ...people(w, me).map((m) => h("span", memberAvatar(ctx, m, 22), named(m, me))),
+          ),
           !w.started && h("p.hint", "The lobby will stay open until someone presses play."),
         ),
       );
@@ -621,36 +634,17 @@ export function joinBanner(ctx: Ctx) {
     );
     el.hidden = !wt;
     if (!wt) return void el.replaceChildren();
-    // Its opener while still in it, then everyone else, each person once.
-    const opener = wt.members.find((m) => m.accountId === wt.createdBy);
-    const people = [...new Map(wt.members.map((m) => [m.accountId, m])).values()];
-    const rest = people.filter((m) => m.accountId !== opener?.accountId);
-    const names = rest.map((m) => m.name);
+    const who = people(wt, ctx.profile.id);
     el.replaceChildren(
+      h("span.avs", ...who.slice(0, 3).map((m) => memberAvatar(ctx, m, 28))),
       h(
-        "span.avs",
-        ...[opener, ...rest]
-          .filter((m) => m !== undefined)
-          .slice(0, 3)
-          .map((m) => memberAvatar(ctx, m, 28)),
+        "p",
+        listed(who.map((m) => m.name)),
+        who.length > 1 ? " are" : " is",
+        " in a Watch Together for ",
+        h("b", wt.title),
+        ".",
       ),
-      opener
-        ? h(
-            "p",
-            h("b", opener.name),
-            " started a Watch Together for ",
-            h("b", wt.title),
-            ".",
-            names.length ? ` ${listed(names)} joined.` : "",
-          )
-        : h(
-            "p",
-            listed(names),
-            names.length > 1 ? " are" : " is",
-            " in a Watch Together for ",
-            h("b", wt.title),
-            ".",
-          ),
       h("button.btn.p", { type: "button", onclick: () => void accept(wt) }, "Join"),
       h(
         "button.btn.s",

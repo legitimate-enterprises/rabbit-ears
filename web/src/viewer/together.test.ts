@@ -586,6 +586,26 @@ describe("details", () => {
     );
   });
 
+  it("shows each other person once in the lobby, whichever devices they are on", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    const joined = wt({ members: [HELGA, { ...HELGA, deviceName: "iPhone" }, BEA], version: 3 });
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /watch-together": page([joined]),
+          [`GET /watch-together/${uid(3)}`]: () => joined,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    expect(lobby(r)!.querySelector("h3")!.textContent).toBe("Watch Together · 2 here");
+    expect([...lobby(r)!.querySelectorAll(".ppl > span")].map((c) => c.textContent)).toEqual([
+      "HHelga",
+      "BYou",
+    ]);
+  });
+
   it("opens the player when another member plays", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();

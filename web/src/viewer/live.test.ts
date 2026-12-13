@@ -852,7 +852,7 @@ describe("pages", () => {
     expect(r.querySelector<HTMLSelectElement>("select")!.value).toBe("Oldest");
     expect(location.hash).toBe(`#/channel/${uid(40)}?sort=oldest`);
   });
-  /** An open Watch together on the movie, its members by name, this device in none of them; the first opened it. */
+  /** An open Watch together on the movie, its members by name, this device in none of them. */
   const together = (id: number, ...names: string[]) => ({
     id: uid(id),
     itemId: uid(10),
@@ -880,7 +880,6 @@ describe("pages", () => {
     serverTimeMs: 0,
     effectiveAtMs: 0,
     effectivePositionMs: 0,
-    createdBy: uid(20),
   });
   const banner = () => document.querySelector<HTMLElement>(".wtban");
   const press = (label: string) =>
@@ -907,7 +906,7 @@ describe("pages", () => {
     expect(banner()!.getAttribute("role")).toBe("status");
     expect(banner()!.nextElementSibling!.matches("header.top")).toBe(true);
     expect(banner()!.querySelector("p")!.textContent).toBe(
-      "Helga started a Watch Together for Dune. Jason and Wren joined.",
+      "Helga, Jason and Wren are in a Watch Together for Dune.",
     );
     expect([...banner()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
       "Join",
@@ -918,37 +917,25 @@ describe("pages", () => {
     expect(count(`POST /watch-together/${uid(3)}/join`)).toBe(1);
   });
 
-  it("names who opened it while they are in it, and otherwise who is", async () => {
+  it("names each person in it once, whichever devices they are on", async () => {
     const s = stream();
-    // Wren opened it after Helga and Jason were listed; then Wren left, then Jason.
-    const wren = { ...together(3, "Helga", "Jason", "Wren"), createdBy: uid(22) };
-    let open: unknown[] = [wren];
+    const open = together(3, "Helga", "Jason", "Wren");
+    const [, jason, wren] = open.members;
+    const again = (m: typeof jason) => ({ ...m, deviceName: "iPhone" });
     await at("#/");
     const r = root();
     await boot(r, {
-      fetch: mockFetch({ ...home(s, () => []), "GET /watch-together": () => page(open) }),
+      fetch: mockFetch({
+        ...home(s, () => []),
+        "GET /watch-together": () =>
+          page([{ ...open, members: [...open.members, again(wren), again(jason)] }]),
+      }),
     });
-    const text = () => banner()!.querySelector("p")!.textContent;
     await until(() => banner() && !banner()!.hidden);
-    expect(text()).toBe("Wren started a Watch Together for Dune. Helga and Jason joined.");
-
-    // Wren and Jason each on a second device: still named once each, Wren not as joined.
-    const [, jason, w] = wren.members;
-    const again = (m: typeof w) => ({ ...m, deviceName: "iPhone" });
-    open = [{ ...wren, members: [...wren.members, again(w), again(jason)], version: 2 }];
-    await s.say([{ kind: "watch_together", change: "joined", watchTogetherId: uid(3) }]);
-    await until(() => count("GET /watch-together") >= 2);
-    await until(() => text() === "Wren started a Watch Together for Dune. Helga and Jason joined.");
+    expect(banner()!.querySelector("p")!.textContent).toBe(
+      "Helga, Jason and Wren are in a Watch Together for Dune.",
+    );
     expect(banner()!.querySelectorAll(".avs .avatar").length).toBe(3);
-
-    open = [{ ...wren, members: [...wren.members.slice(0, 2), again(jason)], version: 3 }];
-    await s.say([{ kind: "watch_together", change: "left", watchTogetherId: uid(3) }]);
-    await until(() => text() === "Helga and Jason are in a Watch Together for Dune.");
-
-    // A Watch together whose opener this profile does not see has no createdBy.
-    open = [{ ...wren, members: wren.members.slice(0, 1), createdBy: undefined, version: 4 }];
-    await s.say([{ kind: "watch_together", change: "left", watchTogetherId: uid(3) }]);
-    await until(() => text() === "Helga is in a Watch Together for Dune.");
   });
 
   it("Dismiss hides that one for good, and another shows again; none shows over the player", async () => {
@@ -961,7 +948,7 @@ describe("pages", () => {
     });
     await until(() => banner() && !banner()!.hidden);
     expect(banner()!.querySelector("p")!.textContent).toBe(
-      "Helga started a Watch Together for Dune.",
+      "Helga is in a Watch Together for Dune.",
     );
     press("Dismiss");
     await until(() => banner()!.hidden);
@@ -974,7 +961,7 @@ describe("pages", () => {
     await s.say([{ kind: "watch_together", change: "opened", watchTogetherId: uid(4) }]);
     await until(() => !banner()!.hidden);
     expect(banner()!.querySelector("p")!.textContent).toBe(
-      "Jason started a Watch Together for Dune.",
+      "Jason is in a Watch Together for Dune.",
     );
 
     await at(`#/play/${uid(10)}`);
