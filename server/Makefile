@@ -65,10 +65,10 @@ test-unit: ## go test without the tests that need ffmpeg or fixtures/
 	go test -short ./...
 
 # Every test, the unit tier included: `go test` has no way to run only the
-# rest.
+# rest. httpapi alone outlasts go test's 10-minute default on a slow runner.
 test-integration: ## go test with ffmpeg against fixtures/, fetched when missing
 	../scripts/fetch-fixtures.sh
-	go test ./...
+	go test -timeout 30m ./...
 
 # Not a CI tier: the race detector instruments the SQLite driver, itself Go,
 # so a package that queries much runs many times slower.
