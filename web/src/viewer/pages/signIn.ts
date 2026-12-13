@@ -114,14 +114,10 @@ function whichHousehold(root: HTMLElement, d: D, r: Schemas["SignInResult"]) {
       },
     },
     h("h1", "Which household is this browser in?"),
-    h(
-      "p.sub",
-      "You are in more than one. Who's watching shows the profiles of the household you pick.",
-    ),
     h("div.shares", row(own, "Yours"), ...others.map((hh) => row(hh, "Visiting"))),
     err,
     submitButton("Continue"),
-    h("p.sub", "Asked once, after signing in. Sign out to change it."),
+    h("p.sub", "Your choice will be remembered on this browser."),
   );
   root.replaceChildren(frame(d, form));
 }

@@ -200,6 +200,15 @@ describe("troubleshooting", () => {
     expect(calls.map((c) => c.key)).not.toContain("POST /auth/sign-out");
   });
 
+  it("calls out the reset above what it removes", async () => {
+    const r = await open();
+    const row = button(r, "Reset")!.closest(".row")!;
+    expect(row.querySelector(".warn")!.textContent).toBe("Nuke everything; the factory reset button.");
+    expect(row.querySelector(".sub")!.textContent).toBe(
+      "Removes everything this browser keeps, then signs out.",
+    );
+  });
+
   it("needs a connection to clear cached data, but not to reset", async () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const r = await open();

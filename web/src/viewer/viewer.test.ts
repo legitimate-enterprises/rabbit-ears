@@ -332,7 +332,9 @@ describe("sign in and join", () => {
       const [own, other] = await ask(r);
       expect(texts(r, "label b")).toEqual(["Helga's householdYours", "Mark's householdVisiting"]);
       expect(own.checked).toBe(true);
-      expect(r.textContent).toContain("Asked once, after signing in. Sign out to change it.");
+      expect(r.textContent).toContain("Your choice will be remembered on this browser.");
+      expect(r.textContent).not.toContain("You are in more than one");
+      expect(r.textContent).not.toContain("Sign out to change it");
       expect(location.hash).not.toBe("#/who");
       other.click();
       r.querySelector("form")!.requestSubmit();

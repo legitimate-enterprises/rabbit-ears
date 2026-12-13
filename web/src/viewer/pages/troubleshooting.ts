@@ -46,8 +46,18 @@ const report = (ctx: Ctx, snap?: Snapshot) =>
     .map(([k, v]) => `${k}: ${v}`)
     .join("\n") + (snap ? `\nCapabilities: ${JSON.stringify(snap)}` : "");
 
-const detail = (title: string, text: string, el?: HTMLElement) =>
-  h("div.row", h("span", h("b", title), h("br"), h("span.sub", text)), el);
+const detail = (title: string, text: string, el?: HTMLElement, callout?: string) =>
+  h(
+    "div.row",
+    h(
+      "span",
+      h("b", title),
+      h("br"),
+      ...(callout ? [h("span.warn", callout), h("br")] : []),
+      h("span.sub", text),
+    ),
+    el,
+  );
 
 function confirm(title: string, body: string, label: string, run: () => void) {
   const d = dialog(
@@ -220,6 +230,11 @@ export function troubleshooting(ctx: Ctx): Node[] {
     err,
     h("h3.sec", "Danger"),
     h("div.row", h("span", h("b", "Clear cached data"), h("br"), clearText), clear),
-    detail("Reset", "Removes everything this browser keeps, then signs out.", reset),
+    detail(
+      "Reset",
+      "Removes everything this browser keeps, then signs out.",
+      reset,
+      "Nuke everything; the factory reset button.",
+    ),
   ];
 }
