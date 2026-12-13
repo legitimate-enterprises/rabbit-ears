@@ -203,7 +203,9 @@ describe("troubleshooting", () => {
   it("calls out the reset above what it removes", async () => {
     const r = await open();
     const row = button(r, "Reset")!.closest(".row")!;
-    expect(row.querySelector(".warn")!.textContent).toBe("Nuke everything; the factory reset button.");
+    expect(row.querySelector(".warn")!.textContent).toBe(
+      "Nuke everything; the factory reset button.",
+    );
     expect(row.querySelector(".sub")!.textContent).toBe(
       "Removes everything this browser keeps, then signs out.",
     );
