@@ -623,8 +623,9 @@ export function joinBanner(ctx: Ctx) {
     if (!wt) return void el.replaceChildren();
     // Its opener while still in it, then everyone else, each person once.
     const opener = wt.members.find((m) => m.accountId === wt.createdBy);
-    const rest = wt.members.filter((m) => m !== opener);
-    const names = [...new Set(rest.map((m) => m.name))];
+    const people = [...new Map(wt.members.map((m) => [m.accountId, m])).values()];
+    const rest = people.filter((m) => m.accountId !== opener?.accountId);
+    const names = rest.map((m) => m.name);
     el.replaceChildren(
       h(
         "span.avs",
