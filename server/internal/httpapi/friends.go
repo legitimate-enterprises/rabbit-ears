@@ -80,7 +80,7 @@ func (s *Server) ListFriendRequests(ctx context.Context, _ api.ListFriendRequest
 			return nil, err
 		}
 		out.Incoming = append(out.Incoming, api.IncomingFriendRequest{Id: r.ID, FromProfileId: from.ID, FromName: from.Name,
-			FromColor: from.ShownColor(), CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt})
+			FromColor: from.ShownColor(), FromAvatarUrl: s.avatarURL(ctx, from.ID, from.Kind, from.Email), CreatedAt: r.CreatedAt, ExpiresAt: r.ExpiresAt})
 	}
 	return out, nil
 }

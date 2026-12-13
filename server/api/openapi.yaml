@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.49.0
+  version: 0.50.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -1281,9 +1281,10 @@ paths:
       description: >-
         The server keeps a copy and refreshes it daily. Not found for a
         kid, for an adult without a Gravatar, and while the gravatar
-        setting is off. Any profile of the device household, or one the
-        active profile sees; it answers while the device is
-        locked, for Who's watching.
+        setting is off. Any profile of the device household, one the
+        active profile sees, or the sender of a friend request or profile
+        offer the active adult has received and not declined; it answers
+        while the device is locked, for Who's watching.
       x-while-locked: true
       responses:
         "200":
@@ -7821,7 +7822,7 @@ components:
           description: >-
             Server-relative URL of the adult's Gravatar picture, served by
             getProfileAvatar with the device token like artwork. Present on
-            getMe, listProfiles and getProfile only, for an adult whose
+            getMe, listProfiles, getProfile and listFriends only, for an adult whose
             email has a Gravatar while the gravatar setting is on; absent
             for kids. Clients never contact gravatar.com.
         hideKidsContent:
@@ -8161,6 +8162,9 @@ components:
         fromProfileId: { $ref: "#/components/schemas/Id", description: The adult who offered. }
         fromName: { type: string }
         fromColor: { $ref: "#/components/schemas/ProfileColor" }
+        fromAvatarUrl:
+          type: string
+          description: The sender's picture, as Account.avatarUrl gives it.
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
 
@@ -8209,6 +8213,9 @@ components:
         fromProfileId: { $ref: "#/components/schemas/Id" }
         fromName: { type: string }
         fromColor: { $ref: "#/components/schemas/ProfileColor" }
+        fromAvatarUrl:
+          type: string
+          description: The sender's picture, as Account.avatarUrl gives it.
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
 
@@ -11277,10 +11284,18 @@ components:
 
     WatchTogetherMember:
       type: object
-      required: [accountId, name, role, deviceName, platform, present, joinedAt]
+      required: [accountId, name, color, role, deviceName, platform, present, joinedAt]
       properties:
         accountId: { $ref: "#/components/schemas/Id" }
         name: { type: string, description: As Helga in In sync with Helga. }
+        color:
+          $ref: "#/components/schemas/ProfileColor"
+          description: The member's color, as Account.color gives it.
+        avatarUrl:
+          type: string
+          description: >-
+            The member's picture, as Account.avatarUrl gives it, while the
+            caller may fetch it with getProfileAvatar.
         role: { $ref: "#/components/schemas/WatchTogetherRole" }
         deviceName: { type: string, description: "The member's device, as Helga is on her Apple TV." }
         platform: { $ref: "#/components/schemas/Platform" }

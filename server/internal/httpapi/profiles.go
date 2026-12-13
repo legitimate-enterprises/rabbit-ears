@@ -14,10 +14,12 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/friend"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
@@ -122,25 +124,61 @@ func (s *Server) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMe
 	return api.GetMe200JSONResponse(me), nil
 }
 
-// withAvatars fills avatarUrl on each adult whose email has a Gravatar,
-// while the gravatar setting is on. A picture that cannot be had is left
-// out, so Gravatar never fails a request.
+// withAvatars fills avatarUrl on each adult whose email has a Gravatar.
 func (s *Server) withAvatars(ctx context.Context, as ...*api.Account) {
-	if !s.gravatarOn() {
-		return
-	}
 	for _, a := range as {
-		if a.Kind != api.Adult || a.Email == nil {
-			continue
-		}
-		path, err := s.svc.Avatars.Picture(ctx, *a.Email)
-		if err != nil {
-			logstore.Log("gravatar").Warn("Gravatar picture unavailable", "err", err)
-		}
-		if path != "" {
-			a.AvatarUrl = optStr(fmt.Sprintf("%s/profiles/%s/avatar", BasePath, a.Id))
+		if a.Email != nil {
+			a.AvatarUrl = s.avatarURL(ctx, a.Id, string(a.Kind), *a.Email)
 		}
 	}
+}
+
+// avatarURL is the avatarUrl of an adult whose email has a Gravatar, while
+// the gravatar setting is on, else nil. A picture that cannot be had is
+// left out, so Gravatar never fails a request.
+func (s *Server) avatarURL(ctx context.Context, id uid.ID, kind, email string) *string {
+	if kind != account.Adult || email == "" || !s.gravatarOn() {
+		return nil
+	}
+	path, err := s.svc.Avatars.Picture(ctx, email)
+	if err != nil {
+		logstore.Log("gravatar").Warn("Gravatar picture unavailable", "err", err)
+	}
+	if path == "" {
+		return nil
+	}
+	return optStr(fmt.Sprintf("%s/profiles/%s/avatar", BasePath, id))
+}
+
+// avatarSubject resolves a profile whose picture the caller may fetch: any
+// of the device household, one the active profile sees, or the sender of a
+// friend request or profile offer the active adult received and has not
+// declined. Anyone else is not found.
+func (s *Server) avatarSubject(ctx context.Context, id uid.ID) (*account.Account, error) {
+	p := caller(ctx)
+	a, err := s.svc.Accounts.Profile(p.device.HouseholdID, id)
+	if !errors.Is(err, db.ErrNotFound) {
+		return a, err
+	}
+	ok, err := s.svc.Accounts.Repo().Sees(p.profile, id)
+	if err == nil && !ok {
+		ok, err = s.askedBy(p.profile, id)
+	}
+	if err != nil || !ok {
+		return nil, orNotFound(err)
+	}
+	return s.svc.Accounts.Repo().Get(id)
+}
+
+// askedBy reports whether id sent a friend request or profile offer that a
+// still lists as received.
+func (s *Server) askedBy(a *account.Account, id uid.ID) (bool, error) {
+	reqs, err := s.svc.Friends.Received(a)
+	if err != nil || slices.ContainsFunc(reqs, func(r *friend.Request) bool { return r.FromID == id }) {
+		return err == nil, err
+	}
+	offers, err := s.svc.Offers.Received(a)
+	return slices.ContainsFunc(offers, func(o *offer.Offer) bool { return o.FromID == id }), err
 }
 
 // placed fills, on profiles shown on a device of a household, how many
@@ -182,17 +220,10 @@ func (s *Server) gravatarOn() bool {
 }
 
 // GetProfileAvatar serves the server's copy of an adult's Gravatar picture
-// to any device of the household, locked or not, and to the profiles that
-// see them, as adults linked with them.
+// to any device of the household, locked or not, and to the profiles
+// avatarSubject allows.
 func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarRequestObject) (api.GetProfileAvatarResponseObject, error) {
-	p := caller(ctx)
-	a, err := s.svc.Accounts.Profile(p.device.HouseholdID, r.ProfileId)
-	if errors.Is(err, db.ErrNotFound) {
-		if ok, serr := s.svc.Accounts.Repo().Sees(p.profile, r.ProfileId); serr != nil || !ok {
-			return nil, orNotFound(serr)
-		}
-		a, err = s.svc.Accounts.Repo().Get(r.ProfileId)
-	}
+	a, err := s.avatarSubject(ctx, r.ProfileId)
 	if err != nil || a.Kind != account.Adult || a.Email == "" || !s.gravatarOn() {
 		return nil, orNotFound(err)
 	}

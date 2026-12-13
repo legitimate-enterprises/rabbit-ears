@@ -13,6 +13,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/gravatar"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func color(a api.Account) string {
@@ -159,4 +160,69 @@ func TestGravatar(t *testing.T) {
 	if me.Account.AvatarUrl != nil {
 		t.Fatalf("%+v", me.Account)
 	}
+}
+
+// Watch together members, friend requests and profile offers carry each
+// person's color and, with a Gravatar, an avatarUrl the caller may fetch;
+// a profile with no such tie to them stays unfetchable.
+func TestAvatarsBeyondTheHousehold(t *testing.T) {
+	e := newEnv(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("\x89PNG\r\n\x1a\nany"))
+	}))
+	t.Cleanup(srv.Close)
+	c := gravatar.New(t.TempDir())
+	c.Base, c.Client = srv.URL+"/avatar", srv.Client()
+	e.svc.Avatars = c
+	must(t, e.svc.Server.Save("Den"))
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "gravatar": true}, nil)
+	alice, bob, carol := e.adult("alice@example.test", false), e.adult("bob@example.test", false), e.adult("carol@example.test", false)
+	dave, frank := e.adult("dave@example.test", false), e.adult("frank@example.test", false)
+	e.makeFriends(alice.account.ID, bob.account.ID)
+	avatar := func(u user) string { return "/profiles/" + itoa(u.account.ID) + "/avatar" }
+	e.expect(200, "PUT", "/profiles/"+itoa(bob.account.ID)+"/preferences", bob.token, map[string]any{"color": "#6B2E5A"}, nil)
+	colors := map[uid.ID]string{alice.account.ID: alice.account.ShownColor(), bob.account.ID: "#6B2E5A"}
+
+	lib := e.library("movies")
+	var w api.WatchTogether
+	e.expect(201, "POST", "/watch-together", alice.token, map[string]any{"itemId": e.movie(lib, "Heat")}, &w)
+	e.expect(200, "POST", "/watch-together/"+itoa(w.Id)+"/join", bob.token, nil, nil)
+	e.expect(200, "GET", "/watch-together/"+itoa(w.Id), alice.token, nil, &w)
+	for _, m := range w.Members {
+		u := map[uid.ID]user{alice.account.ID: alice, bob.account.ID: bob}[m.AccountId]
+		if m.Color != colors[m.AccountId] || m.AvatarUrl == nil || *m.AvatarUrl != httpapi.BasePath+avatar(u) {
+			t.Fatalf("%+v", m)
+		}
+	}
+	e.expect(200, "GET", avatar(bob), alice.token, nil, nil)
+	e.expect(200, "GET", avatar(alice), bob.token, nil, nil)
+	e.expect(404, "GET", avatar(bob), carol.token, nil, nil)
+	e.expect(404, "GET", avatar(alice), carol.token, nil, nil)
+	// Friends no longer, both play on: each keeps a name and color, no picture.
+	e.expect(204, "DELETE", "/friends/"+itoa(bob.account.ID), alice.token, nil, nil)
+	e.expect(200, "GET", "/watch-together/"+itoa(w.Id), alice.token, nil, &w)
+	if m := w.Members[1]; m.AccountId != bob.account.ID || m.Color != colors[bob.account.ID] || m.AvatarUrl != nil || w.Members[0].AvatarUrl == nil {
+		t.Fatalf("%+v", w.Members)
+	}
+	e.expect(404, "GET", avatar(bob), alice.token, nil, nil)
+
+	e.expect(202, "POST", "/friend-requests", dave.token, map[string]any{"email": alice.account.Email}, nil)
+	in := e.friendRequests(alice.token).Incoming
+	if len(in) != 1 || in[0].FromColor != dave.account.ShownColor() || in[0].FromAvatarUrl == nil || *in[0].FromAvatarUrl != httpapi.BasePath+avatar(dave) {
+		t.Fatalf("%+v", in)
+	}
+	e.expect(200, "GET", avatar(dave), alice.token, nil, nil)
+	e.expect(404, "GET", avatar(dave), carol.token, nil, nil)
+	e.expect(404, "GET", avatar(alice), dave.token, nil, nil)
+	e.expect(204, "DELETE", "/friend-requests/"+itoa(in[0].Id), alice.token, nil, nil)
+	e.expect(404, "GET", avatar(dave), alice.token, nil, nil)
+
+	e.offer(202, frank.token, e.kid(frank, "Kid").Id, alice.account.Email)
+	offers := e.offers(alice.token).Incoming
+	if len(offers) != 1 || offers[0].FromAvatarUrl == nil || *offers[0].FromAvatarUrl != httpapi.BasePath+avatar(frank) {
+		t.Fatalf("%+v", offers)
+	}
+	e.expect(200, "GET", avatar(frank), alice.token, nil, nil)
+	e.expect(404, "GET", avatar(frank), carol.token, nil, nil)
+	e.expect(404, "GET", avatar(alice), frank.token, nil, nil)
 }

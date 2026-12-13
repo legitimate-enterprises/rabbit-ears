@@ -28,7 +28,7 @@ func (s *Server) toOutgoingOffer(o *offer.Offer) (api.OutgoingProfileOffer, erro
 		FromProfileId: from.ID, FromName: from.Name, Email: o.Email, CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt}, nil
 }
 
-func (s *Server) toIncomingOffer(o *offer.Offer) (api.IncomingProfileOffer, error) {
+func (s *Server) toIncomingOffer(ctx context.Context, o *offer.Offer) (api.IncomingProfileOffer, error) {
 	p, err := s.svc.Accounts.Repo().Get(o.ProfileID)
 	if err != nil {
 		return api.IncomingProfileOffer{}, err
@@ -43,7 +43,8 @@ func (s *Server) toIncomingOffer(o *offer.Offer) (api.IncomingProfileOffer, erro
 	}
 	return api.IncomingProfileOffer{Id: o.ID, ProfileId: p.ID, ProfileName: p.Name, ProfileKind: api.AccountKind(p.Kind),
 		HouseholdId: h.ID, HouseholdName: h.Name, FromProfileId: from.ID, FromName: from.Name, FromColor: from.ShownColor(),
-		CreatedAt: o.CreatedAt, ExpiresAt: o.ExpiresAt}, nil
+		FromAvatarUrl: s.avatarURL(ctx, from.ID, from.Kind, from.Email),
+		CreatedAt:     o.CreatedAt, ExpiresAt: o.ExpiresAt}, nil
 }
 
 // householdChanged tells the devices of each household that its profiles
@@ -81,7 +82,7 @@ func (s *Server) ListProfileOffers(ctx context.Context, _ api.ListProfileOffersR
 		return nil, err
 	}
 	for _, o := range got {
-		v, err := s.toIncomingOffer(o)
+		v, err := s.toIncomingOffer(ctx, o)
 		if err != nil {
 			return nil, err
 		}
