@@ -6,6 +6,8 @@ import { boot } from "../app";
 import { findTogether, holdCard, listed, others, Sync, type Port, type Together } from "./together";
 import { type Handler, at, calls, json, mockFetch, none, root } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import { color } from "./data";
+import { avatar } from "./ui";
 
 vi.mock("hls.js", () => ({
   default: class {
@@ -547,6 +549,33 @@ describe("details", () => {
       "BYou",
     ]);
     expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Play together");
+  });
+
+  it("paints each member in their profile's color, one outside the household in its id's", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    const [teal, plum] = ["#2E6B5B", "#6B2E5A"];
+    // Wren, a friend, has a color of her id's other than Helga's and Bea's.
+    const wren = [9, 11, 12, 13].find((n) => ![teal, plum].includes(color(uid(n))))!;
+    const joined = wt({ members: [HELGA, member(wren, "Wren"), BEA], version: 3 });
+    const mine = me(1);
+    type Profile = (typeof mine.profiles)[number];
+    mine.profiles[0] = { ...mine.profiles[0], color: plum } as Profile;
+    mine.profiles[1] = { ...mine.profiles[1], color: teal } as Profile;
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /me": mine,
+          "GET /watch-together": page([joined]),
+          [`GET /watch-together/${uid(3)}`]: () => joined,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    const paint = (c: string) => avatar({ id: "", name: "", color: c }, 22).style.background;
+    expect(
+      [...lobby(r)!.querySelectorAll<HTMLElement>(".ppl .avatar")].map((a) => a.style.background),
+    ).toEqual([paint(teal), paint(color(uid(wren))), paint(plum)]);
   });
 
   it("opens the player when another member plays", async () => {

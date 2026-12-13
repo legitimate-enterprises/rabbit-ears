@@ -6,7 +6,7 @@ import "./together.css";
 import { ApiError, ok } from "../shared/api";
 import { dialog, h } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
-import type { Ctx } from "./data";
+import { color, type Ctx } from "./data";
 import { toast } from "./handoff";
 import { avatar, icon } from "./ui";
 
@@ -34,6 +34,16 @@ const isMember = (wt: Together, me: string) => wt.members.some((m) => mine(m, me
 /** A member as others see it named: You here, the profile's own other device by that device's name. */
 const named = (m: Member, me: string) =>
   mine(m, me) ? "You" : m.accountId === me ? m.deviceName : m.name;
+/** A member's initial on their profile's color; one outside the household, as a friend, on its id's. */
+const memberAvatar = (ctx: Ctx, m: Member, size: number) =>
+  avatar(
+    {
+      id: m.accountId,
+      name: m.name,
+      color: ctx.me.profiles.find((p) => p.id === m.accountId)?.color ?? color(m.accountId),
+    },
+    size,
+  );
 /** The other members' names, earliest first. */
 export const others = (wt: Together, me: string) =>
   wt.members.filter((m) => !mine(m, me)).map((m) => named(m, me));
@@ -517,12 +527,7 @@ export async function watchTogether(
         h(
           "div.lobby",
           h("h3", icon("users", 16), `Watch Together · ${w.members.length} here`),
-          h(
-            "div.ppl",
-            ...w.members.map((m) =>
-              h("span", avatar({ id: m.accountId, name: m.name }, 22), named(m, me)),
-            ),
-          ),
+          h("div.ppl", ...w.members.map((m) => h("span", memberAvatar(ctx, m, 22), named(m, me)))),
           !w.started && h("p.hint", "The lobby will stay open until someone presses play."),
         ),
       );
@@ -622,10 +627,7 @@ export function joinBanner(ctx: Ctx) {
     if (!wt) return void el.replaceChildren();
     const [first, ...rest] = wt.members;
     el.replaceChildren(
-      h(
-        "span.avs",
-        ...wt.members.slice(0, 3).map((m) => avatar({ id: m.accountId, name: m.name }, 28)),
-      ),
+      h("span.avs", ...wt.members.slice(0, 3).map((m) => memberAvatar(ctx, m, 28))),
       h(
         "p",
         h("b", first?.name ?? ""),
