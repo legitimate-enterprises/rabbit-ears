@@ -37,6 +37,6 @@ test("a movie of two editions adds and plays the edition chosen", async ({ page,
   await page.evaluate(() => (location.hash = "#/movies?view=playlists"));
   await page.getByRole("link", { name: /Cuts/ }).click();
   await expect(
-    page.getByRole("main").getByRole("button", { name: /^Paper Lanterns · Extended/ }),
+    page.getByRole("main").getByRole("button", { name: /^1 Paper Lanterns · Extended/ }),
   ).toBeVisible();
 });

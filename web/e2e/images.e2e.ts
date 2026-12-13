@@ -22,9 +22,10 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
   await expect(page.getByRole("main").getByRole("region").first()).toBeVisible();
   await page.evaluate((id) => (location.hash = `#/playlist/${id}`), list.id);
   await expect(page.getByRole("heading", { name: "Covers" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove image" })).toBeHidden();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Remove image" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Set image" }).click();
+  await page.getByRole("menuitem", { name: "Set image" }).click();
   const dlg = page.getByRole("dialog", { name: "Set image" });
   await expect(dlg.getByText("Nothing in it has artwork to pick.")).toBeVisible();
   const shown = page.waitForResponse(
@@ -48,8 +49,10 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
   );
   await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Remove image" }).click();
-  await expect(page.getByRole("button", { name: "Remove image" })).toBeHidden();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Remove image" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Remove image" })).toHaveCount(0);
   const after = await (
     await request.get(`${api}/profiles/${me.account.id}/playlists/${list.id}`, { headers })
   ).json();

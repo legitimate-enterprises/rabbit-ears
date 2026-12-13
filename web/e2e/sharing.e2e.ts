@@ -23,7 +23,8 @@ test("a playlist's owner shares it with their household and it shows as Shared",
   await expect(page.getByRole("heading", { name: "Family night" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Shared" })).toBeHidden();
 
-  await page.getByRole("button", { name: "Share" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
   const sheet = page.getByRole("dialog", { name: "Share" });
   const households = sheet.getByRole("region", { name: "Households" });
   await expect(households.getByLabel(`Access for ${home.name}`)).toHaveValue("");

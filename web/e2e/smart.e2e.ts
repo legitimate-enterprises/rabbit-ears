@@ -53,7 +53,8 @@ test("an adult makes a plain playlist, and a smart playlist whose titles follow 
   await expect(entries).toContainText(first);
   await expect(entries.getByRole("button", { name: /^Remove / })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Edit rules…" }).click();
+  await page.locator(".actions").getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit rules…" }).click();
   sheet = page.getByRole("dialog", { name: "Edit rules" });
   await expect(sheet.getByLabel("Value")).toHaveValue(first);
   await sheet.getByLabel("Operator").selectOption("is not");
@@ -98,7 +99,8 @@ test("a profile is given its built-in music playlists, ordered and cut by their 
   const entries = page.getByRole("region", { name: "Entries" });
   await expect(entries.getByRole("listitem")).toHaveCount(4);
 
-  await page.getByRole("button", { name: "Edit rules…" }).click();
+  await page.locator(".actions").getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit rules…" }).click();
   const sheet = page.getByRole("dialog", { name: "Edit rules" });
   await expect(sheet.getByLabel("Field")).toHaveValue("added");
   await expect(sheet.getByLabel("Order by")).toHaveValue("added");
@@ -108,7 +110,8 @@ test("a profile is given its built-in music playlists, ordered and cut by their 
   await expect(sheet).toBeHidden();
   await expect(entries.getByRole("listitem")).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Edit rules…" }).click();
+  await page.locator(".actions").getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Edit rules…" }).click();
   await expect(sheet.getByLabel("Limit")).toHaveValue("2");
   await sheet.getByLabel("Limit").fill("100");
   await sheet.getByRole("button", { name: "Save" }).click();

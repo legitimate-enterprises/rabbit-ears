@@ -119,7 +119,8 @@ test("Now playing keeps the stream's details behind the art, and a song goes int
 
   await entries.getByRole("button", { name: "Remove Opening" }).click();
   await expect(entries).toContainText("Nothing here yet.");
-  await page.getByRole("main").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("link", { name: /Road trip/ })).toHaveCount(0);
 });
@@ -158,7 +159,7 @@ async function openList(page: Page, tabName: string, list: string) {
 
 /** Plays the playlist's first row, runs it to its end and takes Up next; true for the second row. */
 async function advances(page: Page) {
-  await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Play", exact: true }).click();
   await expect(page).toHaveURL(/#\/play\/[0-9a-f-]{36}\?playlist=[0-9a-f-]{36}&n=0$/);
   const video = () => page.evaluate(() => document.querySelector("video")?.duration ?? 0);
   await expect.poll(video, { timeout: 30_000 }).toBeGreaterThan(10);
