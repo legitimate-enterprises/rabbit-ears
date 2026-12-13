@@ -81,8 +81,8 @@ func TestTheDeviceCookieReachesImagesOnly(t *testing.T) {
 			}
 		}
 	}
-	if n != 4 {
-		t.Errorf("%d image operations take the cookie, want 4", n)
+	if n != 5 {
+		t.Errorf("%d image operations take the cookie, want 5", n)
 	}
 }
 
