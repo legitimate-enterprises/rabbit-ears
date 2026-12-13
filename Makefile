@@ -3,7 +3,7 @@
 STACKS := server web
 
 .DEFAULT_GOAL := help
-.PHONY: help deps generate build run test test-unit test-integration test-e2e style lint format clean release fixtures
+.PHONY: help deps generate build run test test-unit test-integration test-e2e style lint format clean release fixtures screenshots screenshots-web screenshots-server
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) \
@@ -74,6 +74,15 @@ lint: ## Linters in every stack
 clean: ## Remove build products and fixtures
 	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s clean || exit $$?; done
 	rm -rf fixtures
+
+screenshots: ## Store screenshots from the demo server: screenshots/web/ and screenshots/server/
+	$(MAKE) --no-print-directory -C web screenshots
+
+screenshots-web: ## Web client store screenshots: screenshots/web/
+	$(MAKE) --no-print-directory -C web screenshots-web
+
+screenshots-server: ## Admin page screenshots: screenshots/server/
+	$(MAKE) --no-print-directory -C web screenshots-server
 
 release: ## Tag origin/main v<version> once CI is green there, and push the tag
 	scripts/cut-release.sh --yes

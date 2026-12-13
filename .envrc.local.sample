@@ -9,3 +9,13 @@ export RABBIT_EARS_TMDB_KEY=replace-me
 # export RABBIT_EARS_DB="$HOME/Library/Application Support/Rabbit Ears/rabbit-ears.db"
 # export RABBIT_EARS_DATA="$HOME/Library/Application Support/Rabbit Ears"
 # export FIXTURES_SOURCE=/Volumes/storage/replace-me   # copy fixtures instead of synthesizing
+
+# `make screenshots`: the demo server, Maya, Theo (who joins Watch together)
+# and the demo's admin.
+export SCREENSHOTS_SERVER=https://rabbit-ears-demo.legitimate.enterprises
+export SCREENSHOTS_EMAIL=replace-me
+export SCREENSHOTS_PASSWORD=replace-me
+export SCREENSHOTS_GUEST_EMAIL=replace-me
+export SCREENSHOTS_GUEST_PASSWORD=replace-me
+export SCREENSHOTS_ADMIN_EMAIL=replace-me
+export SCREENSHOTS_ADMIN_PASSWORD=replace-me

@@ -45,6 +45,9 @@ convenience, which don't often go together.
 - `fixtures/` CC media for integration tests.
 - [docs/deprecations.md](docs/deprecations.md) what the API and sync schema
   deprecate, and how each still serves older clients.
+- `screenshots/` store screenshots, written by `make screenshots` from the
+  demo server; [docs/manual-checks.md](docs/manual-checks.md) what a person
+  checks on them.
 
 The other clients have repositories of their own, each built against one
 server release:

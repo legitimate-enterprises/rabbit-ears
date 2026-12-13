@@ -1,6 +1,6 @@
 # Node comes from the PATH (nvm users: select an LTS first).
 .DEFAULT_GOAL := help
-.PHONY: help deps generate build run test test-unit test-e2e style lint format clean
+.PHONY: help deps generate build run test test-unit test-e2e style lint format clean screenshots screenshots-web screenshots-server
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -33,6 +33,19 @@ test-e2e: ## Playwright against a real server over fixtures/; browsers and fixtu
 	npx playwright install $(if $(CI),--with-deps) firefox webkit
 	../scripts/fetch-fixtures.sh
 	npx playwright test
+
+# The checkout's client in Google Chrome over the demo server's data; see
+# playwright.screenshots.config.ts.
+SHOTS := npx playwright test -c playwright.screenshots.config.ts
+
+screenshots: node_modules ## Web client and admin store screenshots into ../screenshots/
+	$(SHOTS)
+
+screenshots-web: node_modules ## Web client store screenshots into ../screenshots/web/
+	$(SHOTS) --project web
+
+screenshots-server: node_modules ## Admin page screenshots into ../screenshots/server/
+	$(SHOTS) --project server
 
 style: ## Prettier in checking mode
 	npm run style
