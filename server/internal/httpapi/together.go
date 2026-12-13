@@ -73,12 +73,8 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 			DeviceName: d.Name, Platform: api.Platform(d.Platform), Present: v.Present(m), JoinedAt: m.JoinedAt, ThisDevice: &here}
 		// A member whose tie to the caller ended mid-session keeps a name but
 		// no picture the caller could not fetch.
-		if row.AvatarUrl = s.avatarURL(ctx, a.ID, a.Kind, a.Email); row.AvatarUrl != nil {
-			if _, err := s.avatarSubject(ctx, a.ID); errors.Is(err, errNotFound) {
-				row.AvatarUrl = nil
-			} else if err != nil {
-				return out, err
-			}
+		if row.AvatarUrl, err = s.shownAvatarURL(ctx, a); err != nil {
+			return out, err
 		}
 		out.Members = append(out.Members, row)
 	}

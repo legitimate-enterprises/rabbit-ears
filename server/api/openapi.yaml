@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.50.0
+  version: 0.51.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -3638,6 +3638,35 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+
+  /accounts/{accountId}/avatar:
+    parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      operationId: getAccountAvatar
+      tags: [admin]
+      security: [{ device: [admin] }, { deviceCookie: [admin] }]
+      summary: Any adult's Gravatar picture, which listAccounts' avatarUrl points at.
+      description: >-
+        As getProfileAvatar serves it, for an admin: not found for a kid,
+        for an adult without a Gravatar, and while the gravatar setting is
+        off.
+      responses:
+        "200":
+          description: Image bytes.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string }
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /accounts/{accountId}/household:
     parameters:
@@ -7821,10 +7850,11 @@ components:
           type: string
           description: >-
             Server-relative URL of the adult's Gravatar picture, served by
-            getProfileAvatar with the device token like artwork. Present on
-            getMe, listProfiles, getProfile and listFriends only, for an adult whose
-            email has a Gravatar while the gravatar setting is on; absent
-            for kids. Clients never contact gravatar.com.
+            getProfileAvatar with the device token like artwork; on
+            listAccounts, by getAccountAvatar. Present on getMe,
+            listProfiles, getProfile, listFriends and listAccounts only, for
+            an adult whose email has a Gravatar while the gravatar setting is
+            on; absent for kids. Clients never contact gravatar.com.
         hideKidsContent:
           type: boolean
           description: >-
@@ -10873,6 +10903,11 @@ components:
         createdAt: { type: string, format: date-time }
         color: { $ref: "#/components/schemas/ProfileColor", description: "The profile's shown color, as Account.color reports it. Always sent." }
         householdId: { $ref: "#/components/schemas/Id", description: "The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent." }
+        avatarUrl:
+          type: string
+          description: >-
+            The profile's picture, as Account.avatarUrl gives it, while the
+            caller may fetch it with getProfileAvatar.
 
     PlaylistShareInput:
       type: object
@@ -10932,6 +10967,11 @@ components:
         householdName: { type: string, description: "The name of householdId's household, which tells two of one name apart." }
         color: { $ref: "#/components/schemas/ProfileColor", description: "The profile's shown color, as Account.color reports it. Always sent." }
         householdId: { $ref: "#/components/schemas/Id", description: "The household to label the profile with: the first of the owner's households, their own first, that the profile is in; else the profile's own household. Always sent." }
+        avatarUrl:
+          type: string
+          description: >-
+            The profile's picture, as Account.avatarUrl gives it, while the
+            caller may fetch it with getProfileAvatar.
 
     ShareCandidatePage:
       type: object

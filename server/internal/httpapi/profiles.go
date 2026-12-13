@@ -219,19 +219,43 @@ func (s *Server) gravatarOn() bool {
 	return err == nil && info.Gravatar
 }
 
-// GetProfileAvatar serves the server's copy of an adult's Gravatar picture
-// to any device of the household, locked or not, and to the profiles
-// avatarSubject allows.
-func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarRequestObject) (api.GetProfileAvatarResponseObject, error) {
-	a, err := s.avatarSubject(ctx, r.ProfileId)
-	if err != nil || a.Kind != account.Adult || a.Email == "" || !s.gravatarOn() {
-		return nil, orNotFound(err)
+// avatarBytes is the server's copy of a's Gravatar picture: not found for a
+// kid, an adult without one, and while the gravatar setting is off.
+func (s *Server) avatarBytes(ctx context.Context, a *account.Account) ([]byte, error) {
+	if a.Kind != account.Adult || a.Email == "" || !s.gravatarOn() {
+		return nil, errNotFound
 	}
 	path, err := s.svc.Avatars.Picture(ctx, a.Email)
 	if err != nil || path == "" {
 		return nil, orNotFound(err)
 	}
-	b, err := os.ReadFile(path) //nolint:gosec // path is the gravatar cache's, named by a hash
+	return os.ReadFile(path) //nolint:gosec // path is the gravatar cache's, named by a hash
+}
+
+// shownAvatarURL is a's avatarUrl while the caller may fetch it with
+// getProfileAvatar, else nil.
+func (s *Server) shownAvatarURL(ctx context.Context, a *account.Account) (*string, error) {
+	url := s.avatarURL(ctx, a.ID, a.Kind, a.Email)
+	if url == nil {
+		return nil, nil
+	}
+	if _, err := s.avatarSubject(ctx, a.ID); errors.Is(err, errNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	return url, nil
+}
+
+// GetProfileAvatar serves the server's copy of an adult's Gravatar picture
+// to any device of the household, locked or not, and to the profiles
+// avatarSubject allows.
+func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarRequestObject) (api.GetProfileAvatarResponseObject, error) {
+	a, err := s.avatarSubject(ctx, r.ProfileId)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.avatarBytes(ctx, a)
 	if err != nil {
 		return nil, err
 	}
