@@ -6,7 +6,7 @@ import "./together.css";
 import { ApiError, ok } from "../shared/api";
 import { dialog, h } from "../shared/dom";
 import type { Api, Schemas } from "../api/client";
-import { color, type Ctx } from "./data";
+import type { Ctx } from "./data";
 import { toast } from "./handoff";
 import { avatar, icon } from "./ui";
 
@@ -34,14 +34,10 @@ const isMember = (wt: Together, me: string) => wt.members.some((m) => mine(m, me
 /** A member as others see it named: You here, the profile's own other device by that device's name. */
 const named = (m: Member, me: string) =>
   mine(m, me) ? "You" : m.accountId === me ? m.deviceName : m.name;
-/** A member's initial on their profile's color; one outside the household, as a friend, on its id's. */
+/** A member's picture, their household profile's where it is one, with its color and Gravatar. */
 const memberAvatar = (ctx: Ctx, m: Member, size: number) =>
   avatar(
-    {
-      id: m.accountId,
-      name: m.name,
-      color: ctx.me.profiles.find((p) => p.id === m.accountId)?.color ?? color(m.accountId),
-    },
+    ctx.me.profiles.find((p) => p.id === m.accountId) ?? { id: m.accountId, name: m.name },
     size,
   );
 /** The other members' names, earliest first. */
@@ -625,17 +621,35 @@ export function joinBanner(ctx: Ctx) {
     );
     el.hidden = !wt;
     if (!wt) return void el.replaceChildren();
-    const [first, ...rest] = wt.members;
+    // Its opener while still in it, then everyone else, each person once.
+    const opener = wt.members.find((m) => m.accountId === wt.createdBy);
+    const rest = wt.members.filter((m) => m !== opener);
+    const names = [...new Set(rest.map((m) => m.name))];
     el.replaceChildren(
-      h("span.avs", ...wt.members.slice(0, 3).map((m) => memberAvatar(ctx, m, 28))),
       h(
-        "p",
-        h("b", first?.name ?? ""),
-        " started a Watch Together for ",
-        h("b", wt.title),
-        ".",
-        rest.length ? ` ${listed(rest.map((m) => m.name))} joined.` : "",
+        "span.avs",
+        ...[opener, ...rest]
+          .filter((m) => m !== undefined)
+          .slice(0, 3)
+          .map((m) => memberAvatar(ctx, m, 28)),
       ),
+      opener
+        ? h(
+            "p",
+            h("b", opener.name),
+            " started a Watch Together for ",
+            h("b", wt.title),
+            ".",
+            names.length ? ` ${listed(names)} joined.` : "",
+          )
+        : h(
+            "p",
+            listed(names),
+            names.length > 1 ? " are" : " is",
+            " in a Watch Together for ",
+            h("b", wt.title),
+            ".",
+          ),
       h("button.btn.p", { type: "button", onclick: () => void accept(wt) }, "Join"),
       h(
         "button.btn.s",

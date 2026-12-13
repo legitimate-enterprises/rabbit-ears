@@ -561,7 +561,11 @@ describe("details", () => {
     const mine = me(1);
     type Profile = (typeof mine.profiles)[number];
     mine.profiles[0] = { ...mine.profiles[0], color: plum } as Profile;
-    mine.profiles[1] = { ...mine.profiles[1], color: teal } as Profile;
+    mine.profiles[1] = {
+      ...mine.profiles[1],
+      color: teal,
+      avatarUrl: "/api/v2/profiles/5/avatar",
+    } as Profile;
     await boot(r, {
       fetch: mockFetch(
         routes({
@@ -576,6 +580,10 @@ describe("details", () => {
     expect(
       [...lobby(r)!.querySelectorAll<HTMLElement>(".ppl .avatar")].map((a) => a.style.background),
     ).toEqual([paint(teal), paint(color(uid(wren))), paint(plum)]);
+    // A Gravatar paints over the color, as everywhere else.
+    expect(lobby(r)!.querySelector(".avatar")!.getAttribute("data-art")).toBe(
+      "/api/v2/profiles/5/avatar",
+    );
   });
 
   it("opens the player when another member plays", async () => {

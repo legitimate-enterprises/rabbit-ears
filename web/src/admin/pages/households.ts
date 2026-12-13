@@ -20,20 +20,9 @@ import { age, local } from "../format";
 import { modelName, simulated } from "../deviceModels";
 import { platformName } from "./logs";
 import { MOVIE_RATINGS, TV_RATINGS, type Schemas } from "../../api/client";
-import { tint } from "../../api/uid";
+import { avatar } from "../../viewer/ui";
 
 type Account = Schemas["Account"];
-const AVATARS = ["#3c4170", "#2e6b8a", "#5a3a5a", "#5b6b3f", "#6b3a2e", "#2b5a4a"];
-const avatar = (a: Account) =>
-  h(
-    "span.avatar",
-    {
-      style: `background:${AVATARS[tint(a.id, AVATARS.length)]}`,
-      "aria-hidden": "true",
-    },
-    a.name.slice(0, 1).toUpperCase(),
-  );
-
 function joinDialog(ctx: Ctx, name: string, jc: Schemas["JoinCode"]) {
   const url = new URL(jc.link, ctx.health.publicUrl ?? location.origin).href;
   const link = input("text", { readOnly: true, value: url, "aria-label": "Join link" });
@@ -736,7 +725,7 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         cell: (a) =>
           h(
             "span",
-            avatar(a),
+            avatar(a, 24),
             h("b", a.name),
             a.id === ctx.me.account.id ? tag("You", "ok") : null,
           ),

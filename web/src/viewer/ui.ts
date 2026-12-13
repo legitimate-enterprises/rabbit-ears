@@ -196,7 +196,11 @@ export const withWatched = (a: HTMLElement, f?: number) => {
   return a;
 };
 
-/** The profile's initial on its color, painted over with its Gravatar when the server has one. */
+/**
+ * A profile's picture, the one drawn wherever a person appears: its initial on its color (its
+ * id's when none is sent, as the server picks it), painted over with its Gravatar when the server
+ * has one.
+ */
 export const avatar = (
   p: Pick<Schemas["Account"], "id" | "name" | "color" | "avatarUrl">,
   size: number,
@@ -204,7 +208,7 @@ export const avatar = (
   h(
     `span.avatar`,
     {
-      style: `width:${size}px;height:${size}px;background:${p.color ?? "var(--card)"};font-size:${size * 0.42}px`,
+      style: `width:${size}px;height:${size}px;background:${p.color ?? color(p.id)};font-size:${size * 0.42}px`,
       "aria-hidden": "true",
       "data-art": p.avatarUrl,
     },

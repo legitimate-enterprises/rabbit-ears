@@ -4,6 +4,7 @@ import { boot } from "../app";
 import { setToken } from "../shared/api";
 import { bytes } from "./format";
 import { uid } from "../api/uid";
+import { avatar } from "../viewer/ui";
 import { calls, json, mockFetch, type Handler } from "../shared/testSupport";
 
 const err = (status: number, code: string, message: string) => json({ code, message }, status);
@@ -1454,6 +1455,16 @@ describe("households", () => {
       const hhs = card("Households");
       expect(cells(row(hhs, "Ada")).slice(0, 4)).toEqual(["Ada", "Ada", "2", "1"]);
       expect(cells(row(hhs, "Mark")).slice(0, 4)).toEqual(["Mark", "Mark", "1", "1"]);
+    });
+
+    it("pictures each profile as the viewer does, on its own color", async () => {
+      const [plum, teal] = ["#6B2E5A", "#2E6B5B"];
+      await open({
+        "GET /accounts": page([{ ...ada, color: plum }, joan, { ...mark, color: teal }]),
+      });
+      const pic = (name: string) => row(card("Profiles"), name).querySelector(".avatar")!.outerHTML;
+      expect(pic("Ada")).toBe(avatar({ ...ada, color: plum }, 24).outerHTML);
+      expect(pic("Mark")).toBe(avatar({ ...mark, color: teal }, 24).outerHTML);
     });
 
     it("lists profiles by household, adults first, then the eldest kid, then by name", async () => {

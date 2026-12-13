@@ -852,7 +852,7 @@ describe("pages", () => {
     expect(r.querySelector<HTMLSelectElement>("select")!.value).toBe("Oldest");
     expect(location.hash).toBe(`#/channel/${uid(40)}?sort=oldest`);
   });
-  /** An open Watch together on the movie, its members by name, this device in none of them. */
+  /** An open Watch together on the movie, its members by name, this device in none of them; the first opened it. */
   const together = (id: number, ...names: string[]) => ({
     id: uid(id),
     itemId: uid(10),
@@ -880,6 +880,7 @@ describe("pages", () => {
     serverTimeMs: 0,
     effectiveAtMs: 0,
     effectivePositionMs: 0,
+    createdBy: uid(20),
   });
   const banner = () => document.querySelector<HTMLElement>(".wtban");
   const press = (label: string) =>
@@ -915,6 +916,30 @@ describe("pages", () => {
     press("Join");
     await until(() => location.hash === `#/movie/${uid(10)}`);
     expect(count(`POST /watch-together/${uid(3)}/join`)).toBe(1);
+  });
+
+  it("names who opened it while they are in it, and otherwise who is", async () => {
+    const s = stream();
+    // Wren opened it after Helga and Jason were listed; then Wren left, then Jason.
+    const wren = { ...together(3, "Helga", "Jason", "Wren"), createdBy: uid(22) };
+    let open: unknown[] = [wren];
+    await at("#/");
+    const r = root();
+    await boot(r, {
+      fetch: mockFetch({ ...home(s, () => []), "GET /watch-together": () => page(open) }),
+    });
+    const text = () => banner()!.querySelector("p")!.textContent;
+    await until(() => banner() && !banner()!.hidden);
+    expect(text()).toBe("Wren started a Watch Together for Dune. Helga and Jason joined.");
+
+    open = [{ ...wren, members: wren.members.slice(0, 2), version: 2 }];
+    await s.say([{ kind: "watch_together", change: "left", watchTogetherId: uid(3) }]);
+    await until(() => text() === "Helga and Jason are in a Watch Together for Dune.");
+
+    // A Watch together whose opener this profile does not see has no createdBy.
+    open = [{ ...wren, members: wren.members.slice(0, 1), createdBy: undefined, version: 3 }];
+    await s.say([{ kind: "watch_together", change: "left", watchTogetherId: uid(3) }]);
+    await until(() => text() === "Helga is in a Watch Together for Dune.");
   });
 
   it("Dismiss hides that one for good, and another shows again; none shows over the player", async () => {

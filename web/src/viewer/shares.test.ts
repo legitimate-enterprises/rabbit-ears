@@ -5,6 +5,7 @@ import { setToken } from "../shared/api";
 import { boot } from "../app";
 import { at, calls, json, mockFetch, none, root, until } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import { color } from "./data";
 
 vi.mock("hls.js", () => ({
   default: class {
@@ -361,7 +362,10 @@ describe("the owner's Share sheet", () => {
     const avatars = [...dlg.querySelectorAll<HTMLElement>("[aria-label=Profiles] li .avatar")];
     expect(avatars.map((a) => a.textContent)).toEqual(["J", "O", "A", "S"]);
     expect(avatars[2].style.background).toBe("rgb(107, 58, 46)");
-    expect(avatars[0].style.background).toBe("var(--card)");
+    // One with no color sent is on its id's, as the server picks it, never a blank.
+    const blank = document.createElement("i");
+    blank.style.background = color(uid(2));
+    expect(avatars[0].style.background).toBe(blank.style.background);
   });
 
   it("names no household when the owner is in only one", async () => {
