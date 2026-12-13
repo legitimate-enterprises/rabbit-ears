@@ -26,7 +26,12 @@ export function artChoices(entries: Entry[]): ArtChoice[] {
     seen.add(e.itemId);
     const name = e.item
       ? title(e.item)
-      : (e.song?.title ?? e.album?.title ?? e.artist?.name ?? "Untitled");
+      : (e.song?.title ??
+        e.album?.title ??
+        e.artist?.name ??
+        e.video?.title ??
+        e.channel?.title ??
+        "Untitled");
     const kinds: ArtKind[] = e.item ? ["poster", "backdrop"] : ["poster"];
     return kinds.map((kind) => ({
       itemId: e.itemId!,
@@ -36,7 +41,7 @@ export function artChoices(entries: Entry[]): ArtChoice[] {
         ? kind === "poster"
           ? e.item.posterUrl
           : e.item.backdropUrl
-        : (e.song ?? e.album ?? e.artist)?.posterUrl,
+        : (e.song ?? e.album ?? e.artist ?? e.video ?? e.channel)?.posterUrl,
     }));
   });
 }

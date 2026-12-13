@@ -36,11 +36,18 @@ describe("artChoices", () => {
         kind: "album",
         album: { title: "Blue", posterUrl: "/api/v2/artwork/music/b.jpg" } as Schemas["MusicAlbum"],
       }),
+      entry({
+        id: uid(7),
+        itemId: uid(9),
+        kind: "video",
+        video: { title: "Intro", posterUrl: "/api/v2/artwork/v.jpg" } as Schemas["YouTubeVideo"],
+      }),
     ]);
     expect(got).toEqual([
       { itemId: uid(4), kind: "poster", label: "Heat, poster", url: movie.posterUrl },
       { itemId: uid(4), kind: "backdrop", label: "Heat, backdrop", url: undefined },
       { itemId: uid(6), kind: "poster", label: "Blue, poster", url: "/api/v2/artwork/music/b.jpg" },
+      { itemId: uid(9), kind: "poster", label: "Intro, poster", url: "/api/v2/artwork/v.jpg" },
     ]);
   });
 });

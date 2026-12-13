@@ -675,6 +675,37 @@ describe("player", () => {
     );
   });
 
+  it("starts a collection movie in its collection and continues it, naming its place", async () => {
+    await at(`#/play/${uid(30)}?collection=${uid(8)}`);
+    const r = root();
+    const m = (id: number, name: string) => ({ ...movie([]), id: uid(id), parsedTitle: name });
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          [`GET /collections/${uid(8)}`]: { id: uid(8), name: "Dune saga" },
+          [`GET /collections/${uid(8)}/movies`]: page([m(30, "Lantern Coast"), m(31, "Tidewater")]),
+          [`GET /profiles/${uid(1)}/up-next/${uid(30)}`]: {
+            itemId: uid(31),
+            kind: "movie",
+            title: "Tidewater",
+            collectionId: uid(8),
+          },
+        }),
+      ),
+    });
+    await until(() => r.querySelector(".player video"));
+    expect(started()).toMatchObject({ itemId: uid(30), collectionId: uid(8) });
+    expect((started() as { playlistId?: string }).playlistId).toBeUndefined();
+    expect(calls.find((c) => c.key === `GET /profiles/${uid(1)}/up-next/${uid(30)}`)!.query).toBe(
+      `?collectionId=${uid(8)}`,
+    );
+    r.querySelector("video")!.dispatchEvent(new Event("ended"));
+    await until(() => r.querySelector(".upnext .sub"));
+    expect(r.querySelector(".upnext .sub")!.textContent).toBe("2 of 2 in Dune saga");
+    r.querySelector<HTMLElement>(".upnext .btn.p")!.click();
+    expect(location.hash).toBe(`#/play/${uid(31)}?collection=${uid(8)}`);
+  });
+
   it("sends no edition in a Watch together", async () => {
     await at(`#/play/${uid(30)}?edition=${uid(402)}`);
     const r = root();

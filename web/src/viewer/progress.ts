@@ -96,7 +96,7 @@ export const progressRows = (
   startOver: first
     ? opt("Start over", async () => {
         await moveProgress(ctx, c, { index: 0, itemId: first.itemId, restart: true });
-        ctx.go(`${startHref(c, first.itemId, 0)}${c.kind === "playlist" ? "&" : "?"}pos=0`);
+        ctx.go(`${startHref(c, first.itemId, 0)}&pos=0`);
       })
     : null,
   skip: p.itemId

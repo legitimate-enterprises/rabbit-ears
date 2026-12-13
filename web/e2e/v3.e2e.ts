@@ -276,8 +276,7 @@ test("a show's Shuffle plays each episode once from its start, never asking the 
     await signIn(page);
     await tab(page, "TV").click();
     await pick(page, /Signal Hour/).click();
-    await page.getByRole("button", { name: "More" }).click();
-    await page.getByRole("menuitem", { name: "Shuffle" }).click();
+    await page.getByRole("button", { name: "Shuffle" }).click();
     await expect(page).toHaveURL(/\?pos=0&shuffle=0$/);
     await expect(page.locator("video")).toBeVisible();
     await page.mouse.move(400, 300);

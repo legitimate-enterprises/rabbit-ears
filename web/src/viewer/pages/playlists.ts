@@ -35,7 +35,7 @@ import {
   type PlaylistProgress,
 } from "../progress";
 import { createSmart, rulesDialog } from "../rules";
-import { reorder, row } from "./music";
+import { reorder, row, songEnd, songStars } from "./music";
 
 type Kind = Schemas["PlaylistKind"];
 type Playlist = Schemas["Playlist"];
@@ -336,6 +336,7 @@ export async function entryRows(
       ),
     );
   let [es, order] = await Promise.all([entries(), playOrder(ctx, playlistId)]);
+  const starred = es.some((e) => e.song) ? await songStars(ctx) : new Set<string>();
   const entryPath = (e: Entry) => ({ params: { path: { ...p.params.path, entryId: e.id } } });
   const ol = h("ol.tracks");
   const body = h("section", { "aria-label": "Entries" });
@@ -353,6 +354,7 @@ export async function entryRows(
         sub: d.sub,
         ms: e.durationMs,
         id: e.itemId,
+        end: e.song ? songEnd(ctx, e.song, starred) : undefined,
         on: () => on(e, d.href, order),
         remove: canEdit
           ? () =>
