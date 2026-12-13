@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-13",
+    "changes": [
+      "A video's resolution label counts width as well as height, so a wide 1920x804 film reads 1080p.",
+      "An episode with no title shows only its number, such as S1 E5."
+    ]
+  },
+  {
     "date": "2026-12-12",
     "changes": [
       "Every page has the same controls: Play or Resume, Shuffle, Watched, Favorite and More.",

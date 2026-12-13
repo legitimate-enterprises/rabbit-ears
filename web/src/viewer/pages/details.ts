@@ -5,6 +5,7 @@ import type { Schemas } from "../../api/client";
 import { tint } from "../../api/uid";
 import {
   epCode,
+  epTitle,
   inProgress,
   episodesOf,
   itemOf,
@@ -422,7 +423,7 @@ export async function show(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
         tg?.note,
         actionRow({
           play,
-          span: next && playSpan(epCode(next), title(next)),
+          span: next && playSpan(epCode(next), epTitle(next)),
           shuffle: shuffleButton(ctx, eps, s),
           watch: watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
             markWatched(ctx, [s.id], watched),
@@ -537,7 +538,7 @@ export async function season(ctx: Ctx, [id]: string[]): Promise<HTMLElement[]> {
         tg?.note,
         actionRow({
           play,
-          span: next && playSpan(epCode(next), title(next)),
+          span: next && playSpan(epCode(next), epTitle(next)),
           shuffle: shuffleButton(ctx, eps, sh),
           watch: watchToggle(watchStatus(countsOf(eps, ws)), (watched) =>
             markWatched(ctx, [se.id], watched),

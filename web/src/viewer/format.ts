@@ -170,9 +170,15 @@ export const subtitles = (tracks: Schemas["Track"][]) => {
   return others ? `${labels(en)}, +${plural(others, "other language")}` : labels(en);
 };
 
-/** "4K", "1080p", "720p" or "SD" for a video track's height. */
-export const resolution = (height: number) =>
-  height >= 2000 ? "4K" : height >= 1000 ? "1080p" : height >= 700 ? "720p" : "SD";
+/** "4K", "1080p", "720p" or "SD" by the server's bands (edition.Copy.Quality): width or height. */
+export const resolution = (width: number, height: number) =>
+  width >= 3200 || height >= 2000
+    ? "4K"
+    : width >= 1600 || height >= 1000
+      ? "1080p"
+      : width >= 1200 || height >= 700
+        ? "720p"
+        : "SD";
 
 const HDR = { dolby_vision: "Dolby Vision", hdr10: "HDR10", hdr10plus: "HDR10+", hlg: "HLG" };
 
@@ -190,7 +196,10 @@ export function formatParts(tracks: Probed[]): { icon: string; text: string }[] 
     ...new Set(tracks.filter((t) => t.kind === "subtitle").map((t) => language(t.language))),
   ];
   return [
-    { icon: "tv", text: video?.height ? resolution(video.height) : "" },
+    {
+      icon: "tv",
+      text: video?.width || video?.height ? resolution(video.width ?? 0, video.height ?? 0) : "",
+    },
     { icon: "sun", text: video?.hdrFormat ? HDR[video.hdrFormat] : "" },
     { icon: "vol", text: audio ? join(language(audio.language), audio.channelLayout) : "" },
     { icon: "cc", text: subs.join(", ") },

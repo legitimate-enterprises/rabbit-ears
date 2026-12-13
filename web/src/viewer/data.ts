@@ -178,6 +178,12 @@ export const today = () => {
 };
 
 export const title = (i: Item) => i.metadata?.title || i.parsedTitle;
+/** An episode's title, or "" when the server filled it in with the episode's own code (S01E05). */
+export const epTitle = (i: Item) => {
+  const t = title(i);
+  const n = (x?: number) => String(x ?? 0).padStart(2, "0");
+  return t.toLowerCase() === `s${n(i.seasonNumber)}e${n(i.episodeNumber)}` ? "" : t;
+};
 export const epCode = (i: Item) => `S${i.seasonNumber ?? 0} E${i.episodeNumber ?? 0}`;
 export const inProgress = (w?: WatchState) => !!w && w.positionMs > 0;
 

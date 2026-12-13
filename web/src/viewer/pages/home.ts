@@ -5,6 +5,7 @@ import { tint } from "../../api/uid";
 import {
   color,
   epCode,
+  epTitle,
   inProgress,
   resumeFraction,
   title,
@@ -108,7 +109,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
     const l = left(i.metadata?.runtimeMinutes, w?.positionMs ?? 0);
     return {
       head: title(show ?? i),
-      line: i.kind === "episode" ? join(epCode(i), title(i), l) : l,
+      line: i.kind === "episode" ? join(epCode(i), epTitle(i), l) : l,
       play: resumeHref(i.id, w),
       detail: href(i),
       hero: artKey(show ?? i, true),
@@ -254,7 +255,7 @@ export async function home(ctx: Ctx, watching = false): Promise<HTMLElement[]> {
       "a.wide",
       {
         href: resumeHref(e!.id, watchState),
-        "aria-label": `Play ${title(show ?? e!)}, ${epCode(e!)} ${title(e!)}`,
+        "aria-label": `Play ${title(show ?? e!)}, ${epCode(e!)} ${epTitle(e!)}`.trim(),
       },
       withPlaymark(art(e!, "w", watchDot(watchStatus(watchState)))),
       h("b", title(e!)),

@@ -246,6 +246,8 @@ describe("helpers", () => {
       resolutionLabel(1920, 800),
       resolutionLabel(1280, 720),
       resolutionLabel(854, 480),
-    ]).toEqual(["4K", "1080p", "720p", "480p"]);
+      resolutionLabel(1600, 600),
+      resolutionLabel(1200, 500),
+    ]).toEqual(["4K", "1080p", "720p", "480p", "1080p", "720p"]);
   });
 });

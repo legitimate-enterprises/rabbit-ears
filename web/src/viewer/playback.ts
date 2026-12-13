@@ -4,6 +4,7 @@
 import type { Api, Schemas } from "../api/client";
 import { ok, ApiError } from "../shared/api";
 import { AUTO, type Groups, type Quality, type Snapshot } from "./capabilities";
+import { resolution } from "./format";
 import { movedTo } from "./handoff";
 
 export type Stream = Schemas["PlaybackStream"];
@@ -221,16 +222,10 @@ export class Playback {
   }
 }
 
-export const resolutionLabel = (w: number, h: number) =>
-  w >= 3200 || h >= 2000
-    ? "4K"
-    : h >= 1000 || w >= 1800
-      ? "1080p"
-      : h >= 700
-        ? "720p"
-        : h >= 460
-          ? "480p"
-          : `${h}p`;
+export const resolutionLabel = (w: number, h: number) => {
+  const r = resolution(w, h);
+  return r !== "SD" ? r : h >= 460 ? "480p" : `${h}p`;
+};
 
 export const mbps = (bps: number) => `${+(bps / 1e6).toFixed(bps >= 1e7 ? 0 : 1)} Mb/s`;
 

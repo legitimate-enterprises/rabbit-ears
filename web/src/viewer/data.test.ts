@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApi } from "../api/client";
-import { items, playFraction, resumeFraction, type Item, type WatchState } from "./data";
+import { epTitle, items, playFraction, resumeFraction, type Item, type WatchState } from "./data";
 
 /** A listing of n items served 200 a page, recording each offset asked and how many were open at once. */
 function listing(n: number) {
@@ -86,5 +86,28 @@ describe("the resume bar's fraction", () => {
     expect(resumeFraction({ positionMs: 30_000 }, 120_000)).toBe(0.25);
     expect(resumeFraction({ positionMs: 0 }, 120_000)).toBeUndefined();
     expect(resumeFraction({ positionMs: 30_000 }, undefined)).toBeUndefined();
+  });
+});
+
+describe("epTitle", () => {
+  const e = (parsedTitle: string, title?: string) =>
+    ({
+      parsedTitle,
+      seasonNumber: 1,
+      episodeNumber: 5,
+      metadata: title ? { title } : undefined,
+    }) as Item;
+  it("keeps a real title", () => expect(epTitle(e("S01E05", "Pilot"))).toBe("Pilot"));
+  it("drops a title that is just the server's code", () => {
+    expect(epTitle(e("S01E05"))).toBe("");
+    expect(epTitle(e("s01e05"))).toBe("");
+  });
+  it("keeps a title that only resembles the code", () => {
+    expect(epTitle(e("S1E5"))).toBe("S1E5");
+    expect(epTitle(e("S01E06"))).toBe("S01E06");
+  });
+  it("pads to two digits and no further", () => {
+    const x = { parsedTitle: "S10E123", seasonNumber: 10, episodeNumber: 123 } as Item;
+    expect(epTitle(x)).toBe("");
   });
 });

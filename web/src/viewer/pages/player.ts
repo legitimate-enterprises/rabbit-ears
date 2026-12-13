@@ -3,7 +3,7 @@ import { ApiError, ok } from "../../shared/api";
 import { h } from "../../shared/dom";
 import type { Schemas } from "../../api/client";
 import { browserEnv, browserTarget, HLS_MIME, watchGroups, type Env } from "../capabilities";
-import { epCode, setAutoplay, showOf, title, upNext, type Ctx, type Item } from "../data";
+import { epCode, epTitle, setAutoplay, showOf, title, upNext, type Ctx, type Item } from "../data";
 import { named } from "../editions";
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../device";
 import { clock } from "../format";
@@ -680,7 +680,7 @@ export async function player(
       : clip
         ? clip.channelTitle
         : item?.kind === "episode"
-          ? named(`${epCode(item)} - ${title(item)}`, row?.editionName)
+          ? named([epCode(item), epTitle(item)].filter(Boolean).join(" - "), row?.editionName)
           : "",
   );
   const root = h(

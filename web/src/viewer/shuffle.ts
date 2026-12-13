@@ -2,8 +2,9 @@
 // which the player follows to its end in place of the server's up next. The run
 // lives in this page load only, as the music queue does; a play reached any other
 // way than through the run ends it.
-import { epCode, title, type Ctx, type Item } from "./data";
+import { epCode, epTitle, title, type Ctx, type Item } from "./data";
 import { h } from "../shared/dom";
+import { join } from "./format";
 import { guard, icon } from "./ui";
 
 let run: { id: string; title: string }[] = [];
@@ -61,7 +62,7 @@ export function shuffleButton(ctx: Ctx, scope: Item[], show?: Item) {
       .filter((i) => !i.unavailable)
       .map((i) => ({
         id: i.id,
-        title: show ? `${title(show)} · ${epCode(i)} · ${title(i)}` : title(i),
+        title: show ? join(title(show), epCode(i), epTitle(i)) : title(i),
       })),
   );
 }

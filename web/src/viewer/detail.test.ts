@@ -63,7 +63,9 @@ describe("formatParts", () => {
     ]);
   });
   it("leaves out what the file lacks", () => {
-    expect(formatParts([{ kind: "video", height: 720 }])).toEqual([{ icon: "tv", text: "720p" }]);
+    expect(formatParts([{ kind: "video", width: 1280, height: 720 }])).toEqual([
+      { icon: "tv", text: "720p" },
+    ]);
     expect(formatParts([])).toEqual([]);
   });
   it("takes the first audio track when none is default", () => {
@@ -71,14 +73,23 @@ describe("formatParts", () => {
       { icon: "vol", text: "German" },
     ]);
   });
+  // The server's bands (edition.Copy.Quality): width or height reaches a band.
   it.each([
-    [2000, "4K"],
-    [1999, "1080p"],
-    [1000, "1080p"],
-    [999, "720p"],
-    [700, "720p"],
-    [699, "SD"],
-  ])("labels a height of %i as %s", (h, label) => expect(resolution(h)).toBe(label));
+    [3200, 100, "4K"],
+    [100, 2000, "4K"],
+    [1920, 804, "1080p"],
+    [1599, 1000, "1080p"],
+    [1600, 100, "1080p"],
+    [1599, 999, "720p"],
+    [1200, 100, "720p"],
+    [100, 700, "720p"],
+    [1199, 699, "SD"],
+  ])("labels %i x %i as %s", (w, h, label) => expect(resolution(w, h)).toBe(label));
+  it("labels the format line by width as well as height", () => {
+    expect(formatParts([{ kind: "video", width: 1920, height: 804 }])).toEqual([
+      { icon: "tv", text: "1080p" },
+    ]);
+  });
   it("names each HDR format", () => {
     const hdr = (f: string) =>
       formatParts([{ kind: "video", height: 1080, hdrFormat: f }] as Schemas["Track"][])[1].text;

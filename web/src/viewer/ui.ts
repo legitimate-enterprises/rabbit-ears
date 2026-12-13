@@ -3,7 +3,7 @@ import { artKey, placeholderKind, type PlaceholderKind } from "./artwork";
 import { ok } from "../shared/api";
 import { toast } from "./handoff";
 import type { Schemas } from "../api/client";
-import { episodeSubOut, formatParts, mergeCrew, movieSub, SEP, showSub } from "./format";
+import { episodeSubOut, formatParts, join, mergeCrew, movieSub, SEP, showSub } from "./format";
 import { color, PALETTE, title, type Ctx, type Item } from "./data";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -422,7 +422,7 @@ export const actionRow = (c: {
 
 /** What a container's Play plays: "4 of 27" in bold, then the title; one line, cut to fit. */
 export const playSpan = (head: string, name: string) =>
-  h("span.span1", { title: `${head} · ${name}` }, h("b", head), ` · ${name}`);
+  h("span.span1", { title: join(head, name) }, h("b", head), name && ` · ${name}`);
 
 /** The More button, icon-only; its menu holds rows, and none when every row is empty. */
 export const moreMenu = (rows: (HTMLElement | null | false)[]) =>
