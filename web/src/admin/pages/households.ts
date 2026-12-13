@@ -725,7 +725,14 @@ async function fill(ctx: Ctx, root: HTMLElement) {
         cell: (a) =>
           h(
             "span",
-            avatar(a, 24),
+            // /accounts sends no Gravatar; the admin's own household's comes with /me.
+            avatar(
+              {
+                ...a,
+                avatarUrl: a.avatarUrl ?? ctx.me.profiles.find((p) => p.id === a.id)?.avatarUrl,
+              },
+              24,
+            ),
             h("b", a.name),
             a.id === ctx.me.account.id ? tag("You", "ok") : null,
           ),

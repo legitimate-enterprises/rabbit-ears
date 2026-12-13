@@ -68,7 +68,7 @@ export async function friendsPane(
     const requests = reqs.incoming.map((q) => {
       const path = { params: { path: { requestId: q.id } } };
       const li: HTMLElement = row(
-        { id: q.fromProfileId, name: q.fromName, color: q.fromColor },
+        { id: q.fromProfileId, name: q.fromName, color: q.fromColor, avatarUrl: q.fromAvatarUrl },
         "Wants to be friends",
         act("Decline", "s", async () => {
           li.remove();

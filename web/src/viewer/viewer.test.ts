@@ -2986,6 +2986,18 @@ describe("link a TV", () => {
     expect(document.activeElement).toBe(r.querySelector("h1"));
   });
 
+  it("shows the adult's Gravatar, not the initial, in the header", async () => {
+    open();
+    const r = root();
+    const helga = { ...acct(1, "Helga"), avatarUrl: "/api/v2/profiles/1/avatar" };
+    const m = { ...me(1), profiles: [helga] };
+    await boot(r, { fetch: mockFetch({ ...linkApi(), "GET /me": m }) });
+    await until(() => button(r, "Link this TV"));
+    expect(r.querySelector(".top .avatar img.artimg")?.getAttribute("src")).toBe(
+      "/api/v2/profiles/1/avatar",
+    );
+  });
+
   it("warns before linking a device that asked from outside the home network", async () => {
     open();
     const r = root();

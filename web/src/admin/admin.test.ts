@@ -1467,6 +1467,14 @@ describe("households", () => {
       expect(pic("Mark")).toBe(avatar({ ...mark, color: teal }, 24).outerHTML);
     });
 
+    it("shows a Gravatar the admin's own household has, not the initial", async () => {
+      const url = "/api/v2/profiles/1/avatar";
+      const mine = { ...me(), profiles: [{ ...adult, avatarUrl: url }] };
+      await open({ "GET /me": mine });
+      const pic = row(card("Profiles"), "Ada").querySelector(".avatar")!;
+      expect(pic.querySelector("img.artimg")?.getAttribute("src")).toBe(url);
+    });
+
     it("lists profiles by household, adults first, then the eldest kid, then by name", async () => {
       const zoe = { ...ada, id: uid(5), name: "Zoe", isAdmin: false, householdIds: [uid(1)] };
       const bo = { ...kid, id: uid(6), name: "Bo", birthday: "2015-03-01", householdIds: [uid(1)] };

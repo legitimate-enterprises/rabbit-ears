@@ -148,6 +148,18 @@ describe("friends", () => {
     expect(a.querySelector(".sub")!.textContent).toMatch(/^Sent .+ · Expires .+$/);
   });
 
+  it("pictures a request's sender with the Gravatar the server sends", async () => {
+    await at("#/preferences/friends");
+    const r = root();
+    const nora = { ...incoming, fromAvatarUrl: `/api/v2/profiles/${uid(30)}/avatar` };
+    await boot(r, {
+      fetch: mockFetch(routes({ "GET /friend-requests": { incoming: [nora], outgoing: [] } })),
+    });
+    await until(() => r.querySelector("section[aria-label=Requests] .avatar"));
+    const av = r.querySelector("section[aria-label=Requests] .avatar")!;
+    expect(av.getAttribute("data-art")).toBe(nora.fromAvatarUrl);
+  });
+
   it("leaves out Requests and Sent when there are none, and says how to add a friend", async () => {
     await at("#/preferences/friends");
     const r = root();

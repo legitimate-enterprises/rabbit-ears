@@ -246,7 +246,8 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
   if (start && !atWho && !isLink()) resume(me);
   else if (me.locked && !atWho) toWho();
   // A locked device picks a profile first; the pick boots back to /link.
-  if (isLink() && !me.locked)
+  if (isLink() && !me.locked) {
+    watchArt(document.body, api, placeholder);
     return link(root, {
       api,
       profile: me.profiles.find((p) => p.id === me.activeProfileId) ?? me.account,
@@ -254,6 +255,7 @@ export async function boot(root: HTMLElement, opts: BootOptions = {}, start = tr
       code: new URLSearchParams(location.search).get("code") ?? undefined,
       signedOut: () => (setToken(), again()),
     });
+  }
   const ctx: Ctx = {
     api,
     me,
@@ -278,6 +280,7 @@ async function admin(
   const a = await import("./admin/app");
   if (mine !== boots) return;
   surface("admin");
+  watchArt(document.body, base.api);
   window.onkeydown = null;
   unfollow = a.stop;
   const routes = Object.entries(ROUTES).flatMap(([key, r]): [string, string, AdminPage][] =>

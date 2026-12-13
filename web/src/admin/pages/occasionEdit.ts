@@ -1,5 +1,5 @@
 import type { Api, Schemas } from "../../api/client";
-import { artOf, watchArt } from "../../viewer/artwork";
+import { artOf } from "../../viewer/artwork";
 import { washBackground } from "../../viewer/wash";
 import type { Ctx } from "../app";
 import { ok, paged } from "../../shared/api";
@@ -522,7 +522,6 @@ export async function occasionEdit(ctx: Ctx, id?: string): Promise<HTMLElement[]
     h("div.head", title, status),
     form,
   );
-  watchArt(root, api);
   return [root];
 }
 
