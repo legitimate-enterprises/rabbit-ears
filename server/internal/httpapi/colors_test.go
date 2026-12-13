@@ -190,7 +190,7 @@ func TestAvatarsBeyondTheHousehold(t *testing.T) {
 	e.expect(200, "GET", "/watch-together/"+itoa(w.Id), alice.token, nil, &w)
 	for _, m := range w.Members {
 		u := map[uid.ID]user{alice.account.ID: alice, bob.account.ID: bob}[m.AccountId]
-		if m.Color != colors[m.AccountId] || m.AvatarUrl == nil || *m.AvatarUrl != httpapi.BasePath+avatar(u) {
+		if m.Color == nil || *m.Color != colors[m.AccountId] || m.AvatarUrl == nil || *m.AvatarUrl != httpapi.BasePath+avatar(u) {
 			t.Fatalf("%+v", m)
 		}
 	}
@@ -201,7 +201,7 @@ func TestAvatarsBeyondTheHousehold(t *testing.T) {
 	// Friends no longer, both play on: each keeps a name and color, no picture.
 	e.expect(204, "DELETE", "/friends/"+itoa(bob.account.ID), alice.token, nil, nil)
 	e.expect(200, "GET", "/watch-together/"+itoa(w.Id), alice.token, nil, &w)
-	if m := w.Members[1]; m.AccountId != bob.account.ID || m.Color != colors[bob.account.ID] || m.AvatarUrl != nil || w.Members[0].AvatarUrl == nil {
+	if m := w.Members[1]; m.AccountId != bob.account.ID || m.Color == nil || *m.Color != colors[bob.account.ID] || m.AvatarUrl != nil || w.Members[0].AvatarUrl == nil {
 		t.Fatalf("%+v", w.Members)
 	}
 	e.expect(404, "GET", avatar(bob), alice.token, nil, nil)

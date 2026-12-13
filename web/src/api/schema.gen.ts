@@ -942,7 +942,7 @@ export interface paths {
         };
         /**
          * An adult's Gravatar picture, which Account.avatarUrl points at.
-         * @description The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, or one the active profile sees; it answers while the device is locked, for Who's watching.
+         * @description The server keeps a copy and refreshes it daily. Not found for a kid, for an adult without a Gravatar, and while the gravatar setting is off. Any profile of the device household, one the active profile sees, or the sender of a friend request or profile offer the active adult has received and not declined; it answers while the device is locked, for Who's watching.
          */
         get: operations["getProfileAvatar"];
         put?: never;
@@ -5075,7 +5075,7 @@ export interface components {
             tvCeiling?: components["schemas"]["TvRating"];
             /** @description Always present. The profile's own color, else the one the server gives it. */
             color?: components["schemas"]["ProfileColor"];
-            /** @description Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles and getProfile only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
+            /** @description Server-relative URL of the adult's Gravatar picture, served by getProfileAvatar with the device token like artwork. Present on getMe, listProfiles, getProfile and listFriends only, for an adult whose email has a Gravatar while the gravatar setting is on; absent for kids. Clients never contact gravatar.com. */
             avatarUrl?: string;
             /** @description Adults only: whether this adult's browsing leaves out kids' content (Item.kidsContent movies and shows with their seasons and episodes, and channels whose YouTubeChannel.audience is kids with their videos), in every list that browses titles: items, search, collections, genres, people, playlists, stations and YouTube. Opening one item, playing it and listItems with kidsContent=true are not affected. Set with setProfilePreferences. */
             hideKidsContent?: boolean;
@@ -5272,6 +5272,8 @@ export interface components {
             fromProfileId: components["schemas"]["Id"];
             fromName: string;
             fromColor: components["schemas"]["ProfileColor"];
+            /** @description The sender's picture, as Account.avatarUrl gives it. */
+            fromAvatarUrl?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -5305,6 +5307,8 @@ export interface components {
             fromProfileId: components["schemas"]["Id"];
             fromName: string;
             fromColor: components["schemas"]["ProfileColor"];
+            /** @description The sender's picture, as Account.avatarUrl gives it. */
+            fromAvatarUrl?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -7796,6 +7800,10 @@ export interface components {
             accountId: components["schemas"]["Id"];
             /** @description As Helga in In sync with Helga. */
             name: string;
+            /** @description Always present. The member's color, as Account.color gives it. */
+            color?: components["schemas"]["ProfileColor"];
+            /** @description The member's picture, as Account.avatarUrl gives it, while the caller may fetch it with getProfileAvatar. */
+            avatarUrl?: string;
             role: components["schemas"]["WatchTogetherRole"];
             /** @description The member's device, as Helga is on her Apple TV. */
             deviceName: string;

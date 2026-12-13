@@ -69,7 +69,7 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 		}
 		here := d.ID == caller(ctx).device.ID
 		names[m.AccountID], devices[m.DeviceID] = a.Name, d.Name
-		row := api.WatchTogetherMember{AccountId: a.ID, Name: a.Name, Color: a.ShownColor(), Role: role(i),
+		row := api.WatchTogetherMember{AccountId: a.ID, Name: a.Name, Color: new(a.ShownColor()), Role: role(i),
 			DeviceName: d.Name, Platform: api.Platform(d.Platform), Present: v.Present(m), JoinedAt: m.JoinedAt, ThisDevice: &here}
 		// A member whose tie to the caller ended mid-session keeps a name but
 		// no picture the caller could not fetch.

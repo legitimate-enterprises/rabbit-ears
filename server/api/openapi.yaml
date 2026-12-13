@@ -11284,13 +11284,13 @@ components:
 
     WatchTogetherMember:
       type: object
-      required: [accountId, name, color, role, deviceName, platform, present, joinedAt]
+      required: [accountId, name, role, deviceName, platform, present, joinedAt]
       properties:
         accountId: { $ref: "#/components/schemas/Id" }
         name: { type: string, description: As Helga in In sync with Helga. }
         color:
           $ref: "#/components/schemas/ProfileColor"
-          description: The member's color, as Account.color gives it.
+          description: Always present. The member's color, as Account.color gives it.
         avatarUrl:
           type: string
           description: >-
