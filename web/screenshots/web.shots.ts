@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { api, requireEnv, shoot, signInApi, signOutApi } from "./support";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+import { api, requireEnv, session, shoot } from "./support";
 
 const env = requireEnv([
   "SCREENSHOTS_EMAIL",
@@ -46,9 +46,6 @@ async function setPosition(
 const rgb = (hex: string) =>
   `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 
-const token = (page: Page) =>
-  page.evaluate(() => localStorage.getItem("rabbit-ears.admin.token") ?? "");
-
 /** What a run changed on the demo, put back after it however it ends. */
 const undo: (() => Promise<unknown>)[] = [];
 test.afterEach(async () => {
@@ -57,19 +54,14 @@ test.afterEach(async () => {
 });
 
 test("the web client's store screenshots", async ({ page, request }) => {
+  const maya = await session(request, env.SCREENSHOTS_EMAIL, env.SCREENSHOTS_PASSWORD);
+  const headers = maya.headers;
+  const guest = await session(request, env.SCREENSHOTS_GUEST_EMAIL, env.SCREENSHOTS_GUEST_PASSWORD);
+  await page.addInitScript((t) => localStorage.setItem("rabbit-ears.admin.token", t), maya.token);
+  // The kept device may be acting as a profile; locking it shows Who's watching.
+  expect((await request.post(`${api}/me/lock`, { headers })).status(), "lock").toBe(204);
   await page.goto("/");
-  await page.getByLabel("Email").fill(env.SCREENSHOTS_EMAIL);
-  await page.getByLabel("Password").fill(env.SCREENSHOTS_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeVisible();
-  const headers = { Authorization: `Bearer ${await token(page)}` };
-  undo.push(() => signOutApi(request, headers));
-  const guest = await signInApi(
-    request,
-    env.SCREENSHOTS_GUEST_EMAIL,
-    env.SCREENSHOTS_GUEST_PASSWORD,
-  );
-  undo.push(() => signOutApi(request, guest.headers));
   for (const name of ["Maya", "Theo", "Ivy", "Leo"])
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   await shoot(page, "web", "05-whos-watching");
@@ -77,12 +69,12 @@ test("the web client's store screenshots", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeHidden();
   // Until a profile is picked, the device may read nothing.
   const me = await json(request, "/me", headers);
-  const maya = me.account.id as string;
+  const mayaId = me.account.id as string;
   const movie = await spriteFright(request, headers);
-  undo.push(() => setPosition(request, headers, maya, movie));
+  undo.push(() => setPosition(request, headers, mayaId, movie));
 
   // Other clients play Sprite Fright as Maya too, so its position is set right before each shot.
-  await setPosition(request, headers, maya, movie);
+  await setPosition(request, headers, mayaId, movie);
   await page.evaluate(() => (location.hash = "#/home"));
   await page.reload();
   const hero = page.getByRole("region", { name: "Pick up where you left off" });
@@ -90,7 +82,8 @@ test("the web client's store screenshots", async ({ page, request }) => {
   // Each in-progress entry names its title and the time left, not only its art.
   for (const entry of await hero.getByRole("link").filter({ hasText: /left/ }).all())
     await expect(entry).toHaveAccessibleName(/\S+ .*\d+m left/);
-  await expect(page.getByRole("heading", { name: "Merry Movies" })).toBeVisible();
+  // The occasion row's heading is one of its phrases, drawn at random on each load.
+  await expect(page.locator('a[href^="#/occasion/"]')).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Stop", exact: true }),
     "no miniplayer",
@@ -105,7 +98,7 @@ test("the web client's store screenshots", async ({ page, request }) => {
   await expect(page.getByText(/^720p/)).toHaveCount(0);
   await shoot(page, "web", "02-movie-details");
 
-  await setPosition(request, headers, maya, movie);
+  await setPosition(request, headers, mayaId, movie);
   await page.getByRole("link", { name: "Resume" }).click();
   await expect
     .poll(() => page.evaluate(() => document.querySelector("video")?.currentTime ?? 0), {
@@ -122,7 +115,7 @@ test("the web client's store screenshots", async ({ page, request }) => {
   await expect(page.getByText("2:48", { exact: true })).toBeVisible();
   await shoot(page, "web", "03-player");
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await setPosition(request, headers, maya, movie);
+  await setPosition(request, headers, mayaId, movie);
 
   await page.evaluate(() => (location.hash = "#/stations"));
   // Every movie station is on air, with its art.

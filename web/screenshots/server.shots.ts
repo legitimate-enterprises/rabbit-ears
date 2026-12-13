@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, requireEnv, shoot, signOutApi } from "./support";
+import { api, requireEnv, session, shoot } from "./support";
 
 const env = requireEnv(["SCREENSHOTS_ADMIN_EMAIL", "SCREENSHOTS_ADMIN_PASSWORD"]);
 /** The demo's own household; every other one is an app store review account's. */
@@ -43,14 +43,14 @@ test.afterEach(async () => {
 });
 
 test("the admin pages' screenshots", async ({ page, request }) => {
+  const { headers, token } = await session(
+    request,
+    env.SCREENSHOTS_ADMIN_EMAIL,
+    env.SCREENSHOTS_ADMIN_PASSWORD,
+  );
+  await page.addInitScript((t) => localStorage.setItem("rabbit-ears.admin.token", t), token);
   await page.goto("/#/admin/dashboard");
-  await page.getByLabel("Email").fill(env.SCREENSHOTS_ADMIN_EMAIL);
-  await page.getByLabel("Password").fill(env.SCREENSHOTS_ADMIN_PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
-  const token = await page.evaluate(() => localStorage.getItem("rabbit-ears.admin.token") ?? "");
-  const headers = { Authorization: `Bearer ${token}` };
-  undo.push(() => signOutApi(request, headers));
 
   const list = async (path: string): Promise<Named[]> => {
     const r = await request.get(`${api}${path}?limit=200`, { headers });

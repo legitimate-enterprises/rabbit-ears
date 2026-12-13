@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { API_BASE } from "../src/api/client";
 import { pngSize, SCALE, VIEWPORT } from "./checks";
@@ -43,17 +43,38 @@ export async function shoot(page: Page, dir: string, name: string) {
 
 type Headers = { Authorization: string };
 
-/** Signs a device in through the API, for a second person or a lookup; sign it out after. */
+/** Signs a device in through the API. */
 export async function signInApi(request: APIRequestContext, email: string, password: string) {
   const r = await request.post(`${api}/auth/sign-in`, {
     data: { email, password, deviceName: "Screenshots", platform: "web" },
   });
   expect(r.ok(), `sign in as ${email}`).toBeTruthy();
   const body = await r.json();
-  return { headers: { Authorization: `Bearer ${body.token}` } as Headers, me: body };
+  return {
+    headers: { Authorization: `Bearer ${body.token}` } as Headers,
+    token: body.token as string,
+  };
 }
 
-export async function signOutApi(request: APIRequestContext, headers: Headers) {
-  const r = await request.post(`${api}/auth/sign-out`, { headers });
-  expect(r.status(), "sign out").toBe(204);
+const KEPT = resolve(import.meta.dirname, "../../build/screenshots-tokens.json");
+
+/**
+ * The account's device from the last run, signed in again only when the server rejects its token:
+ * a client cannot delete its device, so each sign-in would add one to the household for good.
+ */
+export async function session(request: APIRequestContext, email: string, password: string) {
+  const key = `${process.env.SCREENSHOTS_SERVER} ${email}`;
+  const kept: Record<string, string> = existsSync(KEPT)
+    ? JSON.parse(readFileSync(KEPT, "utf8"))
+    : {};
+  if (kept[key]) {
+    const headers = { Authorization: `Bearer ${kept[key]}` };
+    if ((await request.get(`${api}/me`, { headers })).ok()) return { headers, token: kept[key] };
+  }
+  const fresh = await signInApi(request, email, password);
+  kept[key] = fresh.token;
+  mkdirSync(dirname(KEPT), { recursive: true });
+  writeFileSync(KEPT, JSON.stringify(kept), { mode: 0o600 });
+  chmodSync(KEPT, 0o600);
+  return fresh;
 }

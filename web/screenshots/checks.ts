@@ -24,3 +24,10 @@ export function pngSize(png: Uint8Array) {
   const v = new DataView(png.buffer, png.byteOffset, png.byteLength);
   return { width: v.getUint32(16), height: v.getUint32(20) };
 }
+
+/** Each account whose device count grew from `before` to `after`, as "account: 3 -> 5". */
+export function grownDevices(before: Record<string, number>, after: Record<string, number>) {
+  return Object.keys(after)
+    .filter((k) => after[k] > (before[k] ?? 0))
+    .map((k) => `${k}: ${before[k] ?? 0} -> ${after[k]}`);
+}

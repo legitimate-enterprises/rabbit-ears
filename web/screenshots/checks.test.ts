@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pngSize, requireEnv } from "./checks";
+import { grownDevices, pngSize, requireEnv } from "./checks";
 
 describe("requireEnv", () => {
   it("answers each variable's value", () => {
@@ -39,5 +39,21 @@ describe("pngSize", () => {
       "not a PNG",
     );
     expect(() => pngSize(header(1, 1).subarray(0, 20))).toThrow("not a PNG");
+  });
+});
+
+describe("grownDevices", () => {
+  it("names only the accounts that gained devices", () => {
+    expect(grownDevices({ maya: 2, theo: 3, admin: 1 }, { maya: 2, theo: 4, admin: 1 })).toEqual([
+      "theo: 3 -> 4",
+    ]);
+  });
+
+  it("counts an account unseen before as starting at 0", () => {
+    expect(grownDevices({}, { maya: 1 })).toEqual(["maya: 0 -> 1"]);
+  });
+
+  it("accepts fewer devices", () => {
+    expect(grownDevices({ maya: 3 }, { maya: 2 })).toEqual([]);
   });
 });

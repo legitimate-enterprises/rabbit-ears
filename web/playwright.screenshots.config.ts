@@ -11,6 +11,7 @@ export default defineConfig({
   testDir: "screenshots",
   timeout: 180_000,
   workers: 1,
+  globalSetup: "./screenshots/global-setup.ts",
   use: {
     baseURL: `http://localhost:${WEB}`,
     channel: "chrome",
