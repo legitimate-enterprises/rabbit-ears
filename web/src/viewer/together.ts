@@ -34,12 +34,20 @@ const isMember = (wt: Together, me: string) => wt.members.some((m) => mine(m, me
 /** A member as others see it named: You here, the profile's own other device by that device's name. */
 const named = (m: Member, me: string) =>
   mine(m, me) ? "You" : m.accountId === me ? m.deviceName : m.name;
-/** A member's picture, their household profile's where it is one, with its color and Gravatar. */
-const memberAvatar = (ctx: Ctx, m: Member, size: number) =>
-  avatar(
-    ctx.me.profiles.find((p) => p.id === m.accountId) ?? { id: m.accountId, name: m.name },
+// make screenshots runs this client against a released server, which before 0.50.0 sends no member
+// color or avatarUrl; the household's own profiles fill them in there.
+const memberAvatar = (ctx: Ctx, m: Member, size: number) => {
+  const p = ctx.me.profiles.find((p) => p.id === m.accountId);
+  return avatar(
+    {
+      id: m.accountId,
+      name: m.name,
+      color: m.color ?? p?.color,
+      avatarUrl: m.avatarUrl ?? p?.avatarUrl,
+    },
     size,
   );
+};
 /**
  * Who is in it, earliest first, each person once whichever devices they are on; the profile's own
  * other devices stay apart, as named names them. Every banner, lobby and player line lists these.

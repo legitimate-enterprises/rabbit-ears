@@ -4,7 +4,7 @@
     "changes": [
       "A video's resolution label counts width as well as height, so a wide 1920x804 film reads 1080p.",
       "An episode with no title shows only its number, such as S1 E5.",
-      "Watch together shows each person in their own profile color.",
+      "Watch together shows each person in their own color or Gravatar, friends included.",
       "Every profile picture, the admin pages' included, is the profile's own color or Gravatar.",
       "Watch together names everyone in it once, whichever devices they are on."
     ]

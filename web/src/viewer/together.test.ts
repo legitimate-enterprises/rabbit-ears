@@ -45,6 +45,7 @@ const button = (r: HTMLElement, label: string) =>
 const member = (accountId: number, name: string) => ({
   accountId: uid(accountId),
   name,
+  color: color(uid(accountId)),
   role: "guest" as const,
   deviceName: "Apple TV",
   platform: "tvos" as const,
@@ -551,21 +552,43 @@ describe("details", () => {
     expect(r.querySelector(".actions .btn.p")!.textContent).toBe("Play together");
   });
 
-  it("paints each member in their profile's color, one outside the household in its id's", async () => {
+  it("paints each member in the color and picture the server sends for them", async () => {
     await at(`#/movie/${uid(10)}`);
     const r = root();
-    const [teal, plum] = ["#2E6B5B", "#6B2E5A"];
-    // Wren, a friend, has a color of her id's other than Helga's and Bea's.
-    const wren = [9, 11, 12, 13].find((n) => ![teal, plum].includes(color(uid(n))))!;
-    const joined = wt({ members: [HELGA, member(wren, "Wren"), BEA], version: 3 });
+    // Wren, a friend, is no household profile: only the member carries her color and Gravatar.
+    const [teal, plum, wine] = ["#2E6B5B", "#6B2E5A", "#7A2E2E"];
+    const wren = { ...member(9, "Wren"), color: wine, avatarUrl: "/api/v2/profiles/9/avatar" };
+    const joined = wt({
+      members: [{ ...HELGA, color: teal }, wren, { ...BEA, color: plum }],
+      version: 3,
+    });
+    await boot(r, {
+      fetch: mockFetch(
+        routes({
+          "GET /me": me(1),
+          "GET /watch-together": page([joined]),
+          [`GET /watch-together/${uid(3)}`]: () => joined,
+        }),
+      ),
+    });
+    await until(() => lobby(r));
+    const avs = [...lobby(r)!.querySelectorAll<HTMLElement>(".ppl .avatar")];
+    const paint = (c: string) => avatar({ id: "", name: "", color: c }, 22).style.background;
+    expect(avs.map((a) => a.style.background)).toEqual([paint(teal), paint(wine), paint(plum)]);
+    expect(avs.map((a) => a.getAttribute("data-art"))).toEqual([
+      null,
+      "/api/v2/profiles/9/avatar",
+      null,
+    ]);
+  });
+
+  it("paints a member from its household profile when an older server sends no color", async () => {
+    await at(`#/movie/${uid(10)}`);
+    const r = root();
+    const old = { ...BEA, color: undefined } as unknown as typeof BEA;
+    const joined = wt({ members: [old], version: 3 });
     const mine = me(1);
-    type Profile = (typeof mine.profiles)[number];
-    mine.profiles[0] = { ...mine.profiles[0], color: plum } as Profile;
-    mine.profiles[1] = {
-      ...mine.profiles[1],
-      color: teal,
-      avatarUrl: "/api/v2/profiles/5/avatar",
-    } as Profile;
+    mine.profiles[0] = { ...mine.profiles[0], color: "#6B2E5A" } as (typeof mine.profiles)[number];
     await boot(r, {
       fetch: mockFetch(
         routes({
@@ -576,13 +599,8 @@ describe("details", () => {
       ),
     });
     await until(() => lobby(r));
-    const paint = (c: string) => avatar({ id: "", name: "", color: c }, 22).style.background;
-    expect(
-      [...lobby(r)!.querySelectorAll<HTMLElement>(".ppl .avatar")].map((a) => a.style.background),
-    ).toEqual([paint(teal), paint(color(uid(wren))), paint(plum)]);
-    // A Gravatar paints over the color, as everywhere else.
-    expect(lobby(r)!.querySelector(".avatar")!.getAttribute("data-art")).toBe(
-      "/api/v2/profiles/5/avatar",
+    expect(lobby(r)!.querySelector<HTMLElement>(".ppl .avatar")!.style.background).toBe(
+      avatar({ id: "", name: "", color: "#6B2E5A" }, 22).style.background,
     );
   });
 
