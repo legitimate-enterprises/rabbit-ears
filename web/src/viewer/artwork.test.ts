@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, it } from "vitest";
 import { artKey, artOf, watchArt } from "./artwork";
 import { uid } from "../api/uid";
@@ -55,4 +57,11 @@ it("keys an item's tile by the URL it carries: a wide one by its backdrop, an ep
   expect(artKey({ ...movie, kind: "episode" }, true)).toBe(poster);
   expect(artKey({ kind: "movie" })).toBeUndefined();
   expect(artOf(undefined)).toBeUndefined();
+});
+
+it("fades a Gravatar in over the initial, in the stylesheet the viewer and admin share", () => {
+  const css = readFileSync(resolve(import.meta.dirname, "artwork.css"), "utf8");
+  expect(css).toMatch(/\.avatar\.painted\s*\{\s*color: transparent;/);
+  expect(css).toMatch(/\.avatar > \.artimg\s*\{[^}]*opacity: 0;/);
+  expect(css).toMatch(/\.avatar\.painted > \.artimg\s*\{\s*opacity: 1;/);
 });

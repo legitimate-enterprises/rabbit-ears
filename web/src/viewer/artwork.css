@@ -12,3 +12,21 @@
   object-fit: cover;
   border-radius: inherit;
 }
+/* An avatar's initial shows until its Gravatar has loaded, which then fades in over it. */
+.avatar > .artimg {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.avatar.painted {
+  color: transparent;
+  transition: color 0.2s;
+}
+.avatar.painted > .artimg {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar,
+  .avatar > .artimg {
+    transition: none;
+  }
+}

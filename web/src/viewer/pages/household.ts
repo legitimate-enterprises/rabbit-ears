@@ -278,10 +278,11 @@ async function household(ctx: Ctx): Promise<Node[]> {
     p: Pick<Account, "id" | "name" | "color" | "avatarUrl">,
     sub: (Node | string)[],
     buttons: (HTMLElement | false | undefined)[],
+    pic = p,
   ) =>
     h(
       "li",
-      avatar(p, 40),
+      avatar(pic, 40),
       h("span", h("b", p.name), h("span.sub", ...sub)),
       h("span.grow"),
       ...buttons,
@@ -317,6 +318,7 @@ async function household(ctx: Ctx): Promise<Node[]> {
           ctx.reload();
         }),
       ],
+      { id: o.fromProfileId, name: o.fromName, color: o.fromColor, avatarUrl: o.fromAvatarUrl },
     );
     return li;
   });

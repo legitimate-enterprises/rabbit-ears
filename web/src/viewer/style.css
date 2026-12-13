@@ -172,10 +172,6 @@
     font-weight: 700;
     color: #fff;
   }
-  /* A painted Gravatar covers the initial. */
-  .avatar.painted {
-    color: transparent;
-  }
   .top .secw {
     display: none;
   }

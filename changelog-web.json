@@ -7,7 +7,9 @@
       "Watch together shows each person in their own color or Gravatar, friends included.",
       "Every profile picture, the admin pages' included, is the profile's own color or Gravatar.",
       "Watch together names everyone in it once, whichever devices they are on.",
-      "A friend request, the TV link page and the admin Households page show a Gravatar in place of the initial."
+      "A friend request, the TV link page and the admin Households page show a Gravatar in place of the initial.",
+      "A household offer shows who sent it.",
+      "A Gravatar fades in over the initial once it has loaded."
     ]
   },
   {

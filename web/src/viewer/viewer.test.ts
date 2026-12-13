@@ -19,6 +19,7 @@ import {
   until,
 } from "../shared/testSupport";
 import { uid } from "../api/uid";
+import { avatar } from "./ui";
 import type { Schemas } from "../api/client";
 
 // hls.js needs MediaSource, which jsdom lacks; the fake records what the player asks of it.
@@ -3905,6 +3906,24 @@ describe("household", () => {
       await until(() => r.querySelector(".members li"));
       return r;
     };
+
+    it("pictures a received offer with its sender, not the offered profile", async () => {
+      const url = `/api/v2/profiles/${uid(8)}/avatar`;
+      const r = await open({
+        "GET /household/offers": {
+          incoming: [offer(10, { fromName: "Nell", fromAvatarUrl: url })],
+          outgoing: [],
+        },
+      });
+      const mia = r.querySelector("[aria-label='Pending offers'] li")!;
+      expect(mia.querySelector("b")!.textContent).toBe("Mia");
+      const pic = mia.querySelector<HTMLElement>(".avatar")!;
+      expect(pic.textContent).toBe("N");
+      expect(pic.getAttribute("data-art")).toBe(url);
+      expect(pic.style.background).toBe(
+        avatar({ id: "", name: "", color: "#2E6B5B" }, 40).style.background,
+      );
+    });
 
     it("lists offers to and from the household, and Accept, Decline and Withdraw act on them", async () => {
       const r = await open({
