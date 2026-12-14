@@ -5,12 +5,12 @@ package serverinfo
 import (
 	"errors"
 	"net"
-	"net/mail"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mail"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -220,7 +220,7 @@ func (e Email) Invalid() (field, msg string) {
 	case strings.ContainsFunc(e.Host, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) || r == '/' }),
 		strings.Contains(e.Host, ":") && net.ParseIP(e.Host) == nil:
 		return "email.host", "a host name or address alone, such as smtp.example.com"
-	case e.From != "" && !bareAddress(e.From):
+	case e.From != "" && !mail.Bare(e.From):
 		return "email.from", "an email address alone, such as tv@example.com"
 	case e.Enabled && e.Host == "":
 		return "email.host", "required to send email"
@@ -228,11 +228,6 @@ func (e Email) Invalid() (field, msg string) {
 		return "email.from", "required to send email"
 	}
 	return "", ""
-}
-
-func bareAddress(s string) bool {
-	a, err := mail.ParseAddress(s)
-	return err == nil && a.Name == "" && a.Address == s
 }
 
 // SetEmail saves the mail server; db.ErrNotFound before first run.

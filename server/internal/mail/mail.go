@@ -179,10 +179,15 @@ func (m Message) Compose(s Server, now time.Time) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// Bare reports whether s is an email address alone, with no display name.
+func Bare(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Name == "" && a.Address == s
+}
+
 // bare returns s if it is an email address alone, else ErrHeader.
 func bare(s string) (string, error) {
-	a, err := mail.ParseAddress(s)
-	if err != nil || a.Name != "" || a.Address != s {
+	if !Bare(s) {
 		return "", ErrHeader
 	}
 	return s, nil
