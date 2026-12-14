@@ -186,7 +186,7 @@ func TestAirPlayRenditionNamesAreQuotable(t *testing.T) {
 		{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Profile: "High", Level: ptr(41), Width: ptr(1920), Height: ptr(1080),
 			FrameRate: ptr(24.0), BitDepth: ptr(8), PixelFormat: "yuv420p"},
 		{StreamIndex: 1, Kind: mediafile.Audio, Codec: "aac", Channels: ptr(2), IsDefault: true, Language: "eng"},
-		{StreamIndex: 2, Kind: mediafile.Subtitle, Codec: "subrip", SubtitleIsText: ptr(true), Language: "e\"n\ng", Title: "The \"Director\"\r\nCut"},
+		{StreamIndex: 2, Kind: mediafile.Subtitle, Codec: "subrip", SubtitleIsText: ptr(true), Language: "e\"n\ng", Title: "The \"Director\"\r\nCut \\ HD"},
 	}))
 	var st api.PlaybackStream
 	e.expect(201, "POST", "/playback/sessions", e.plain.token, map[string]any{"profileId": e.plain.account.ID, "itemId": m, "snapshot": airplay(hlsOnly())}, &st)
@@ -201,9 +201,25 @@ func TestAirPlayRenditionNamesAreQuotable(t *testing.T) {
 			media = append(media, line)
 		}
 	}
-	if len(media) != 1 || strings.Contains(media[0], `\`) || strings.Count(media[0], `"`)%2 != 0 ||
-		!strings.Contains(media[0], `NAME="The 'Director'  Cut"`) || !strings.Contains(media[0], `LANGUAGE="e'n g"`) {
+	// A backslash is no escape in HLS: it stays as it is.
+	if len(media) != 1 || strings.Count(media[0], `"`)%2 != 0 ||
+		!strings.Contains(media[0], `NAME="The 'Director'  Cut \ HD"`) || !strings.Contains(media[0], `LANGUAGE="e'n g"`) {
 		t.Fatalf("%s", master)
+	}
+}
+
+// hlsQuote quotes every attribute it writes: NAME, LANGUAGE and CODECS.
+func TestHLSQuote(t *testing.T) {
+	for in, want := range map[string]string{
+		"avc1.640028,mp4a.40.2": `"avc1.640028,mp4a.40.2"`,
+		`The "Cut"`:             `"The 'Cut'"`,
+		"a\r\nb":                `"a  b"`,
+		`C:\subs`:               `"C:\subs"`,
+		"Café\t2":               "\"Café\t2\"",
+	} {
+		if got := httpapi.HLSQuote(in); got != want {
+			t.Errorf("%q: %s, want %s", in, got, want)
+		}
 	}
 }
 

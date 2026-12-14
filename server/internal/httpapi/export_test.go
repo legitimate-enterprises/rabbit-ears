@@ -36,3 +36,6 @@ type routes struct {
 func (r *routes) HandleFunc(pattern string, _ func(http.ResponseWriter, *http.Request)) {
 	r.patterns = append(r.patterns, pattern)
 }
+
+// HLSQuote is an HLS quoted-string attribute value of s.
+func HLSQuote(s string) string { return hlsQuote(s) }
