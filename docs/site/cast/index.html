@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Rabbit Ears</title>
+<link rel="stylesheet" href="../site.css">
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<style>
+  html, body { height: 100%; overflow: hidden; background: #000; }
+  cast-media-player { --progress-color: var(--accent); }
+  #idle { position: fixed; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 1.25rem; background: var(--bg); }
+  #idle[hidden] { display: none; }
+  #idle svg { width: 8rem; height: 8rem; }
+  #idle h1 { font-size: 3rem; }
+  #note { color: var(--muted); font-size: 1.5rem; }
+</style>
+</head>
+<body>
+<cast-media-player></cast-media-player>
+<div id="idle">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#1C1C1E"/><path d="M12,13 L6,3 M12,13 L18,3 M6,13 H18 A2,2 0 0 1 20,15 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V15 A2,2 0 0 1 6,13 Z" transform="translate(12 12) scale(.8) translate(-12 -12)" fill="none" stroke="#F2B33D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>Rabbit Ears</h1>
+  <p id="note"></p>
+</div>
+<script type="module" src="receiver.js"></script>
+</body>
+</html>
