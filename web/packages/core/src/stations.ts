@@ -1,6 +1,6 @@
 // What the viewer derives from a station. The server decides the order, the
 // schedule and what is on; nothing here computes any of it.
-import type { Schemas } from "./api";
+import { ApiError, ok, type Api, type Schemas } from "./api";
 import { artKey, artOf } from "./artwork";
 import { epCode, title } from "./data";
 import { named } from "./editions";
@@ -80,6 +80,48 @@ let skew = 0;
 export const setServerSkew = (ms: number) => void (skew = ms);
 
 const serverNow = () => Date.now() + skew;
+
+export type Tuned<S> =
+  | { state: "on_air"; session: S; onAir: OnAir }
+  | { state: "between_programs" | "off_schedule"; onAir: OnAir; resumesAt?: string };
+
+/**
+ * Tunes in to a video station: begin starts a session on its live stream and answers it with
+ * its onAir set, which has no now while an ident plays; or, when the station is off the air,
+ * what it shows instead and when to ask again. The session is the player's to define.
+ */
+export async function tuneIn<S extends { onAir?: OnAir }>(
+  api: Api,
+  stationId: string,
+  begin: () => Promise<S>,
+): Promise<Tuned<S>> {
+  try {
+    const session = await begin();
+    const onAir = session.onAir!;
+    // The live position is how far the server's clock was into the program when it answered.
+    if (onAir.now && onAir.positionMs !== undefined)
+      skew = Date.parse(onAir.now.startsAt) + onAir.positionMs - Date.now();
+    return { state: "on_air", session, onAir };
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "off_air")) throw e;
+    const r = await api.GET("/stations/{stationId}", { params: { path: { stationId } } });
+    const date = Date.parse(r.response.headers.get("Date") ?? "");
+    if (date) skew = date - Date.now();
+    const { onAir } = await ok(Promise.resolve(r));
+    // A program that started since the refusal is next, joined by the call at resumesAt.
+    if (onAir.status === "on_air")
+      return {
+        state: "between_programs",
+        onAir: {
+          status: "between_programs",
+          next: onAir.now,
+          upNext: [onAir.now!, ...onAir.upNext].slice(0, 10),
+        },
+        resumesAt: e.resumesAt,
+      };
+    return { state: onAir.status, onAir, resumesAt: e.resumesAt };
+  }
+}
 
 /**
  * Milliseconds from now, by the server's clock, to iso; undefined without an instant. Never

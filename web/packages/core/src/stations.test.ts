@@ -1,5 +1,5 @@
 // Unit tests for what the viewer derives from a station: captions, artwork,
-// and the editor's input.
+// tuning in and its off-air states, and the editor's input.
 import { describe, expect, it } from "vitest";
 import {
   artFor,
@@ -13,8 +13,10 @@ import {
   programTitle,
   stationKey,
   timingOf,
+  tuneIn,
   untilMs,
 } from "./stations";
+import { ApiError, createApi, type Schemas } from "./api";
 import { uid } from "./uid";
 
 const ts = "2026-01-01T00:00:00Z";
@@ -263,6 +265,155 @@ describe("untilMs and localDate", () => {
   });
   it("names the local day", () => {
     expect(localDate(NOW)).toBe("2026-11-15");
+  });
+});
+
+describe("tuneIn", () => {
+  const json = (b: unknown, status: number) =>
+    new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+  const station = (onAir: unknown) => ({
+    id: uid(4),
+    name: "The Big Screen",
+    kind: "movies",
+    ownerId: uid(1),
+    householdId: uid(1),
+    mine: true,
+    playlistId: uid(9),
+    order: "playlist",
+    visibility: "household",
+    days: [],
+    times: [],
+    onAir,
+    createdAt: ts,
+    modifiedAt: ts,
+  });
+  // The server's answer to starting a session, as a player's session would hold it.
+  const started = async (playback: () => Response) => {
+    const r = playback();
+    const body = (await r.json()) as {
+      message: string;
+      code: string;
+      resumesAt?: string;
+      onAir: Schemas["StationOnAir"];
+    };
+    if (!r.ok) throw new ApiError(body.message, r.status, [], body.code, undefined, body.resumesAt);
+    return { onAir: body.onAir, sessionId: uid(7) };
+  };
+  const api = (onAir: unknown = {}, date?: string) => {
+    const sent: string[] = [];
+    const fetch = async (req: Request) => {
+      const key = `${req.method} ${new URL(req.url).pathname}`;
+      sent.push(key);
+      if (key === `GET /api/v2/stations/${uid(4)}`) {
+        const r = json(station(onAir), 200);
+        if (date) r.headers.set("Date", date);
+        return r;
+      }
+      return json({ code: "not_found", message: key }, 404);
+    };
+    return { api: createApi({ baseUrl: "http://x/api/v2", fetch }), sent };
+  };
+
+  it("on air hands back the session begin started, with what is on", async () => {
+    const now = movie(1, "On", ts);
+    const { api: a, sent } = api();
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ onAir: { status: "on_air", now, upNext: [] } }, 201)),
+    );
+    expect(t.state).toBe("on_air");
+    if (t.state !== "on_air") return;
+    expect(t.session.sessionId).toBe(uid(7));
+    expect(t.onAir.now?.itemId).toBe(uid(1));
+    expect(sent).toEqual([]);
+  });
+
+  it("tuned in to an ident, it plays with no program on", async () => {
+    const next = movie(2, "Next", local(15, 16));
+    const { api: a } = api();
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ onAir: { status: "between_programs", next, upNext: [next] } }, 201)),
+    );
+    expect(t.state).toBe("on_air");
+    expect(t.onAir.now).toBeUndefined();
+    expect(t.onAir.next?.itemId).toBe(uid(2));
+  });
+
+  it("off air between programs shows what is next and asks again at resumesAt", async () => {
+    const next = movie(2, "Next", local(15, 16));
+    const { api: a } = api({ status: "between_programs", next, upNext: [next] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off", resumesAt: next.startsAt }, 409)),
+    );
+    expect(t).toMatchObject({ state: "between_programs", resumesAt: next.startsAt });
+    expect(t.onAir.next?.itemId).toBe(uid(2));
+  });
+
+  it("off air outside the schedule is off schedule", async () => {
+    const next = movie(2, "Next", local(20, 22));
+    const { api: a } = api({ status: "off_schedule", next, upNext: [next] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off", resumesAt: local(20, 22) }, 409)),
+    );
+    expect(t.state).toBe("off_schedule");
+  });
+
+  it("off air with nothing scheduled asks again never", async () => {
+    const { api: a } = api({ status: "off_schedule", upNext: [] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off" }, 409)),
+    );
+    expect(t.state).toBe("off_schedule");
+    expect(t.state !== "on_air" && t.resumesAt).toBeUndefined();
+  });
+
+  it("an answer that just went on air still waits for the next call", async () => {
+    const now = movie(2, "Next", local(15, 16));
+    const { api: a } = api({ status: "on_air", now, positionMs: 0, upNext: [] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off", resumesAt: now.startsAt }, 409)),
+    );
+    expect(t.state).toBe("between_programs");
+    expect(t.onAir).toEqual({ status: "between_programs", next: now, upNext: [now] });
+  });
+
+  // A browser clock 30 seconds ahead of the server's.
+  const server = () => Date.now() - 30_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it("times the program on air by the server's clock", async () => {
+    const at = server();
+    const now = movie(1, "On", iso(at - 60_000), { endsAt: iso(at + 5000) });
+    const { api: a } = api();
+    await tuneIn(a, uid(4), () =>
+      started(() =>
+        json({ onAir: { status: "on_air", now, positionMs: 60_000, upNext: [] } }, 201),
+      ),
+    );
+    expect(untilMs(now.endsAt)).toBeGreaterThan(4500);
+  });
+
+  it("times off air by the Date of the answer that carried the schedule", async () => {
+    const at = server();
+    const next = movie(2, "Next", iso(at + 5000));
+    const { api: a } = api(
+      { status: "between_programs", next, upNext: [next] },
+      new Date(at).toUTCString(),
+    );
+    await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off", resumesAt: next.startsAt }, 409)),
+    );
+    // Date has whole seconds, so the wait is up to a second long, never short.
+    expect(untilMs(next.startsAt)).toBeGreaterThan(4500);
+    expect(untilMs(next.startsAt)).toBeLessThanOrEqual(6000);
+  });
+
+  it("passes any other refusal on", async () => {
+    const { api: a } = api();
+    await expect(
+      tuneIn(a, uid(4), () =>
+        started(() => json({ code: "conflict", message: "nothing plays" }, 409)),
+      ),
+    ).rejects.toMatchObject({ status: 409, code: "conflict" });
   });
 });
 
