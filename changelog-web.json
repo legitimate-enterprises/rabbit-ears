@@ -1,5 +1,17 @@
 [
   {
+    "date": "2026-12-14",
+    "changes": [
+      "The client and the admin pages are rebuilt on one shared core, and look and work as before.",
+      "Videos and stations can be cast to a Chromecast or AirPlay; Google’s Cast software loads only once Cast is pressed.",
+      "Playing or shuffling Songs plays every song in the library, not only the ones loaded so far.",
+      "A music station’s schedule lists from now, a page at a time.",
+      "Watch Together and its actions are worded alike everywhere: Play together, Mark as watched, Mark as unwatched.",
+      "A station between programs, or whose program has nothing to play, shows what is next and tunes in when it starts, asking the server at most once a second.",
+      "Images load with a cookie that holds no device token, and only from the server’s own address."
+    ]
+  },
+  {
     "date": "2026-12-13",
     "changes": [
       "A video's resolution label counts width as well as height, so a wide 1920x804 film reads 1080p.",
