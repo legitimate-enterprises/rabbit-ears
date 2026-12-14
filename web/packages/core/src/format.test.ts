@@ -64,8 +64,8 @@ describe("since", () => {
 });
 
 describe("subtitles", () => {
-  const t = (language?: string, title?: string, isForced = false) =>
-    ({ kind: "subtitle", language, title, isForced }) as Schemas["Track"];
+  const t = (language?: string, title?: string, forced = false) =>
+    ({ kind: "subtitle", language, title, forced }) as Schemas["Track"];
   const line = (...tracks: Schemas["Track"][]) => subtitles(tracks);
 
   it("names ISO 639-2 codes, bibliographic and terminological alike, through the platform", () => {

@@ -176,7 +176,7 @@ const label = (t: Schemas["Track"]) => {
     : t.title.toLowerCase().includes(n.toLowerCase())
       ? t.title
       : `${n} ${t.title}`;
-  return t.isForced ? `${named} (forced)` : named;
+  return t.forced ? `${named} (forced)` : named;
 };
 const labels = (ts: Schemas["Track"][]) => [...new Set(ts.map(label))].join(", ");
 
