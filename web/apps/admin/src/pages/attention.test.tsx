@@ -225,8 +225,8 @@ describe("needs attention nav", () => {
   it("shows second with the count, and follows it on the poll", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     open("/libraries", { "GET /libraries": page([]), "GET /tasks": () => page([]) });
-    await until(() => nav()[1]);
-    expect(nav()[1]).toBe("Needs attention8");
+    // The link shows once the count is read; until then the second link is Libraries.
+    await until(() => nav()[1] === "Needs attention8");
     reviews = [];
     problems = { no_duration: [], unreadable: [], missing: [] };
     tasks = [scanMovies];

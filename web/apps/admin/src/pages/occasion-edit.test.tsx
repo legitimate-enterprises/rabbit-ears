@@ -282,9 +282,12 @@ describe("new occasion", () => {
   it("holds an occasion to 200 phrases", async () => {
     open("/occasions/new");
     await screen.findByRole("heading", { name: "New occasion" });
+    // Found once: a role query over hundreds of chips is slow enough to outlast the timeout.
+    const field = aria("Phrase to add");
+    const add = screen.getByRole("button", { name: "Add phrase" });
     for (let i = 1; i <= 201; i++) {
-      set(aria("Phrase to add"), `P${i}`);
-      press("Add phrase");
+      set(field, `P${i}`);
+      fireEvent.click(add);
     }
     expect(chips(".phrase")).toHaveLength(200);
     expect(alertText()).toBe("An occasion holds at most 200 phrases.");
@@ -293,9 +296,11 @@ describe("new occasion", () => {
   it("holds an occasion to 100 keywords", async () => {
     open("/occasions/new");
     await screen.findByRole("heading", { name: "New occasion" });
+    const field = aria("Keyword id to add");
+    const add = screen.getByRole("button", { name: "Add" });
     for (let i = 1; i <= 101; i++) {
-      set(aria("Keyword id to add"), String(i));
-      press("Add");
+      set(field, String(i));
+      fireEvent.click(add);
     }
     expect(document.querySelectorAll(".kw")).toHaveLength(100);
     expect(alertText()).toBe("An occasion holds at most 100 keywords.");

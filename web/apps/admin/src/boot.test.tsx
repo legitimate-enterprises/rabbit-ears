@@ -100,7 +100,8 @@ describe("the frame", () => {
         within(nav).getByRole("link", { name: "Dashboard" }).getAttribute("aria-current") ===
         "page",
     );
-    expect(document.title).toBe("Dashboard - Den Admin");
+    // The title follows the route in an effect, after the links are drawn.
+    await until(() => document.title === "Dashboard - Den Admin");
     expect(screen.getByText("Rabbit Ears 1.2.3")).toBeTruthy();
   });
 
