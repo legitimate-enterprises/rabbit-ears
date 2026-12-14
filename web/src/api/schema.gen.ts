@@ -5775,6 +5775,11 @@ export interface components {
             id?: components["schemas"]["Id"];
             path: string;
         };
+        /**
+         * @description Any item's kind.
+         * @enum {string}
+         */
+        AnyItemKind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "song" | "channel" | "video";
         /** @enum {string} */
         ItemKind: "movie" | "show" | "season" | "episode";
         /**
@@ -6284,8 +6289,7 @@ export interface components {
             id: components["schemas"]["Id"];
             libraryId: components["schemas"]["Id"];
             itemId?: components["schemas"]["Id"];
-            /** @description The item's kind. */
-            itemKind?: string;
+            itemKind?: components["schemas"]["AnyItemKind"];
             /** @description The item's title as its names give it. */
             title?: string;
             /** @description The file, when no item could be made for it. */

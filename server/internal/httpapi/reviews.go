@@ -11,7 +11,7 @@ import (
 func toIdentityReview(r *review.Review) api.IdentityReview {
 	out := api.IdentityReview{Id: r.ID, LibraryId: r.LibraryID, ItemId: r.ItemID, Reason: api.IdentityReviewReason(r.Reason),
 		RaisedAt: r.RaisedAt, DismissedAt: r.DismissedAt, Evidence: []api.IdentityEvidence{}}
-	out.ItemKind, out.Title, out.Path = text(r.ItemKind), text(r.Title), text(r.Path)
+	out.ItemKind, out.Title, out.Path = optEnum[api.AnyItemKind](r.ItemKind), text(r.Title), text(r.Path)
 	for _, e := range r.Evidence {
 		ev := api.IdentityEvidence{Role: api.IdentityEvidenceRole(e.Role), ExternalId: text(e.ExternalID), Title: text(e.Title),
 			Year: e.Year, Country: text(e.Country), Path: text(e.Path)}
