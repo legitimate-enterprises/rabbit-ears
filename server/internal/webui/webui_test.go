@@ -72,14 +72,17 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 	}
 }
 
-// A page loads scripts from this server and the Cast sender SDK's host only;
-// hls.js plays through blob URLs and a worker made from one.
+// Every page, asset and miss carries the one policy, whole: scripts from this
+// server and the Cast sender SDK's host only, images and media from this
+// server and blob URLs (data: images too), which hls.js and the subtitles
+// need. Any loosening fails here.
 func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
-	page, _ := get(t, Handler(built), "GET", "/join/abc")
-	csp := page.Header.Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'self'", "script-src 'self' www.gstatic.com;", "media-src 'self' blob:", "worker-src 'self' blob:", "frame-ancestors 'none'"} {
-		if !strings.Contains(csp, want) {
-			t.Errorf("policy %q lacks %q", csp, want)
+	const want = "default-src 'self'; script-src 'self' www.gstatic.com; img-src 'self' blob: data:; " +
+		"media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+	for _, path := range []string{"/", "/join/abc", "/admin/", "/admin/households", "/assets/app.js", "/assets/missing.js"} {
+		res, _ := get(t, Handler(built), "GET", path)
+		if got := res.Header.Get("Content-Security-Policy"); got != want {
+			t.Errorf("GET %s policy\n got %q\nwant %q", path, got, want)
 		}
 	}
 }
