@@ -26,8 +26,6 @@ test("Home learns of a movie started elsewhere with no reload, and loses it when
   const state = `${api}/profiles/${me.account.id}/watch-state/${movie.id}`;
   await request.delete(state, { headers });
   await signIn(page);
-  // A stream that first polls before the profile unlocks the device is refused and stays stopped.
-  await page.reload();
   await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
   const resume = page.locator(".hero").getByRole("link", { name: "Resume" });
   await expect(resume).toHaveCount(0);

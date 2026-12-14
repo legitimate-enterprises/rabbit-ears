@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { api, quiet, seed, signIn } from "../../../playwright/support";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { api, quiet, seed, seedMusic, signIn } from "../../../playwright/support";
 
 test.describe.configure({ mode: "serial" });
 test.beforeEach(({ page }) => page.addInitScript(quiet));
@@ -88,7 +88,113 @@ test("an adult makes a station, sees its schedule, edits, reschedules and delete
   made.length = 0;
 });
 
-// Playing needs the music engine and the video player, which other pages own; the page's seams
-// carry them in. Until they are wired these cannot pass.
-test.fixme("a music station is on now and tunes in live, with no pause or seek", async () => {});
-test.fixme("a movie station plays as one live stream, its ident up to the next program", async () => {});
+/** Makes a station in the editor, then fills and schedules it over the API. */
+async function makeStation(
+  page: Page,
+  request: APIRequestContext,
+  headers: { Authorization: string },
+  kind: string,
+  itemId: string,
+  name: string,
+) {
+  await expect(page.getByRole("navigation", { name: "Library" })).toBeVisible();
+  await page.goto(`/station-new?kind=${kind}`);
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const id = /\/station\/([^/?]+)/.exec(page.url())![1];
+  made.push(id);
+  await fill(request, headers, id, itemId);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return id;
+}
+
+test("a music station is on now and tunes in live, with no pause or seek", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  await seedMusic(request, headers);
+  const albums = (await (await request.get(`${api}/music/albums`, { headers })).json()).items;
+  const album = albums.find((a: { title: string }) => a.title === "First Light");
+  await signIn(page);
+  const stationId = await makeStation(page, request, headers, "music", album.id, "Kitchen Radio");
+
+  // A music station plays songs back to back from the moment it is made.
+  await page.goto("/");
+  const onNow = page.getByRole("region", { name: "On now" });
+  await expect(onNow.getByRole("link", { name: /Kitchen Radio/ })).toBeVisible();
+
+  // Its On now tile tunes in at once rather than opening the station.
+  const tuned = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith(`/stations/${stationId}/playback`),
+  );
+  await onNow.getByRole("link", { name: /Kitchen Radio/ }).click();
+  expect((await tuned).postDataJSON()).toHaveProperty("snapshot");
+
+  const mini = page.getByRole("region", { name: "Music player" });
+  await expect(mini).toContainText("Kitchen Radio");
+  await expect(mini.getByRole("button", { name: "Stop" })).toBeVisible();
+  for (const gone of ["Pause", "Play", "Previous", "Next"])
+    await expect(mini.getByRole("button", { name: gone, exact: true })).toHaveCount(0);
+  await expect(mini.getByRole("slider", { name: "Seek" })).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Now playing" }).getByRole("button", { name: "Stop" }),
+  ).toBeVisible();
+
+  // Each fixture song is 3 s: when one ends the station is asked again for the next.
+  await page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith(`/stations/${stationId}/playback`),
+    { timeout: 15_000 },
+  );
+
+  const ended = page.waitForResponse(
+    (r) => r.request().method() === "DELETE" && r.url().includes("/playback/sessions/"),
+  );
+  await mini.getByRole("button", { name: "Stop" }).click();
+  await ended;
+});
+
+test("a movie station plays as one live stream, its ident up to the next program", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  const movies = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
+  const toy = movies.find((m: { parsedTitle: string }) => m.parsedTitle === "Toy Story");
+  await signIn(page);
+  const stationId = await makeStation(page, request, headers, "movies", toy.id, "The Big Screen");
+  await expect(page.getByText(/Movies station/)).toBeVisible();
+
+  const tuned = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith(`/stations/${stationId}/playback`),
+  );
+  const playlist = page.waitForResponse(
+    (r) => /\/channels\/[^/]+\/live\.m3u8$/.test(r.url()) && r.ok(),
+  );
+  // An ident's segments are under i…, a program's under p….
+  const segment = page.waitForResponse(
+    (r) => /\/channels\/[^/]+\/[ip][^/]+\/\d+\.m4s$/.test(r.url()) && r.ok(),
+    { timeout: 60_000 },
+  );
+  await page.getByRole("link", { name: "Tune in" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tune/${stationId}$`));
+  expect((await tuned).postDataJSON()).toMatchObject({ live: true });
+  await playlist;
+  await segment;
+  // Off the hour the stream is the station's ident; on it, the movie. The line fades with the
+  // controls, so the pointer brings it back.
+  await page.mouse.move(400, 300);
+  await expect(page.getByText(/^(Up next at .+|On now): Toy Story/)).toBeVisible();
+  const video = page.locator("video");
+  const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect
+    .poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 60_000 })
+    .toBeGreaterThan(0);
+  const began = await time();
+  await expect.poll(time, { timeout: 30_000 }).toBeGreaterThan(began + 3);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "Seek" })).toHaveCount(0);
+});

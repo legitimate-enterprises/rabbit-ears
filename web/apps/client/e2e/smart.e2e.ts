@@ -3,7 +3,7 @@ import { api, quiet, seed, seedMusic, signIn } from "../../../playwright/support
 
 test.beforeEach(({ page }) => page.addInitScript(quiet));
 
-test("a smart playlist's titles follow its rules, and editing them changes the list", async ({
+test("an adult makes a plain playlist, and a smart playlist whose titles follow its rules", async ({
   page,
   request,
 }) => {
@@ -17,23 +17,42 @@ test("a smart playlist's titles follow its rules, and editing them changes the l
   const rest = names.filter((n) => n !== first);
   const me = await (await request.get(`${api}/me`, { headers })).json();
   const base = `${api}/profiles/${me.account.id}/playlists`;
-  const made = await request.post(base, { headers, data: { name: "Only one", kind: "movies" } });
-  expect(made.ok()).toBeTruthy();
-  const list = await made.json();
+  const made: string[] = [];
+  const idOf = () => new URL(page.url()).pathname.split("/playlist/")[1];
   try {
-    const ruled = await request.put(`${base}/${list.id}/rules`, {
-      headers,
-      data: {
-        match: "all",
-        groups: [{ match: "all", conditions: [{ field: "title", operator: "is", text: first }] }],
-        order: { descending: false },
-      },
-    });
-    expect(ruled.ok()).toBeTruthy();
     await signIn(page);
-    await page.goto(`/playlist/${list.id}`);
+    await expect(page.getByRole("navigation", { name: "Library" })).toBeVisible();
+    await page.goto("/movies?view=playlists");
+
+    await expect(page.getByRole("button", { name: "New playlist" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "New smart playlist" })).toHaveCount(0);
+    await page.getByRole("button", { name: "New playlist" }).click();
+    let named = page.getByRole("dialog", { name: "New playlist" });
+    await named.getByLabel("Name").fill("Plain one");
+    await expect(named.getByRole("switch", { name: "Smart" })).not.toBeChecked();
+    await named.getByRole("button", { name: "Create" }).click();
+    await expect(page.getByRole("heading", { name: "Plain one" })).toBeVisible();
+    made.push(idOf());
+    await expect(page.getByRole("img", { name: "Smart Playlist" })).toHaveCount(0);
+
+    await page.goto("/movies?view=playlists");
+    await page.getByRole("button", { name: "New playlist" }).click();
+    named = page.getByRole("dialog", { name: "New playlist" });
+    await named.getByLabel("Name").fill("Only one");
+    await named.getByLabel("Name").press("Tab");
+    const toggle = named.getByRole("switch", { name: "Smart" });
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked();
+    await named.getByRole("button", { name: "Create" }).click();
+    let sheet = page.getByRole("dialog", { name: "New smart playlist" });
+    await expect(sheet.getByLabel("Name")).toHaveCount(0);
+    await sheet.getByLabel("Field").selectOption("Title");
+    await sheet.getByLabel("Value").fill(first);
+    await sheet.getByRole("button", { name: "Save" }).click();
     const title = page.getByRole("heading", { name: "Only one" });
     await expect(title).toBeVisible();
+    made.push(idOf());
     await expect(title.getByRole("img", { name: "Smart Playlist" })).toBeVisible();
     const entries = page.getByRole("region", { name: "Entries" });
     await expect(entries.getByRole("listitem")).toHaveCount(1);
@@ -42,7 +61,7 @@ test("a smart playlist's titles follow its rules, and editing them changes the l
 
     await page.locator(".actions").getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Edit rules…" }).click();
-    const sheet = page.getByRole("dialog", { name: "Edit rules" });
+    sheet = page.getByRole("dialog", { name: "Edit rules" });
     await expect(sheet.getByLabel("Value")).toHaveValue(first);
     await sheet.getByLabel("Operator").selectOption("is not");
     await sheet.getByRole("button", { name: "Save" }).click();
@@ -50,7 +69,7 @@ test("a smart playlist's titles follow its rules, and editing them changes the l
     await expect(entries.getByRole("listitem")).toHaveCount(rest.length);
     await expect(entries).not.toContainText(first);
   } finally {
-    await request.delete(`${base}/${list.id}`, { headers });
+    for (const id of made) await request.delete(`${base}/${id}`, { headers });
   }
 });
 

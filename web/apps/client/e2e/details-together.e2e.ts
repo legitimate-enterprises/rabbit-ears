@@ -46,9 +46,6 @@ test("an adult opens Watch together from a movie's details, a guest joins from t
   try {
     await signIn(page);
     await signIn(guest, { email: helga.email, profile: "Helga" });
-    // shortcut: the live follower stops once Who's watching locks the device and is not
-    // restarted by the pick (boot.tsx, who.tsx); a reload starts it, until that is fixed.
-    await guest.reload();
     await expect(guest.locator(".wtban")).toBeAttached();
 
     await page.goto(`/movie/${movie.id}`);

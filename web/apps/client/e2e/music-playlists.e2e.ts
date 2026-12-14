@@ -11,8 +11,7 @@ const tab = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Library" }).getByRole("link", { name, exact: true });
 const mini = (page: Page) => page.getByRole("region", { name: "Music player" });
 
-// shortcut: skipped until components/add-to-playlist.tsx fills the seam in music/seams.tsx; drop fixme then.
-test.fixme("a song goes into a playlist from Now playing, and the playlist plays", async ({
+test("a song goes into a playlist from Now playing, and the playlist plays", async ({
   page,
   request,
 }) => {
