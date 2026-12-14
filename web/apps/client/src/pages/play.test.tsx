@@ -266,6 +266,38 @@ describe("controls", () => {
     });
   });
 
+  it("loads the stream and subtitles from the server's origin, leaving out any off it", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch");
+    try {
+      await subtitled(`/play/${uid(5)}`, [
+        { trackId: uid(31), format: "webvtt", forced: false, language: "eng", url: "/s/31.vtt" },
+        { trackId: uid(32), format: "webvtt", forced: true, url: "https://evil.com/32.vtt" },
+        { trackId: uid(33), format: "srt", forced: false, url: "//evil.com/33.srt" },
+      ]);
+      await until(() => document.querySelector("video track"));
+      expect(video().getAttribute("src")).toBe(`${location.origin}/api/v2/streams/k/0/file`);
+      expect(
+        [...document.querySelectorAll("video track")].map((t) => t.getAttribute("src")),
+      ).toEqual([`${location.origin}/s/31.vtt`]);
+      expect(fetched.mock.calls.map(([r]) => String(r instanceof Request ? r.url : r))).not.toEqual(
+        expect.arrayContaining([expect.stringContaining("evil.com")]),
+      );
+    } finally {
+      fetched.mockRestore();
+    }
+  });
+
+  it.each(["https://evil.com/api/v2/streams/k/0/file", "//evil.com/s", "/\\evil.com/s"])(
+    "plays nothing from a stream at %s and says it cannot play",
+    async (streamUrl) => {
+      play(`/play/${uid(5)}`, {
+        "POST /playback/sessions": () => json(stream({ streamUrl }), 201),
+      });
+      expect(await screen.findByText("No way to play this on this device.")).toBeTruthy();
+      expect(video().getAttribute("src")).toBeNull();
+    },
+  );
+
   it("moves to the next subtitles with C, and Escape leaves the player", async () => {
     await subtitled(`/play/${uid(5)}`);
     const checked = () =>

@@ -70,7 +70,7 @@ describe("the music engine, mini player and Now playing", () => {
       positionMs: 0,
       profileId: uid(1),
     });
-    expect(music()!.audio.getAttribute("src")).toBe("/api/v2/streams/k1/0/file");
+    expect(music()!.audio.getAttribute("src")).toBe(`${location.origin}/api/v2/streams/k1/0/file`);
     await waitFor(() => expect(mini()).toBeTruthy());
     expect(within(mini()!).getByText("Bodysnatchers")).toBeTruthy();
     expect(mini()!.querySelector(".sub")!.textContent).toBe("Radiohead · In Rainbows");
@@ -210,6 +210,19 @@ describe("the music engine, mini player and Now playing", () => {
     expect(screen.queryByRole("button", { name: "File details" })).toBeNull();
   });
 
+  it.each(["https://evil.com/api/v2/streams/k1/0/file", "//evil.com/s", "@evil.com/s"])(
+    "plays nothing from a stream at %s and says it cannot play",
+    async (streamUrl) => {
+      const u = await albumPage({
+        "POST /playback/sessions": () => ({ ...stream(), streamUrl }),
+      });
+      await play(u);
+      await until(() => music()!.error);
+      expect(music()!.error).toBe("No way to play this on this device.");
+      expect(music()!.audio.getAttribute("src")).toBeNull();
+    },
+  );
+
   it("ends a finished song's session at its end and starts the next one", async () => {
     const u = await albumPage();
     await play(u);
@@ -228,7 +241,9 @@ describe("the music engine, mini player and Now playing", () => {
     await play(u);
     withTime(42);
     music()!.audio.dispatchEvent(new Event("error"));
-    await until(() => music()!.audio.getAttribute("src") === "/api/v2/streams/k2/0/file");
+    await until(
+      () => music()!.audio.getAttribute("src") === `${location.origin}/api/v2/streams/k2/0/file`,
+    );
     expect(startedSessions()[1].body).toMatchObject({ itemId: uid(1), positionMs: 42_000 });
     expect(mini()!.querySelector(".sub")!.textContent).toBe("Radiohead · In Rainbows");
   });

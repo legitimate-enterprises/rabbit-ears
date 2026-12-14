@@ -6,7 +6,7 @@ import type Hls from "hls.js";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { NEXT_UP, WATCH_TOGETHER } from "@rabbit-ears/core/copy";
-import { ok, type Schemas } from "@rabbit-ears/core";
+import { ok, serverUrl, type Schemas } from "@rabbit-ears/core";
 import { epCode, epTitle, setAutoplay, title, type Item } from "@rabbit-ears/core/data";
 import { named } from "@rabbit-ears/core/editions";
 import { clock, language } from "@rabbit-ears/core/format";
@@ -430,6 +430,11 @@ export function Player({
       const start = s.live ? -1 : atMs / 1000;
       startMs = atMs > 0 && !s.live ? atMs : undefined;
       const wantHls = s.streamKind === "hls";
+      const url = serverUrl(window.location.origin, s.streamUrl);
+      if (!url) {
+        report("player.stream", new Error("The stream is not on this server."));
+        return setMsg("No way to play this on this device.");
+      }
       // hls.js wherever MSE exists: Chrome's own HLS desyncs multi-track fMP4
       // after seeks. Safari keeps its player, which AirPlay needs.
       const native =
@@ -465,10 +470,10 @@ export function Player({
           level = x.levels[d.level];
           setLevel(level);
         });
-        x.loadSource(s.streamUrl);
+        x.loadSource(url);
         x.attachMedia(video);
       } else {
-        video.src = s.streamUrl;
+        video.src = url;
         if (!s.live)
           video.addEventListener("loadedmetadata", () => (video.currentTime = start), {
             once: true,
@@ -491,9 +496,10 @@ export function Player({
       const mine = gen;
       const tracks: HTMLTrackElement[] = [];
       for (const sc of s.sidecars) {
-        let src = sc.url;
+        let src: string | undefined = serverUrl(window.location.origin, sc.url);
+        if (!src) continue;
         if (sc.format === "srt") {
-          const text = await fetch(sc.url)
+          const text = await fetch(src)
             .then((r) => (r.ok ? r.text() : undefined))
             .catch(() => undefined);
           if (text === undefined) continue;
@@ -798,8 +804,9 @@ export function Player({
       if (!pf && !chaptered) return;
       const d = dur() * 1000;
       const v = scrub(pf, x, seek.getBoundingClientRect(), d, PREVIEW_WIDTH);
-      if (pf) {
-        frameWanted = v.url!;
+      const frame = serverUrl(window.location.origin, v.url);
+      if (frame) {
+        frameWanted = frame;
         loadFrame();
       }
       if (chaptered && d) {

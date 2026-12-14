@@ -646,7 +646,7 @@ describe("households: shared profiles", () => {
     const pic = (name: string) => rowOf("Profiles", name).querySelector<HTMLElement>(".avatar")!;
     expect(pic("Ada").style.background).toBe("rgb(107, 46, 90)");
     expect(pic("Mark").style.background).toBe("rgb(46, 107, 91)");
-    expect(pic("Ada").querySelector("img.artimg")?.getAttribute("src")).toBe(url);
+    expect(pic("Ada").querySelector("img.artimg")?.getAttribute("src")).toBe(location.origin + url);
     expect(pic("Mark").querySelector("img")).toBeNull();
   });
 

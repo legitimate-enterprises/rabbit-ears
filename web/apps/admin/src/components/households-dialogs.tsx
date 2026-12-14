@@ -2,7 +2,7 @@
 // editing a profile or a household, moving a profile, making a kid an adult, and adding profiles.
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MOVIE_RATINGS, ok, TV_RATINGS, type Schemas } from "@rabbit-ears/core";
+import { MOVIE_RATINGS, ok, serverUrl, TV_RATINGS, type Schemas } from "@rabbit-ears/core";
 import { local } from "@rabbit-ears/core/admin-format";
 import { Dialog, ErrorLine, Field, Input, messageOf } from "@rabbit-ears/web-ui";
 import { useAdmin } from "../session";
@@ -37,7 +37,7 @@ export function JoinDialog({
   close: () => void;
 }) {
   const { health } = useAdmin();
-  const url = new URL(code.link, health.publicUrl ?? location.origin).href;
+  const url = serverUrl(health.publicUrl ?? location.origin, code.link) ?? "";
   return (
     <Dialog title={`${name}’s account is ready`} onClose={close}>
       <p className="sub">

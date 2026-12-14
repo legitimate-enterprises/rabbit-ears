@@ -43,10 +43,7 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
     // A native <img>, which sends no header: the device cookie carried the token.
     expect(image.request().headers()["authorization"]).toBeUndefined();
     const img = page.locator(".detail img.artimg");
-    await expect(img).toHaveAttribute(
-      "src",
-      new URL(image.url()).pathname + new URL(image.url()).search,
-    );
+    await expect(img).toHaveAttribute("src", image.url());
     await expect
       .poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth))
       .toBeGreaterThan(0);

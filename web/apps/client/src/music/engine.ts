@@ -3,12 +3,13 @@
 // video uses; the order of songs is the client's queue.
 import { useSyncExternalStore } from "react";
 import type Hls from "hls.js";
-import { ApiError, type Api } from "@rabbit-ears/core";
+import { ApiError, serverUrl, type Api } from "@rabbit-ears/core";
 import { Queue, type Song } from "@rabbit-ears/core/queue";
 import { untilMs, type OnAir, type Station } from "@rabbit-ears/core/stations";
 import { AUTO, type Stream } from "@rabbit-ears/core/quality";
 import { browserEnv, browserTarget, HLS_MIME, watchGroups } from "../player/capabilities";
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../player/device";
+import { report } from "@rabbit-ears/web-ui";
 import { Playback, tuneStation } from "../player/playback";
 
 export class Music {
@@ -256,6 +257,12 @@ export class Music {
     this.detach();
     const a = this.audio;
     const at = s.positionMs / 1000;
+    const url = serverUrl(location.origin, s.streamUrl);
+    if (!url) {
+      report("music.stream", new Error("The stream is not on this server."));
+      this.error = "No way to play this on this device.";
+      return this.changed();
+    }
     // Safari keeps its own HLS, as the video player does.
     const native =
       a.canPlayType(HLS_MIME) !== "" &&
@@ -267,10 +274,10 @@ export class Music {
       const x = new Hls({ startPosition: at });
       this.hls = x;
       x.on(Hls.Events.ERROR, (_e, d) => d.fatal && void this.fail(`hls: ${d.type} ${d.details}`));
-      x.loadSource(s.streamUrl);
+      x.loadSource(url);
       x.attachMedia(a);
     } else {
-      a.src = s.streamUrl;
+      a.src = url;
       if (at) a.addEventListener("loadedmetadata", () => (a.currentTime = at), { once: true });
     }
     void a.play().catch(() => {});

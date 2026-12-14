@@ -2,7 +2,14 @@
 // and the invite a new adult's join code is shown in.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
-import { ApiError, MOVIE_RATINGS, ok, TV_RATINGS, type Schemas } from "@rabbit-ears/core";
+import {
+  ApiError,
+  MOVIE_RATINGS,
+  ok,
+  serverUrl,
+  TV_RATINGS,
+  type Schemas,
+} from "@rabbit-ears/core";
 import { title } from "@rabbit-ears/core/data";
 import { ErrorLine, Field, Input, messageOf } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
@@ -21,7 +28,7 @@ export function Invite({
   done?: ReactNode;
 }) {
   const { health } = useSession();
-  const url = new URL(jc.link, health.publicUrl ?? location.origin).href;
+  const url = serverUrl(health.publicUrl ?? location.origin, jc.link) ?? "";
   return (
     <div className="invite">
       <h3 className="sec">Invite {name}</h3>

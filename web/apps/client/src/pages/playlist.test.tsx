@@ -314,7 +314,7 @@ describe("the owner’s actions", () => {
     expect(put).toBeTruthy();
     await waitFor(() =>
       expect(document.querySelector(".detail img.artimg")?.getAttribute("src")).toBe(
-        "/api/v2/x?v=1",
+        `${location.origin}/api/v2/x?v=1`,
       ),
     );
     await more(u);

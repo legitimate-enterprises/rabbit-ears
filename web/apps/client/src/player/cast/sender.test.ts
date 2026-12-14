@@ -145,6 +145,15 @@ describe("loadRequest", () => {
     }) as { media: { contentType: string; streamType: string } };
     expect(r.media).toMatchObject({ contentType: "video/x-matroska", streamType: "LIVE" });
   });
+
+  it.each(["https://evil.com/api/v2/streams/k1/0/master.m3u8", "//evil.com/x", "@evil.com/x"])(
+    "refuses a stream at %s",
+    (streamUrl) => {
+      expect(() => loadRequest(media, "https://h", stream({ streamUrl }), { title: "x" })).toThrow(
+        "The stream is not on this server.",
+      );
+    },
+  );
 });
 
 describe("startCasting", () => {

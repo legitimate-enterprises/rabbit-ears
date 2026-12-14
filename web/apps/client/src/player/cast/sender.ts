@@ -29,7 +29,7 @@
  *   button while `available(true)`, calls pick() from it, and reloads the
  *   stream at positionMs when reload is called. dispose() on teardown.
  */
-import type { Schemas } from "@rabbit-ears/core";
+import { serverUrl, type Schemas } from "@rabbit-ears/core";
 
 type Stream = Schemas["PlaybackStream"];
 type Snapshot = Schemas["CapabilitySnapshot"];
@@ -112,7 +112,9 @@ export function loadRequest(
   o: { title: string; subtitle?: string; station?: boolean; fileType?: string },
 ): LoadRequest {
   const type = stream.streamKind === "hls" ? "application/x-mpegurl" : (o.fileType ?? "video/mp4");
-  const info = new media.MediaInfo(server + stream.streamUrl, type);
+  const url = serverUrl(server, stream.streamUrl);
+  if (!url) throw new Error("The stream is not on this server.");
+  const info = new media.MediaInfo(url, type);
   info.streamType = o.station ? "LIVE" : "BUFFERED";
   const meta = new media.GenericMediaMetadata();
   meta.title = o.title;

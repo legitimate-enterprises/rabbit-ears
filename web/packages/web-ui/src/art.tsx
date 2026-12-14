@@ -2,7 +2,7 @@
 // with its kind's placeholder icon until the image has loaded, and for good when it has none.
 // Images go by the device cookie, and the browser's HTTP cache keeps them.
 import { useState, type CSSProperties, type ReactNode } from "react";
-import type { Schemas } from "@rabbit-ears/core";
+import { serverUrl, type Schemas } from "@rabbit-ears/core";
 import { color } from "@rabbit-ears/core/data";
 import type { PlaceholderKind } from "@rabbit-ears/core/artwork";
 import { Icon } from "./icon";
@@ -13,8 +13,10 @@ const shown = new Set<string>();
 const reducedMotion = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The image and placeholder state of one piece of artwork. */
-function useArt(src: string | undefined) {
+/** The image and placeholder state of one piece of artwork at path, a server path. */
+function useArt(path: string | undefined) {
+  // The device cookie goes with every image request, so only the server's own paths load.
+  const src = serverUrl(location.origin, path);
   const [loaded, setLoaded] = useState(() => !!src && shown.has(src));
   const [failed, setFailed] = useState(false);
   // Fading out, then gone; reduced motion skips the fade.
