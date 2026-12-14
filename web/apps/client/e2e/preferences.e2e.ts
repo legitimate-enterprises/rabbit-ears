@@ -4,17 +4,17 @@ import { api, password, seed, seedAdult, signIn } from "../../../playwright/supp
 test("an adult opens Preferences from the profile menu, changes two sections, and old links land there", async ({
   page,
   request,
-}) => {
+}, info) => {
   const headers = await seed(request);
-  const ida = { name: "Ida", email: "ida@example.com" };
+  const ida = { name: `Ida ${info.project.name}`, email: `ida-${info.project.name}@example.com` };
   await seedAdult(request, headers, ida);
-  await signIn(page, { email: ida.email, profile: "Ida" });
+  await signIn(page, { email: ida.email, profile: ida.name });
   const mine = async () => {
     const me = await (await request.get(`${api}/me`, { headers })).json();
-    return me.profiles.find((p: { name: string }) => p.name === "Ida");
+    return me.profiles.find((p: { name: string }) => p.name === ida.name);
   };
 
-  await page.getByRole("button", { name: "Ida" }).click();
+  await page.getByRole("button", { name: ida.name }).click();
   await page.getByRole("menuitem", { name: "Preferences" }).click();
   await expect(page).toHaveURL(/\/preferences$/);
   const sections = page.getByRole("navigation", { name: "Preferences sections" });
@@ -68,11 +68,11 @@ test("skip back becomes the profile's own amount, and skip forward stays as it w
 test("an adult hides and moves Home's rows from Preferences by keyboard", async ({
   page,
   request,
-}) => {
+}, info) => {
   const headers = await seed(request);
-  const hal = { name: "Hal", email: "hal@example.com" };
+  const hal = { name: `Hal ${info.project.name}`, email: `hal-${info.project.name}@example.com` };
   await seedAdult(request, headers, hal);
-  await signIn(page, { email: hal.email, profile: "Hal" });
+  await signIn(page, { email: hal.email, profile: hal.name });
 
   await page.goto("/preferences");
   const rows = page.getByRole("list", { name: "Home rows" });
@@ -112,11 +112,11 @@ test("an adult hides and moves Home's rows from Preferences by keyboard", async 
 test("Home leaves out a row Preferences hid, reached from there or on a fresh load", async ({
   page,
   request,
-}) => {
+}, info) => {
   const headers = await seed(request);
-  const una = { name: "Una", email: "una@example.com" };
+  const una = { name: `Una ${info.project.name}`, email: `una-${info.project.name}@example.com` };
   await seedAdult(request, headers, una);
-  await signIn(page, { email: una.email, profile: "Una" });
+  await signIn(page, { email: una.email, profile: una.name });
   await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
 
   await page.goto("/preferences");
@@ -179,14 +179,15 @@ test("an adult deletes their own account and every device of theirs signs out", 
   }
 });
 
-test("a kid's Preferences hold only their own playback", async ({ page, request }) => {
+test("a kid's Preferences hold only their own playback", async ({ page, request }, info) => {
   const headers = await seed(request);
+  const kit = `Kit ${info.project.name}`;
   const kid = await request.post(`${api}/profiles`, {
     headers,
-    data: { name: "Kit", birthday: "2017-03-03", filterMode: "ratings" },
+    data: { name: kit, birthday: "2017-03-03", filterMode: "ratings" },
   });
   expect(kid.ok()).toBeTruthy();
-  await signIn(page, { email: "ada@example.com", profile: "Kit" });
+  await signIn(page, { email: "ada@example.com", profile: kit });
   await page.goto("/preferences/friends");
   await expect(page).toHaveURL(/\/preferences\/playback$/);
   const sections = page.getByRole("navigation", { name: "Preferences sections" });

@@ -4,10 +4,13 @@ import { api, password, seed, signIn } from "../../../playwright/support";
 type Headers = { Authorization: string };
 
 /** An adult the admin adds, who joins with their code into a household of their own. */
-async function joined(request: APIRequestContext, headers: Headers, name: string) {
+async function joined(request: APIRequestContext, headers: Headers, base: string, tag: string) {
+  // One server serves every browser project in turn, so each project's people are its own.
+  const name = `${base} ${tag}`;
+  const email = `${base.toLowerCase()}-${tag}@example.com`;
   const made = await request.post(`${api}/accounts`, {
     headers,
-    data: { kind: "adult", name, email: `${name.toLowerCase()}@example.com`, isAdmin: false },
+    data: { kind: "adult", name, email, isAdmin: false },
   });
   expect(made.ok()).toBeTruthy();
   const acct = await made.json();
@@ -21,49 +24,52 @@ async function joined(request: APIRequestContext, headers: Headers, name: string
     data: { name, password, deviceName: "e2e", platform: "web" },
   });
   expect(join.ok()).toBeTruthy();
-  return { Authorization: `Bearer ${(await join.json()).token}` };
+  return { name, email, headers: { Authorization: `Bearer ${(await join.json()).token}` } };
 }
 
 test("an adult shares a kid by email and the other adult accepts it", async ({
   browser,
   request,
-}) => {
+}, info) => {
   const headers = await seed(request);
-  const nora = await joined(request, headers, "Nora");
-  await joined(request, headers, "Marcus");
+  const nora = await joined(request, headers, "Nora", info.project.name);
+  const marcus = await joined(request, headers, "Marcus", info.project.name);
+  const pip = `Pip ${info.project.name}`;
   const kid = await request.post(`${api}/profiles`, {
-    headers: nora,
-    data: { name: "Pip", birthday: "2018-04-02", filterMode: "ratings" },
+    headers: nora.headers,
+    data: { name: pip, birthday: "2018-04-02", filterMode: "ratings" },
   });
   expect(kid.ok()).toBeTruthy();
 
   const offering = await (await browser.newContext()).newPage();
-  await signIn(offering, { email: "nora@example.com", profile: "Nora" });
-  await offering.getByRole("button", { name: "Nora" }).click();
+  await signIn(offering, { email: nora.email, profile: nora.name });
+  await offering.getByRole("button", { name: nora.name }).click();
   await offering.getByRole("menuitem", { name: "Preferences" }).click();
   await offering.getByRole("link", { name: "Household" }).click();
   await offering.getByRole("button", { name: "Share a Profile…" }).click();
   const sheet = offering.getByRole("dialog", { name: "Share a Profile" });
-  await sheet.getByLabel("Profile").selectOption({ label: "Pip" });
+  await sheet.getByLabel("Profile").selectOption({ label: pip });
   await expect(sheet.getByRole("button", { name: "Send Offer" })).toBeDisabled();
-  await sheet.getByLabel("Email").fill("marcus@example.com");
+  await sheet.getByLabel("Email").fill(marcus.email);
   await sheet.getByRole("button", { name: "Send Offer" }).click();
   const sent = offering
     .getByRole("list", { name: "Pending offers" })
     .getByRole("listitem")
-    .filter({ hasText: "marcus@example.com" });
+    .filter({ hasText: marcus.email });
   await expect(sent).toBeVisible();
 
   const accepting = await (await browser.newContext()).newPage();
-  await signIn(accepting, { email: "marcus@example.com", profile: "Marcus" });
-  await accepting.getByRole("button", { name: "Marcus" }).click();
+  await signIn(accepting, { email: marcus.email, profile: marcus.name });
+  await accepting.getByRole("button", { name: marcus.name }).click();
   await accepting.getByRole("menuitem", { name: "Preferences" }).click();
   await accepting.getByRole("link", { name: "Household" }).click();
-  await expect(accepting.getByText("Nora offers to share Pip with your household")).toBeVisible();
+  await expect(
+    accepting.getByText(`${nora.name} offers to share ${pip} with your household`),
+  ).toBeVisible();
   await accepting.getByRole("button", { name: "Accept" }).click();
   await expect(accepting.getByText("In 2 households")).toBeVisible();
   await accepting.goto("/who");
-  await expect(accepting.getByRole("link", { name: "Pip" })).toBeVisible();
+  await expect(accepting.getByRole("link", { name: pip })).toBeVisible();
   // The offering household hears the offer go, with no reload.
   await expect(sent).toBeHidden({ timeout: 20_000 });
 });
@@ -71,31 +77,32 @@ test("an adult shares a kid by email and the other adult accepts it", async ({
 test("a household never shows another's people, only an offer's sender and the profile offered", async ({
   browser,
   request,
-}) => {
+}, info) => {
   const headers = await seed(request);
-  const vera = await joined(request, headers, "Vera");
-  await joined(request, headers, "Walt");
+  const vera = await joined(request, headers, "Vera", info.project.name);
+  const walt = await joined(request, headers, "Walt", info.project.name);
+  const quin = `Quin ${info.project.name}`;
   const kid = await request.post(`${api}/profiles`, {
-    headers: vera,
-    data: { name: "Quin", birthday: "2018-04-02", filterMode: "ratings" },
+    headers: vera.headers,
+    data: { name: quin, birthday: "2018-04-02", filterMode: "ratings" },
   });
   expect(kid.ok()).toBeTruthy();
   const offered = await request.post(`${api}/household/offers`, {
-    headers: vera,
-    data: { profileId: (await kid.json()).id, email: "walt@example.com" },
+    headers: vera.headers,
+    data: { profileId: (await kid.json()).id, email: walt.email },
   });
   expect(offered.ok()).toBeTruthy();
 
-  const walt = await (await browser.newContext()).newPage();
-  await signIn(walt, { email: "walt@example.com", profile: "Walt" });
-  await walt.goto("/preferences/household");
-  const pending = walt.getByRole("list", { name: "Pending offers" });
-  await expect(pending).toContainText("Vera offers to share Quin with your household");
+  const waltPage = await (await browser.newContext()).newPage();
+  await signIn(waltPage, { email: walt.email, profile: walt.name });
+  await waltPage.goto("/preferences/household");
+  const pending = waltPage.getByRole("list", { name: "Pending offers" });
+  await expect(pending).toContainText(`${vera.name} offers to share ${quin} with your household`);
   // Until accepted, nothing else of Vera's household is known here.
-  const page = await walt.locator(".household").innerText();
+  const page = await waltPage.locator(".household").innerText();
   expect(page).not.toContain("Ada");
-  await expect(walt.getByRole("list", { name: "Adults" })).not.toContainText("Vera");
-  await expect(walt.getByRole("list", { name: "Kids" })).not.toContainText("Quin");
+  await expect(waltPage.getByRole("list", { name: "Adults" })).not.toContainText(vera.name);
+  await expect(waltPage.getByRole("list", { name: "Kids" })).not.toContainText(quin);
 });
 
 test("the owner adds a kid from the Household preferences, sets the kid's PIN and removes the kid", async ({
