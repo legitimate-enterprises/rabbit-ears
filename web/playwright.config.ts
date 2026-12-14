@@ -3,10 +3,12 @@ import { API_BASE } from "./packages/core/src/api.ts";
 
 // Real server (built from ../server, fresh database, the fixtures as media) behind the client's
 // Vite dev server, which proxies /api to it and /admin to the admin app's dev server.
-const API = 18477;
-const WEB = 15173;
-const ADMIN = 15175;
-const data = `${process.env.TMPDIR ?? "/tmp"}/rabbit-ears-e2e`;
+// E2E_PORT_OFFSET lets parallel checkouts run their suites side by side.
+const offset = Number(process.env.E2E_PORT_OFFSET ?? 0);
+const API = 18477 + offset;
+const WEB = 15173 + offset;
+const ADMIN = 15175 + offset;
+const data = `${process.env.TMPDIR ?? "/tmp"}/rabbit-ears-e2e${offset ? `-${offset}` : ""}`;
 
 export default defineConfig({
   testDir: "apps",
