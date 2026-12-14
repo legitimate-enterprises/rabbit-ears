@@ -381,10 +381,11 @@ func TestChannelTuneAfterTheFileRanOutIsOffAir(t *testing.T) {
 	}
 }
 
-// Tunes from one device that race each end the one before, and each is
-// answered before the next ends it: every answer is a live one, and only
-// the session left open stays on the channel and is served.
-func TestChannelTunesFromOneDeviceRace(t *testing.T) {
+// Tunes and plays from one device that race each end the one before, and
+// each is answered before the next ends it: every tune's answer is a live
+// one and every play's is not, and only the session left open stays on the
+// channel and is served.
+func TestChannelTunesAndPlaysFromOneDeviceRace(t *testing.T) {
 	e := newEnv(t)
 	films := e.library("movies")
 	gentle := e.film(films, "Gentle", "2001-01-01", "G")
@@ -393,10 +394,13 @@ func TestChannelTunesFromOneDeviceRace(t *testing.T) {
 	st, origin := e.lineup(air{gentle, 0})
 	now := origin.Add(10 * time.Second)
 	e.svc.Stations.Now = func() time.Time { return now }
-	body, err := json.Marshal(map[string]any{"snapshot": snapshot(), "live": true})
+	tune, err := json.Marshal(map[string]any{"snapshot": snapshot(), "live": true})
+	must(t, err)
+	play, err := json.Marshal(map[string]any{"profileId": e.plain.account.ID, "itemId": gentle, "snapshot": snapshot()})
 	must(t, err)
 
 	type answer struct {
+		tune bool
 		code int
 		raw  []byte
 		err  error
@@ -405,8 +409,13 @@ func TestChannelTunesFromOneDeviceRace(t *testing.T) {
 		answers := make([]answer, 8)
 		var wg sync.WaitGroup
 		for i := range answers {
+			answers[i].tune = i%2 == 0
 			wg.Go(func() {
-				req, err := http.NewRequest("POST", e.url+"/stations/"+itoa(st.Id)+"/playback", bytes.NewReader(body))
+				path, body := "/playback/sessions", play
+				if answers[i].tune {
+					path, body = "/stations/"+itoa(st.Id)+"/playback", tune
+				}
+				req, err := http.NewRequest("POST", e.url+path, bytes.NewReader(body))
 				if err != nil {
 					answers[i].err = err
 					return
@@ -431,9 +440,13 @@ func TestChannelTunesFromOneDeviceRace(t *testing.T) {
 				t.Fatalf("round %d: %d %s", round, a.code, a.raw)
 			}
 			var got api.StationPlayback
-			must(t, json.Unmarshal(a.raw, &got))
-			if got.Stream.Live == nil || !*got.Stream.Live || !strings.HasSuffix(got.Stream.StreamUrl, "/live.m3u8") {
-				t.Fatalf("round %d: not a live answer: %s", round, a.raw)
+			if a.tune {
+				must(t, json.Unmarshal(a.raw, &got))
+			} else {
+				must(t, json.Unmarshal(a.raw, &got.Stream))
+			}
+			if live := got.Stream.Live != nil && *got.Stream.Live; live != a.tune || live != strings.HasSuffix(got.Stream.StreamUrl, "/live.m3u8") {
+				t.Fatalf("round %d: tune %v answered %s", round, a.tune, a.raw)
 			}
 			urls[got.Stream.SessionId] = got.Stream.StreamUrl
 		}

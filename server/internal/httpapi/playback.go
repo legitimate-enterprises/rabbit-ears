@@ -125,6 +125,11 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 	if err != nil {
 		return nil, err
 	}
+	done, err := s.startOn(ctx, caller(ctx).device.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	sess, err := s.svc.Playback.Open(service.PlaybackStart{Profile: who, Item: it, EditionID: ed.ID, FileID: file.ID,
 		DeviceID: caller(ctx).device.ID, ClientIP: clientAddr(ctx), From: from, Index: in.Index, CollectionID: in.CollectionId,
 		PositionMs: in.PositionMs, Snapshot: snap, Selection: sel})

@@ -16,6 +16,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sysinfo"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 // BasePath is the versioned prefix every route is served under.
@@ -31,9 +32,23 @@ type Server struct {
 	// device's batches replay one at a time.
 	replay  http.Handler
 	batches sync.Map
-	// tunes holds a *sync.Mutex per device: a tune ends the device's session
-	// before, so one tune is answered before the next can end its session.
-	tunes sync.Map
+	// starts holds a one-slot channel per device: a play or tune ends the
+	// device's session before, so each is answered before the next can end
+	// its session.
+	starts sync.Map
+}
+
+// startOn waits its turn to start a session on device, or for ctx to end;
+// the release lets the next start go.
+func (s *Server) startOn(ctx context.Context, device uid.ID) (func(), error) {
+	v, _ := s.starts.LoadOrStore(device, make(chan struct{}, 1))
+	turn := v.(chan struct{})
+	select {
+	case turn <- struct{}{}:
+		return func() { <-turn }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
