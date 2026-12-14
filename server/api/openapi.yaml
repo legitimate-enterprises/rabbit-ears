@@ -8517,7 +8517,7 @@ components:
             server chooses one. An id already in use answers 409.
         name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         email: { type: string, format: email }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
 
     HouseholdInvite:
       type: object
@@ -8536,7 +8536,13 @@ components:
             The new join code's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409.
         email: { type: string, format: email }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
+
+    JoinCodeExpiryDays:
+      type: integer
+      description: Days until a join code expires.
+      enum: [1, 7, 30]
+      default: 7
 
     JoinCodeInput:
       type: object
@@ -8548,7 +8554,7 @@ components:
             On createJoinCode: the new join code's id, a UUIDv7 the client chose; absent, the
             server chooses one. An id already in use answers 409.
         accountId: { $ref: "#/components/schemas/Id" }
-        expiresInDays: { type: integer, enum: [1, 7, 30], default: 7 }
+        expiresInDays: { $ref: "#/components/schemas/JoinCodeExpiryDays" }
 
     JoinCodeResendInput:
       type: object

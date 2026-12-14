@@ -5609,11 +5609,7 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
         HouseholdInvite: {
             account: components["schemas"]["Account"];
@@ -5624,21 +5620,19 @@ export interface components {
             joinCodeId?: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
+        /**
+         * @description Days until a join code expires.
+         * @default 7
+         * @enum {integer}
+         */
+        JoinCodeExpiryDays: 1 | 7 | 30;
         JoinCodeInput: {
             /** @description On createJoinCode: the new join code's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
             id?: components["schemas"]["Id"];
             accountId: components["schemas"]["Id"];
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
         JoinCodeResendInput: {
             /** @description The new join code's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */

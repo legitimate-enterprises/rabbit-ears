@@ -473,7 +473,7 @@ func (s *Server) ResendProfileJoinCode(ctx context.Context, r api.ResendProfileJ
 	if r.Body != nil {
 		joinCodeID = r.Body.JoinCodeId
 	}
-	j, err := s.svc.Auth.ResendJoinCode(a, int(api.HouseholdAdultInputExpiresInDaysN7), joinCodeID, actor(ctx))
+	j, err := s.svc.Auth.ResendJoinCode(a, int(api.JoinCodeExpiryDaysN7), joinCodeID, actor(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -489,7 +489,7 @@ func (s *Server) MakeProfileAdult(ctx context.Context, r api.MakeProfileAdultReq
 		return nil, err
 	}
 	j, out, err := s.svc.Auth.MakeAdult(a, caller(ctx).device.HouseholdID, string(r.Body.Email),
-		int(or(r.Body.ExpiresInDays, api.MakeAdultInputExpiresInDaysN7)), r.Body.JoinCodeId, actor(ctx))
+		int(or(r.Body.ExpiresInDays, api.JoinCodeExpiryDaysN7)), r.Body.JoinCodeId, actor(ctx))
 	if err := s.signedOut(out, err); err != nil {
 		return nil, err
 	}
@@ -505,7 +505,7 @@ func (s *Server) AddHouseholdAdult(ctx context.Context, r api.AddHouseholdAdultR
 	if err != nil {
 		return nil, err
 	}
-	a, j, err := s.svc.Auth.InviteAdult(h.ID, r.Body.Name, string(r.Body.Email), int(or(r.Body.ExpiresInDays, api.HouseholdAdultInputExpiresInDaysN7)),
+	a, j, err := s.svc.Auth.InviteAdult(h.ID, r.Body.Name, string(r.Body.Email), int(or(r.Body.ExpiresInDays, api.JoinCodeExpiryDaysN7)),
 		r.Body.Id, r.Body.JoinCodeId, actor(ctx))
 	if err != nil {
 		return nil, err

@@ -24,7 +24,7 @@ func (s *Server) CreateJoinCode(ctx context.Context, r api.CreateJoinCodeRequest
 	if err != nil {
 		return nil, err
 	}
-	j, err := s.svc.Auth.IssueJoinCode(a, int(or(r.Body.ExpiresInDays, api.JoinCodeInputExpiresInDaysN7)), r.Body.Id, actor(ctx))
+	j, err := s.svc.Auth.IssueJoinCode(a, int(or(r.Body.ExpiresInDays, api.JoinCodeExpiryDaysN7)), r.Body.Id, actor(ctx))
 	if err != nil {
 		return nil, err
 	}
