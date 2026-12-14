@@ -3,8 +3,10 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import { createApi } from "@rabbit-ears/core";
 import { uid } from "@rabbit-ears/core/uid";
 import { profileTabs } from "./device";
+import { music, musicFor } from "./music/engine";
 import { acct, calls, health, json, me, page, renderApp, shell, until } from "./test-support";
 
 const token = () => localStorage.getItem("rabbit-ears.admin.token");
@@ -208,6 +210,13 @@ describe("who's watching", () => {
     await u.type(field, "1234");
     await until(() => location.pathname === "/movies");
     expect(pin).toBe("1234");
+  });
+
+  it("stops this tab's music", async () => {
+    musicFor(createApi({ baseUrl: "http://x/api/v2" }), uid(1));
+    renderApp("/who", shell());
+    await screen.findByRole("heading", { name: "Who's watching?" });
+    expect(music()).toBeUndefined();
   });
 
   it("locks once per visit: the pick's reload does not lock the device again", async () => {

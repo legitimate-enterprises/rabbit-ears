@@ -7,6 +7,7 @@ import { ApiError, ok, type Schemas } from "@rabbit-ears/core";
 import { Avatar, Brand, ErrorLine, Icon, messageOf, useDismiss } from "@rabbit-ears/web-ui";
 import { profileTabs } from "../device";
 import { safeThen } from "../hooks/use-to-who";
+import { resetMusic } from "../music/engine";
 import { useSession, type Session } from "../session";
 
 type Profile = Schemas["Account"];
@@ -36,6 +37,8 @@ export default function WhoPage() {
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const then = safeThen(query.get("then"));
+  // This tab's music stops with the profile it played for; a video stops as its player is left.
+  useEffect(() => resetMusic(), []);
   // Locks once per visit. Unsent, the picker still shows: the device stays as it was, unlocked.
   useSuspenseQuery({
     queryKey: ["who-lock"],
