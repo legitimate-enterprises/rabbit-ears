@@ -44,6 +44,38 @@ describe("decoder group", () => {
     expect(vp9).toMatchObject({ hardware: false, maxWidth: 1920, maxHeight: 1080 });
     expect(d.videoCodecs.map((c) => c.codec)).not.toContain("hevc");
   });
+  it("reports hardware only up to the size the browser decodes power-efficiently", async () => {
+    const d = await decoder(
+      env({
+        decodingInfo: async (cfg) => {
+          const c = (cfg as { video: { contentType: string; width: number } }).video;
+          // H.264 in hardware up to 1080p and in software above; High only in software.
+          const h264 = c.contentType.includes("avc1");
+          const high = c.contentType.includes("avc1.64");
+          return {
+            supported: h264,
+            powerEfficient: h264 && !high && c.width <= 1920,
+            smooth: true,
+          };
+        },
+      }),
+    );
+    const h264 = d.videoCodecs.filter((c) => c.codec === "h264");
+    expect(h264).toEqual([
+      expect.objectContaining({
+        hardware: false,
+        profiles: ["Baseline", "Constrained Baseline", "Main", "High"],
+        maxWidth: 3840,
+        maxHeight: 2160,
+      }),
+      expect.objectContaining({
+        hardware: true,
+        profiles: ["Baseline", "Constrained Baseline", "Main"],
+        maxWidth: 1920,
+        maxHeight: 1080,
+      }),
+    ]);
+  });
   it("lists only what the browser can play and names HLS only when something can read it", async () => {
     const d = await decoder(env());
     // An MP3 file plays as it is; FLAC does not, since this browser has no audio/flac.

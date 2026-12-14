@@ -62,9 +62,13 @@ export const CONTAINERS: Record<string, string> = {
 export const HLS_MIME = "application/vnd.apple.mpegurl";
 
 export async function decoder(env: Env): Promise<Schemas["DecoderCapabilities"]> {
+  // The server copies only to a hardware decoder within its limits, so a codec the browser
+  // decodes power-efficiently (its hardware signal) only up to some size gets two entries: in
+  // hardware up to that size, and in software up to its ceiling.
   const found = new Map<string, Schemas["VideoDecoder"]>();
   const hdrDisplay = env.matches("(dynamic-range: high)");
   for (const p of PROBES) {
+    let software = false;
     for (const [w, h] of SIZES) {
       const info = await env
         .decodingInfo({
@@ -78,13 +82,14 @@ export async function decoder(env: Env): Promise<Schemas["DecoderCapabilities"]>
           },
         })
         .catch(() => undefined);
-      if (!info?.supported) continue;
-      const d = found.get(p.codec) ?? {
+      // Largest size first: the first hit in hardware, and in software, is this profile's ceiling there.
+      if (!info?.supported || (software && !info.powerEfficient)) continue;
+      const key = `${p.codec} ${info.powerEfficient}`;
+      const d = found.get(key) ?? {
         codec: p.codec,
         profiles: [],
         maxLevel: 0,
-        // shortcut: powerEfficient is the only hardware signal MediaCapabilities gives.
-        hardware: false,
+        hardware: info.powerEfficient,
         maxWidth: 1,
         maxHeight: 1,
         maxFrameRate: 30,
@@ -93,7 +98,6 @@ export async function decoder(env: Env): Promise<Schemas["DecoderCapabilities"]>
       };
       d.profiles!.push(p.profile);
       d.maxLevel = Math.max(d.maxLevel!, p.level) || undefined;
-      d.hardware ||= info.powerEfficient;
       d.maxWidth = Math.max(d.maxWidth, w);
       d.maxHeight = Math.max(d.maxHeight, h);
       d.maxFrameRate = info.smooth ? 60 : Math.max(d.maxFrameRate, 30);
@@ -101,8 +105,9 @@ export async function decoder(env: Env): Promise<Schemas["DecoderCapabilities"]>
       // HDR10 output needs a 10-bit decode and an HDR display.
       if (p.depth >= 10 && hdrDisplay && !d.hdrFormats!.includes("hdr10"))
         d.hdrFormats!.push("hdr10");
-      found.set(p.codec, d);
-      break; // largest size first: the first hit is this profile's ceiling
+      found.set(key, d);
+      if (info.powerEfficient) break;
+      software = true;
     }
   }
   // The h264 profile set is deduplicated: Baseline and Constrained Baseline share a probe.
