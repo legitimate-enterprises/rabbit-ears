@@ -1,6 +1,6 @@
 // The pieces most viewer pages are built of: a title's poster tile with its watched dot, a
 // back link, and a labeled section.
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import type { Schemas } from "@rabbit-ears/core";
 import { artKey, placeholderKind } from "@rabbit-ears/core/artwork";
@@ -34,12 +34,44 @@ export function WatchDot({ status }: { status: WatchStatus }) {
   );
 }
 
-/** A poster linking to the item's details, title and caption beneath; mark is drawn over its art. */
-export function Tile({ item, caption, mark }: { item: Item; caption: string; mark?: ReactNode }) {
+/** The bar along an art's foot for a resume at fraction of the runtime, named for assistive tech. */
+export function WatchedBar({ fraction }: { fraction: number }) {
+  const pct = Math.min(100, Math.max(0, fraction * 100));
   return (
-    <Link className="poster" to={`/${item.kind}/${item.id}`}>
-      <Art id={item.id} src={artKey(item)} kind={placeholderKind(item.kind)} cls="p">
+    <div className="bar" role="img" aria-label={`${Math.round(fraction * 100)} percent watched`}>
+      <div style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/**
+ * A poster linking to the item's details, title and caption beneath; mark is drawn over its
+ * art, and a fraction adds the bar of a resume. link adds to the anchor, as selection does.
+ */
+export function Tile({
+  item,
+  caption,
+  mark,
+  fraction,
+  link,
+}: {
+  item: Item;
+  caption: string;
+  mark?: ReactNode;
+  fraction?: number;
+  link?: Omit<ComponentProps<typeof Link>, "to" | "className">;
+}) {
+  return (
+    <Link className="poster" to={`/${item.kind}/${item.id}`} data-id={item.id} {...link}>
+      <Art
+        id={item.id}
+        src={artKey(item)}
+        kind={placeholderKind(item.kind)}
+        cls="p"
+        exposed={fraction !== undefined}
+      >
         {mark}
+        {fraction === undefined ? null : <WatchedBar fraction={fraction} />}
       </Art>
       <b>{title(item)}</b>
       <span className="sub">{caption}</span>
