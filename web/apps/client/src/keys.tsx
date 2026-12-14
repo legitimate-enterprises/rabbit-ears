@@ -2,13 +2,13 @@
 // browser takes Cmd where every other takes Ctrl.
 import { useEffect, useRef } from "react";
 import { useDismiss } from "@rabbit-ears/web-ui";
-import { sectionPath, type SectionKey } from "./sections";
+import { SECTIONS, sectionPath, type SectionKey } from "./sections";
 
 export type Command = "search" | "back" | "forward" | SectionKey | "help";
 
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-/** Where each of Mod-1 to Mod-6 goes. */
+/** Where each of Mod-1 to Mod-6 goes: Movies before TV, as the macOS app numbers them. */
 export const SHORTCUT_SECTIONS: [SectionKey, string][] = (
   ["home", "movies", "tv", "music", "youtube", "stations"] as const
 ).map((s) => [s, sectionPath(s)]);
@@ -45,12 +45,10 @@ export function shortcuts(mac = isMac()): [string, [string, string][]][] {
         [`${m}F`, "Search"],
         [`${m}[`, "Back"],
         [`${m}]`, "Forward"],
-        [`${m}1`, "Home"],
-        [`${m}2`, "Movies"],
-        [`${m}3`, "TV"],
-        [`${m}4`, "Music"],
-        [`${m}5`, "YouTube"],
-        [`${m}6`, "Stations"],
+        ...SHORTCUT_SECTIONS.map(([key], i): [string, string] => [
+          `${m}${i + 1}`,
+          SECTIONS.find(([s]) => s === key)![1],
+        ]),
         ["?", "Keyboard shortcuts"],
       ],
     ],
