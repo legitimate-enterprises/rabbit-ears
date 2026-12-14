@@ -21,7 +21,14 @@ import {
   type Pick,
   type Stream,
 } from "@rabbit-ears/core/quality";
-import { caption, progress, untilMs, type Station } from "@rabbit-ears/core/stations";
+import {
+  caption,
+  MIN_WAIT_MS,
+  progress,
+  programOverMs,
+  untilMs,
+  type Station,
+} from "@rabbit-ears/core/stations";
 import { join, listed, others, Sync, type Together } from "@rabbit-ears/core/together";
 import { Dialog, Icon, report, toast } from "@rabbit-ears/web-ui";
 import { useHoldCard } from "../components/together-hold";
@@ -743,7 +750,7 @@ export function Player({
       // A live stream's player runs a little ahead of the schedule, so it asks once the program is
       // over by the schedule: sooner, the answer is that program's last seconds again.
       if (live) {
-        const wait = pb.stream.live ? (untilMs(onAir?.now?.endsAt) ?? 0) : 0;
+        const wait = pb.stream.live ? programOverMs(onAir) : MIN_WAIT_MS;
         return void setTimeout(() => !done && refresh(), wait);
       }
       if (!next) {

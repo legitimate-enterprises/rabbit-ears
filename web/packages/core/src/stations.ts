@@ -74,6 +74,9 @@ export function artFor(a: OnAir): string | undefined {
 export const stationKey = (s: Pick<Station, "imageUrl" | "onAir">) =>
   artOf(s.imageUrl) ?? artFor(s.onAir);
 
+/** The least wait before asking the server again, so no stream or instant asks in a loop. */
+export const MIN_WAIT_MS = 1000;
+
 // The server's clock less this one's, as of the last tuning in.
 let skew = 0;
 
@@ -129,7 +132,15 @@ export async function tuneIn<S extends { onAir?: OnAir }>(
  * under a second, so an instant just past cannot ask the server again and again.
  */
 export const untilMs = (iso: string | undefined, now = serverNow()) =>
-  iso === undefined ? undefined : Math.max(1000, Date.parse(iso) - now);
+  iso === undefined ? undefined : Math.max(MIN_WAIT_MS, Date.parse(iso) - now);
+
+/**
+ * Milliseconds until the program on is over by the schedule, for asking again once a live stream
+ * ends; a second with none on, so a stream that keeps ending between programs is not asked for
+ * in a loop.
+ */
+export const programOverMs = (onAir: OnAir | undefined, now = serverNow()) =>
+  untilMs(onAir?.now?.endsAt, now) ?? MIN_WAIT_MS;
 
 /** How far through a program the server's clock is, 0 to 1; 0 with none on. */
 export const progress = (p: Program | undefined, now = serverNow()) => {

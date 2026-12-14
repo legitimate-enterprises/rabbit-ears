@@ -1,6 +1,6 @@
 // Unit tests for what the viewer derives from a station: captions, artwork,
 // tuning in and its off-air states, and the editor's input.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   artFor,
   caption,
@@ -10,6 +10,7 @@ import {
   localDate,
   onNowFraction,
   onNowName,
+  programOverMs,
   programTitle,
   stationKey,
   timingOf,
@@ -262,6 +263,34 @@ describe("untilMs and localDate", () => {
     expect(untilMs(new Date(NOW + 5000).toISOString(), NOW)).toBe(5000);
     expect(untilMs(new Date(NOW - 5000).toISOString(), NOW)).toBe(1000);
     expect(untilMs(undefined, NOW)).toBeUndefined();
+  });
+  it("waits out the program on, and a second with none on or one already over", () => {
+    const on = (endsAt: string) => ({
+      status: "on_air" as const,
+      now: movie(1, "On", ts, { endsAt }),
+      upNext: [],
+    });
+    expect(programOverMs(on(new Date(NOW + 5000).toISOString()), NOW)).toBe(5000);
+    expect(programOverMs(on(new Date(NOW - 5000).toISOString()), NOW)).toBe(1000);
+    expect(programOverMs({ status: "between_programs", upNext: [] }, NOW)).toBe(1000);
+    expect(programOverMs(undefined, NOW)).toBe(1000);
+  });
+  it("paces a stream that ends at once to one ask a second", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(NOW);
+      const between = { status: "between_programs" as const, upNext: [] };
+      let asked = 0;
+      const ask = () => {
+        asked++;
+        setTimeout(ask, programOverMs(between));
+      };
+      ask();
+      vi.advanceTimersByTime(5000);
+      expect(asked).toBe(6);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("names the local day", () => {
     expect(localDate(NOW)).toBe("2026-11-15");
