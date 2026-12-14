@@ -45,7 +45,7 @@ func TestRegisterThenAuthenticate(t *testing.T) {
 	if _, _, err := s.Devices.Authenticate("nope", "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("unknown token: %v", err)
 	}
-	_ = s.Devices.Repo().Revoke(dev.ID, time.Now())
+	must(t, s.Devices.Repo().Revoke(dev.ID, time.Now()))
 	if _, _, err := s.Devices.Authenticate(token, "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("revoked device: %v", err)
 	}
@@ -54,10 +54,11 @@ func TestRegisterThenAuthenticate(t *testing.T) {
 func TestAuthenticateRefusesRevokedAccount(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
-	token, _, _ := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	token, _, err := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	must(t, err)
 	now := time.Now()
 	a.RevokedAt = &now
-	_ = s.Accounts.Repo().Update(a, nil)
+	must(t, s.Accounts.Repo().Update(a, nil))
 	if _, _, err := s.Devices.Authenticate(token, "", ""); !errors.Is(err, service.ErrUnauthenticated) {
 		t.Fatalf("revoked account: %v", err)
 	}
@@ -68,7 +69,7 @@ func TestProfileOnlyWithinHousehold(t *testing.T) {
 	a, ha := adultWithHousehold(t, s, "a@example.test")
 	_, hb := adultWithHousehold(t, s, "b@example.test")
 	kid := &account.Account{Kind: account.Kid, Name: "K", HouseholdID: &hb.ID}
-	_ = s.Accounts.Repo().Create(kid, nil)
+	must(t, s.Accounts.Repo().Create(kid, nil))
 	if p, err := s.Accounts.Profile(ha.ID, a.ID); err != nil || p.ID != a.ID {
 		t.Fatalf("own adult: %v", err)
 	}
@@ -110,7 +111,7 @@ func TestDeletingAHouseholdDeletesItsAdult(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
 	kid := &account.Account{Kind: account.Kid, Name: "K", HouseholdID: &h.ID}
-	_ = s.Accounts.Repo().Create(kid, nil)
+	must(t, s.Accounts.Repo().Create(kid, nil))
 	if _, err := s.Households.Delete(h.ID, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -168,9 +169,12 @@ func TestDeletesRevokeDevicesActingAsAProfileTheyRemove(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, tablet, _ := s.Devices.Register(a.ID, h.ID, "Tablet", "web")
-			_, phone, _ := s.Devices.Register(a.ID, h.ID, "Phone", "web")
-			_, laptop, _ := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+			_, tablet, err := s.Devices.Register(a.ID, h.ID, "Tablet", "web")
+			must(t, err)
+			_, phone, err := s.Devices.Register(a.ID, h.ID, "Phone", "web")
+			must(t, err)
+			_, laptop, err := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+			must(t, err)
 			if err := s.Devices.Repo().SetProfile(tablet.ID, &kid.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -286,7 +290,8 @@ func TestChangePasswordSignsOutOtherDevicesAtomically(t *testing.T) {
 func TestLastSeenIsThrottled(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
-	token, dev, _ := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	token, dev, err := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	must(t, err)
 	first, _, err := s.Devices.Authenticate(token, "", "")
 	if err != nil {
 		t.Fatal(err)
@@ -313,7 +318,8 @@ func TestLastSeenIsThrottled(t *testing.T) {
 func TestAuthenticateRecordsReportedClient(t *testing.T) {
 	s := service.New(dbtest.Open(t))
 	a, h := adultWithHousehold(t, s, "a@example.test")
-	token, dev, _ := s.Devices.Register(a.ID, h.ID, "Family Room", "roku")
+	token, dev, err := s.Devices.Register(a.ID, h.ID, "Family Room", "roku")
+	must(t, err)
 	got, _, err := s.Devices.Authenticate(token, `50" HiSense`, "0.9.2")
 	if err != nil || got.Model != `50" HiSense` || got.AppVersion != "0.9.2" {
 		t.Fatalf("%+v %v", got, err)

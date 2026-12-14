@@ -190,7 +190,9 @@ func TestPINLockout(t *testing.T) {
 	ar, hr := account.New(d), household.New(d)
 	_, h := adultWithHousehold(t, ar, hr, "a@example.test")
 	k := &account.Account{Kind: account.Kid, Name: "k", HouseholdID: &h.ID, PINHash: "x"}
-	_ = ar.Create(k, nil)
+	if err := ar.Create(k, nil); err != nil {
+		t.Fatal(err)
+	}
 	until := time.Now().Add(time.Minute).UTC().Truncate(time.Millisecond)
 	for i := 1; i <= 5; i++ {
 		n, err := ar.RecordPINFailure(k.ID, 5, until)
@@ -218,17 +220,29 @@ func TestAllowListInheritsFromAncestors(t *testing.T) {
 	ar, hr, ir := account.New(d), household.New(d), item.New(d)
 	_, h := adultWithHousehold(t, ar, hr, "a@example.test")
 	k := &account.Account{Kind: account.Kid, Name: "k", HouseholdID: &h.ID, FilterMode: account.FilterAllowList}
-	_ = ar.Create(k, nil)
+	if err := ar.Create(k, nil); err != nil {
+		t.Fatal(err)
+	}
 	l := &library.Library{Name: "tv", Kind: library.TV}
-	_ = library.New(d).Create(l, nil)
+	if err := library.New(d).Create(l, nil); err != nil {
+		t.Fatal(err)
+	}
 	show := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "S"}
-	_ = ir.Create(show)
+	if err := ir.Create(show); err != nil {
+		t.Fatal(err)
+	}
 	season := &item.Item{LibraryID: l.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "1", SeasonNumber: new(int)}
-	_ = ir.Create(season)
+	if err := ir.Create(season); err != nil {
+		t.Fatal(err)
+	}
 	ep := &item.Item{LibraryID: l.ID, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "e", EpisodeNumber: new(int)}
-	_ = ir.Create(ep)
+	if err := ir.Create(ep); err != nil {
+		t.Fatal(err)
+	}
 	other := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "m"}
-	_ = ir.Create(other)
+	if err := ir.Create(other); err != nil {
+		t.Fatal(err)
+	}
 
 	for i := 0; i < 2; i++ {
 		if err := ar.Allow(k.ID, show.ID); err != nil {
@@ -247,8 +261,12 @@ func TestAllowListInheritsFromAncestors(t *testing.T) {
 	if err := ar.Disallow(k.ID, show.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
-	_ = ar.Allow(k.ID, other.ID)
-	_ = ir.Delete(other.ID)
+	if err := ar.Allow(k.ID, other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := ir.Delete(other.ID); err != nil {
+		t.Fatal(err)
+	}
 	if ids, _ := ar.Allowed(k.ID); len(ids) != 0 {
 		t.Fatal("allow list should cascade with the item")
 	}

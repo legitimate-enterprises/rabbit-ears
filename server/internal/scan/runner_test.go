@@ -141,8 +141,8 @@ func TestTickRunsDueScanAndRecordsRun(t *testing.T) {
 func TestTriggerMakesScanDueAndFailureIsRecorded(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	r, tasks := newRunner(t, e)
-	_ = r.Sync()
-	_ = r.Tick(context.Background())
+	must(t, r.Sync())
+	must(t, r.Tick(context.Background()))
 	if err := os.RemoveAll(e.root); err != nil {
 		t.Fatal(err)
 	}
@@ -167,8 +167,8 @@ func TestMetadataTaskRetriesDueItems(t *testing.T) {
 	fixtureCopy(t, "hdr10-main10.mkv", filepath.Join(e.root, "The Matrix (1999)", "m.mkv"))
 	e.tmdbUp.Store(false)
 	r, tasks := newRunner(t, e)
-	_ = r.Sync()
-	_ = r.Tick(context.Background())
+	must(t, r.Sync())
+	must(t, r.Tick(context.Background()))
 	m := e.list(item.Movie)[0]
 	if md, _ := e.items.Metadata(m.ID); md.Status != item.Unmatched {
 		t.Fatal("expected outage")
@@ -190,7 +190,7 @@ func TestMetadataTaskRetriesDueItems(t *testing.T) {
 func TestInterruptedRunsFailedAtStart(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	r, tasks := newRunner(t, e)
-	_ = r.Sync()
+	must(t, r.Sync())
 	st, _ := tasks.ByName("Scan L")
 	if _, err := tasks.StartRun(st.ID, *e.clock); err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestPauseHoldsScheduledRunsButNotRequests(t *testing.T) {
 	r, tasks := newRunner(t, e)
 	paused := true
 	r.Paused = func() bool { return paused }
-	_ = r.Sync()
+	must(t, r.Sync())
 	if err := r.Trigger(e.lib.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +553,7 @@ func TestFailedPreviewsAreNotRetriedUntilTheFileChanges(t *testing.T) {
 func TestInterruptedPreviewsResumeAtStart(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	r, tasks := newRunner(t, e)
-	_ = r.Sync()
+	must(t, r.Sync())
 	pt, _ := tasks.ByName("Seek previews")
 	pt.NextRunAt = nil
 	must(t, tasks.Update(pt))

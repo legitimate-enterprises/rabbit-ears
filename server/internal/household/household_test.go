@@ -15,7 +15,9 @@ func TestCRUDAndCascade(t *testing.T) {
 	d := dbtest.Open(t)
 	ar, r := account.New(d), household.New(d)
 	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", PasswordHash: "x"}
-	_ = ar.Create(a, nil)
+	if err := ar.Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
 	h := &household.Household{Name: "Home", AdultID: a.ID}
 	if err := r.Create(h, &a.ID); err != nil {
 		t.Fatal(err)
@@ -40,7 +42,9 @@ func TestCRUDAndCascade(t *testing.T) {
 		t.Fatal(len(l))
 	}
 	k := &account.Account{Kind: account.Kid, Name: "k", HouseholdID: &h.ID}
-	_ = ar.Create(k, nil)
+	if err := ar.Create(k, nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := ar.Delete(a.ID); err != nil {
 		t.Fatal(err)
 	}

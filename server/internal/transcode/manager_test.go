@@ -243,11 +243,11 @@ func TestTranscodeLimit(t *testing.T) {
 func TestCacheCapPrunesIdleSessions(t *testing.T) {
 	root := t.TempDir()
 	for _, d := range []string{uid.N(7).String(), uid.N(8).String()} {
-		_ = os.MkdirAll(filepath.Join(root, d, "0-0"), 0o750)
-		_ = os.WriteFile(filepath.Join(root, d, "0-0", "0.m4s"), make([]byte, 1000), 0o600)
+		must(t, os.MkdirAll(filepath.Join(root, d, "0-0"), 0o750))
+		must(t, os.WriteFile(filepath.Join(root, d, "0-0", "0.m4s"), make([]byte, 1000), 0o600))
 	}
 	old := time.Now().Add(-time.Hour)
-	_ = os.Chtimes(filepath.Join(root, uid.N(7).String()), old, old)
+	must(t, os.Chtimes(filepath.Join(root, uid.N(7).String()), old, old))
 	m := New(Config{Root: root, CacheCap: 1500})
 	m.prune()
 	if _, err := os.Stat(filepath.Join(root, uid.N(7).String())); !os.IsNotExist(err) {
@@ -845,8 +845,8 @@ func TestSidecarRemovesItsFilesStaleOnes(t *testing.T) {
 func TestClearKeepsActiveSessions(t *testing.T) {
 	root := t.TempDir()
 	for _, p := range []string{uid.N(7).String() + "/0-0/0.m4s", uid.N(8).String() + "/0-0/0.m4s", "sidecars/" + uid.N(3).String() + "-2.vtt"} {
-		_ = os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o750)
-		_ = os.WriteFile(filepath.Join(root, p), make([]byte, 1000), 0o600)
+		must(t, os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o750))
+		must(t, os.WriteFile(filepath.Join(root, p), make([]byte, 1000), 0o600))
 	}
 	m := New(Config{Root: root})
 	if got := m.Usage(); got != 3000 {
@@ -1265,11 +1265,11 @@ func TestRaisingTheTranscodeLimitLetsAWaitingTranscodeStart(t *testing.T) {
 func TestLoweringTheCacheCapPrunes(t *testing.T) {
 	root := t.TempDir()
 	for _, d := range []string{uid.N(7).String(), uid.N(8).String()} {
-		_ = os.MkdirAll(filepath.Join(root, d, "0-0"), 0o750)
-		_ = os.WriteFile(filepath.Join(root, d, "0-0", "0.m4s"), make([]byte, 1000), 0o600)
+		must(t, os.MkdirAll(filepath.Join(root, d, "0-0"), 0o750))
+		must(t, os.WriteFile(filepath.Join(root, d, "0-0", "0.m4s"), make([]byte, 1000), 0o600))
 	}
 	old := time.Now().Add(-time.Hour)
-	_ = os.Chtimes(filepath.Join(root, uid.N(7).String()), old, old)
+	must(t, os.Chtimes(filepath.Join(root, uid.N(7).String()), old, old))
 	m := New(Config{Root: root})
 	m.SetLimits(Limits{CacheCap: 1500, MaxVideo: 3})
 	if m.Limits().CacheCap != 1500 {

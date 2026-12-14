@@ -181,7 +181,9 @@ func TestMetadata(t *testing.T) {
 	if err := r.DeleteMetadata(a.ID); err != nil {
 		t.Fatal(err)
 	}
-	_ = r.Delete(b.ID)
+	if err := r.Delete(b.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.Metadata(b.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal("metadata should cascade")
 	}

@@ -55,7 +55,9 @@ func TestProvidersAndIdentities(t *testing.T) {
 		t.Fatalf("one identity per account and provider: %v", err)
 	}
 	b := &account.Account{Kind: account.Adult, Email: "bo@example.com", Name: "Bo"}
-	_ = account.New(d).Create(b, nil)
+	if err := account.New(d).Create(b, nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.CreateIdentity(&sso.Identity{AccountID: b.ID, ProviderID: p.ID, Subject: "sub-1"}); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("one account per subject: %v", err)
 	}
@@ -72,14 +74,18 @@ func TestProvidersAndIdentities(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_ = r.CreateIdentity(&sso.Identity{AccountID: a.ID, ProviderID: off.ID, Subject: "x"})
+	if err := r.CreateIdentity(&sso.Identity{AccountID: a.ID, ProviderID: off.ID, Subject: "x"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Delete(off.ID); err != nil {
 		t.Fatal(err)
 	}
 	if l, _ := r.Identities(a.ID); len(l) != 0 {
 		t.Fatalf("identities cascade with their provider: %+v", l)
 	}
-	_ = r.CreateIdentity(&sso.Identity{AccountID: a.ID, ProviderID: p.ID, Subject: "y"})
+	if err := r.CreateIdentity(&sso.Identity{AccountID: a.ID, ProviderID: p.ID, Subject: "y"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := account.New(d).Delete(a.ID); err != nil {
 		t.Fatal(err)
 	}

@@ -259,7 +259,9 @@ func TestMigrationTurnsCustomCollectionsIntoPlaylists(t *testing.T) {
 	}
 	for _, id := range strings1(t, d, `SELECT lower(hex(id)) FROM playlist_entry WHERE playlist_id = ? AND id NOT IN (?, ?, ?)`, mix, uid.N(701), uid.N(703), uid.N(704)) {
 		var id16 uid.ID
-		_ = id16.Scan(mustUnhex(t, id))
+		if err := id16.Scan(mustUnhex(t, id)); err != nil {
+			t.Fatal(err)
+		}
 		if ms(id16) != 55 {
 			t.Errorf("a stand-in entry's id time %d, want 55", ms(id16))
 		}

@@ -43,7 +43,9 @@ func TestDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := &device.Device{TokenHash: "t3", Name: "Other", Platform: "web", AccountID: acc2, HouseholdID: hh2}
-	_ = r.Create(w)
+	if err := r.Create(w); err != nil {
+		t.Fatal(err)
+	}
 
 	g, err := r.ByTokenHash("t1")
 	if err != nil || g.ID != v.ID || g.HouseholdID != hh || g.LastSeenAt != nil {

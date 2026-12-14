@@ -18,16 +18,26 @@ func setup(t *testing.T) (*watchstate.Repo, uid.ID, uid.ID, []uid.ID) {
 	d := dbtest.Open(t)
 	a, b := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A"}, &account.Account{Kind: account.Adult, Email: "b@example.test", Name: "B"}
 	ar := account.New(d)
-	_ = ar.Create(a, nil)
-	_ = ar.Create(b, nil)
+	if err := ar.Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := ar.Create(b, nil); err != nil {
+		t.Fatal(err)
+	}
 	l := &library.Library{Name: "tv", Kind: library.TV}
-	_ = library.New(d).Create(l, nil)
+	if err := library.New(d).Create(l, nil); err != nil {
+		t.Fatal(err)
+	}
 	ir := item.New(d)
 	show := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "S"}
-	_ = ir.Create(show)
+	if err := ir.Create(show); err != nil {
+		t.Fatal(err)
+	}
 	one := 1
 	season := &item.Item{LibraryID: l.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "1", SeasonNumber: &one}
-	_ = ir.Create(season)
+	if err := ir.Create(season); err != nil {
+		t.Fatal(err)
+	}
 	var eps []uid.ID
 	for n := 1; n <= 3; n++ {
 		n := n
@@ -143,7 +153,9 @@ func TestDismissAtOrdersByInstant(t *testing.T) {
 	t0 := time.Now().UTC().Truncate(time.Millisecond).Add(-time.Hour)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
 	// Progress later than the dismiss wins: playing again un-dismisses.
-	_, _ = r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[0], PositionMs: 9000}, at(5))
+	if _, err := r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[0], PositionMs: 9000}, at(5)); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.DismissAt(a, eps[0], at(4)); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +163,9 @@ func TestDismissAtOrdersByInstant(t *testing.T) {
 		t.Fatalf("an older dismiss must lose: %+v", g)
 	}
 	// A dismiss later than a mark keeps the mark: never unwatched.
-	_, _ = r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[1], PositionMs: 9000, Watched: true, PlayCount: 1}, at(1))
+	if _, err := r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[1], PositionMs: 9000, Watched: true, PlayCount: 1}, at(1)); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.DismissAt(a, eps[1], at(2)); err != nil {
 		t.Fatal(err)
 	}
@@ -159,8 +173,12 @@ func TestDismissAtOrdersByInstant(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 	// A play the server did not see, later than the dismiss, counts on top of it.
-	_, _ = r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[2], PositionMs: 9000}, at(1))
-	_ = r.DismissAt(a, eps[2], at(2))
+	if _, err := r.SaveAt(&watchstate.State{AccountID: a, ItemID: eps[2], PositionMs: 9000}, at(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.DismissAt(a, eps[2], at(2)); err != nil {
+		t.Fatal(err)
+	}
 	g, err := r.RecordPlay(a, eps[2], nil, at(3))
 	if err != nil || !g.Watched || g.PlayCount != 1 || g.PositionMs != 0 {
 		t.Fatalf("%+v %v", g, err)

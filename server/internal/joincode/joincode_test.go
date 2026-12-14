@@ -52,13 +52,19 @@ func TestJoinCode(t *testing.T) {
 func TestRevokeListAndExpire(t *testing.T) {
 	d := dbtest.Open(t)
 	a := &account.Account{Kind: account.Adult, Email: "p@example.test", Name: "P"}
-	_ = account.New(d).Create(a, nil)
+	if err := account.New(d).Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
 	r := joincode.New(d)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	old := &joincode.JoinCode{Code: "OLD", AccountID: a.ID, ExpiresAt: now.Add(-48 * time.Hour)}
 	cur := &joincode.JoinCode{Code: "CUR", AccountID: a.ID, ExpiresAt: now.Add(time.Hour)}
-	_ = r.Create(old, nil)
-	_ = r.Create(cur, nil)
+	if err := r.Create(old, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Create(cur, nil); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.RevokeUnused(a.ID, now, nil); err != nil {
 		t.Fatal(err)
 	}

@@ -65,7 +65,9 @@ func TestTaskCRUDAndDue(t *testing.T) {
 func TestRuns(t *testing.T) {
 	r := task.New(dbtest.Open(t))
 	tk := &task.Task{Name: "scan", Kind: "scan", Enabled: true}
-	_ = r.Create(tk)
+	if err := r.Create(tk); err != nil {
+		t.Fatal(err)
+	}
 	t0 := time.Now().UTC().Truncate(time.Millisecond)
 	if _, err := r.StartRun(uid.N(999), t0); !errors.Is(err, db.ErrReference) {
 		t.Fatal(err)
@@ -73,8 +75,14 @@ func TestRuns(t *testing.T) {
 	if _, err := r.LastRun(tk.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
-	ok, _ := r.StartRun(tk.ID, t0)
-	bad, _ := r.StartRun(tk.ID, t0.Add(time.Minute))
+	ok, err := r.StartRun(tk.ID, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad, err := r.StartRun(tk.ID, t0.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := r.SetProgress(ok.ID, 0.5); err != nil {
 		t.Fatal(err)
 	}
@@ -107,14 +115,19 @@ func TestRuns(t *testing.T) {
 	if h, _ := r.History(&tk.ID, 10); len(h) != 2 || h[0].ID != bad.ID {
 		t.Fatalf("%+v", h)
 	}
-	hung, _ := r.StartRun(tk.ID, t0.Add(time.Hour))
+	hung, err := r.StartRun(tk.ID, t0.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ids, _ := r.FailInterrupted(t0.Add(2 * time.Hour)); len(ids) != 1 || ids[0] != tk.ID {
 		t.Fatal(ids)
 	}
 	if g, _ := r.Run(hung.ID); g.Status != task.Failed || g.Error != "interrupted" {
 		t.Fatalf("%+v", g)
 	}
-	_ = r.Delete(tk.ID)
+	if err := r.Delete(tk.ID); err != nil {
+		t.Fatal(err)
+	}
 	if h, _ := r.History(nil, 10); len(h) != 0 {
 		t.Fatal("runs should cascade")
 	}
@@ -126,7 +139,10 @@ func TestRunSummary(t *testing.T) {
 	if err := r.Create(tk); err != nil {
 		t.Fatal(err)
 	}
-	run, _ := r.StartRun(tk.ID, time.Now())
+	run, err := r.StartRun(tk.ID, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if run.Summary != "" {
 		t.Fatalf("summary %q", run.Summary)
 	}

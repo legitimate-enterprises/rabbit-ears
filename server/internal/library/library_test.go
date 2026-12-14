@@ -77,7 +77,9 @@ func TestFolderPathsAreClean(t *testing.T) {
 	d := dbtest.Open(t)
 	r := library.New(d)
 	a := &library.Library{Name: "a", Kind: library.Movies}
-	_ = r.Create(a, nil)
+	if err := r.Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
 	f, err := folder(r, a.ID, "/media/movies/")
 	if err != nil || f.Path != "/media/movies" {
 		t.Fatalf("%+v %v", f, err)
@@ -101,8 +103,12 @@ func TestFolders(t *testing.T) {
 	r := library.New(dbtest.Open(t))
 	a := &library.Library{Name: "a", Kind: library.TV}
 	b := &library.Library{Name: "b", Kind: library.Movies}
-	_ = r.Create(a, nil)
-	_ = r.Create(b, nil)
+	if err := r.Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Create(b, nil); err != nil {
+		t.Fatal(err)
+	}
 	f, err := folder(r, a.ID, "/media/tv")
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +150,9 @@ func TestFolders(t *testing.T) {
 	if err := r.RemoveFolder(f.ID); err != nil {
 		t.Fatal(err)
 	}
-	_ = r.Delete(b.ID)
+	if err := r.Delete(b.ID); err != nil {
+		t.Fatal(err)
+	}
 	if fs, _ := r.Folders(b.ID); len(fs) != 0 {
 		t.Fatal("folders should cascade")
 	}

@@ -187,7 +187,9 @@ func TestTracksRoundTripAndReplace(t *testing.T) {
 	if one, _ := r.Tracks(f.ID, ""); len(one) != 1 {
 		t.Fatal(len(one))
 	}
-	_ = r.DeleteFile(f.ID)
+	if err := r.DeleteFile(f.ID); err != nil {
+		t.Fatal(err)
+	}
 	if gone, _ := r.Tracks(f.ID, ""); len(gone) != 0 {
 		t.Fatal("tracks should cascade")
 	}
@@ -196,7 +198,9 @@ func TestTracksRoundTripAndReplace(t *testing.T) {
 func TestChapters(t *testing.T) {
 	r, _, it := setup(t)
 	f := &mediafile.File{ItemID: &it, Path: "/m/a.mkv"}
-	_ = r.CreateFile(f)
+	if err := r.CreateFile(f); err != nil {
+		t.Fatal(err)
+	}
 	cs := []*mediafile.Chapter{{Position: 0, StartMs: 0, EndMs: 1000, Title: "One"}, {Position: 1, StartMs: 1000, EndMs: 2000}}
 	if err := r.ReplaceChapters(f.ID, cs); err != nil {
 		t.Fatal(err)

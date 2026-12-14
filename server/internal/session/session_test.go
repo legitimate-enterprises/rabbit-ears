@@ -29,15 +29,25 @@ func plan() []*session.PlanEntry {
 func setup(t *testing.T) (*session.Repo, *session.Session) {
 	d := dbtest.Open(t)
 	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", PasswordHash: "x"}
-	_ = account.New(d).Create(a, nil)
+	if err := account.New(d).Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
 	h := &household.Household{Name: "h", AdultID: a.ID}
-	_ = household.New(d).Create(h, nil)
+	if err := household.New(d).Create(h, nil); err != nil {
+		t.Fatal(err)
+	}
 	dev := &device.Device{TokenHash: "t", Name: "d", Platform: "web", AccountID: a.ID, HouseholdID: h.ID}
-	_ = device.New(d).Create(dev)
+	if err := device.New(d).Create(dev); err != nil {
+		t.Fatal(err)
+	}
 	l := &library.Library{Name: "m", Kind: library.Movies}
-	_ = library.New(d).Create(l, nil)
+	if err := library.New(d).Create(l, nil); err != nil {
+		t.Fatal(err)
+	}
 	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "m"}
-	_ = item.New(d).Create(it)
+	if err := item.New(d).Create(it); err != nil {
+		t.Fatal(err)
+	}
 	f := &mediafile.File{ItemID: &it.ID, Path: "/a.mkv"}
 	if err := mediafile.New(d).CreateFile(f); err != nil {
 		t.Fatal(err)
@@ -102,7 +112,9 @@ func TestCreateRollsBackOnBadPlan(t *testing.T) {
 
 func TestFailEntryFallsDownThePlan(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	n, err := r.FailEntry(s.ID, 0, "client refused hevc")
 	if err != nil || n != 1 {
 		t.Fatal(n, err)
@@ -135,7 +147,9 @@ func TestFailEntryFallsDownThePlan(t *testing.T) {
 // segment requests on one dead encoder all do, change nothing.
 func TestFailEntryIgnoresAnEntryAlreadyLeft(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := r.FailEntry(s.ID, 0, "ffmpeg exited"); err != nil || n != 1 {
 		t.Fatal(n, err)
 	}
@@ -151,7 +165,9 @@ func TestFailEntryIgnoresAnEntryAlreadyLeft(t *testing.T) {
 
 func TestDeleteDropsThePlan(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.Delete(s.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +212,9 @@ func TestEncoderFieldsAndStreamKey(t *testing.T) {
 	if _, err := r.ByStreamKey("k2"); err != nil {
 		t.Fatal(err)
 	}
-	_ = r.End(s.ID, time.Now())
+	if err := r.End(s.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.ByStreamKey("k2"); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal("an ended session's stream key must stop working")
 	}
@@ -230,7 +248,9 @@ func TestServerChangesLeaveTheLastReport(t *testing.T) {
 
 func TestThroughputSamples(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	at := time.Now().UTC().Truncate(time.Millisecond)
 	rung := 1
 	height, bitrate := 720, int64(4e6)
@@ -246,7 +266,9 @@ func TestThroughputSamples(t *testing.T) {
 		*out[0].RungHeight != 720 || *out[0].RungBitrate != 4e6 || out[1].RungHeight != nil || out[1].RungBitrate != nil {
 		t.Fatal(out, err)
 	}
-	_ = r.Delete(s.ID)
+	if err := r.Delete(s.ID); err != nil {
+		t.Fatal(err)
+	}
 	if out, _ := r.Samples(s.ID, 100); len(out) != 0 {
 		t.Fatal("samples should cascade")
 	}
@@ -257,11 +279,17 @@ func TestThroughputSamples(t *testing.T) {
 // older than that, and keeps the rest.
 func TestEndKeepsTelemetryWithinLogRetention(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	stale := now.Add(-logstore.Retention - time.Hour)
-	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: stale})
-	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: now})
+	if err := r.AddSample(&session.Sample{SessionID: s.ID, At: stale}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AddSample(&session.Sample{SessionID: s.ID, At: now}); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.End(s.ID, now); err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +301,12 @@ func TestEndKeepsTelemetryWithinLogRetention(t *testing.T) {
 	}
 
 	next := &session.Session{DeviceID: s.DeviceID, AccountID: s.AccountID, ItemID: s.ItemID, MediaFileID: s.MediaFileID}
-	_ = r.Create(next, plan())
-	_ = r.AddSample(&session.Sample{SessionID: s.ID, At: stale})
+	if err := r.Create(next, plan()); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.AddSample(&session.Sample{SessionID: s.ID, At: stale}); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.End(next.ID, now); err != nil {
 		t.Fatal(err)
 	}
@@ -286,10 +318,14 @@ func TestEndKeepsTelemetryWithinLogRetention(t *testing.T) {
 // The slow loop reads only the newest few samples, oldest of them first.
 func TestLastSamples(t *testing.T) {
 	r, s := setup(t)
-	_ = r.Create(s, plan())
+	if err := r.Create(s, plan()); err != nil {
+		t.Fatal(err)
+	}
 	at := time.Now().UTC().Truncate(time.Millisecond)
 	for i := range 5 {
-		_ = r.AddSample(&session.Sample{SessionID: s.ID, At: at.Add(time.Duration(i) * time.Second), StallCount: i})
+		if err := r.AddSample(&session.Sample{SessionID: s.ID, At: at.Add(time.Duration(i) * time.Second), StallCount: i}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	out, err := r.Samples(s.ID, 3)
 	if err != nil || len(out) != 3 || out[0].StallCount != 2 || out[2].StallCount != 4 {

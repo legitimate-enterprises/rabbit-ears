@@ -38,16 +38,17 @@ func newPlayed(t *testing.T, maxVideo int) played {
 	s := service.New(dbtest.Open(t))
 	s.Playback.Engine = transcode.New(transcode.Config{Root: t.TempDir(), MaxVideo: maxVideo})
 	a, h := adultWithHousehold(t, s, "a@example.test")
-	_, dev, _ := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	_, dev, err := s.Devices.Register(a.ID, h.ID, "Laptop", "web")
+	must(t, err)
 	l := &library.Library{Name: "m", Kind: library.Movies}
-	_ = s.Libraries.Repo().Create(l, nil)
+	must(t, s.Libraries.Repo().Create(l, nil))
 	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "m"}
-	_ = s.Items.Repo().Create(it)
+	must(t, s.Items.Repo().Create(it))
 	ms := int64(600000)
 	f := &mediafile.File{ItemID: &it.ID, Path: "/m.mkv", Container: "mkv", DurationMs: &ms}
-	_ = s.MediaFiles.Repo().CreateFile(f)
+	must(t, s.MediaFiles.Repo().CreateFile(f))
 	w, hgt := 1920, 1080
-	_ = s.MediaFiles.Repo().ReplaceTracks(f.ID, []*mediafile.Track{{Kind: mediafile.Video, Codec: "vc1", Width: &w, Height: &hgt}})
+	must(t, s.MediaFiles.Repo().ReplaceTracks(f.ID, []*mediafile.Track{{Kind: mediafile.Video, Codec: "vc1", Width: &w, Height: &hgt}}))
 	snap := playback.Snapshot{Protocols: []string{"hls"}, Video: []playback.VideoDecoder{{Codec: "h264", Hardware: true, MaxWidth: 1920, MaxHeight: 1080}}}
 	return played{s, snap, func() *session.Session {
 		return &session.Session{DeviceID: dev.ID, AccountID: a.ID, ItemID: it.ID, MediaFileID: f.ID}

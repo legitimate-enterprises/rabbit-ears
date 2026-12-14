@@ -55,13 +55,14 @@ func TestWatcherTriggersOncePerQuietPeriod(t *testing.T) {
 func TestWatcherIgnoresPartialFilesAndUnwatchedLibraries(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	got := make(chan uid.ID, 10)
-	w, _ := NewWatcher(e.s.Libraries, func(id uid.ID) { got <- id }, 50*time.Millisecond)
+	w, err := NewWatcher(e.s.Libraries, func(id uid.ID) { got <- id }, 50*time.Millisecond)
+	must(t, err)
 	w.Sync()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go w.Run(ctx)
-	_ = os.WriteFile(filepath.Join(e.root, "m.mkv.part"), []byte("x"), 0o600)
-	_ = os.WriteFile(filepath.Join(e.root, ".hidden"), []byte("x"), 0o600)
+	must(t, os.WriteFile(filepath.Join(e.root, "m.mkv.part"), []byte("x"), 0o600))
+	must(t, os.WriteFile(filepath.Join(e.root, ".hidden"), []byte("x"), 0o600))
 	select {
 	case <-got:
 		t.Error("partial file triggered a scan")
@@ -71,7 +72,7 @@ func TestWatcherIgnoresPartialFilesAndUnwatchedLibraries(t *testing.T) {
 	if err := e.s.Libraries.Update(e.lib, nil); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.WriteFile(filepath.Join(e.root, "m.mkv"), []byte("x"), 0o600)
+	must(t, os.WriteFile(filepath.Join(e.root, "m.mkv"), []byte("x"), 0o600))
 	select {
 	case <-got:
 		t.Error("unwatched library triggered")
