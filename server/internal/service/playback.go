@@ -13,15 +13,20 @@ import (
 	"sync"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
 )
 
 // ErrNothingPlayable means no plan entry fits what the client reported.
@@ -58,6 +63,11 @@ type PlaybackService struct {
 	Events *live.Hub
 	// channels is set by NewChannelService; a station's session is its.
 	channels *ChannelService
+	// The rest are set by New, for Open.
+	progress  *ProgressService
+	together  *WatchTogetherService
+	playlists *playlist.Repo
+	watch     *watchstate.Repo
 	// StallGrace is the grace in force; tests shorten it.
 	StallGrace time.Duration
 
@@ -226,6 +236,79 @@ func (p *PlaybackService) Start(s *session.Session, snap playback.Snapshot, sel 
 	}
 	p.announce(s, live.Started)
 	return nil
+}
+
+// PlaybackStart is what a profile opens a session to play: edition
+// EditionID of Item in file FileID, on DeviceID from ClientIP; from the playlist From, which the
+// profile may read, at row Index, or from the collection CollectionID,
+// which it may see; at PositionMs, or nil or negative to resume where the
+// profile left the edition.
+type PlaybackStart struct {
+	Profile      *account.Account
+	Item         *item.Item
+	EditionID    uid.ID
+	FileID       uid.ID
+	DeviceID     uid.ID
+	ClientIP     string
+	From         *playlist.Playlist
+	Index        *int
+	CollectionID *uid.ID
+	PositionMs   *int64
+	Snapshot     playback.Snapshot
+	Selection    playback.Selection
+}
+
+// Open moves the profile's progress through the container it plays from,
+// starts the session, takes the device out of Watch togethers on another
+// title, and stamps the playlist played by its owner. ErrNotInOrder means
+// Item is not in the container's play order.
+func (p *PlaybackService) Open(o PlaybackStart) (*session.Session, error) {
+	browsing := BrowseAudienceFor(o.Profile)
+	// Playing a row of a container moves the profile's place there, and a
+	// finish of the session moves it on.
+	var inPlaylist, inCollection *uid.ID
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if o.Index != nil && KeepsProgress(o.From) {
+		m := ProgressMove{Index: *o.Index, ItemID: o.Item.ID}
+		if _, err := p.progress.MoveTold(progress.Playlist, o.Profile.ID, o.From.ID, m, now, browsing); err != nil {
+			return nil, err
+		}
+		inPlaylist = &o.From.ID
+	}
+	if o.CollectionID != nil {
+		if _, err := p.progress.MoveTold(progress.Collection, o.Profile.ID, *o.CollectionID, ProgressMove{ItemID: o.Item.ID}, now, browsing); err != nil {
+			return nil, err
+		}
+		inCollection = o.CollectionID
+	}
+	pos := int64(-1)
+	if o.PositionMs != nil {
+		pos = *o.PositionMs
+	}
+	if pos < 0 {
+		pos = 0
+		if w, err := p.watch.Get(o.Profile.ID, o.Item.ID); err == nil && w.EditionID != nil && *w.EditionID == o.EditionID {
+			pos = w.PositionMs
+		}
+	}
+	s := &session.Session{DeviceID: o.DeviceID, AccountID: o.Profile.ID, ItemID: o.Item.ID, MediaFileID: o.FileID, PositionMs: pos,
+		ClientIP: o.ClientIP, PlaylistID: inPlaylist, CollectionID: inCollection}
+	if err := p.Start(s, o.Snapshot, o.Selection); err != nil {
+		return nil, err
+	}
+	// Music plays on while its listener waits in a Watch together.
+	if o.Item.Kind != item.Song {
+		if err := p.together.LeaveDevice(s.DeviceID, &o.Item.ID); err != nil {
+			return nil, err
+		}
+	}
+	// Only the owner's play stamps the playlist, for their Recently played.
+	if o.From != nil && o.From.AccountID == o.Profile.ID {
+		if err := p.playlists.MarkPlayed(o.From.ID, s.StartedAt); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
 }
 
 // open stores s with plan as the one open session of its device.

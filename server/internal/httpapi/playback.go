@@ -16,7 +16,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -126,46 +125,14 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 	if err != nil {
 		return nil, err
 	}
-	// Playing a row of a container moves the profile's place there, and a
-	// finish of the session moves it on.
-	var inPlaylist, inCollection *uid.ID
-	now := time.Now().UTC().Truncate(time.Millisecond)
-	if in.Index != nil && service.KeepsProgress(from) {
-		m := service.ProgressMove{Index: *in.Index, ItemID: it.ID}
-		if _, err := s.moveProgress(progress.Playlist, in.ProfileId, from.ID, m, now, browsing); err != nil {
-			return nil, err
-		}
-		inPlaylist = &from.ID
+	sess, err := s.svc.Playback.Open(service.PlaybackStart{Profile: who, Item: it, EditionID: ed.ID, FileID: file.ID,
+		DeviceID: caller(ctx).device.ID, ClientIP: clientAddr(ctx), From: from, Index: in.Index, CollectionID: in.CollectionId,
+		PositionMs: in.PositionMs, Snapshot: snap, Selection: sel})
+	if errors.Is(err, service.ErrNotInOrder) {
+		return nil, invalid("itemId", "not in the play order")
 	}
-	if in.CollectionId != nil {
-		if _, err := s.moveProgress(progress.Collection, in.ProfileId, *in.CollectionId, service.ProgressMove{ItemID: it.ID}, now, browsing); err != nil {
-			return nil, err
-		}
-		inCollection = in.CollectionId
-	}
-	pos := or(in.PositionMs, -1)
-	if pos < 0 {
-		pos = 0
-		if w, err := s.svc.WatchStates.Repo().Get(in.ProfileId, it.ID); err == nil && w.EditionID != nil && *w.EditionID == ed.ID {
-			pos = w.PositionMs
-		}
-	}
-	sess := &session.Session{DeviceID: caller(ctx).device.ID, AccountID: in.ProfileId, ItemID: it.ID, MediaFileID: file.ID, PositionMs: pos,
-		ClientIP: clientAddr(ctx), PlaylistID: inPlaylist, CollectionID: inCollection}
-	if err := s.svc.Playback.Start(sess, snap, sel); err != nil {
+	if err != nil {
 		return nil, err
-	}
-	// Music plays on while its listener waits in a Watch together.
-	if it.Kind != item.Song {
-		if err := s.svc.Together.LeaveDevice(sess.DeviceID, &it.ID); err != nil {
-			return nil, err
-		}
-	}
-	// Only the owner's play stamps the playlist, for their Recently played.
-	if from != nil && from.AccountID == in.ProfileId {
-		if err := s.svc.Playlists.Repo().MarkPlayed(from.ID, sess.StartedAt); err != nil {
-			return nil, err
-		}
 	}
 	st, err := s.stream(sess)
 	return api.StartPlayback201JSONResponse(st), err

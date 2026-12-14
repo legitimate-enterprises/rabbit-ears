@@ -7,7 +7,6 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
@@ -71,26 +70,12 @@ func progressAt(at *time.Time) time.Time {
 	return time.Now().UTC().Truncate(time.Millisecond)
 }
 
-// progressChanged tells the profile its progress through a container moved.
-func (s *Server) progressChanged(kind string, profileID, id uid.ID) {
-	e := live.Event{Kind: live.Progress, AccountIDs: []uid.ID{profileID}}
-	if kind == progress.Collection {
-		e.CollectionID = &id
-	} else {
-		e.PlaylistID = &id
-	}
-	s.svc.Events.Publish(e)
-}
-
 // moveProgress moves the profile's progress through a container as of at,
 // telling it when it moved.
 func (s *Server) moveProgress(kind string, profileID, id uid.ID, m service.ProgressMove, at time.Time, a item.Audience) (*service.ProgressView, error) {
-	v, saved, err := s.svc.Progress.Move(kind, profileID, id, m, at, a)
+	v, err := s.svc.Progress.MoveTold(kind, profileID, id, m, at, a)
 	if errors.Is(err, service.ErrNotInOrder) {
 		return nil, invalid("itemId", "not in the play order")
-	}
-	if err == nil && saved {
-		s.progressChanged(kind, profileID, id)
 	}
 	return v, err
 }
@@ -104,7 +89,7 @@ func (s *Server) clearProgress(kind string, profileID, id uid.ID, at *time.Time)
 	if err := s.svc.Progress.Delete(kind, profileID, id, progressAt(at)); err != nil {
 		return err
 	}
-	s.progressChanged(kind, profileID, id)
+	s.svc.Progress.Changed(kind, profileID, id)
 	return nil
 }
 

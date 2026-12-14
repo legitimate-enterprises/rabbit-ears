@@ -9,6 +9,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
@@ -44,12 +45,14 @@ type ProgressService struct {
 	collections *collection.Repo
 	files       *mediafile.Repo
 	watch       *watchstate.Repo
+	// Events hears of each move of a profile's progress.
+	Events *live.Hub
 }
 
 // NewProgressService returns a ProgressService over d.
 func NewProgressService(d db.DBTX, playlists *PlaylistService) *ProgressService {
 	return &ProgressService{map[string]*progress.Repo{progress.Playlist: progress.Playlists(d), progress.Collection: progress.Collections(d)},
-		playlists, collection.New(d), mediafile.New(d), watchstate.New(d)}
+		playlists, collection.New(d), mediafile.New(d), watchstate.New(d), nil}
 }
 
 // ProgressView is progress as read now: Row is the current row, at Index
@@ -237,6 +240,27 @@ func (s *ProgressService) Move(kind string, accountID, id uid.ID, m ProgressMove
 	}
 	v, err := s.view(kind, p, rows)
 	return v, saved, err
+}
+
+// MoveTold is Move, telling the profile's clients when it moved.
+func (s *ProgressService) MoveTold(kind string, accountID, id uid.ID, m ProgressMove, at time.Time, a item.Audience) (*ProgressView, error) {
+	v, saved, err := s.Move(kind, accountID, id, m, at, a)
+	if err == nil && saved {
+		s.Changed(kind, accountID, id)
+	}
+	return v, err
+}
+
+// Changed tells the account's clients that its progress through the
+// container changed.
+func (s *ProgressService) Changed(kind string, accountID, id uid.ID) {
+	e := live.Event{Kind: live.Progress, AccountIDs: []uid.ID{accountID}}
+	if kind == progress.Collection {
+		e.CollectionID = &id
+	} else {
+		e.PlaylistID = &id
+	}
+	s.Events.Publish(e)
 }
 
 // Delete forgets the profile's progress in the container as of instant at,

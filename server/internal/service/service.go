@@ -181,6 +181,8 @@ func New(d *sql.DB) *Services {
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
 	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
 	s.Progress = NewProgressService(d, s.Playlists)
+	s.Progress.Events = events
+	playback.progress, playback.together, playback.playlists, playback.watch = s.Progress, watching, playlist.New(d), watchstate.New(d)
 	s.UpNext = NewUpNextService(item.New(d), collection.New(d), youtube.New(d), playlist.New(d), mediafile.New(d), s.Progress)
 	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations, s.Progress)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
