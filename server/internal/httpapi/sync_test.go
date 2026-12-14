@@ -35,9 +35,9 @@ func (e *env) syncGet(path, token string) *http.Response {
 	return res
 }
 
-// snapshot downloads token's household's snapshot and returns its bytes and
-// replica_meta's version and household.
-func (e *env) snapshot(token string) ([]byte, int64, uid.ID) {
+// replica downloads token's household's snapshot and opens it read-only
+// until the test ends; it also returns the snapshot's bytes.
+func (e *env) replica(token string) (*sql.DB, []byte) {
 	e.t.Helper()
 	res := e.syncGet("/sync/snapshot?schema=1", token)
 	defer func() { _ = res.Body.Close() }()
@@ -50,7 +50,15 @@ func (e *env) snapshot(token string) ([]byte, int64, uid.ID) {
 	must(e.t, os.WriteFile(p, body, 0o600))
 	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
 	must(e.t, err)
-	defer func() { _ = r.Close() }()
+	e.t.Cleanup(func() { _ = r.Close() })
+	return r, body
+}
+
+// snapshot downloads token's household's snapshot and returns its bytes and
+// replica_meta's version and household.
+func (e *env) snapshot(token string) ([]byte, int64, uid.ID) {
+	e.t.Helper()
+	r, body := e.replica(token)
 	var v int64
 	var h uid.ID
 	must(e.t, r.QueryRow(`SELECT version, household_id FROM replica_meta`).Scan(&v, &h))
@@ -194,12 +202,7 @@ func TestSyncDoorbellRefusesASignedOutDevice(t *testing.T) {
 // household's replica.
 func (e *env) replicaCount(token, q string, args ...any) int {
 	e.t.Helper()
-	body, _, _ := e.snapshot(token)
-	p := filepath.Join(e.t.TempDir(), "count.sqlite")
-	must(e.t, os.WriteFile(p, body, 0o600))
-	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
-	must(e.t, err)
-	defer func() { _ = r.Close() }()
+	r, _ := e.replica(token)
 	var n int
 	must(e.t, r.QueryRow(q, args...).Scan(&n))
 	return n

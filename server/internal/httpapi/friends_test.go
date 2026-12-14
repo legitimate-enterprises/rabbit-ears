@@ -1,11 +1,8 @@
 package httpapi_test
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -58,12 +55,7 @@ func (e *env) friends(token string) []uid.ID {
 // table and values.
 func (e *env) replicaRows(token string) []string {
 	e.t.Helper()
-	body, _, _ := e.snapshot(token)
-	p := filepath.Join(e.t.TempDir(), "rows.sqlite")
-	must(e.t, os.WriteFile(p, body, 0o600))
-	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
-	must(e.t, err)
-	defer func() { _ = r.Close() }()
+	r, _ := e.replica(token)
 	rows, err := r.Query(`SELECT name FROM sqlite_schema WHERE type = 'table' AND name <> 'replica_meta' ORDER BY name`)
 	must(e.t, err)
 	var tables []string
@@ -521,12 +513,7 @@ func TestFriendsShowTheirEmailAndSince(t *testing.T) {
 		t.Fatalf("friendsSince outside listFriends: %+v", me.Account)
 	}
 
-	body, _, _ := e.snapshot(e.plain.token)
-	p := filepath.Join(t.TempDir(), "replica.sqlite")
-	must(t, os.WriteFile(p, body, 0o600))
-	r, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
-	must(t, err)
-	defer func() { _ = r.Close() }()
+	r, _ := e.replica(e.plain.token)
 	var email string
 	var at int64
 	must(t, r.QueryRow(`SELECT c.email, f.created_at FROM friend_card c JOIN friendship f ON f.a_id = ? AND f.b_id = ? WHERE c.id = ?`,
