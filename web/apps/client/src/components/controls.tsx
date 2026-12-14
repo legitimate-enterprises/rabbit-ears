@@ -2,9 +2,10 @@
 // (Genre, For, Channel) with their own menus, Clear, a Filter menu holding all of them for
 // narrow widths, and Sort. Filters ride in the address's query; the sort also persists per
 // profile and list on this browser.
-import { startTransition, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { startTransition, useRef, useState, type Ref, type RefObject } from "react";
 import { useSearchParams } from "react-router";
-import { Icon, Menu, MenuRule, messageOf, toast } from "@rabbit-ears/web-ui";
+import { Icon, Menu, MenuRule } from "@rabbit-ears/web-ui";
+import { MenuRow } from "./menu-rows";
 
 export interface Pick {
   key: string;
@@ -82,6 +83,13 @@ export function writeQuery(spec: Spec, s: State, query: URLSearchParams) {
   return p;
 }
 
+/** Puts the picks in the address, without a history entry, so Back leaves the page as it would have. */
+export function keepInAddress(change: (p: URLSearchParams) => void) {
+  const p = new URLSearchParams(location.search);
+  change(p);
+  history.replaceState(history.state, "", `${location.pathname}${p.size ? `?${p}` : ""}`);
+}
+
 /**
  * The list's filters and sort as the address and this browser hold them, and how to change
  * them. A change replaces the address in place, with no history entry and no new page, as the
@@ -125,47 +133,6 @@ export function useControls(
   return { state: offered(asked), applied: offered(applied), change };
 }
 
-/** A menu row; a kept row leaves its menu open. A failed pick shows as a toast. */
-export function Row({
-  k,
-  radio,
-  checked,
-  keep,
-  onSelect,
-  children,
-}: {
-  k: string;
-  radio?: boolean;
-  checked?: boolean;
-  keep?: boolean;
-  onSelect: () => unknown;
-  children: ReactNode;
-}) {
-  const role = radio ? "menuitemradio" : checked === undefined ? "menuitem" : "menuitemcheckbox";
-  return (
-    <button
-      type="button"
-      className="opt"
-      role={role}
-      aria-checked={checked === undefined ? undefined : checked}
-      data-k={k}
-      data-keep={keep ? "" : undefined}
-      onClick={async () => {
-        try {
-          await onSelect();
-        } catch (x) {
-          toast(messageOf(x));
-        }
-      }}
-    >
-      {checked === undefined ? null : (
-        <span className="chk">{checked ? <Icon name="check" size={14} /> : null}</span>
-      )}
-      <span className="grow">{children}</span>
-    </button>
-  );
-}
-
 /** Gives el to a ref the menu's trigger props carry, beside the one this file keeps. */
 function hand(ref: Ref<HTMLButtonElement>, el: HTMLButtonElement | null) {
   if (typeof ref === "function") ref(el);
@@ -204,7 +171,7 @@ export function Controls({
   const n = s.on.size + picks.filter((p) => valueOf(p.field) !== undefined).length;
   const choices = (p: (typeof picks)[number], inFilter: boolean) =>
     [[undefined, p.def.any] as const, ...p.def.options].map(([v, label]) => (
-      <Row
+      <MenuRow
         key={v ?? ""}
         k={`p:${v ?? ""}`}
         radio
@@ -218,7 +185,7 @@ export function Controls({
         }}
       >
         {label}
-      </Row>
+      </MenuRow>
     ));
   const toFocus = (el: HTMLElement | null | undefined) => el?.focus();
 
@@ -293,7 +260,7 @@ export function Controls({
         >
           {sub ? (
             <>
-              <Row
+              <MenuRow
                 k="back"
                 keep
                 onSelect={() => {
@@ -303,7 +270,7 @@ export function Controls({
               >
                 <Icon name="back" size={14} />
                 {sub.def.label}
-              </Row>
+              </MenuRow>
               {choices(sub, true)}
             </>
           ) : (
@@ -312,35 +279,39 @@ export function Controls({
                 Show
               </div>
               {spec.toggles.map(([k, label]) => (
-                <Row key={k} k={`t:${k}`} checked={s.on.has(k)} keep onSelect={() => flip(k)}>
+                <MenuRow key={k} k={`t:${k}`} checked={s.on.has(k)} keep onSelect={() => flip(k)}>
                   {label}
-                </Row>
+                </MenuRow>
               ))}
               {picks.length > 0 && <MenuRule />}
               {picks.map((p) => (
-                <Row
+                <MenuRow
                   key={p.def.key}
                   k={`pick:${p.def.key}`}
                   keep
+                  after={
+                    <>
+                      <span className="sub">{nameOf(p.def, valueOf(p.field)) ?? "Any"}</span>
+                      <Icon name="ahead" size={14} />
+                    </>
+                  }
                   onSelect={() => {
                     setSub(p);
                     focusRow(".fbw", "back");
                   }}
                 >
                   {p.def.label}
-                  <span className="sub">{nameOf(p.def, valueOf(p.field)) ?? "Any"}</span>
-                  <Icon name="ahead" size={14} />
-                </Row>
+                </MenuRow>
               ))}
               {filtered(s) && <MenuRule />}
               {filtered(s) && (
-                <Row
+                <MenuRow
                   k="clear"
                   keep
                   onSelect={() => change({ on: new Set(), pick: undefined, pick2: undefined })}
                 >
                   Clear all
-                </Row>
+                </MenuRow>
               )}
             </>
           )}
@@ -416,9 +387,9 @@ function SortMenu({
       )}
     >
       {sorts.map(([v, l]) => (
-        <Row key={v} k={`s:${v}`} radio checked={sort === v} onSelect={() => onPick(v)}>
+        <MenuRow key={v} k={`s:${v}`} radio checked={sort === v} onSelect={() => onPick(v)}>
           {l}
-        </Row>
+        </MenuRow>
       ))}
     </Menu>
   );

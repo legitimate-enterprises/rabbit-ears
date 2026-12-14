@@ -8,7 +8,7 @@ import { Art } from "@rabbit-ears/web-ui";
 import { BackLink } from "../components/tile";
 import { FavoriteStar } from "../components/favorite-star";
 import { MusicMore } from "../music/more";
-import { Meta } from "../music/parts";
+import { Meta } from "../components/detail-parts";
 import { PlayRow } from "../music/play-row";
 import { usePlay } from "../music/play";
 import { useMusic } from "../music/engine";

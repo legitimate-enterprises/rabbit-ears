@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { PALETTE } from "@rabbit-ears/core/data";
 import { Dialog, ErrorLine, messageOf } from "@rabbit-ears/web-ui";
+import { FormEnd } from "../components/dialogs";
 import { usePrefs } from "./context";
 
 export function Row({
@@ -94,27 +95,6 @@ export function Heading({ children }: { children: ReactNode }) {
   );
 }
 
-export function FormEnd({
-  close,
-  go,
-  disabled,
-}: {
-  close: () => void;
-  go: string;
-  disabled?: boolean;
-}) {
-  return (
-    <div className="end">
-      <button className="btn s" type="button" onClick={close}>
-        Cancel
-      </button>
-      <button className="btn p" type="submit" disabled={disabled}>
-        {go}
-      </button>
-    </div>
-  );
-}
-
 /** A dialog around a form: submit runs act and closes; a failure stays in the dialog. */
 export function AskDialog({
   title,
@@ -149,7 +129,7 @@ export function AskDialog({
         {text ? <p className="sub">{text}</p> : null}
         {children}
         <ErrorLine message={err} />
-        <FormEnd close={onClose} go={go} disabled={disabled} />
+        <FormEnd onClose={onClose} label={go} disabled={disabled} />
       </form>
     </Dialog>
   );

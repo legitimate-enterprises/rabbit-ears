@@ -11,7 +11,7 @@ import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import { AllowedRows, allowedFor, ForRows, MoreMenu } from "../components/more-menu";
 import { useWatchTogether } from "../components/together-row";
 import { BackLink } from "../components/tile";
-import { keepInAddress } from "../components/youtube-controls";
+import { keepInAddress } from "../components/controls";
 import { FavoriteStar } from "../components/favorite-star";
 import { channelStatus, Sel, VideoList, WatchToggle, type Sort } from "../components/youtube-parts";
 import { WATCHED } from "../live";

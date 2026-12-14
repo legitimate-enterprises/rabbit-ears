@@ -11,7 +11,7 @@ import { Avatar, Field, Icon, Input, messageOf, toast } from "@rabbit-ears/web-u
 import { BackLink } from "../components/tile";
 import { useSession } from "../session";
 import { gone } from "./friends";
-import { makeAdultCopy } from "./make-adult";
+import { makeAdultCopy } from "@rabbit-ears/core/make-adult";
 import { AddAdult, Invite, KidForm } from "./profile-forms";
 import type { HouseholdPage } from "./route";
 import { AskDialog, dayOf, Heading } from "./ui";

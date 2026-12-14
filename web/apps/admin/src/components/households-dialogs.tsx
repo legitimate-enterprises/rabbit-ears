@@ -8,7 +8,7 @@ import { Dialog, ErrorLine, Field, Input, messageOf } from "@rabbit-ears/web-ui"
 import { useAdmin } from "../session";
 import { Confirming, Dangers, FormEnd, Setting, Sheet, Sub } from "./common";
 import { CopyTextButton } from "./copy-text-button";
-import { makeAdultCopy } from "./make-adult-copy";
+import { makeAdultCopy } from "@rabbit-ears/core/make-adult";
 
 export type Account = Schemas["Account"];
 export type Household = Schemas["Household"];

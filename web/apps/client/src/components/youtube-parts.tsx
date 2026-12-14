@@ -19,7 +19,7 @@ import { Art, messageOf, toast } from "@rabbit-ears/web-ui";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 import { SelectList, SelectTile } from "./youtube-select";
-import { keepInAddress } from "./youtube-controls";
+import { keepInAddress } from "./controls";
 import { WatchDot, WatchedBar } from "./tile";
 
 export type Video = Schemas["YouTubeVideo"];

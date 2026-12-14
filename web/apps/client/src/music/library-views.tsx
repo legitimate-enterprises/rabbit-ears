@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-qu
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
-import { FilterLine, useFilters, type Spec, type State } from "./filter-line";
+import { Controls, useControls, type Spec, type State } from "../components/controls";
 import { useStarred } from "../components/favorite-star";
 import { usePlay } from "./play";
 import { useMusic } from "./engine";
@@ -121,8 +121,7 @@ export function AlbumsView() {
     pick: genre(names.map((n) => [n, n] as [string, string])),
     sorts: Object.keys(SORTS).map((k) => [k, k]),
   };
-  const filters = useFilters(spec);
-  const s = filters.state;
+  const { state, applied: s, change } = useControls(spec, profile.id);
   const fav = useFavoritesFilter("album", s);
   const shown = albums
     .filter((a) => fav.keeps(a.id) && (!s.pick || a.genres.some((g) => g.name === s.pick)))
@@ -131,7 +130,7 @@ export function AlbumsView() {
   return (
     <Frame
       label="Albums"
-      line={<FilterLine spec={spec} filters={filters} />}
+      line={<Controls spec={spec} state={state} change={change} />}
       before={
         played.length ? (
           <section aria-label="Recently played">
@@ -180,8 +179,7 @@ export function ArtistsView() {
     meta: { live: ["library"] },
   }).data;
   const spec: Spec = { list: "artists", toggles: FAVORITES, pick: genre(genresOf(list)) };
-  const filters = useFilters(spec);
-  const s = filters.state;
+  const { state, applied: s, change } = useControls(spec, profile.id);
   // The server says which artists a genre holds; each genre is asked once.
   const inGenre = useQuery({
     queryKey: ["music", "artists", s.pick],
@@ -194,7 +192,7 @@ export function ArtistsView() {
   return (
     <Frame
       label="Artists"
-      line={<FilterLine spec={spec} filters={filters} />}
+      line={<Controls spec={spec} state={state} change={change} />}
       sel={profile.kind === "kid" ? undefined : sel}
     >
       {fav.loading || (s.pick && !inGenre) ? (
@@ -233,8 +231,7 @@ export function SongsView() {
     pick: genre(genresOf(albums)),
     sorts: SONG_SORTS,
   };
-  const filters = useFilters(spec);
-  const s = filters.state;
+  const { state, applied: s, change } = useControls(spec, profile.id);
   const songs = useQuery({
     queryKey: ["music", "songs", s.sort, s.pick],
     queryFn: () => songsOf(api, { sort: s.sort as Schemas["MusicSongSort"], genreId: s.pick }),
@@ -257,7 +254,7 @@ export function SongsView() {
   return (
     <Frame
       label="Songs"
-      line={<FilterLine spec={spec} filters={filters} />}
+      line={<Controls spec={spec} state={state} change={change} />}
       sel={profile.kind === "kid" ? undefined : sel}
     >
       {songs.error ? (

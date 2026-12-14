@@ -1,4 +1,4 @@
-/** What the client says when making a kid an adult, so the warning stays one. */
+/** What an admin or adult says when making a kid an adult. */
 export const makeAdultCopy = (name: string) => ({
   action: "Make adult",
   title: `Make ${name} an adult?`,

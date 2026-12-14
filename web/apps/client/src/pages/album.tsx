@@ -7,7 +7,7 @@ import { BackLink } from "../components/tile";
 import { useMusic } from "../music/engine";
 import { FavoriteStar } from "../components/favorite-star";
 import { MusicMore } from "../music/more";
-import { Meta } from "../music/parts";
+import { Meta } from "../components/detail-parts";
 import { usePlay } from "../music/play";
 import { PlayRow } from "../music/play-row";
 import { albumsOf, songsOf } from "../music/queries";

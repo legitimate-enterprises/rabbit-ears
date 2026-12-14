@@ -105,7 +105,7 @@ export function ConfirmDelete({
   onClose,
 }: {
   heading: ReactNode;
-  note: string;
+  note: ReactNode;
   act: () => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -121,7 +121,10 @@ export function ConfirmDelete({
         <button
           className="btn p"
           type="button"
-          onClick={() => act().then(onClose, (x: unknown) => setError(messageOf(x)))}
+          onClick={() => {
+            setError(undefined);
+            act().then(onClose, (x: unknown) => setError(messageOf(x)));
+          }}
         >
           Delete
         </button>

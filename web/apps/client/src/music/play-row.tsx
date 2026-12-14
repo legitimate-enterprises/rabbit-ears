@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Song } from "@rabbit-ears/core/queue";
-import { ActionRow, Btn, IconBtn } from "./parts";
+import { ActionRow } from "../components/action-row";
+import { Btn, IconBtn } from "./parts";
 import { usePlay } from "./play";
 
 /** Play, an icon-only Shuffle, then the Favorite star and More of an album or artist page. */
@@ -26,19 +27,17 @@ export function PlayRow({
           onClick={async () => play(await songs(), 0, from, href)}
         />
       }
-      icons={
-        <>
-          <IconBtn
-            label="Shuffle"
-            icon="shuffle"
-            onClick={async () => {
-              const all = await songs();
-              play(all, Math.floor(Math.random() * all.length), from, href, { shuffle: true });
-            }}
-          />
-          {children}
-        </>
+      shuffle={
+        <IconBtn
+          label="Shuffle"
+          icon="shuffle"
+          onClick={async () => {
+            const all = await songs();
+            play(all, Math.floor(Math.random() * all.length), from, href, { shuffle: true });
+          }}
+        />
       }
+      more={children}
     />
   );
 }

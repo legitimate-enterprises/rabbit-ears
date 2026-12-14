@@ -14,7 +14,8 @@ import {
 } from "@rabbit-ears/core/stations";
 import { Brand, ErrorLine, Icon, Input, messageOf } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
-import { ConfirmDelete, useReschedule } from "./station-dialogs";
+import { ConfirmDelete } from "./dialogs";
+import { useReschedule } from "./station-dialogs";
 
 type Kind = Schemas["PlaylistKind"];
 

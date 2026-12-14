@@ -4,7 +4,7 @@
 import { Link, useSearchParams } from "react-router";
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { StationTiles } from "../components/station-tile";
-import { Controls, useControlState, type Spec } from "../components/youtube-controls";
+import { Controls, useControls, type Spec } from "../components/controls";
 import {
   ChannelTile,
   channelsQuery,
@@ -34,7 +34,7 @@ const VIEWS = {
 type View = keyof typeof VIEWS;
 
 function Lists({ videos }: { videos: boolean }) {
-  const { api, me } = useSession();
+  const { api, me, profile } = useSession();
   const [query] = useSearchParams();
   const channels = useSuspenseQuery(channelsQuery(api)).data;
   const spec: Spec = videos
@@ -64,7 +64,7 @@ function Lists({ videos }: { videos: boolean }) {
           ["latest", "Latest video"],
         ],
       };
-  const [state, setState] = useControlState(spec, query);
+  const { state, applied, change } = useControls(spec, profile.id);
   if (!channels.length)
     return (
       <p className="sub">
@@ -73,27 +73,27 @@ function Lists({ videos }: { videos: boolean }) {
           : "Nothing here yet."}
       </p>
     );
-  const unwatched = state.on.has("unwatched");
+  const unwatched = applied.on.has("unwatched");
   return (
     <>
-      <Controls spec={spec} state={state} onChange={setState} />
+      <Controls spec={spec} state={state} change={change} />
       <SelectionScope kind={videos ? "video" : "channel"}>
         {videos ? (
           <VideoList
             query={
               {
-                channelId: state.pick,
+                channelId: applied.pick,
                 unwatched: unwatched || undefined,
-                inProgress: state.on.has("inProgress") || undefined,
-                sort: state.sort as Sort,
+                inProgress: applied.on.has("inProgress") || undefined,
+                sort: applied.sort as Sort,
               } satisfies VideoQuery
             }
             withChannel
-            favorite={state.on.has("favorites")}
+            favorite={applied.on.has("favorites")}
             shown={Number(query.get("shown"))}
           />
         ) : (
-          <ChannelGrid sort={state.sort === "title" ? "title" : "latest"} unwatched={unwatched} />
+          <ChannelGrid sort={applied.sort === "title" ? "title" : "latest"} unwatched={unwatched} />
         )}
       </SelectionScope>
     </>

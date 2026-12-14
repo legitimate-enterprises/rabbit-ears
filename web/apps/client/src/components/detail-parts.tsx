@@ -1,6 +1,6 @@
 // The pieces a title's details page is laid out with: the header's lines, the key/value list, the
 // episode row, and the Next and Previous cards that end a page.
-import { Fragment, type MouseEvent, type ReactNode } from "react";
+import { Children, Fragment, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ok, type Api, type Schemas } from "@rabbit-ears/core";
@@ -53,8 +53,8 @@ export function Headline({
 }
 
 /** The line under the title: its bits joined by a separator; a bit that is not there leaves no mark. */
-export function Meta({ children }: { children: (ReactNode | false | undefined | null)[] }) {
-  const bits = children.filter(Boolean);
+export function Meta({ children }: { children: ReactNode }) {
+  const bits = Children.toArray(children).filter(Boolean);
   return (
     <div className="meta">
       {bits.map((b, i) => (

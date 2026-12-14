@@ -32,20 +32,11 @@ import {
   type Household,
 } from "../components/households-dialogs";
 import { useAdmin } from "../session";
+import { platformName } from "./logs";
 
 type Device = Schemas["Device"];
 type JoinCode = Schemas["JoinCode"];
 type Invite = { a: Account; active?: JoinCode };
-
-const PLATFORMS: Record<string, string> = {
-  web: "Web",
-  ios: "iOS",
-  macos: "macOS",
-  tvos: "Apple TV",
-  android: "Android",
-  roku: "Roku",
-};
-const platformName = (p: string) => PLATFORMS[p] ?? p;
 
 const ms = (iso?: string) => (iso ? Date.parse(iso) : 0);
 /** Kids sort under adults by their ceiling, an allow list lowest of all. */
