@@ -62,12 +62,12 @@ test("the web client's store screenshots", async ({ page, request }) => {
   // a device that remembers its profile would pick that profile at once.
   expect((await request.post(`${api}/me/lock`, { headers })).status(), "lock").toBe(204);
   await page.goto("/who");
-  await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeVisible();
   for (const name of ["Maya", "Theo", "Ivy", "Leo"])
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
   await shoot(page, "web", "05-whos-watching");
   await page.getByRole("link", { name: "Maya", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeHidden();
   // Until a profile is picked, the device may read nothing.
   const me = await json(request, "/me", headers);
   const mayaId = me.account.id as string;
@@ -129,7 +129,7 @@ test("the web client's store screenshots", async ({ page, request }) => {
 
   await go(page, `/movie/${movie.id}`);
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Watch together" }).click();
+  await page.getByRole("menuitem", { name: "Watch Together" }).click();
   await expect(page.getByText("Watch Together · 1 here")).toBeVisible();
   const open = await json(request, `/watch-together?itemId=${movie.id}`, guest.headers);
   const together = open.items[0].id as string;
