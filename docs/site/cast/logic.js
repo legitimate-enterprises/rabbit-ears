@@ -147,6 +147,10 @@ export function snapshot(env) {
 
 const abs = (server, url) => (url.startsWith("/") ? server + url : url);
 
+/** The receiver endpoints' base for a stream key. */
+export const keyUrl = (server, key) =>
+  `${server}/api/v2/playback/streams/${encodeURIComponent(key)}`;
+
 /**
  * The LOAD a sender's customData {server, stream, sessionId} asks for;
  * undefined without one. currentTime is the LOAD's own, in seconds.
@@ -174,7 +178,7 @@ export function loadPlan(customData, currentTime) {
     currentTime: s.live ? undefined : (currentTime ?? s.positionMs / 1000),
     tracks,
     activeTrackIds: shown ? [shown] : [],
-    image: `${server}/api/v2/playback/streams/${s.streamKey}/artwork`,
+    image: `${keyUrl(server, s.streamKey)}/artwork`,
   };
 }
 

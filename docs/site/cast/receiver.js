@@ -7,6 +7,7 @@ import {
   afterError,
   afterRetune,
   finished,
+  keyUrl,
   loadPlan,
   positionReport,
   snapshot,
@@ -28,8 +29,7 @@ let cur;
 let retuneTimer;
 let closeTimer;
 
-const call = (c, path, init) =>
-  fetch(`${c.server}/api/v2/playback/streams/${encodeURIComponent(c.key)}${path}`, init);
+const call = (c, path, init) => fetch(keyUrl(c.server, c.key) + path, init);
 const broadcast = (msg) => context.sendCustomMessage(NS, undefined, msg);
 
 function showIdle(text) {
