@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"net/http"
 	"testing"
 	"time"
+
+	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 )
 
 // SetBoundsWait sets how long a copied stream's playlist waits for its
@@ -16,3 +19,20 @@ func SetBoundsWait(t testing.TB, d time.Duration) {
 // BoundsWait is how long a copied stream's playlist waits for its
 // keyframes.
 func BoundsWait() time.Duration { return boundsWait }
+
+// Routes are the patterns NewHandler serves from the spec and for streams.
+func Routes() []string {
+	r := &routes{}
+	api.HandlerWithOptions(nil, api.StdHTTPServerOptions{BaseURL: BasePath, BaseRouter: r})
+	(&streams{}).register(r)
+	return r.patterns
+}
+
+type routes struct {
+	http.ServeMux
+	patterns []string
+}
+
+func (r *routes) HandleFunc(pattern string, _ func(http.ResponseWriter, *http.Request)) {
+	r.patterns = append(r.patterns, pattern)
+}

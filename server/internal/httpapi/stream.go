@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -33,7 +34,7 @@ import (
 // plays only MPEG-TS; seek previews are previews/{n}.jpg and previews.bif.
 type streams struct{ svc *service.Services }
 
-func (h *streams) register(mux *http.ServeMux) {
+func (h *streams) register(mux api.ServeMux) {
 	p := BasePath + "/streams/{key}/{entry}"
 	mux.HandleFunc("GET "+p+"/file", h.with(h.file))
 	mux.HandleFunc("GET "+p+"/master.m3u8", h.with(h.master))

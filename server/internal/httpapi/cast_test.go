@@ -3,15 +3,19 @@ package httpapi_test
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -231,9 +235,6 @@ func TestStreamCORS(t *testing.T) {
 		req, err := http.NewRequest(method, root+path, nil)
 		must(t, err)
 		req.Header.Set("Origin", "https://receiver.example")
-		if method != "OPTIONS" {
-			e.authorize(req, e.plain.token)
-		}
 		for k, v := range hdr {
 			req.Header.Set(k, v)
 		}
@@ -249,27 +250,40 @@ func TestStreamCORS(t *testing.T) {
 	if res.Header.Get("Access-Control-Allow-Credentials") != "" {
 		t.Fatal("no credentials")
 	}
-	for _, p := range []string{st.StreamUrl, "/api/v2/channels/k/live.m3u8", "/api/v2/playback/streams/k/position", "/api/v2/playback/streams/k/retune"} {
-		res := send("OPTIONS", p, map[string]string{"Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "range, content-type"})
-		if res.StatusCode != 204 || res.Header.Get("Access-Control-Allow-Origin") != "*" ||
-			!strings.Contains(strings.ToLower(res.Header.Get("Access-Control-Allow-Headers")), "range") ||
-			!strings.Contains(res.Header.Get("Access-Control-Allow-Methods"), "PUT") {
-			t.Fatalf("%s: %d %v", p, res.StatusCode, res.Header)
+	// Every route, normal and preflighted, sends CORS headers exactly when
+	// it is under a stream key's subtree. No token goes with them: the path
+	// alone decides, and an authorized walk would sign the device out.
+	open := []string{"/api/v2/streams/", "/api/v2/channels/", "/api/v2/playback/streams/"}
+	opened := map[string]int{}
+	wildcard := regexp.MustCompile(`\{[^}]*\}`)
+	routes := httpapi.Routes()
+	if len(routes) < 100 {
+		t.Fatalf("%d routes", len(routes))
+	}
+	for _, r := range routes {
+		method, pattern, _ := strings.Cut(r, " ")
+		path := wildcard.ReplaceAllString(pattern, "k")
+		want := slices.IndexFunc(open, func(p string) bool { return strings.HasPrefix(path, p) })
+		if want >= 0 {
+			opened[open[want]]++
 		}
-	}
-	if res := send("GET", "/api/v2/health", nil); res.Header.Get("Access-Control-Allow-Origin") != "" {
-		t.Fatal("the rest of the API stays same-origin")
-	}
-	sess := "/api/v2/playback/sessions/" + itoa(st.SessionId)
-	for _, res := range []*http.Response{
-		send("GET", sess, nil),
-		send("OPTIONS", sess+"/position", map[string]string{"Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization, content-type"}),
-	} {
-		for k := range res.Header {
-			if strings.HasPrefix(k, "Access-Control-") {
-				t.Fatalf("an authenticated route stays same-origin: %d %v", res.StatusCode, res.Header)
+		for _, res := range []*http.Response{
+			send(method, path, nil),
+			send("OPTIONS", path, map[string]string{"Access-Control-Request-Method": method, "Access-Control-Request-Headers": "range, content-type"}),
+		} {
+			cors := slices.ContainsFunc(slices.Collect(maps.Keys(res.Header)), func(k string) bool { return strings.HasPrefix(k, "Access-Control-") })
+			if cors != (want >= 0) || want >= 0 && (res.Header.Get("Access-Control-Allow-Origin") != "*" || res.Header.Get("Access-Control-Allow-Credentials") != "") {
+				t.Fatalf("%s %s (%s): %d %v", res.Request.Method, path, r, res.StatusCode, res.Header)
+			}
+			if want >= 0 && res.Request.Method == "OPTIONS" && (res.StatusCode != 204 ||
+				!strings.Contains(strings.ToLower(res.Header.Get("Access-Control-Allow-Headers")), "range") ||
+				!strings.Contains(res.Header.Get("Access-Control-Allow-Methods"), method)) {
+				t.Fatalf("%s preflight: %d %v", path, res.StatusCode, res.Header)
 			}
 		}
+	}
+	if len(opened) != len(open) {
+		t.Fatalf("routes under each open prefix: %v", opened)
 	}
 }
 
