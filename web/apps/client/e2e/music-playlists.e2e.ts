@@ -7,6 +7,16 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeEach(({ page }) => page.addInitScript(quiet));
 
+// The playlist goes after each run, so the next browser's run makes the only one of its name.
+test.afterEach(async ({ request }) => {
+  const headers = await seed(request);
+  const me = await (await request.get(`${api}/me`, { headers })).json();
+  const base = `${api}/profiles/${me.account.id}/playlists`;
+  const pls = await (await request.get(`${base}?kind=music`, { headers })).json();
+  for (const p of pls.items.filter((p: { name: string }) => p.name === "Road trip"))
+    await request.delete(`${base}/${p.id}`, { headers });
+});
+
 const tab = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Library" }).getByRole("link", { name, exact: true });
 const mini = (page: Page) => page.getByRole("region", { name: "Music player" });
@@ -26,6 +36,9 @@ test("a song goes into a playlist from Now playing, and the playlist plays", asy
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(mini(page)).toContainText("Opening");
   await mini(page).getByRole("button", { name: "Pause" }).click();
+  await expect(mini(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  // A 3 s song may have ended before the pause took, so what is added is what stopped.
+  const song = (await mini(page).locator(".np b").textContent())!;
   await mini(page).getByTitle("Now playing").click();
 
   const np = page.getByRole("region", { name: "Now playing" });
@@ -43,9 +56,9 @@ test("a song goes into a playlist from Now playing, and the playlist plays", asy
   await page.getByRole("link", { name: /Road trip/ }).click();
   await expect(page.getByRole("heading", { name: "Road trip" })).toBeVisible();
   const entries = page.getByRole("region", { name: "Entries" });
-  await expect(entries).toContainText("Opening");
+  await expect(entries).toContainText(song);
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
-  await expect(mini(page)).toContainText("Opening");
+  await expect(mini(page)).toContainText(song);
 
   // Playing from a playlist stamps it, so Recently played can list it.
   const me = await (await request.get(`${api}/me`, { headers })).json();

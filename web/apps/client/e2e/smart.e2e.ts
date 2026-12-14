@@ -6,6 +6,7 @@ test.beforeEach(({ page }) => page.addInitScript(quiet));
 test("an adult makes a plain playlist, and a smart playlist whose titles follow its rules", async ({
   page,
   request,
+  browserName,
 }) => {
   const headers = await seed(request);
   const movies = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
@@ -39,8 +40,10 @@ test("an adult makes a plain playlist, and a smart playlist whose titles follow 
     await page.getByRole("button", { name: "New playlist" }).click();
     named = page.getByRole("dialog", { name: "New playlist" });
     await named.getByLabel("Name").fill("Only one");
-    await named.getByLabel("Name").press("Tab");
     const toggle = named.getByRole("switch", { name: "Smart" });
+    // WebKit on macOS tabs only between text fields, as Safari does by default.
+    if (browserName === "webkit") await toggle.focus();
+    else await named.getByLabel("Name").press("Tab");
     await expect(toggle).toBeFocused();
     await page.keyboard.press("Space");
     await expect(toggle).toBeChecked();
