@@ -38,6 +38,11 @@ func (s *Server) signedIn(sg *service.Signed) (api.SignInResult, error) {
 // SignOut revokes the calling device and clears its media cookies, which
 // its revocation has already made worthless.
 func (s *Server) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.SignOutResponseObject, error) {
+	done, err := s.turnOn(ctx, caller(ctx).device.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	if err := s.svc.Devices.Repo().Revoke(caller(ctx).device.ID, time.Now().UTC()); err != nil {
 		return nil, err
 	}

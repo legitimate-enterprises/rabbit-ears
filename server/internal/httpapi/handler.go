@@ -33,14 +33,14 @@ type Server struct {
 	replay  http.Handler
 	batches sync.Map
 	// starts holds a one-slot channel per device: a play or tune ends the
-	// device's session before, so each is answered before the next can end
-	// its session.
+	// device's session before, and a sign-out ends them all, so each is
+	// answered before the next can end its session.
 	starts sync.Map
 }
 
-// startOn waits its turn to start a session on device, or for ctx to end;
-// the release lets the next start go.
-func (s *Server) startOn(ctx context.Context, device uid.ID) (func(), error) {
+// turnOn waits its turn to start or end sessions on device, or for ctx to
+// end; the release lets the next go.
+func (s *Server) turnOn(ctx context.Context, device uid.ID) (func(), error) {
 	v, _ := s.starts.LoadOrStore(device, make(chan struct{}, 1))
 	turn := v.(chan struct{})
 	select {
@@ -49,6 +49,24 @@ func (s *Server) startOn(ctx context.Context, device uid.ID) (func(), error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// startOn is turnOn for a start, refused once a sign-out that went first
+// has revoked the device.
+func (s *Server) startOn(ctx context.Context, device uid.ID) (func(), error) {
+	done, err := s.turnOn(ctx, device)
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.svc.Devices.Repo().Get(device)
+	if err == nil && d.RevokedAt != nil {
+		err = fail(http.StatusUnauthorized, api.ErrorCodeUnauthorized, "sign in required")
+	}
+	if err != nil {
+		done()
+		return nil, err
+	}
+	return done, nil
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
