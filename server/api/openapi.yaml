@@ -2574,7 +2574,7 @@ paths:
         - name: kind
           in: query
           description: Only genres of items of this kind, such as album for the genres songs are filed under.
-          schema: { type: string, enum: [movie, show, season, episode, artist, album, song, channel, video] }
+          schema: { $ref: "#/components/schemas/AnyItemKind" }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
