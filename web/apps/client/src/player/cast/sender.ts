@@ -4,8 +4,9 @@
  * API client and the video element.
  *
  * Chromecast hooks, what the player provides and calls:
- * - Initializes cast.framework.CastContext with CAST_APP_ID and shows the Cast
- *   button; when a session connects, calls startCasting with the
+ * - Shows the Cast button, and only on its press loads the SDK and
+ *   initializes cast.framework.CastContext with CAST_APP_ID (chromecast.ts);
+ *   when a session connects, calls startCasting with the
  *   CastSession, `chrome.cast.media` as `media`, an API client, its own
  *   base URL, the item (or station) with the current position and track
  *   choices, its network group (path and quality pick), title and subtitle,
@@ -35,7 +36,7 @@ type Snapshot = Schemas["CapabilitySnapshot"];
 type Display = Schemas["DisplayCapabilities"];
 type Update = Schemas["PlaybackUpdate"];
 
-/** Registered receiver's App ID; REPLACE_ME until the receiver is registered with Google. */
+/** The receiver's App ID, set once it is registered with Google; while REPLACE_ME the player offers no Cast. */
 export const CAST_APP_ID = "REPLACE_ME";
 export const NS = "urn:x-cast:enterprises.legitimate.rabbitears";
 /** Watch Together drift a receiver may keep: each seek there costs a rebuffer. */

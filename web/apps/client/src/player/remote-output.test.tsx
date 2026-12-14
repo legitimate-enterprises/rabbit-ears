@@ -2,6 +2,7 @@ import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
 import { calls, item, json, none, page, renderApp, shell, until } from "../test-support";
+import { chromecast } from "./cast/chromecast";
 import {
   localOutput,
   remoteOutputs,
@@ -157,5 +158,28 @@ describe("a remote output", () => {
     // The receiver shows the pick once the answer has played.
     await until(() => (remote.textTrack as Mock).mock.calls.length === 2);
     expect((remote.textTrack as Mock).mock.lastCall).toEqual([undefined, true]);
+  });
+});
+
+describe("the Cast button", () => {
+  it("asks nothing of Google until it is pressed", async () => {
+    remoteOutputs.push(chromecast());
+    const gstatic = () => document.querySelectorAll("script[src*='gstatic.com']").length;
+    renderApp(
+      `/play/${uid(5)}`,
+      shell({
+        [`GET /items/${uid(5)}`]: item(5, "movie"),
+        "GET /media-files": page([]),
+        "GET /watch-together": page([]),
+        "GET /playback/sessions": page([]),
+        "POST /playback/sessions": () => json(stream, 201),
+        [`PUT /playback/sessions/${uid(7)}/position`]: none,
+        [`DELETE /playback/sessions/${uid(7)}`]: none,
+      }),
+    );
+    await until(() => screen.queryByRole("button", { name: "Cast" }));
+    expect(gstatic()).toBe(0);
+    act(() => screen.getByRole("button", { name: "Cast" }).click());
+    expect(gstatic()).toBe(1);
   });
 });

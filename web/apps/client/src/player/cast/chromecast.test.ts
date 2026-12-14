@@ -3,7 +3,7 @@ import { createApi, type Schemas } from "@rabbit-ears/core";
 import { calls, json, mockFetch, until } from "@rabbit-ears/core/test-support";
 import { uid } from "@rabbit-ears/core/uid";
 import type { Handover, Output, RemoteHooks } from "../remote-output";
-import { castSdk, chromecast, type CastSdk } from "./chromecast";
+import { castPossible, castSdk, chromecast, type CastSdk } from "./chromecast";
 import { CAST_APP_ID, CAST_DRIFT_MS, NS } from "./sender";
 
 type Stream = Schemas["PlaybackStream"];
@@ -73,7 +73,6 @@ function fakeSdk(o: { answers?: boolean } = {}) {
     stop: vi.fn(),
   };
   const editTracksInfo = vi.fn((_req: object, done: () => void) => done());
-  let state = "NO_DEVICES_AVAILABLE";
   const session = {
     sendMessage: vi.fn(async (_ns: string, msg: { type: string }) => {
       if (o.answers !== false && msg.type === "getCapabilities")
@@ -94,7 +93,6 @@ function fakeSdk(o: { answers?: boolean } = {}) {
   const context = {
     addEventListener: (t: string, fn: (e: { sessionState?: string }) => void) => void (on[t] = fn),
     removeEventListener: (t: string) => void delete on[t],
-    getCastState: () => state,
     setOptions: () => {},
     getCurrentSession: () => current,
     requestSession: vi.fn(async () => {
@@ -111,11 +109,7 @@ function fakeSdk(o: { answers?: boolean } = {}) {
       RemotePlayerController: function () {
         return controller;
       } as unknown as CastSdk["framework"]["RemotePlayerController"],
-      CastContextEventType: {
-        CAST_STATE_CHANGED: "caststatechanged",
-        SESSION_STATE_CHANGED: "sessionstatechanged",
-      },
-      CastState: { NO_DEVICES_AVAILABLE: "NO_DEVICES_AVAILABLE" },
+      CastContextEventType: { SESSION_STATE_CHANGED: "sessionstatechanged" },
       SessionState: { SESSION_STARTED: "SESSION_STARTED", SESSION_ENDED: "SESSION_ENDED" },
       RemotePlayerEventType: { ANY_CHANGE: "anyChanged" },
     },
@@ -147,16 +141,13 @@ function fakeSdk(o: { answers?: boolean } = {}) {
     on,
     say,
     change,
-    devices: (yes: boolean) => {
-      state = yes ? "NOT_CONNECTED" : "NO_DEVICES_AVAILABLE";
-      on.caststatechanged?.({});
-    },
     connect: () => void (current = session),
   };
 }
 
-function setup(o: { answers?: boolean; start?: number } = {}) {
+function setup(o: { answers?: boolean; start?: number; loads?: boolean } = {}) {
   const f = fakeSdk(o);
+  const load = vi.fn(async () => (o.loads === false ? undefined : f.sdk));
   const api = createApi({
     baseUrl: "http://x/api/v2",
     fetch: mockFetch({
@@ -187,30 +178,47 @@ function setup(o: { answers?: boolean; start?: number } = {}) {
     reload: vi.fn(),
   } satisfies RemoteHooks;
   const video = document.createElement("video");
-  const attached = chromecast(async () => f.sdk).attach(video, handover, hooks);
-  return { ...f, hooks, endLocal, attached, out: () => output! };
+  const attached = chromecast(load).attach(video, handover, hooks);
+  return { ...f, load, hooks, endLocal, attached, out: () => output! };
 }
 
 beforeEach(() => void (calls.length = 0));
 afterEach(() => document.querySelectorAll(".toast").forEach((t) => t.remove()));
 
 describe("the Chromecast output", () => {
-  it("shows its button while the SDK sees a receiver", async () => {
+  it("offers its button at once and loads Google's SDK only on a press, then opens the picker", async () => {
     const c = setup();
-    await until(() => c.hooks.available.mock.calls.length);
-    expect(c.hooks.available).toHaveBeenLastCalledWith(false);
-    c.devices(true);
-    expect(c.hooks.available).toHaveBeenLastCalledWith(true);
-    c.devices(false);
-    expect(c.hooks.available).toHaveBeenLastCalledWith(false);
+    expect(c.hooks.available).toHaveBeenCalledExactlyOnceWith(true);
+    expect(c.load).not.toHaveBeenCalled();
+    c.context.requestSession.mockRejectedValueOnce("cancel");
+    c.attached.pick();
+    expect(c.load).toHaveBeenCalledOnce();
+    await until(() => c.context.requestSession.mock.calls.length);
+    // Dismissing the picker is no failure.
+    await new Promise((r) => setTimeout(r));
+    expect(document.querySelector(".toast")).toBeNull();
+    c.context.requestSession.mockRejectedValueOnce("session_error");
+    c.attached.pick();
+    await until(() => document.querySelector(".toast"));
+    expect(document.querySelector(".toast")?.textContent).toBe("Could not cast (session_error).");
+    expect(c.load).toHaveBeenCalledOnce();
+  });
+
+  it("says so when the browser cannot load the Cast SDK", async () => {
+    const c = setup({ loads: false });
+    c.attached.pick();
+    await until(() => document.querySelector(".toast"));
+    expect(document.querySelector(".toast")?.textContent).toBe(
+      "Cast is not available in this browser.",
+    );
+    expect(c.context.requestSession).not.toHaveBeenCalled();
   });
 
   it("casts what plays once a session starts, and the controls drive the receiver", async () => {
     const c = setup();
-    await until(() => c.hooks.available.mock.calls.length);
     c.attached.pick();
-    expect(c.context.requestSession).toHaveBeenCalledOnce();
     await until(() => c.hooks.connected.mock.calls.length);
+    expect(c.context.requestSession).toHaveBeenCalledOnce();
     expect(c.endLocal).toHaveBeenCalledOnce();
     const start = calls.find((x) => x.key === "POST /playback/sessions");
     expect(start?.body).toMatchObject({
@@ -284,7 +292,6 @@ describe("the Chromecast output", () => {
 
   it("casts into a session already connected, and its button stops casting", async () => {
     const c = setup();
-    await until(() => c.hooks.available.mock.calls.length);
     c.connect();
     c.attached.pick();
     await until(() => c.hooks.connected.mock.calls.length);
@@ -298,7 +305,6 @@ describe("the Chromecast output", () => {
 
   it("hands back on the receiver's end: at its position when stopped, nowhere when finished", async () => {
     const c = setup();
-    await until(() => c.hooks.available.mock.calls.length);
     c.attached.pick();
     await until(() => c.hooks.connected.mock.calls.length);
     c.say({ type: "ended", reason: "stopped", positionMs: 75_000 });
@@ -317,7 +323,6 @@ describe("the Chromecast output", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const c = setup({ answers: false });
-      await until(() => c.hooks.available.mock.calls.length);
       c.attached.pick();
       await vi.advanceTimersByTimeAsync(10_000);
       await until(() => document.querySelector(".toast"));
@@ -332,7 +337,6 @@ describe("the Chromecast output", () => {
 
   it("starts here again when the server refuses the cast session", async () => {
     const c = setup({ start: 409 });
-    await until(() => c.hooks.available.mock.calls.length);
     c.attached.pick();
     await until(() => c.hooks.ended.mock.calls.length);
     expect(c.endLocal).toHaveBeenCalledOnce();
@@ -343,7 +347,6 @@ describe("the Chromecast output", () => {
 
   it("lets go of the SDK when the player closes, leaving the receiver playing", async () => {
     const c = setup();
-    await until(() => c.hooks.available.mock.calls.length);
     c.attached.pick();
     await until(() => c.hooks.connected.mock.calls.length);
     c.attached.dispose();
@@ -372,6 +375,24 @@ describe("castSdk", () => {
     );
     w.__onGCastApiAvailable!(true);
     expect(await sdk).toMatchObject({ media: {} });
-    expect(setOptions).toHaveBeenCalledWith({ receiverApplicationId: CAST_APP_ID });
+    // A session is never resumed on a later page load, which would load the SDK unasked.
+    expect(setOptions).toHaveBeenCalledWith({
+      receiverApplicationId: CAST_APP_ID,
+      resumeSavedSession: false,
+    });
+  });
+});
+
+describe("castPossible", () => {
+  const chromium = { isSecureContext: true, chrome: {} };
+  it("offers nothing while the App ID is the placeholder", () => {
+    expect(CAST_APP_ID).toBe("REPLACE_ME");
+    expect(castPossible(chromium)).toBe(false);
+  });
+
+  it("needs a registered App ID, a secure origin and a Chromium browser", () => {
+    expect(castPossible(chromium, "ABCD1234")).toBe(true);
+    expect(castPossible({ ...chromium, isSecureContext: false }, "ABCD1234")).toBe(false);
+    expect(castPossible({ isSecureContext: true }, "ABCD1234")).toBe(false);
   });
 });

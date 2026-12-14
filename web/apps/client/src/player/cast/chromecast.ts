@@ -1,6 +1,7 @@
-// The Chromecast output: the Cast sender SDK finds receivers and holds the Cast session,
-// sender.ts starts and follows the cast playback session, and the SDK's remote player is what
-// the controls drive. Closing the player leaves the receiver playing, as a phone's player does.
+// The Chromecast output: the Cast sender SDK, Google's script, loads only when Cast is pressed
+// and then finds receivers and holds the Cast session; sender.ts starts and follows the cast
+// playback session, and the SDK's remote player is what the controls drive. Closing the player
+// leaves the receiver playing, as a phone's player does.
 import { ok, type Api } from "@rabbit-ears/core";
 import { report, toast } from "@rabbit-ears/web-ui";
 import type { Handover, Output, OutputStart, RemoteHooks, RemoteOutput } from "../remote-output";
@@ -26,10 +27,9 @@ interface Session extends CastSession {
   endSession(stopCasting: boolean): void;
 }
 interface Context {
-  setOptions(o: { receiverApplicationId: string }): void;
+  setOptions(o: { receiverApplicationId: string; resumeSavedSession: boolean }): void;
   addEventListener(type: string, fn: Listener): void;
   removeEventListener(type: string, fn: Listener): void;
-  getCastState(): string;
   getCurrentSession(): Session | null;
   requestSession(): Promise<unknown>;
 }
@@ -57,8 +57,7 @@ export interface CastSdk {
     CastContext: { getInstance(): Context };
     RemotePlayer: new () => RemotePlayer;
     RemotePlayerController: new (player: RemotePlayer) => Controller;
-    CastContextEventType: { CAST_STATE_CHANGED: string; SESSION_STATE_CHANGED: string };
-    CastState: { NO_DEVICES_AVAILABLE: string };
+    CastContextEventType: { SESSION_STATE_CHANGED: string };
     SessionState: { SESSION_STARTED: string; SESSION_ENDED: string };
     RemotePlayerEventType: { ANY_CHANGE: string };
   };
@@ -70,17 +69,25 @@ type CastWindow = Window & {
   chrome?: { cast: { media: CastSdk["media"] } };
 };
 
-/** Whether this browser may offer Cast: a Chromium one, once the receiver is registered. */
-export const castPossible = (win: object) => CAST_APP_ID !== "REPLACE_ME" && "chrome" in win;
+/**
+ * Whether the player offers Cast: never while the App ID is the placeholder; else in a Chromium
+ * browser on a secure origin, which the SDK requires.
+ */
+export const castPossible = (win: { isSecureContext: boolean }, appId = CAST_APP_ID) =>
+  appId !== "REPLACE_ME" && win.isSecureContext && "chrome" in win;
 
 let loading: Promise<CastSdk | undefined> | undefined;
-/** Loads the sender SDK once and sets the receiver; undefined where the browser cannot cast. */
+/** Loads the sender SDK once per page and sets the receiver; undefined where it cannot cast. */
 export function castSdk(win: Window = window): Promise<CastSdk | undefined> {
   return (loading ??= new Promise((resolve) => {
     const w = win as CastWindow;
     w.__onGCastApiAvailable = (yes) => {
       if (!yes || !w.cast || !w.chrome) return resolve(undefined);
-      w.cast.framework.CastContext.getInstance().setOptions({ receiverApplicationId: CAST_APP_ID });
+      // Resuming a saved session would have a later page load the SDK unasked.
+      w.cast.framework.CastContext.getInstance().setOptions({
+        receiverApplicationId: CAST_APP_ID,
+        resumeSavedSession: false,
+      });
       resolve({ framework: w.cast.framework, media: w.chrome.cast.media });
     };
     const script = win.document.createElement("script");
@@ -113,11 +120,18 @@ export function chromecast(sdk: () => Promise<CastSdk | undefined> = castSdk): R
     attach(_video, handover, hooks) {
       let disposed = false;
       let cast: ReturnType<typeof connect> | undefined;
-      void sdk().then((s) => {
-        if (s && !disposed) cast = connect(s, handover, hooks);
-      });
+      // Without the SDK no receiver is known, so the button shows wherever Cast is possible.
+      hooks.available(true);
       return {
-        pick: () => cast?.pick(),
+        pick() {
+          if (cast) return cast.pick();
+          void sdk().then((s) => {
+            if (disposed) return;
+            if (!s) return toast("Cast is not available in this browser.");
+            cast ??= connect(s, handover, hooks);
+            cast.pick();
+          });
+        },
         dispose() {
           disposed = true;
           cast?.dispose();
@@ -222,8 +236,6 @@ function connect(s: CastSdk, handover: () => Handover, hooks: RemoteHooks) {
     hooks.stream(casting.stream);
   }
 
-  const castState = () =>
-    hooks.available(context.getCastState() !== f.CastState.NO_DEVICES_AVAILABLE);
   const sessionState: Listener = (e) => {
     const session = context.getCurrentSession();
     if (e.sessionState === f.SessionState.SESSION_STARTED && session) void cast(session);
@@ -235,10 +247,8 @@ function connect(s: CastSdk, handover: () => Handover, hooks: RemoteHooks) {
     hooks.changed();
   };
   const E = f.CastContextEventType;
-  context.addEventListener(E.CAST_STATE_CHANGED, castState);
   context.addEventListener(E.SESSION_STATE_CHANGED, sessionState);
   controller.addEventListener(f.RemotePlayerEventType.ANY_CHANGE, changed);
-  castState();
 
   return {
     pick() {
@@ -249,11 +259,10 @@ function connect(s: CastSdk, handover: () => Handover, hooks: RemoteHooks) {
       else
         context
           .requestSession()
-          .catch((e) => e !== "cancel" && toast(`Could not cast: ${String(e)}`));
+          .catch((e) => e !== "cancel" && toast(`Could not cast (${String(e)}).`));
     },
     dispose() {
       disposed = true;
-      context.removeEventListener(E.CAST_STATE_CHANGED, castState);
       context.removeEventListener(E.SESSION_STATE_CHANGED, sessionState);
       controller.removeEventListener(f.RemotePlayerEventType.ANY_CHANGE, changed);
       casting?.dispose();
