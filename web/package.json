@@ -22,8 +22,7 @@
     "drift": "openapi-typescript ../server/api/openapi.yaml 2>/dev/null | cmp -s - packages/core/src/schema.gen.ts || { echo 'packages/core/src/schema.gen.ts is stale; run make generate' >&2; exit 1; }; node scripts/core-version.ts",
     "unit": "vitest run",
     "e2e": "playwright test",
-    "pack-core": "node scripts/core-version.ts && mkdir -p build && npm pack -w @rabbit-ears/core --pack-destination build",
-    "legacy": "vite --config legacy.vite.config.ts"
+    "pack-core": "node scripts/core-version.ts && mkdir -p build && npm pack -w @rabbit-ears/core --pack-destination build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
