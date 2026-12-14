@@ -10487,14 +10487,19 @@ components:
       type: string
       enum: [direct_play, remux, audio_transcode, video_transcode]
 
+    StreamAction:
+      type: string
+      description: What a plan entry does with a stream.
+      enum: [copy, convert]
+
     PlanEntry:
       type: object
       required: [position, verdict, videoAction, audioAction, subtitleAction, bad]
       properties:
         position: { type: integer }
         verdict: { $ref: "#/components/schemas/Verdict" }
-        videoAction: { type: string, enum: [copy, convert] }
-        audioAction: { type: string, enum: [copy, convert] }
+        videoAction: { $ref: "#/components/schemas/StreamAction" }
+        audioAction: { $ref: "#/components/schemas/StreamAction" }
         subtitleAction: { type: string, enum: [none, sidecar, convert, burn], description: "The server never sends convert." }
         bad: { type: boolean }
         badReason: { type: string }

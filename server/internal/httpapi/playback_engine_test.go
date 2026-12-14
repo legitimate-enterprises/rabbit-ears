@@ -321,7 +321,7 @@ func (e *env) hdrCopy(m uid.ID) api.PlaybackStream {
 	hdr["display"] = map[string]any{"width": 3840, "height": 2160, "refreshRate": 60, "hdrFormats": []string{"hdr10"}}
 	var st api.PlaybackStream
 	e.expect(201, "POST", "/playback/sessions", e.plain.token, map[string]any{"profileId": e.plain.account.ID, "itemId": m, "snapshot": hdr, "subtitleTrackId": e.trackID(m, "subrip")}, &st)
-	if st.Entry.VideoAction != api.PlanEntryVideoActionCopy || st.Negotiated.HdrFormat == nil {
+	if st.Entry.VideoAction != api.StreamActionCopy || st.Negotiated.HdrFormat == nil {
 		e.t.Fatalf("%+v", st)
 	}
 	return st
@@ -356,7 +356,7 @@ func TestHLGVariantStatesHLG(t *testing.T) {
 	hlg["display"] = map[string]any{"width": 3840, "height": 2160, "refreshRate": 60, "hdrFormats": []string{"hdr10", "hlg"}}
 	var st api.PlaybackStream
 	e.expect(201, "POST", "/playback/sessions", e.plain.token, map[string]any{"profileId": e.plain.account.ID, "itemId": m, "snapshot": hlg, "subtitleTrackId": e.trackID(m, "subrip")}, &st)
-	if st.Entry.VideoAction != api.PlanEntryVideoActionCopy || st.StreamKind != api.PlaybackStreamStreamKindHls {
+	if st.Entry.VideoAction != api.StreamActionCopy || st.StreamKind != api.PlaybackStreamStreamKindHls {
 		t.Fatalf("%+v", st)
 	}
 	if _, master := e.get(st.StreamUrl); !strings.Contains(string(master), ",FRAME-RATE=24.000,VIDEO-RANGE=HLG\n") {
@@ -775,7 +775,7 @@ func TestCopiedPlaylistUsesKeptKeyframes(t *testing.T) {
 	must(t, e.svc.MediaFiles.Repo().ReplaceKeyframes(files[0].ID, info.ModTime(), []float64{0, 4.25, 8.5}))
 	count := failingProbe(t)
 	st := e.start(m, roku())
-	if st.Entry.VideoAction != api.PlanEntryVideoActionCopy {
+	if st.Entry.VideoAction != api.StreamActionCopy {
 		t.Fatalf("%+v", st.Entry)
 	}
 	res, list := e.get(st.StreamUrl[:strings.LastIndex(st.StreamUrl, "/")+1] + "0/index.m3u8")
@@ -811,7 +811,7 @@ func TestSlowKeyframeProbeFallsBackToConversion(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	httpapi.SetBoundsWait(t, 100*time.Millisecond)
 	st := e.start(m, roku())
-	if st.Entry.VideoAction != api.PlanEntryVideoActionCopy {
+	if st.Entry.VideoAction != api.StreamActionCopy {
 		t.Fatalf("%+v", st.Entry)
 	}
 	began := time.Now()
@@ -822,11 +822,11 @@ func TestSlowKeyframeProbeFallsBackToConversion(t *testing.T) {
 	var sess api.Session
 	e.expect(200, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, &sess)
 	cur := sess.Plan[sess.CurrentEntry]
-	if cur.VideoAction == api.PlanEntryVideoActionCopy || cur.Bad {
+	if cur.VideoAction == api.StreamActionCopy || cur.Bad {
 		t.Fatalf("on %+v of %+v", cur, sess.Plan)
 	}
 	for _, p := range sess.Plan[:sess.CurrentEntry] {
-		if !p.Bad || p.VideoAction != api.PlanEntryVideoActionCopy {
+		if !p.Bad || p.VideoAction != api.StreamActionCopy {
 			t.Fatalf("%+v", sess.Plan)
 		}
 	}

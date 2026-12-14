@@ -7167,13 +7167,16 @@ export interface components {
         };
         /** @enum {string} */
         Verdict: "direct_play" | "remux" | "audio_transcode" | "video_transcode";
+        /**
+         * @description What a plan entry does with a stream.
+         * @enum {string}
+         */
+        StreamAction: "copy" | "convert";
         PlanEntry: {
             position: number;
             verdict: components["schemas"]["Verdict"];
-            /** @enum {string} */
-            videoAction: "copy" | "convert";
-            /** @enum {string} */
-            audioAction: "copy" | "convert";
+            videoAction: components["schemas"]["StreamAction"];
+            audioAction: components["schemas"]["StreamAction"];
             /**
              * @description The server never sends convert.
              * @enum {string}

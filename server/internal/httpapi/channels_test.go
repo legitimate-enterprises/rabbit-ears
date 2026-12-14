@@ -246,7 +246,7 @@ func TestChannelRunsProgramsAndIdentsAsOneStream(t *testing.T) {
 	e.svc.Stations.Now = func() time.Time { return now }
 
 	got := e.tune(st, e.plain.token, sdrWeb())
-	if got.OnAir.Now == nil || got.OnAir.Now.ItemId != first || got.Stream.Entry.Verdict != api.Remux || got.Stream.Entry.VideoAction != api.PlanEntryVideoActionCopy {
+	if got.OnAir.Now == nil || got.OnAir.Now.ItemId != first || got.Stream.Entry.Verdict != api.Remux || got.Stream.Entry.VideoAction != api.StreamActionCopy {
 		t.Fatalf("%+v", got)
 	}
 	base := strings.TrimSuffix(got.Stream.StreamUrl, "live.m3u8")
@@ -418,7 +418,7 @@ func TestChannelListenersShareAnEncoder(t *testing.T) {
 	tv, _, err := e.svc.Devices.Register(e.plain.account.ID, e.plain.household.ID, "TV", "web")
 	must(t, err)
 	three := e.tune(st, tv, hdrSnap, e.trackID(hdr, "subrip"))
-	if three.Stream.Entry.VideoAction != api.PlanEntryVideoActionCopy || len(engine.Transcoding()) > 1 {
+	if three.Stream.Entry.VideoAction != api.StreamActionCopy || len(engine.Transcoding()) > 1 {
 		t.Fatalf("%+v, slots %v", three.Stream.Entry, engine.Transcoding())
 	}
 	e.expect(204, "DELETE", "/playback/sessions/"+itoa(three.Stream.SessionId), tv, nil, nil)
@@ -549,7 +549,7 @@ func TestChannelProgramListsOnlyWhatItsEncoderWrites(t *testing.T) {
 	st, origin := e.lineup(air{m, 0})
 	e.svc.Stations.Now = func() time.Time { return origin.Add(time.Second) }
 	got := e.tune(st, e.plain.token, sdrWeb())
-	if got.Stream.Entry.VideoAction != api.PlanEntryVideoActionConvert {
+	if got.Stream.Entry.VideoAction != api.StreamActionConvert {
 		t.Fatalf("%+v", got.Stream.Entry)
 	}
 	list := e.playlist(got.Stream.StreamUrl, "#EXT-X-ENDLIST")

@@ -245,8 +245,8 @@ func toJoinCode(j *joincode.JoinCode) api.JoinCode {
 }
 
 func toPlanEntry(p *session.PlanEntry) api.PlanEntry {
-	return api.PlanEntry{Position: p.Position, Verdict: api.Verdict(p.Verdict), VideoAction: api.PlanEntryVideoAction(p.VideoAction),
-		AudioAction: api.PlanEntryAudioAction(p.AudioAction), SubtitleAction: api.PlanEntrySubtitleAction(p.SubtitleAction),
+	return api.PlanEntry{Position: p.Position, Verdict: api.Verdict(p.Verdict), VideoAction: api.StreamAction(p.VideoAction),
+		AudioAction: api.StreamAction(p.AudioAction), SubtitleAction: api.PlanEntrySubtitleAction(p.SubtitleAction),
 		Bad: p.Bad, BadReason: optStr(p.BadReason)}
 }
 
