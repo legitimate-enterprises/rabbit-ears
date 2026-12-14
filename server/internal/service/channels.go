@@ -400,7 +400,26 @@ func (c *ChannelService) Tune(ctx context.Context, st *station.Station, v statio
 	if _, err := c.Playlist(sess); err != nil {
 		return errors.Join(err, c.playback.End(sess.ID))
 	}
-	return nil
+	// A program whose file ran out before its slot, with nothing within
+	// the hour after it, leaves a stream that ends before it starts.
+	t.mu.Lock()
+	empty := t.tl.Ended() && len(t.tl.Pieces()) == 0
+	t.mu.Unlock()
+	if !empty {
+		return nil
+	}
+	if err := c.playback.End(sess.ID); err != nil {
+		return err
+	}
+	next, err := c.stations.repo.Upcoming(st.ID, now, v.Audience, 1)
+	if err != nil {
+		return err
+	}
+	off = &OffAirError{}
+	if len(next) > 0 {
+		off.Resumes = &next[0].Start
+	}
+	return off
 }
 
 // Playlist slides sess's window to now and returns its live playlist.

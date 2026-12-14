@@ -347,6 +347,36 @@ func TestChannelJoinsAnIdentInProgress(t *testing.T) {
 	}
 }
 
+// A program whose file ends before its slot, an edition's runtime being
+// another of its files', has nothing on air after the file: with no
+// program within the hour after the slot, a tune then is off the air and
+// leaves no session open, as one after the slot would be.
+func TestChannelTuneAfterTheFileRanOutIsOffAir(t *testing.T) {
+	e := newEnv(t)
+	films := e.library("movies")
+	gentle := e.film(films, "Gentle", "2001-01-01", "G")
+	e.file(gentle, 60000)
+	e.tracks(gentle)
+	st, origin := e.lineup(air{gentle, 0}, air{gentle, 2 * 3600})
+	if _, err := e.db.Exec(`UPDATE station_program SET ends_at = ends_at + 60000 WHERE starts_at = ?`, origin.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	now := origin.Add(90 * time.Second)
+	e.svc.Stations.Now = func() time.Time { return now }
+
+	raw := e.expect(409, "POST", "/stations/"+itoa(st.Id)+"/playback", e.plain.token, map[string]any{"snapshot": snapshot(), "live": true}, nil)
+	var off api.Error
+	must(t, json.Unmarshal(raw, &off))
+	if off.Code != api.ErrorCodeOffAir || off.ResumesAt == nil || !off.ResumesAt.Equal(origin.Add(2*time.Hour)) {
+		t.Fatalf("%s", raw)
+	}
+	var open int
+	must(t, e.db.QueryRow(`SELECT COUNT(*) FROM playback_session WHERE ended_at IS NULL`).Scan(&open))
+	if open != 0 {
+		t.Fatalf("%d sessions left open", open)
+	}
+}
+
 // A long gap is filled by idents of ten minutes each, so one not rendered
 // yet is soon there; the last takes what is left.
 func TestChannelFillsALongGapInParts(t *testing.T) {
