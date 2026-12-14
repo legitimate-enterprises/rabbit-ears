@@ -10,19 +10,19 @@ import {
 } from "react";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { ok, type Schemas } from "@rabbit-ears/core";
-import { local } from "@rabbit-ears/core/admin-format";
+import { local, LOG_LEVELS, PLATFORMS, platformName } from "@rabbit-ears/core/admin-format";
 import { Input, messageOf, toast } from "@rabbit-ears/web-ui";
 import { Card, Header, Tag } from "../components/common";
 import { useAdmin } from "../session";
 
 type Entry = Schemas["LogEntry"];
 
+// Debug as the minimum severity is everything, which All already is.
 const LEVELS: [string, string][] = [
   ["", "All"],
-  ["info", "Info"],
-  ["warn", "Warning"],
-  ["error", "Error"],
-  ["troubleshooting", "Troubleshooting"],
+  ...Object.entries(LOG_LEVELS)
+    .filter(([level]) => level !== "debug")
+    .map(([level, { label }]): [string, string] => [level, label]),
 ];
 const SOURCES: [string, string][] = [
   ["", "All"],
@@ -36,29 +36,13 @@ const SOURCES: [string, string][] = [
   ["server", "Server"],
   ["client", "Clients"],
 ];
-const PLATFORMS: [string, string][] = [
-  ["", "All platforms"],
-  ["web", "Web"],
-  ["ios", "iOS"],
-  ["macos", "macOS"],
-  ["tvos", "Apple TV"],
-  ["android", "Android"],
-  ["roku", "Roku"],
-];
-export const platformName = (p: string) => PLATFORMS.find(([v]) => v === p)?.[1] ?? p;
+const PLATFORM_OPTIONS: [string, string][] = [["", "All platforms"], ...Object.entries(PLATFORMS)];
 const WINDOWS: [string, string, number][] = [
   ["today", "Today", 0],
   ["hour", "Last hour", 3600e3],
   ["week", "Last 7 days", 7 * 86400e3],
   ["month", "Last 30 days", 30 * 86400e3],
 ];
-const LEVEL_TAG: Record<string, [string, string]> = {
-  debug: ["Debug", ""],
-  info: ["Info", ""],
-  warn: ["Warning", "warn"],
-  error: ["Error", "err"],
-  troubleshooting: ["Troubleshooting", "report"],
-};
 const PAGE = 100;
 const POLL_MS = 5000;
 const KINDS: Record<Schemas["LogRefKind"], string> = {
@@ -139,7 +123,7 @@ function Row({
   open: boolean;
   toggle: () => void;
 }) {
-  const [label, kind] = LEVEL_TAG[e.level] ?? [e.level, ""];
+  const { label, tag } = LOG_LEVELS[e.level] ?? { label: e.level, tag: "" };
   const c = e.client;
   const detail = !!(e.ffmpegCommand || e.transcodeReason || c);
   return (
@@ -149,7 +133,7 @@ function Row({
           {time === "today" || time === "hour" ? new Date(e.at).toLocaleTimeString() : local(e.at)}
         </td>
         <td>
-          <Tag kind={kind || undefined}>{label}</Tag>
+          <Tag kind={tag || undefined}>{label}</Tag>
         </td>
         <td>{c ? `${platformName(c.platform)} app` : e.source}</td>
         <td>
@@ -271,7 +255,7 @@ export default function LogsPage() {
           />
           <Select
             label="Platform"
-            options={PLATFORMS}
+            options={PLATFORM_OPTIONS}
             value={f.platform}
             onChange={(platform) => setF({ ...f, platform })}
           />

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { MOVIE_RATINGS, ok, paged, TV_RATINGS, type Schemas } from "@rabbit-ears/core";
-import { age, local } from "@rabbit-ears/core/admin-format";
+import { age, local, platformName } from "@rabbit-ears/core/admin-format";
 import { modelName, simulated } from "@rabbit-ears/core/device-models";
 import { Avatar } from "@rabbit-ears/web-ui";
 import {
@@ -32,7 +32,6 @@ import {
   type Household,
 } from "../components/households-dialogs";
 import { useAdmin } from "../session";
-import { platformName } from "./logs";
 
 type Device = Schemas["Device"];
 type JoinCode = Schemas["JoinCode"];

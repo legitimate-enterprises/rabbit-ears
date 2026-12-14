@@ -16,6 +16,27 @@ export function age(birthday: string, now = new Date()): number {
   return now.getFullYear() - y - (before ? 1 : 0);
 }
 
+/** Each log level's label and the tag style that marks it ("" for none). */
+export const LOG_LEVELS: Record<Schemas["LogLevel"], { label: string; tag: string }> = {
+  debug: { label: "Debug", tag: "" },
+  info: { label: "Info", tag: "" },
+  warn: { label: "Warning", tag: "warn" },
+  error: { label: "Error", tag: "err" },
+  troubleshooting: { label: "Troubleshooting", tag: "report" },
+};
+
+/** Each platform as people name it. */
+export const PLATFORMS: Record<Schemas["Platform"], string> = {
+  web: "Web",
+  ios: "iOS",
+  macos: "macOS",
+  tvos: "Apple TV",
+  android: "Android",
+  roku: "Roku",
+};
+/** A platform as named, or as reported when this client does not know it. */
+export const platformName = (p: string) => PLATFORMS[p as Schemas["Platform"]] ?? p;
+
 export const local = (iso?: string) => (iso ? new Date(iso).toLocaleString() : "-");
 
 export function hour12(h: number): string {

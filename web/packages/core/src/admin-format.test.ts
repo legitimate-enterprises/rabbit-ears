@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, ago, timeLeft } from "./admin-format";
+import { age, ago, LOG_LEVELS, platformName, timeLeft } from "./admin-format";
 import { modelName, simulated } from "./device-models";
 
 describe("ago", () => {
@@ -50,5 +50,22 @@ describe("timeLeft", () => {
 
   it("says nothing without an estimate", () => {
     expect(timeLeft(undefined)).toBeNull();
+  });
+});
+
+describe("platformName", () => {
+  it("names each platform and leaves an unknown one as reported", () => {
+    expect(platformName("tvos")).toBe("Apple TV");
+    expect(platformName("macos")).toBe("macOS");
+    expect(platformName("watchos")).toBe("watchos");
+  });
+});
+
+describe("LOG_LEVELS", () => {
+  it("labels each level and tags the ones that stand out", () => {
+    expect(LOG_LEVELS.warn).toEqual({ label: "Warning", tag: "warn" });
+    expect(LOG_LEVELS.error).toEqual({ label: "Error", tag: "err" });
+    expect(LOG_LEVELS.troubleshooting).toEqual({ label: "Troubleshooting", tag: "report" });
+    expect(LOG_LEVELS.info).toEqual({ label: "Info", tag: "" });
   });
 });
