@@ -6727,6 +6727,12 @@ export interface components {
              * Format: int64
              * @description Telemetry: the throughput the player measured, bits per second.
              */
+            measuredBitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description measuredBitrate.
+             */
             measuredBitrateBps?: number;
             /**
              * Format: int64
@@ -6740,6 +6746,12 @@ export interface components {
             /**
              * Format: int64
              * @description Telemetry: that variant's bits per second.
+             */
+            rungBitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description rungBitrate.
              */
             rungBitrateBps?: number;
             /**
@@ -6758,6 +6770,12 @@ export interface components {
             /**
              * Format: int64
              * @description The best rung's bits per second, as planned; absent when unknown.
+             */
+            bitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description bitrate.
              */
             bitrateBps?: number;
             /** @description Position of the plan entry in use. */

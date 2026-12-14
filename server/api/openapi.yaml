@@ -9953,17 +9953,35 @@ components:
           type: string
           format: date-time
           description: When a position report last changed paused; absent while it never has.
-        measuredBitrateBps: { type: integer, format: int64, description: "Telemetry: the throughput the player measured, bits per second." }
+        measuredBitrate: { type: integer, format: int64, description: "Telemetry: the throughput the player measured, bits per second." }
+        measuredBitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use measuredBitrate.
+          description: measuredBitrate.
         bufferMs: { type: integer, format: int64, description: "Telemetry: how far ahead the player holds." }
         stallCount: { type: integer, description: "Telemetry: the stalls the player counted in this session." }
         rungHeight: { type: integer, description: "Telemetry: the height of the variant the player is on." }
-        rungBitrateBps: { type: integer, format: int64, description: "Telemetry: that variant's bits per second." }
+        rungBitrate: { type: integer, format: int64, description: "Telemetry: that variant's bits per second." }
+        rungBitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use rungBitrate.
+          description: rungBitrate.
         telemetryAt: { type: string, format: date-time, description: When the latest telemetry arrived. }
         videoWidth: { type: integer, description: The best rung of the entry in use; absent for audio. }
         videoHeight: { type: integer, description: The best rung of the entry in use; absent for audio. }
         videoCodec: { type: string, description: "ffprobe name of the video codec delivered, such as h264 or hevc; absent for audio." }
         audioCodec: { type: string, description: "ffprobe name of the audio codec delivered, such as aac or eac3; absent without audio." }
-        bitrateBps: { type: integer, format: int64, description: "The best rung's bits per second, as planned; absent when unknown." }
+        bitrate: { type: integer, format: int64, description: "The best rung's bits per second, as planned; absent when unknown." }
+        bitrateBps:
+          type: integer
+          format: int64
+          deprecated: true
+          x-deprecated-reason: Use bitrate.
+          description: bitrate.
         currentEntry: { type: integer, description: Position of the plan entry in use. }
         plan:
           type: array

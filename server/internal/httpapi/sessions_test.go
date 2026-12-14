@@ -72,7 +72,7 @@ func TestAdminSessionsReportTheClientAndItsStream(t *testing.T) {
 	if s.Playing.Kind != api.SessionPlayingKindMovie || s.Playing.Title != "Film" || s.Playing.StationId != nil || s.Playing.ShowId != nil {
 		t.Fatalf("%+v", s.Playing)
 	}
-	if s.Paused || s.PauseChangedAt != nil || s.MeasuredBitrateBps != nil || s.TelemetryAt != nil {
+	if s.Paused || s.PauseChangedAt != nil || s.MeasuredBitrate != nil || s.MeasuredBitrateBps != nil || s.TelemetryAt != nil {
 		t.Fatalf("nothing reported yet: %+v", s)
 	}
 	if s.VideoCodec == nil || *s.VideoCodec != "h264" || s.AudioCodec == nil || *s.AudioCodec != "aac" || s.VideoHeight == nil || *s.VideoHeight != 1080 ||
@@ -98,9 +98,15 @@ func TestAdminSessionsReportTheClientAndItsStream(t *testing.T) {
 	e.forwarded(200, "PUT", sid+"/throughput", e.plain.token, "198.51.100.9", map[string]any{"measuredBitrate": 5000000, "bufferMs": 12000,
 		"stallCount": 2, "rungHeight": 720, "rungBitrate": 3000000}, nil)
 	s = e.adminSession(st.SessionId)
-	if s.MeasuredBitrateBps == nil || *s.MeasuredBitrateBps != 5000000 || *s.BufferMs != 12000 || *s.StallCount != 2 || *s.RungHeight != 720 ||
-		*s.RungBitrateBps != 3000000 || s.TelemetryAt == nil {
+	if s.MeasuredBitrate == nil || *s.MeasuredBitrate != 5000000 || *s.BufferMs != 12000 || *s.StallCount != 2 || *s.RungHeight != 720 ||
+		*s.RungBitrate != 3000000 || s.TelemetryAt == nil {
 		t.Fatalf("the latest telemetry: %+v", s)
+	}
+	// The deprecated names say the same.
+	for _, p := range [][2]*int64{{s.MeasuredBitrate, s.MeasuredBitrateBps}, {s.RungBitrate, s.RungBitrateBps}} {
+		if p[1] == nil || *p[1] != *p[0] {
+			t.Fatalf("a deprecated bitrate %v, want %d", p[1], *p[0])
+		}
 	}
 
 	network := map[string]any{"discoveredLocally": true, "metered": false, "lowData": false, "vpn": false, "auto": true}
@@ -112,7 +118,7 @@ func TestAdminSessionsReportTheClientAndItsStream(t *testing.T) {
 	e.expect(204, "DELETE", sid, e.plain.token, nil, nil)
 	var page api.SessionPage
 	e.expect(200, "GET", "/sessions", e.admin.token, nil, &page)
-	if len(page.Items) != 1 || page.Items[0].ClientIp == nil || page.Items[0].MeasuredBitrateBps != nil {
+	if len(page.Items) != 1 || page.Items[0].ClientIp == nil || page.Items[0].MeasuredBitrate != nil || page.Items[0].MeasuredBitrateBps != nil {
 		t.Fatalf("an ended session keeps its address and drops its telemetry: %+v", page)
 	}
 }

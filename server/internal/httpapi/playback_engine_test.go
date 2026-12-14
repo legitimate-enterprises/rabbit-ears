@@ -171,7 +171,7 @@ func TestHLSTranscodePlays(t *testing.T) {
 	}
 	var sess api.Session
 	e.expect(200, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, &sess)
-	if sess.VideoEncoder != videoEncoder || sess.Encoder != encoder || sess.TranscodeReason == nil || !strings.Contains(*sess.TranscodeReason, "hevc") {
+	if sess.VideoEncoder != videoEncoder || sess.Encoder != encoder || sess.Bitrate == nil || sess.BitrateBps == nil || *sess.BitrateBps != *sess.Bitrate || sess.TranscodeReason == nil || !strings.Contains(*sess.TranscodeReason, "hevc") {
 		t.Fatalf("now playing names the encoder and why: %+v", sess)
 	}
 	res, master := e.get(st.StreamUrl)

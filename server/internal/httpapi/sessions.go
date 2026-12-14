@@ -48,10 +48,11 @@ func (s *Server) session(v *session.Session) (api.Session, error) {
 			return api.Session{}, err
 		}
 		for _, t := range last {
-			out.MeasuredBitrateBps, out.BufferMs, out.StallCount, out.TelemetryAt = &t.MeasuredBitrate, &t.BufferMs, &t.StallCount, &t.At
-			out.RungHeight, out.RungBitrateBps = t.RungHeight, t.RungBitrate
+			out.MeasuredBitrate, out.BufferMs, out.StallCount, out.TelemetryAt = &t.MeasuredBitrate, &t.BufferMs, &t.StallCount, &t.At
+			out.RungHeight, out.RungBitrate = t.RungHeight, t.RungBitrate
 		}
 	}
+	out.MeasuredBitrateBps, out.RungBitrateBps, out.BitrateBps = out.MeasuredBitrate, out.RungBitrate, out.Bitrate
 	return out, nil
 }
 
@@ -59,7 +60,7 @@ func (s *Server) session(v *session.Session) (api.Session, error) {
 func delivered(out *api.Session, e *session.PlanEntry, m playback.Media) {
 	n := negotiate(e, m)
 	if n.Bitrate > 0 {
-		out.BitrateBps = &n.Bitrate
+		out.Bitrate = &n.Bitrate
 	}
 	if v := playback.VideoTrack(m); v != nil {
 		codec := v.Codec
