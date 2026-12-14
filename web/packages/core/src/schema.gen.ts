@@ -2358,6 +2358,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/playback/streams/{streamKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The stream of the session's plan entry in use, for a Cast receiver, by the session's stream key.
+         * @description A fallback after an encoder failure keeps the stream key and moves the session to its next plan entry, whose URLs differ: a receiver whose media answers 404 asks here and loads the stream answered. A key that answers 404 here has ended with its session, or been replaced by a restart its sender loads.
+         */
+        get: operations["getStreamPlayback"];
+        put?: never;
+        post?: never;
+        /** endPlayback for a Cast receiver, by the session's stream key. */
+        delete: operations["endStreamPlayback"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/playback/streams/{streamKey}/artwork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The poster of the item the session plays, for a Cast receiver, by the session's stream key.
+         * @description The image the item's posterUrl names, and only that: no other item or image is reachable here. On a live station the item changes under the same key, so every use revalidates. Not found while the item has no poster.
+         */
+        get: operations["getStreamArtwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/playback/streams/{streamKey}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * reportPlaybackPosition for a Cast receiver, by the session's stream key.
+         * @description As reportPlaybackPosition, which it keeps the session live as: a receiver reporting every 10 seconds keeps its session open while the sender sleeps.
+         */
+        put: operations["reportStreamPosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/playback/streams/{streamKey}/retune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * startStationPlayback again for a Cast receiver, by the stream key of its station session.
+         * @description Tunes the session's station in again for the same device and
+         *     profile, with the capability snapshot and track choice the session
+         *     was started with, where a sender would call startStationPlayback:
+         *     when a program's stream ends, when a live stream ends, and at
+         *     resumesAt off the air. On success the session ends and a new one
+         *     answers, with a new streamKey. On any refusal the session stays
+         *     open, so the receiver may ask again with the same key, and keeps
+         *     it open by reporting its position. Refusals are
+         *     startStationPlayback's: 409 off_air with resumesAt, 403 when the
+         *     program on fails the kid filter, 409 conflict when it cannot play.
+         *
+         *     404 for a key of no open session, of a session not on a station,
+         *     of a device signed out, and of a session the server no longer holds
+         *     the snapshot of, since a restart.
+         */
+        post: operations["retuneStreamStation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts": {
         parameters: {
             query?: never;
@@ -4921,6 +5027,11 @@ export interface components {
         };
         /** @enum {string} */
         Platform: "web" | "macos" | "ios" | "tvos" | "roku" | "android";
+        /**
+         * @description A Platform, or `chromecast`, which a stream plays on but no device signs in as.
+         * @enum {string}
+         */
+        PlaybackPlatform: "web" | "macos" | "ios" | "tvos" | "roku" | "android" | "chromecast";
         SetupRequest: {
             serverName: string;
             name: string;
@@ -6946,7 +7057,14 @@ export interface components {
             refreshRate: number;
             /** @description Empty for an SDR display. */
             hdrFormats: components["schemas"]["HdrFormat"][];
+            /** @description Where the picture goes when it is not this device's own screen; absent means its own screen. Sent on every play request and re-sent with updatePlaybackDisplay on every route change, absent once the picture is back. */
+            target?: components["schemas"]["DisplayTarget"];
         };
+        /**
+         * @description `airplay`: the player's video routes to an AirPlay receiver, which fetches the stream itself and draws no client overlay. The HLS master playlist then lists the file's text subtitle tracks as WebVTT renditions (group `subs`), the selected one DEFAULT=YES, in the order the file holds them; the player selects the rendition itself. A file that would play directly while a text subtitle is selected plays as HLS instead. Turning it on or off restarts an HLS stream, whose master playlist changes.
+         * @enum {string}
+         */
+        DisplayTarget: "airplay";
         /** @description Group C. Re-sent on a headphone, Bluetooth, HDMI or AirPlay route change. */
         AudioRouteCapabilities: {
             channels: number;
@@ -7012,6 +7130,8 @@ export interface components {
              * @description Absent resumes from watch state.
              */
             positionMs?: number;
+            /** @description The platform the stream plays on when it is not the calling device: `chromecast` when a sender starts the session for a Cast receiver, whose capability snapshot it passes on. A chromecast player renders only WebVTT, so a bitmap subtitle is burned in whatever subtitleFormats says. Absent means the calling device. */
+            platform?: components["schemas"]["PlaybackPlatform"];
             /** @description The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
             playlistId?: components["schemas"]["Id"];
             /** @description With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId. */
@@ -7172,6 +7292,8 @@ export interface components {
             entry: components["schemas"]["PlanEntry"];
             /** @description Server-relative and opaque. It carries its own authorization; clients add no headers. */
             streamUrl: string;
+            /** @description Always present. The secret that authorizes streamUrl and the /playback/streams/{streamKey} operations, for a Cast receiver that has no device token. A restart answers a new one; the old one then answers 404. */
+            streamKey?: string;
             /** @enum {string} */
             streamKind: "file" | "hls";
             /**
@@ -8118,7 +8240,13 @@ export interface components {
             audioTrackId?: components["schemas"]["Id"];
             subtitleTrackId?: components["schemas"]["Id"];
             snapshot: components["schemas"]["CapabilitySnapshot"];
+            /** @description As PlaybackRequest's. */
+            platform?: components["schemas"]["PlaybackPlatform"];
             /** @description The client plays a movies or tv station as one continuous stream. Absent means false. */
+            live?: boolean;
+        };
+        StationRetuneRequest: {
+            /** @description As StationPlaybackRequest's. Absent means false. */
             live?: boolean;
         };
         StationPlayback: {
@@ -8698,6 +8826,8 @@ export interface components {
         /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
         LogLevel: components["schemas"]["LogLevel"];
         LogSource: string;
+        /** @description PlaybackStream.streamKey. */
+        StreamKey: string;
         /** @description Only client entries from this platform. */
         LogPlatform: components["schemas"]["Platform"];
         LogSince: string;
@@ -12819,6 +12949,132 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getStreamPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream in use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackStream"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    endStreamPlayback: {
+        parameters: {
+            query?: {
+                /** @description The final position, recorded as a position report is before the session ends. */
+                positionMs?: number;
+            };
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended; the server stops any encoder. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStreamArtwork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CustomImage"];
+            304: components["responses"]["CustomImageCurrent"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reportStreamPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionReport"];
+            };
+        };
+        responses: {
+            /** @description Recorded on the session and the profile's watch state. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retuneStreamStation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StationRetuneRequest"];
+            };
+        };
+        responses: {
+            /** @description Tuned in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationPlayback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listAccounts: {

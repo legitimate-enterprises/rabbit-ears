@@ -1,6 +1,6 @@
 {
   "name": "@rabbit-ears/core",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "description": "Rabbit Ears API client, domain logic and protocols shared by every JavaScript client; no DOM.",
   "license": "MIT",
   "type": "module",
