@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -79,7 +80,7 @@ func (s *ClientErrorService) limit(id uid.ID, n int, now time.Time) error {
 // version app on os; an entry whose id is stored already is skipped, and
 // one without an id is given a new one.
 func (s *ClientErrorService) Report(d *device.Device, profile uid.ID, app, os string, es []ClientError) error {
-	now := s.Now().UTC().Truncate(time.Millisecond)
+	now := db.Instant(s.Now())
 	if err := s.limit(d.ID, len(es), now); err != nil {
 		return err
 	}

@@ -77,7 +77,7 @@ func (r *Repo) Create(g *Genre) error {
 	if g.ID.IsZero() {
 		g.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	g.CreatedAt, g.ModifiedAt = now, now
 	_, err := r.d.Exec(`INSERT INTO genre (`+cols+`) VALUES (?, ?, ?, ?, ?)`, g.ID, g.Name, g.TMDBID, db.Ms(now), db.Ms(now))
 	return db.Wrap(err)
@@ -90,7 +90,7 @@ func (r *Repo) Get(id uid.ID) (*Genre, error) {
 
 // Update rewrites a genre.
 func (r *Repo) Update(g *Genre) error {
-	g.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	g.ModifiedAt = db.Now()
 	return db.ExecOne(r.d, `UPDATE genre SET name = ?, tmdb_id = ?, modified_at = ? WHERE id = ?`, g.Name, g.TMDBID, db.Ms(g.ModifiedAt), g.ID)
 }
 

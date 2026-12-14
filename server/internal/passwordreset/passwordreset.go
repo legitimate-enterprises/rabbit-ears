@@ -42,7 +42,7 @@ func scan(s db.Scanner) (*Reset, error) {
 // account, so only the newest can be redeemed.
 func (r *Repo) Replace(x *Reset) error {
 	x.ID = uid.New()
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	x.CreatedAt, x.ModifiedAt = now, now
 	return db.InTx(r.d, func(d db.DBTX) error {
 		if _, err := d.Exec(`DELETE FROM password_reset WHERE account_id = ?`, x.AccountID); err != nil {

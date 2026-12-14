@@ -159,7 +159,7 @@ func (r *Repo) SetDismissed(id uid.ID, at *time.Time) error {
 	return db.ExecOne(r.d, `UPDATE identity_review SET dismissed_at = ?, modified_at = ? WHERE id = ?`, db.NullMs(at), db.Ms(now()), id)
 }
 
-func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+func now() time.Time { return db.Now() }
 
 // Raise records rv, of an item or else of a path, with its evidence. A
 // review of the same subject and reason is kept, with when it was raised

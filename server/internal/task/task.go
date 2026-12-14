@@ -72,7 +72,7 @@ func (r *Repo) Create(t *Task) error {
 	if t.ID.IsZero() {
 		t.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	t.CreatedAt, t.ModifiedAt = now, now
 	var iv any
 	if t.IntervalSeconds != nil {
@@ -114,7 +114,7 @@ func (r *Repo) Update(t *Task) error {
 	if t.IntervalSeconds != nil {
 		iv = *t.IntervalSeconds
 	}
-	t.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	t.ModifiedAt = db.Now()
 	return db.ExecOne(r.d, `UPDATE task SET name=?, kind=?, interval_seconds=?, enabled=?, next_run_at=?, run_requested_at=?, modified_at=? WHERE id=?`,
 		t.Name, t.Kind, iv, t.Enabled, db.NullMs(t.NextRunAt), db.NullMs(t.RunRequestedAt), db.Ms(t.ModifiedAt), t.ID)
 }

@@ -188,7 +188,7 @@ func (r *Repo) Create(s *Session, plan []*PlanEntry) error {
 	if s.ID.IsZero() {
 		s.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	s.StartedAt, s.CreatedAt, s.ModifiedAt = now, now, now
 	return db.InTx(r.d, func(d db.DBTX) error {
 		_, err := d.Exec(`INSERT INTO playback_session (id, device_id, account_id, item_id, media_file_id, position_ms, current_entry, started_at,
@@ -396,7 +396,7 @@ func (r *Repo) AddSample(v *Sample) error {
 	if v.ID.IsZero() {
 		v.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	v.CreatedAt, v.ModifiedAt = now, now
 	return db.InTx(r.d, func(d db.DBTX) error {
 		_, err := d.Exec(`INSERT INTO throughput_sample (id, session_id, at, measured_bitrate, buffer_ms, stall_count, current_rung, rung_height, rung_bitrate,

@@ -797,7 +797,7 @@ func watchedAt(at *time.Time) *time.Time {
 	if at == nil {
 		return nil
 	}
-	v, now := at.UTC().Truncate(time.Millisecond), time.Now().UTC().Truncate(time.Millisecond)
+	v, now := db.Instant(*at), db.Now()
 	if v.After(now) {
 		v = now
 	}

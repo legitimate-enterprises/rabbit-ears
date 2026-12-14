@@ -84,7 +84,7 @@ func (r *Repo) Create(p *Person) error {
 	if p.ID.IsZero() {
 		p.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	p.CreatedAt, p.ModifiedAt = now, now
 	_, err := r.d.Exec(`INSERT INTO person (`+cols+`) VALUES (?, ?, ?, ?, ?, ?)`, p.ID, p.TMDBID, p.Name, db.NullStr(p.ProfilePath),
 		db.Ms(now), db.Ms(now))
@@ -106,7 +106,7 @@ func (r *Repo) Get(id uid.ID) (*Person, error) {
 
 // Update rewrites a person.
 func (r *Repo) Update(p *Person) error {
-	p.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	p.ModifiedAt = db.Now()
 	return db.ExecOne(r.d, `UPDATE person SET tmdb_id = ?, name = ?, profile_path = ?, modified_at = ? WHERE id = ?`, p.TMDBID, p.Name,
 		db.NullStr(p.ProfilePath), db.Ms(p.ModifiedAt), p.ID)
 }

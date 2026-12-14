@@ -87,7 +87,7 @@ func scanInto(s db.Scanner, c *Collection, more ...any) error {
 // PutTMDB inserts or updates the collection c.TMDBID names and fills ID.
 // An empty overview keeps the stored one.
 func (r *Repo) PutTMDB(c *Collection) error {
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	c.ModifiedAt = now
 	err := r.d.QueryRow(`INSERT INTO collection (id, tmdb_id, name, overview, poster_path, backdrop_path, created_at, modified_at)
 		VALUES (?,?,?,?,?,?,?,?)

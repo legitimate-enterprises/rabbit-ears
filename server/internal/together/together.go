@@ -80,7 +80,7 @@ func (r *Repo) Create(w *Together, first *Member) error {
 		w.ID = uid.New()
 	}
 	return db.InTx(r.d, func(d db.DBTX) error {
-		now := time.Now().UTC().Truncate(time.Millisecond)
+		now := db.Now()
 		w.Version, w.CreatedAt, w.ModifiedAt = 1, now, now
 		opener, editor := first.AccountID, first.AccountID
 		w.CreatedBy, w.ModifiedBy = &opener, &editor
@@ -127,7 +127,7 @@ func (r *Repo) ForDevice(deviceID uid.ID) ([]*Together, error) {
 // Update writes w's play state, version, start and end as given, naming by,
 // the profile whose action it is, as who changed it.
 func (r *Repo) Update(w *Together, by *uid.ID) error {
-	w.ModifiedAt, w.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	w.ModifiedAt, w.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE watch_together SET playing=?, position_ms=?, position_at=?, paused_by=?, version=?, started_at=?, ended_at=?,
 		ended_by=?, modified_at=?, modified_by=? WHERE id=?`, w.Playing, w.PositionMs, db.Ms(w.PositionAt), w.PausedBy, w.Version, db.NullMs(w.StartedAt),
 		db.NullMs(w.EndedAt), w.EndedBy, db.Ms(w.ModifiedAt), by, w.ID)

@@ -70,7 +70,7 @@ func NewDeviceLinkService(d *sql.DB) *DeviceLinkService {
 func (s *DeviceLinkService) Repo() *devicelink.Repo { return s.repo }
 
 // now is at the millisecond the database keeps.
-func (s *DeviceLinkService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
+func (s *DeviceLinkService) now() time.Time { return db.Instant(s.Now()) }
 
 // Status is a link's status as of now.
 func (s *DeviceLinkService) Status(l *devicelink.Link) string { return l.StatusAt(s.now()) }

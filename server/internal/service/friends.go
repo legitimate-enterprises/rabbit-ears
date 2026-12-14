@@ -66,7 +66,7 @@ func (s *FriendService) Unfriend(a, b uid.ID) error {
 	})
 }
 
-func (s *FriendService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
+func (s *FriendService) now() time.Time { return db.Instant(s.Now()) }
 
 // count counts a send by an adult, or refuses it with *RateLimitedError.
 func (s *sendLimit) count(id uid.ID, now time.Time) error {

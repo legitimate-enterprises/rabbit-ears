@@ -73,7 +73,7 @@ func (r *Repo) Set(c *Cover, by *uid.ID) error {
 			return db.Wrap(err)
 		}
 		c.ID = uid.New()
-		c.CreatedAt = time.Now().UTC().Truncate(time.Millisecond)
+		c.CreatedAt = db.Now()
 		c.ModifiedAt, c.CreatedBy, c.ModifiedBy = c.CreatedAt, by, by
 		var jpeg any
 		if c.ItemID == nil {

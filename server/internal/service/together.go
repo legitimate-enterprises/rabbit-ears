@@ -383,7 +383,7 @@ func (v Shared) PositionMs() int64 {
 // Present reports a member polled within Present of At.
 func (v Shared) Present(m *together.Member) bool { return v.At.Sub(m.LastSeenAt) < Present }
 
-func (s *WatchTogetherService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
+func (s *WatchTogetherService) now() time.Time { return db.Instant(s.Now()) }
 
 // load reads one Watch together the profile finds and
 // ends it if its members went quiet; one it does not find is not found, nor

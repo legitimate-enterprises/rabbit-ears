@@ -267,7 +267,7 @@ func (p *PlaybackService) Open(o PlaybackStart) (*session.Session, error) {
 	// Playing a row of a container moves the profile's place there, and a
 	// finish of the session moves it on.
 	var inPlaylist, inCollection *uid.ID
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	if o.Index != nil && KeepsProgress(o.From) {
 		m := ProgressMove{Index: *o.Index, ItemID: o.Item.ID}
 		if _, err := p.progress.MoveTold(progress.Playlist, o.Profile.ID, o.From.ID, m, now, browsing); err != nil {

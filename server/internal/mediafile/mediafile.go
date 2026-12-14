@@ -102,7 +102,7 @@ type Repo struct{ d db.DBTX }
 // New returns a repository over d.
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
-func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+func now() time.Time { return db.Now() }
 
 // fcols reads a file aliased f.
 const fcols = `f.id, (SELECT MIN(x.item_id) FROM item_file x WHERE x.media_file_id = f.id), f.path, f.size_bytes, f.file_modified_at,

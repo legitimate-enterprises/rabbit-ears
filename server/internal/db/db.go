@@ -135,6 +135,12 @@ func Limit(n int) int {
 	return n
 }
 
+// Now is the current instant as the database keeps it: UTC, to the millisecond.
+func Now() time.Time { return Instant(time.Now()) }
+
+// Instant is t as the database keeps it, for an injected clock.
+func Instant(t time.Time) time.Time { return t.UTC().Truncate(time.Millisecond) }
+
 // Ms encodes an instant as Unix milliseconds, so the stored value is UTC
 // whatever zone the caller's time carries.
 func Ms(t time.Time) int64 { return t.UnixMilli() }

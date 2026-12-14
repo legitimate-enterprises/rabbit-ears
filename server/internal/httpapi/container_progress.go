@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
@@ -67,7 +68,7 @@ func progressAt(at *time.Time) time.Time {
 	if v := watchedAt(at); v != nil {
 		return *v
 	}
-	return time.Now().UTC().Truncate(time.Millisecond)
+	return db.Now()
 }
 
 // moveProgress moves the profile's progress through a container as of at,

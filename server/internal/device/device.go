@@ -61,7 +61,7 @@ func (r *Repo) Create(v *Device) error {
 	if v.ID.IsZero() {
 		v.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	v.CreatedAt, v.ModifiedAt = now, now
 	_, err := r.d.Exec(`INSERT INTO device (id, token_hash, name, platform, account_id, household_id, last_seen_at, revoked_at, created_at, modified_at,
 		linked) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, v.ID, v.TokenHash, v.Name, v.Platform, v.AccountID, v.HouseholdID, db.NullMs(v.LastSeenAt),
@@ -97,7 +97,7 @@ func (r *Repo) ByAccount(accountID uid.ID) ([]*Device, error) {
 
 // Update writes the mutable fields.
 func (r *Repo) Update(v *Device) error {
-	v.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	v.ModifiedAt = db.Now()
 	return db.ExecOne(r.d, `UPDATE device SET name=?, platform=?, household_id=?, last_seen_at=?, revoked_at=?, modified_at=? WHERE id=?`,
 		v.Name, v.Platform, v.HouseholdID, db.NullMs(v.LastSeenAt), db.NullMs(v.RevokedAt), db.Ms(v.ModifiedAt), v.ID)
 }

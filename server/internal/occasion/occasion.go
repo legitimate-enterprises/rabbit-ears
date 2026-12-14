@@ -122,7 +122,7 @@ func fields(o *Occasion) []any {
 	return append(append([]any{o.Name, nullZero(o.Month), nullZero(o.Day), o.DaysBefore, o.DaysAfter}, c...), o.Active)
 }
 
-func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+func now() time.Time { return db.Now() }
 
 // Create inserts o with its dates, keywords and phrases, filling a zero ID and the
 // audit fields.

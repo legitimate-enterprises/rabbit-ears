@@ -67,7 +67,7 @@ func (r *Repo) Create(p *Provider, by *uid.ID) error {
 	if p.ID.IsZero() {
 		p.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	p.CreatedAt, p.ModifiedAt, p.CreatedBy, p.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO sso_provider (id, name, issuer, client_id, client_secret, required_group, links_by_email, enabled,
 		created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, p.ID, p.Name, p.Issuer, p.ClientID,
@@ -97,7 +97,7 @@ func (r *Repo) query(q string, args ...any) ([]*Provider, error) {
 
 // Update writes every mutable field of p.
 func (r *Repo) Update(p *Provider, by *uid.ID) error {
-	p.ModifiedAt, p.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	p.ModifiedAt, p.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE sso_provider SET name=?, issuer=?, client_id=?, client_secret=?, required_group=?, links_by_email=?, enabled=?,
 		modified_at=?, modified_by=? WHERE id=?`, p.Name, p.Issuer, p.ClientID, db.NullStr(p.ClientSecret), db.NullStr(p.RequiredGroup), p.LinksByEmail,
 		p.Enabled, db.Ms(p.ModifiedAt), by, p.ID)
@@ -127,7 +127,7 @@ func (r *Repo) CreateIdentity(i *Identity) error {
 	if i.ID.IsZero() {
 		i.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	i.CreatedAt, i.ModifiedAt = now, now
 	_, err := r.d.Exec(`INSERT INTO account_identity (id, account_id, provider_id, subject, email, created_at, modified_at) VALUES (?,?,?,?,?,?,?)`,
 		i.ID, i.AccountID, i.ProviderID, i.Subject, db.NullStr(i.Email), db.Ms(now), db.Ms(now))

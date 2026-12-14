@@ -139,7 +139,7 @@ func (r *Repo) Create(a *Account, by *uid.ID) error {
 	if a.ID.IsZero() {
 		a.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	a.CreatedAt, a.ModifiedAt, a.CreatedBy, a.ModifiedBy = now, now, by, by
 	if a.FilterMode == "" {
 		a.FilterMode = FilterRatings
@@ -177,7 +177,7 @@ func (r *Repo) ByEmail(email string) (*Account, error) {
 
 // Update writes every mutable field of a.
 func (r *Repo) Update(a *Account, by *uid.ID) error {
-	a.ModifiedAt, a.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	a.ModifiedAt, a.ModifiedBy = db.Now(), by
 	args := a.args()
 	// A statement that sets email or household_id compiles every sync
 	// trigger that follows them, tens of milliseconds; set them only when
@@ -338,7 +338,7 @@ func (r *Repo) Rehome(a *Account, householdID *uid.ID, by *uid.ID) error {
 			return err
 		}
 	}
-	a.HouseholdID, a.ModifiedAt, a.ModifiedBy = householdID, time.Now().UTC().Truncate(time.Millisecond), by
+	a.HouseholdID, a.ModifiedAt, a.ModifiedBy = householdID, db.Now(), by
 	return db.ExecOne(r.d, `UPDATE account SET household_id = ?, modified_at = ?, modified_by = ? WHERE id = ?`,
 		householdID, db.Ms(a.ModifiedAt), by, a.ID)
 }

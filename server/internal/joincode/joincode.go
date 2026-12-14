@@ -55,7 +55,7 @@ func (r *Repo) Create(j *JoinCode, by *uid.ID) error {
 	if j.ID.IsZero() {
 		j.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	j.CreatedAt, j.ModifiedAt, j.CreatedBy, j.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO join_code (id, code, account_id, expires_at, used_at, revoked_at, created_at, modified_at, created_by, modified_by)
 		VALUES (?,?,?,?,?,?,?,?,?,?)`, j.ID, j.Code, j.AccountID, db.Ms(j.ExpiresAt), db.NullMs(j.UsedAt), db.NullMs(j.RevokedAt), db.Ms(now), db.Ms(now), by, by)
@@ -80,7 +80,7 @@ func (r *Repo) ByAccount(accountID uid.ID) ([]*JoinCode, error) {
 
 // Update writes expiry, used and revoked instants.
 func (r *Repo) Update(j *JoinCode, by *uid.ID) error {
-	j.ModifiedAt, j.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	j.ModifiedAt, j.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE join_code SET expires_at=?, used_at=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
 		db.Ms(j.ExpiresAt), db.NullMs(j.UsedAt), db.NullMs(j.RevokedAt), db.Ms(j.ModifiedAt), by, j.ID)
 }

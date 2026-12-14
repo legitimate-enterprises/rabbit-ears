@@ -99,7 +99,7 @@ func (r *Repo) Insert(e *Entry) error {
 	if e.ID.IsZero() {
 		e.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	e.CreatedAt, e.ModifiedAt = now, now
 	return db.InTx(r.d, func(tx db.DBTX) error {
 		_, err := tx.Exec(`INSERT INTO log_entry (id, at, level, source, message, session_id, item_id, ffmpeg_command, transcode_reason, created_at, modified_at)
@@ -123,7 +123,7 @@ func (r *Repo) Insert(e *Entry) error {
 // InsertClient stores e, which carries Client and its own ID, unless an
 // entry with that ID is stored already.
 func (r *Repo) InsertClient(e *Entry) error {
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	e.CreatedAt, e.ModifiedAt = now, now
 	return db.InTx(r.d, func(tx db.DBTX) error {
 		res, err := tx.Exec(`INSERT INTO log_entry (id, at, level, source, message, created_at, modified_at) VALUES (?,?,?,?,?,?,?)

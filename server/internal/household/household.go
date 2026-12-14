@@ -45,7 +45,7 @@ func (r *Repo) Create(h *Household, by *uid.ID) error {
 	if h.ID.IsZero() {
 		h.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	h.CreatedAt, h.ModifiedAt, h.CreatedBy, h.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO household (id, name, adult_id, created_at, modified_at, created_by, modified_by) VALUES (?,?,?,?,?,?,?)`,
 		h.ID, h.Name, h.AdultID, db.Ms(now), db.Ms(now), by, by)
@@ -95,7 +95,7 @@ func (r *Repo) Of(accountID uid.ID) ([]*Sized, error) {
 
 // Update renames a household.
 func (r *Repo) Update(h *Household, by *uid.ID) error {
-	h.ModifiedAt, h.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	h.ModifiedAt, h.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE household SET name = ?, modified_at = ?, modified_by = ? WHERE id = ?`,
 		h.Name, db.Ms(h.ModifiedAt), by, h.ID)
 }

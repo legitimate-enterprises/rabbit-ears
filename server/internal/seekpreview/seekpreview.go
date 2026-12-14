@@ -45,7 +45,7 @@ func scan(s db.Scanner) (*SeekPreview, error) {
 // Put stores p as its file's previews, replacing any before and keeping
 // their row, and fills ID and the audit times.
 func (r *Repo) Put(p *SeekPreview) error {
-	p.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	p.ModifiedAt = db.Now()
 	var created int64
 	err := r.d.QueryRow(`INSERT INTO seek_preview (id, media_file_id, dir, interval_ms, count, width, height, created_at, modified_at)
 		VALUES (?,?,?,?,?,?,?,?,?)

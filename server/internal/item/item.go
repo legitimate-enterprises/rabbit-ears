@@ -348,7 +348,7 @@ func (r *Repo) Create(it *Item) error {
 	if it.ID.IsZero() {
 		it.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	it.AddedAt, it.CreatedAt, it.ModifiedAt = now, now, now
 	_, err := r.d.Exec(`INSERT INTO item (`+cols+`)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, it.ID, it.LibraryID, it.ParentID, it.Kind, db.NullStr(it.Path), it.ParsedTitle,
@@ -379,7 +379,7 @@ func (r *Repo) Get(id uid.ID) (*Item, error) {
 // Update writes the file-derived fields of it; a movie's or show's sort
 // title is the database's.
 func (r *Repo) Update(it *Item) error {
-	it.ModifiedAt = time.Now().UTC().Truncate(time.Millisecond)
+	it.ModifiedAt = db.Now()
 	if err := db.ExecOne(r.d, `UPDATE item SET path=?, parsed_title=?, parsed_year=?, season_number=?, episode_number=?,
 		disc_number=?, track_number=?, artist_id=?, sort_title=CASE WHEN kind IN ('movie','show') THEN sort_title ELSE ? END, explicit=?,
 		modified_at=? WHERE id=?`,

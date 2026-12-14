@@ -73,7 +73,7 @@ func (r *Repo) Create(l *Library, by *uid.ID) error {
 	if l.ID.IsZero() {
 		l.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	l.CreatedAt, l.ModifiedAt, l.CreatedBy, l.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO library (`+cols+`) VALUES (?,?,?,?,?,?,?,?,?,?)`, l.ID, l.Name, l.Kind, l.ScanHour, l.WatchFiles,
 		db.NullMs(l.LastScannedAt), db.Ms(now), db.Ms(now), by, by)
@@ -93,7 +93,7 @@ func (r *Repo) List() ([]*Library, error) {
 
 // Update writes every mutable field of l, by the acting profile by.
 func (r *Repo) Update(l *Library, by *uid.ID) error {
-	l.ModifiedAt, l.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	l.ModifiedAt, l.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE library SET name=?, kind=?, scan_hour=?, watch_files=?, last_scanned_at=?, modified_at=?, modified_by=? WHERE id=?`,
 		l.Name, l.Kind, l.ScanHour, l.WatchFiles, db.NullMs(l.LastScannedAt), db.Ms(l.ModifiedAt), by, l.ID)
 }
@@ -118,7 +118,7 @@ func (r *Repo) AddFolder(f *Folder, by *uid.ID) error {
 	if f.ID.IsZero() {
 		f.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	f.Path, f.CreatedAt, f.ModifiedAt, f.CreatedBy, f.ModifiedBy = filepath.Clean(f.Path), now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO library_folder (`+fcols+`) VALUES (?,?,?,?,?,?,?)`, f.ID, f.LibraryID, f.Path, db.Ms(now), db.Ms(now), by, by)
 	return db.Wrap(err)
@@ -145,7 +145,7 @@ func (r *Repo) Folders(libraryID uid.ID) ([]*Folder, error) {
 // folder of another library is not found and a path already used anywhere
 // conflicts.
 func (r *Repo) UpdateFolder(f *Folder, by *uid.ID) error {
-	f.Path, f.ModifiedAt, f.ModifiedBy = filepath.Clean(f.Path), time.Now().UTC().Truncate(time.Millisecond), by
+	f.Path, f.ModifiedAt, f.ModifiedBy = filepath.Clean(f.Path), db.Now(), by
 	return db.ExecOne(r.d, `UPDATE library_folder SET path = ?, modified_at = ?, modified_by = ? WHERE id = ? AND library_id = ?`,
 		f.Path, db.Ms(f.ModifiedAt), by, f.ID, f.LibraryID)
 }

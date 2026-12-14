@@ -265,7 +265,7 @@ func walk(root, kind string, exts map[string]bool) ([]candidate, error) {
 			}
 		case !skipFile(d.Name(), exts):
 			if info, err := os.Stat(p); err == nil {
-				out = append(out, candidate{p, root, info.Size(), info.ModTime().UTC().Truncate(time.Millisecond)})
+				out = append(out, candidate{p, root, info.Size(), db.Instant(info.ModTime())})
 			}
 		}
 		return nil

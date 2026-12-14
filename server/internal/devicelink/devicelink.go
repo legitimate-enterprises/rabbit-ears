@@ -83,7 +83,7 @@ func (r *Repo) Create(l *Link) error {
 	if l.ID.IsZero() {
 		l.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	l.Status, l.CreatedAt, l.ModifiedAt = Pending, now, now
 	_, err := r.d.Exec(`INSERT INTO device_link (id, code, poll_token_hash, device_name, platform, source, from_home_network, expires_at, created_at, modified_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?)`, l.ID, l.Code, l.PollTokenHash, l.DeviceName, l.Platform, l.Source, l.FromHomeNetwork, db.Ms(l.ExpiresAt), db.Ms(now), db.Ms(now))

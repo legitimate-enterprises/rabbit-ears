@@ -65,7 +65,7 @@ func (r *Repo) Create(k *Key, by *uid.ID) error {
 	if k.ID.IsZero() {
 		k.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	k.CreatedAt, k.ModifiedAt, k.CreatedBy, k.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO api_key (`+cols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, k.ID, k.Name, k.Access, k.TokenHash, k.AccountID,
 		db.NullMs(k.ExpiresAt), db.NullMs(k.LastUsedAt), db.Ms(now), db.Ms(now), by, by)

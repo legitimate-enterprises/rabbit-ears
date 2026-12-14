@@ -37,7 +37,7 @@ func NewOfferService(d *sql.DB) *OfferService {
 	return &OfferService{repo: offer.New(d), d: d, Now: time.Now}
 }
 
-func (s *OfferService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
+func (s *OfferService) now() time.Time { return db.Instant(s.Now()) }
 
 // Send offers a profile of householdID, from an adult on a device there, to
 // whoever holds email, under id when given, and returns the offer as the

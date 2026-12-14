@@ -151,7 +151,7 @@ func (r *Repo) Request(c *Conversion) error {
 		if c.ID.IsZero() {
 			c.ID = uid.New()
 		}
-		c.Status, c.CreatedAt = Queued, time.Now().UTC().Truncate(time.Millisecond)
+		c.Status, c.CreatedAt = Queued, db.Now()
 		c.ModifiedAt = c.CreatedAt
 		_, err = d.Exec(`INSERT INTO conversion (media_file_id, source_modified_at, verdict, video_action, video_codec, tone_map, height, bitrate,
 			audio_track_id, audio_action, audio_channels, burn_track_id, container, status, predicted_bytes, created_at, modified_at, id)

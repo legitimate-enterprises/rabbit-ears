@@ -94,7 +94,7 @@ func (r *Repo) Create(p *Playlist, by *uid.ID) error {
 	if p.ID.IsZero() {
 		p.ID = uid.New()
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
+	now := db.Now()
 	p.CreatedAt, p.ModifiedAt, p.CreatedBy, p.ModifiedBy = now, now, by, by
 	_, err := r.d.Exec(`INSERT INTO playlist (id, account_id, name, kind, station_owned, last_played_at, created_at, modified_at, created_by, modified_by)
 		VALUES (?,?,?,?,?,?,?,?,?,?)`, p.ID, p.AccountID, p.Name, p.Kind, p.StationOwned, db.NullMs(p.LastPlayedAt), db.Ms(now), db.Ms(now), by, by)
@@ -172,7 +172,7 @@ func scanShare(s db.Scanner) (*Share, error) {
 // CreateShare inserts s and fills CreatedAt; a second share with one
 // profile is db.ErrConflict.
 func (r *Repo) CreateShare(s *Share) error {
-	s.CreatedAt = time.Now().UTC().Truncate(time.Millisecond)
+	s.CreatedAt = db.Now()
 	_, err := r.d.Exec(`INSERT INTO playlist_share (`+shareCols+`) VALUES (?,?,?,?)`, s.PlaylistID, s.AccountID, s.Access, db.Ms(s.CreatedAt))
 	return db.Wrap(err)
 }
@@ -243,7 +243,7 @@ func scanHouseholdShare(s db.Scanner) (*HouseholdShare, error) {
 // CreateHouseholdShare inserts s and fills CreatedAt; a second share with
 // one household is db.ErrConflict.
 func (r *Repo) CreateHouseholdShare(s *HouseholdShare) error {
-	s.CreatedAt = time.Now().UTC().Truncate(time.Millisecond)
+	s.CreatedAt = db.Now()
 	_, err := r.d.Exec(`INSERT INTO playlist_household_share (`+householdShareCols+`) VALUES (?,?,?,?)`,
 		s.PlaylistID, s.HouseholdID, s.Access, db.Ms(s.CreatedAt))
 	return db.Wrap(err)
@@ -296,7 +296,7 @@ func (r *Repo) Audience(playlistID uid.ID) ([]uid.ID, error) {
 
 // Update writes p's name and kind.
 func (r *Repo) Update(p *Playlist, by *uid.ID) error {
-	p.ModifiedAt, p.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	p.ModifiedAt, p.ModifiedBy = db.Now(), by
 	return db.ExecOne(r.d, `UPDATE playlist SET name=?, kind=?, modified_at=?, modified_by=? WHERE id=?`, p.Name, p.Kind, db.Ms(p.ModifiedAt), by, p.ID)
 }
 

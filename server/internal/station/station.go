@@ -243,7 +243,7 @@ func (r *Repo) All(limit, offset int) ([]*Station, error) {
 // Update writes s's name, playlist, order, visibility, timing and schedule,
 // and its kind to the playlist it owns.
 func (r *Repo) Update(s *Station, by *uid.ID) error {
-	s.ModifiedAt, s.ModifiedBy = time.Now().UTC().Truncate(time.Millisecond), by
+	s.ModifiedAt, s.ModifiedBy = db.Now(), by
 	return db.InTx(r.d, func(d db.DBTX) error {
 		if err := db.ExecOne(d, `UPDATE station SET name=?, playlist_id=?, shuffled=?, visibility=?, timing=?, modified_at=?, modified_by=? WHERE id=?`,
 			s.Name, s.PlaylistID, s.Random, s.Visibility, s.Timing, db.Ms(s.ModifiedAt), by, s.ID); err != nil {
