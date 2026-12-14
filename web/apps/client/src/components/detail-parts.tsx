@@ -199,7 +199,7 @@ export function Neighbors<T>({
         x ? (
           <section aria-label={`${dir} ${noun}`} key={dir}>
             <h2 className="sec">{`${dir} ${noun}`}</h2>
-            <div className={noun === "episode" ? "eps" : "strip"} onClick={replace}>
+            <div className={noun === "episode" ? "eps" : "strip"} onClickCapture={replace}>
               {card(x)}
             </div>
           </section>
