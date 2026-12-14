@@ -229,6 +229,29 @@ describe("browsing", () => {
     ]);
   });
 
+  it("has the profile's new rows in /me, and Home read again on its next visit", async () => {
+    const put = {
+      [`PUT /profiles/${uid(1)}/preferences`]: (b: { homeRows: typeof rows }) => ({
+        homeRows: b.homeRows,
+      }),
+    };
+    const { client } = open("/preferences/browsing", { account: { homeRows: rows }, ...put });
+    const list = await screen.findByRole("list", { name: "Home rows" });
+    client.setQueryData(["home", "stand-in"], { rows: [] });
+    await userEvent.click(within(list).getByRole("button", { name: "Move On now up" }));
+    await waitFor(() =>
+      expect(client.getQueryState(["home", "stand-in"])?.isInvalidated).toBe(true),
+    );
+    const me = client.getQueryData<{ profiles: { id: string; homeRows?: typeof rows }[] }>(["me"])!;
+    expect(me.profiles.find((p) => p.id === uid(1))!.homeRows!.map((r) => r.kind)).toEqual([
+      "on_now",
+      "next_up",
+      "occasion",
+      "recently_added",
+      "new_videos",
+    ]);
+  });
+
   it("puts a row back and says why when it cannot be saved", async () => {
     open("/preferences/browsing", {
       account: { homeRows: rows },
