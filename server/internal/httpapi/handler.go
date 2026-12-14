@@ -31,6 +31,9 @@ type Server struct {
 	// device's batches replay one at a time.
 	replay  http.Handler
 	batches sync.Map
+	// tunes holds a *sync.Mutex per device: a tune ends the device's session
+	// before, so one tune is answered before the next can end its session.
+	tunes sync.Map
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)

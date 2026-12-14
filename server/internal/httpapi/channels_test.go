@@ -1,15 +1,19 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -374,6 +378,85 @@ func TestChannelTuneAfterTheFileRanOutIsOffAir(t *testing.T) {
 	must(t, e.db.QueryRow(`SELECT COUNT(*) FROM playback_session WHERE ended_at IS NULL`).Scan(&open))
 	if open != 0 {
 		t.Fatalf("%d sessions left open", open)
+	}
+}
+
+// Tunes from one device that race each end the one before, and each is
+// answered before the next ends it: every answer is a live one, and only
+// the session left open stays on the channel and is served.
+func TestChannelTunesFromOneDeviceRace(t *testing.T) {
+	e := newEnv(t)
+	films := e.library("movies")
+	gentle := e.film(films, "Gentle", "2001-01-01", "G")
+	e.file(gentle, 60000)
+	e.tracks(gentle)
+	st, origin := e.lineup(air{gentle, 0})
+	now := origin.Add(10 * time.Second)
+	e.svc.Stations.Now = func() time.Time { return now }
+	body, err := json.Marshal(map[string]any{"snapshot": snapshot(), "live": true})
+	must(t, err)
+
+	type answer struct {
+		code int
+		raw  []byte
+		err  error
+	}
+	for round := range 5 {
+		answers := make([]answer, 8)
+		var wg sync.WaitGroup
+		for i := range answers {
+			wg.Go(func() {
+				req, err := http.NewRequest("POST", e.url+"/stations/"+itoa(st.Id)+"/playback", bytes.NewReader(body))
+				if err != nil {
+					answers[i].err = err
+					return
+				}
+				req.Header.Set("Content-Type", "application/json")
+				e.authorize(req, e.plain.token)
+				res, err := http.DefaultClient.Do(req)
+				if err != nil {
+					answers[i].err = err
+					return
+				}
+				defer func() { _ = res.Body.Close() }()
+				answers[i].code = res.StatusCode
+				answers[i].raw, answers[i].err = io.ReadAll(res.Body)
+			})
+		}
+		wg.Wait()
+		urls := map[uid.ID]string{}
+		for _, a := range answers {
+			must(t, a.err)
+			if a.code != 201 {
+				t.Fatalf("round %d: %d %s", round, a.code, a.raw)
+			}
+			var got api.StationPlayback
+			must(t, json.Unmarshal(a.raw, &got))
+			if got.Stream.Live == nil || !*got.Stream.Live || !strings.HasSuffix(got.Stream.StreamUrl, "/live.m3u8") {
+				t.Fatalf("round %d: not a live answer: %s", round, a.raw)
+			}
+			urls[got.Stream.SessionId] = got.Stream.StreamUrl
+		}
+		var open []uid.ID
+		rows, err := e.db.Query(`SELECT id FROM playback_session WHERE ended_at IS NULL`)
+		must(t, err)
+		for rows.Next() {
+			var id uid.ID
+			must(t, rows.Scan(&id))
+			open = append(open, id)
+		}
+		must(t, rows.Err())
+		if len(open) != 1 || urls[open[0]] == "" {
+			t.Fatalf("round %d: open %v, answered %v", round, open, urls)
+		}
+		for id, url := range urls {
+			if id != open[0] && e.svc.Channels.Tuned(id) {
+				t.Fatalf("round %d: ended session %s still on the channel", round, id)
+			}
+			if res, _ := e.get(url); (res.StatusCode == 200) != (id == open[0]) {
+				t.Fatalf("round %d: %s = %d", round, url, res.StatusCode)
+			}
+		}
 	}
 }
 

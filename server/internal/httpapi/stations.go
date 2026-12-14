@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -450,6 +451,9 @@ func (s *Server) tuneStation(ctx context.Context, id uid.ID, snap playback.Snaps
 		return out, err
 	}
 	device := caller(ctx).device.ID
+	mu, _ := s.tunes.LoadOrStore(device, &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	defer mu.(*sync.Mutex).Unlock()
 	sess := &session.Session{DeviceID: device, AccountID: caller(ctx).profile.ID, Station: true, StationID: &st.ID, ClientIP: clientAddr(ctx)}
 	if st.Kind != playlist.Music && live {
 		err = s.svc.Channels.Tune(ctx, st, viewerOf(ctx, audience(ctx)), sess, snap, sel)
