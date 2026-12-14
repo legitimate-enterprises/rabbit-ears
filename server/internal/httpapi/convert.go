@@ -196,12 +196,14 @@ func toMediaFile(f *mediafile.File, tracks []*mediafile.Track, chapters []*media
 }
 
 func toTrack(t *mediafile.Track) api.Track {
-	return api.Track{Id: t.ID, StreamIndex: t.StreamIndex, Kind: api.TrackKind(t.Kind), Codec: t.Codec, Profile: optStr(t.Profile),
-		Level: t.Level, Language: optStr(t.Language), Title: optStr(t.Title), IsDefault: t.IsDefault, IsForced: t.IsForced,
+	out := api.Track{Id: t.ID, StreamIndex: t.StreamIndex, Kind: api.TrackKind(t.Kind), Codec: t.Codec, Profile: optStr(t.Profile),
+		Level: t.Level, Language: optStr(t.Language), Title: optStr(t.Title), IsDefault: t.IsDefault, Forced: t.IsForced,
 		Bitrate: t.Bitrate, Width: t.Width, Height: t.Height, FrameRate: t.FrameRate, BitDepth: t.BitDepth,
 		PixelFormat: optStr(t.PixelFormat), ColorPrimaries: optStr(t.ColorPrimaries), ColorTransfer: optStr(t.ColorTransfer),
 		HdrFormat: optEnum[api.HdrFormat](t.HDRFormat), Channels: t.Channels, ChannelLayout: optStr(t.ChannelLayout),
 		SampleRate: t.SampleRate, SubtitleIsText: t.SubtitleIsText}
+	out.IsForced = out.Forced
+	return out
 }
 
 func toChapter(c *mediafile.Chapter) api.Chapter {

@@ -48,7 +48,7 @@ func TestSettingsReadAndEdit(t *testing.T) {
 	want := api.Settings{ServerName: "Den", DataDir: "/data/rabbit-ears", Port: 8477, DatabasePath: "/data/rabbit-ears/rabbit-ears.db", MaxTranscodes: 3, TranscodeCacheCapBytes: 20_000_000_000, ReadAheadSeconds: 300,
 		Storage:  api.StorageFacts{TranscodeCacheBytes: 500, TranscodeCacheCapBytes: 20_000_000_000, DiskFreeBytes: 100 << 30, DiskTotalBytes: 500 << 30},
 		Hardware: api.HardwareFacts{CpuModel: "Apple M4", Cores: 10, MemoryBytes: 16 << 30, VideoToolbox: true},
-		Metadata: api.MetadataSources{TmdbConfigured: true}, Email: api.EmailSettings{Port: 465, Encryption: api.Tls}}
+		Metadata: api.MetadataSources{HasTmdbKey: true, TmdbConfigured: true}, Email: api.EmailSettings{Port: 465, Encryption: api.Tls}}
 	if got.Gravatar == nil || *got.Gravatar || got.Metadata.Source == nil || got.Metadata.Mode == nil {
 		t.Fatalf("gravatar starts off, and the metadata settings are always present: %+v", got)
 	}
@@ -123,7 +123,7 @@ func TestSettingsTMDBKey(t *testing.T) {
 
 	var got api.Settings
 	put := e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "good"}, &got)
-	if !got.Metadata.TmdbConfigured || stored() != "good" || used() != "good" {
+	if !got.Metadata.HasTmdbKey || stored() != "good" || used() != "good" {
 		t.Fatalf("a saved key is stored and used from the next request: %+v %q %q", got, stored(), last())
 	}
 	get := e.expect(200, "GET", "/settings", e.admin.token, nil, nil)
@@ -134,7 +134,7 @@ func TestSettingsTMDBKey(t *testing.T) {
 	}
 
 	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Attic"}, &got)
-	if stored() != "good" || !got.Metadata.TmdbConfigured {
+	if stored() != "good" || !got.Metadata.HasTmdbKey {
 		t.Fatal("an absent key leaves the key as it is")
 	}
 
@@ -155,18 +155,18 @@ func TestSettingsTMDBKey(t *testing.T) {
 	}
 
 	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Attic", "tmdbKey": ""}, &got)
-	if stored() != "" || used() != "env" || !got.Metadata.TmdbConfigured {
+	if stored() != "" || used() != "env" || !got.Metadata.HasTmdbKey || !got.Metadata.TmdbConfigured {
 		t.Fatalf("an empty key removes the saved one, back to the environment's: %q %q", stored(), last())
 	}
 	e.svc.TMDB.FallbackKey = ""
 	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Attic", "tmdbKey": ""}, &got)
-	if got.Metadata.TmdbConfigured {
+	if got.Metadata.HasTmdbKey || got.Metadata.TmdbConfigured {
 		t.Fatal("with neither, TMDB is not configured")
 	}
 
 	srv.Close()
 	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Attic", "tmdbKey": "unchecked"}, &got)
-	if stored() != "unchecked" || !got.Metadata.TmdbConfigured {
+	if stored() != "unchecked" || !got.Metadata.HasTmdbKey {
 		t.Fatal("while TMDB cannot be reached the key is stored unchecked")
 	}
 }

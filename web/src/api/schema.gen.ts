@@ -6333,6 +6333,11 @@ export interface components {
             language?: string;
             title?: string;
             isDefault: boolean;
+            forced: boolean;
+            /**
+             * @deprecated
+             * @description forced.
+             */
             isForced: boolean;
             /** Format: int64 */
             bitrate?: number;
@@ -6911,7 +6916,7 @@ export interface components {
              *     removes it, anything else replaces it once TMDB accepts it; a key
              *     TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be
              *     reached the key is stored unchecked. It is never returned; see
-             *     MetadataSources.tmdbConfigured.
+             *     MetadataSources.hasTmdbKey.
              */
             tmdbKey?: string;
             /** @description Absent keeps the setting. Saving or removing tmdbKey never changes it. */
@@ -6932,6 +6937,11 @@ export interface components {
             /** @description Absent when none is saved; mail is then sent without signing in. */
             username?: string;
             /** @description A password is saved; the password itself is never served. */
+            hasPassword: boolean;
+            /**
+             * @deprecated
+             * @description hasPassword.
+             */
             passwordSet: boolean;
             /**
              * Format: email
@@ -6948,7 +6958,7 @@ export interface components {
             encryption?: components["schemas"]["EmailEncryption"];
             /** @description Empty removes it. */
             username?: string;
-            /** @description Write-only; empty removes it. See EmailSettings.passwordSet. */
+            /** @description Write-only; empty removes it. See EmailSettings.hasPassword. */
             password?: string;
             /** @description An email address alone; empty removes it. */
             from?: string;
@@ -6981,6 +6991,11 @@ export interface components {
         };
         MetadataSources: {
             /** @description A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served. */
+            hasTmdbKey: boolean;
+            /**
+             * @deprecated
+             * @description hasTmdbKey.
+             */
             tmdbConfigured: boolean;
             /** @description Always present. */
             source?: components["schemas"]["MetadataSource"];
@@ -8305,6 +8320,11 @@ export interface components {
             issuer: string;
             clientId: string;
             /** @description A client secret is saved; the secret itself is never served. */
+            hasClientSecret: boolean;
+            /**
+             * @deprecated
+             * @description hasClientSecret.
+             */
             clientSecretSet: boolean;
             /** @description When set, the ID token's groups claim must hold it. */
             requiredGroup?: string;

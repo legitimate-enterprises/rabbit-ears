@@ -99,7 +99,7 @@ func TestEmailSettings(t *testing.T) {
 		"username": "tv", "password": "s3cret", "from": "tv@example.com"})
 	got := s.Email
 	if !got.Enabled || *got.Host != "smtp.example.com" || got.Port != 587 || got.Encryption != api.Starttls ||
-		*got.Username != "tv" || !got.PasswordSet || string(*got.From) != "tv@example.com" {
+		*got.Username != "tv" || !got.HasPassword || !got.PasswordSet || string(*got.From) != "tv@example.com" {
 		t.Fatalf("%+v", got)
 	}
 	read := e.expect(200, "GET", "/settings", e.admin.token, nil, nil)
@@ -115,7 +115,7 @@ func TestEmailSettings(t *testing.T) {
 	if info.Email.Password != "s3cret" || info.Email.Host != "smtp.example.com" || info.Email.Port != 465 {
 		t.Fatalf("an absent password keeps the saved one: %+v", info.Email)
 	}
-	if s, _ = e.emailSettings(200, map[string]any{"enabled": false, "password": ""}); s.Email.PasswordSet || s.Email.Enabled {
+	if s, _ = e.emailSettings(200, map[string]any{"enabled": false, "password": ""}); s.Email.HasPassword || s.Email.PasswordSet || s.Email.Enabled {
 		t.Fatalf("empty removes the password: %+v", s.Email)
 	}
 	// Other settings leave email as it is.

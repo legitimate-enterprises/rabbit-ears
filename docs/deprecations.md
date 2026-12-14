@@ -21,6 +21,10 @@ Each is still sent on every response that carried it.
 
 | Field                                            | Since  | Replacement                   | Value now                                                                                |
 |--------------------------------------------------|--------|-------------------------------|------------------------------------------------------------------------------------------|
+| `Track.isForced`                                 | 0.53.0 | `Track.forced`                | `forced`                                                                                 |
+| `EmailSettings.passwordSet`                      | 0.53.0 | `EmailSettings.hasPassword`   | `hasPassword`                                                                            |
+| `MetadataSources.tmdbConfigured`                 | 0.53.0 | `MetadataSources.hasTmdbKey`  | `hasTmdbKey`                                                                             |
+| `SsoProvider.clientSecretSet`                    | 0.53.0 | `SsoProvider.hasClientSecret` | `hasClientSecret`                                                                        |
 | `Session.bitrateBps`                             | 0.53.0 | `Session.bitrate`             | `bitrate`                                                                                |
 | `Session.rungBitrateBps`                         | 0.53.0 | `Session.rungBitrate`         | `rungBitrate`                                                                            |
 | `Session.measuredBitrateBps`                     | 0.53.0 | `Session.measuredBitrate`     | `measuredBitrate`                                                                        |

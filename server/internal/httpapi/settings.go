@@ -27,20 +27,24 @@ func (s *Server) settings() (api.Settings, error) {
 	if err != nil {
 		return api.Settings{}, err
 	}
-	return api.Settings{ServerName: info.Name, TasksPaused: info.TasksPaused, Gravatar: &info.Gravatar, DataDir: s.svc.DataDir, Port: s.svc.Port, DatabasePath: s.svc.DatabasePath, PublicUrl: optStr(s.svc.PublicURL),
+	out := api.Settings{ServerName: info.Name, TasksPaused: info.TasksPaused, Gravatar: &info.Gravatar, DataDir: s.svc.DataDir, Port: s.svc.Port, DatabasePath: s.svc.DatabasePath, PublicUrl: optStr(s.svc.PublicURL),
 		MaxTranscodes: info.MaxTranscodes, TranscodeCacheCapBytes: info.TranscodeCacheCapBytes, ReadAheadSeconds: info.ReadAheadSeconds,
 		Storage: api.StorageFacts{TranscodeCacheBytes: s.svc.Playback.Engine.Usage(), TranscodeCacheCapBytes: info.TranscodeCacheCapBytes,
 			DiskFreeBytes: int64(f.DiskFree), DiskTotalBytes: int64(f.DiskTotal)}, //nolint:gosec // disk sizes fit int64
 		Hardware: api.HardwareFacts{CpuModel: f.CPUModel, Cores: f.Cores, MemoryBytes: int64(f.MemoryTotal), VideoToolbox: f.VideoToolbox}, //nolint:gosec // memory fits int64
-		Metadata: api.MetadataSources{TmdbConfigured: s.svc.TMDB.Configured(), Source: optEnum[api.MetadataSource](info.Metadata.Source),
-			Mode: optEnum[api.MetadataMode](info.Metadata.Mode)}, Email: toEmailSettings(info.Email)}, nil
+		Metadata: api.MetadataSources{HasTmdbKey: s.svc.TMDB.Configured(), Source: optEnum[api.MetadataSource](info.Metadata.Source),
+			Mode: optEnum[api.MetadataMode](info.Metadata.Mode)}, Email: toEmailSettings(info.Email)}
+	out.Metadata.TmdbConfigured = out.Metadata.HasTmdbKey
+	return out, nil
 }
 
 // toEmailSettings serves e but its password, telling only whether one is
 // saved.
 func toEmailSettings(e serverinfo.Email) api.EmailSettings {
-	return api.EmailSettings{Enabled: e.Enabled, Host: optStr(e.Host), Port: e.Port, Encryption: api.EmailEncryption(e.Encryption),
-		Username: optStr(e.Username), PasswordSet: e.Password != "", From: optEnum[openapi_types.Email](e.From)}
+	out := api.EmailSettings{Enabled: e.Enabled, Host: optStr(e.Host), Port: e.Port, Encryption: api.EmailEncryption(e.Encryption),
+		Username: optStr(e.Username), HasPassword: e.Password != "", From: optEnum[openapi_types.Email](e.From)}
+	out.PasswordSet = out.HasPassword
+	return out
 }
 
 // emailFrom applies an email edit to the saved settings; a member left out

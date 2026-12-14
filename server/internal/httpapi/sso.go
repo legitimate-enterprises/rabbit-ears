@@ -93,9 +93,11 @@ func (s *Server) ExchangeSsoCode(ctx context.Context, r api.ExchangeSsoCodeReque
 }
 
 func toSSOProvider(p *sso.Provider) api.SsoProvider {
-	return api.SsoProvider{Id: p.ID, Name: p.Name, Issuer: p.Issuer, ClientId: p.ClientID, ClientSecretSet: p.ClientSecret != "",
+	out := api.SsoProvider{Id: p.ID, Name: p.Name, Issuer: p.Issuer, ClientId: p.ClientID, HasClientSecret: p.ClientSecret != "",
 		RequiredGroup: optStr(p.RequiredGroup), LinksByEmail: p.LinksByEmail, Enabled: p.Enabled, CreatedAt: p.CreatedAt, ModifiedAt: p.ModifiedAt,
 		CreatedBy: p.CreatedBy, ModifiedBy: p.ModifiedBy}
+	out.ClientSecretSet = out.HasClientSecret
+	return out
 }
 
 // ssoProviderFrom applies an admin's form once the issuer answers; an

@@ -9507,7 +9507,7 @@ components:
 
     Track:
       type: object
-      required: [id, streamIndex, kind, codec, isDefault, isForced]
+      required: [id, streamIndex, kind, codec, isDefault, forced, isForced]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         streamIndex: { type: integer }
@@ -9518,7 +9518,12 @@ components:
         language: { type: string, description: ISO 639-2 code as probed. }
         title: { type: string }
         isDefault: { type: boolean }
-        isForced: { type: boolean }
+        forced: { type: boolean }
+        isForced:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use forced.
+          description: forced.
         bitrate: { type: integer, format: int64 }
         width: { type: integer }
         height: { type: integer }
@@ -10150,7 +10155,7 @@ components:
             removes it, anything else replaces it once TMDB accepts it; a key
             TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be
             reached the key is stored unchecked. It is never returned; see
-            MetadataSources.tmdbConfigured.
+            MetadataSources.hasTmdbKey.
         metadataSource:
           $ref: "#/components/schemas/MetadataSource"
           description: Absent keeps the setting. Saving or removing tmdbKey never changes it.
@@ -10166,16 +10171,21 @@ components:
         requests and profile offers through, as from serverName at `from`.
         Mail goes only while enabled and the server has a publicUrl, which
         its links need.
-      required: [enabled, port, encryption, passwordSet]
+      required: [enabled, port, encryption, hasPassword, passwordSet]
       properties:
         enabled: { type: boolean, description: Starts off. }
         host: { type: string, description: Absent until saved. }
         port: { type: integer, minimum: 1, maximum: 65535, description: Starts at 465. }
         encryption: { $ref: "#/components/schemas/EmailEncryption" }
         username: { type: string, description: Absent when none is saved; mail is then sent without signing in. }
-        passwordSet:
+        hasPassword:
           type: boolean
           description: A password is saved; the password itself is never served.
+        passwordSet:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasPassword.
+          description: hasPassword.
         from: { type: string, format: email, description: Absent until saved. }
 
     EmailSettingsInput:
@@ -10193,7 +10203,7 @@ components:
         password:
           type: string
           maxLength: 256
-          description: Write-only; empty removes it. See EmailSettings.passwordSet.
+          description: Write-only; empty removes it. See EmailSettings.hasPassword.
         from: { type: string, maxLength: 254, description: An email address alone; empty removes it. }
 
     EmailEncryption:
@@ -10225,11 +10235,16 @@ components:
 
     MetadataSources:
       type: object
-      required: [tmdbConfigured]
+      required: [hasTmdbKey, tmdbConfigured]
       properties:
-        tmdbConfigured:
+        hasTmdbKey:
           type: boolean
           description: A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served.
+        tmdbConfigured:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasTmdbKey.
+          description: hasTmdbKey.
         source:
           $ref: "#/components/schemas/MetadataSource"
           description: Always present.
@@ -11933,13 +11948,18 @@ components:
 
     SsoProvider:
       type: object
-      required: [id, name, issuer, clientId, clientSecretSet, linksByEmail, enabled, createdAt, modifiedAt]
+      required: [id, name, issuer, clientId, hasClientSecret, clientSecretSet, linksByEmail, enabled, createdAt, modifiedAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         name: { type: string }
         issuer: { type: string }
         clientId: { type: string }
-        clientSecretSet: { type: boolean, description: A client secret is saved; the secret itself is never served. }
+        hasClientSecret: { type: boolean, description: A client secret is saved; the secret itself is never served. }
+        clientSecretSet:
+          type: boolean
+          deprecated: true
+          x-deprecated-reason: Use hasClientSecret.
+          description: hasClientSecret.
         requiredGroup: { type: string, description: "When set, the ID token's groups claim must hold it." }
         linksByEmail:
           type: boolean

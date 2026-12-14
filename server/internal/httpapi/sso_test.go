@@ -79,7 +79,7 @@ func TestSSOSignInEndToEnd(t *testing.T) {
 	e := newEnv(t)
 	p := newIDP(t)
 	prov := e.provider(p, nil)
-	if !prov.ClientSecretSet || !prov.LinksByEmail || !prov.Enabled || prov.RequiredGroup != nil {
+	if !prov.HasClientSecret || !prov.ClientSecretSet || !prov.LinksByEmail || !prov.Enabled || prov.RequiredGroup != nil {
 		t.Fatalf("%+v", prov)
 	}
 
@@ -521,7 +521,7 @@ func TestSSOProvidersCRUDKeepTheSecretWriteOnly(t *testing.T) {
 	in := map[string]any{"name": "Front door", "issuer": p.srv.URL, "clientId": p.client, "linksByEmail": true}
 	var got api.SsoProvider
 	e.expect(200, "PUT", path, e.admin.token, in, &got)
-	if got.Name != "Front door" || !got.ClientSecretSet || got.RequiredGroup != nil {
+	if got.Name != "Front door" || !got.HasClientSecret || got.RequiredGroup != nil {
 		t.Fatalf("absent keeps the secret: %+v", got)
 	}
 	e.ssoCode(newBrowser(t), prov.Id)
@@ -536,7 +536,7 @@ func TestSSOProvidersCRUDKeepTheSecretWriteOnly(t *testing.T) {
 
 	in["clientSecret"] = ""
 	e.expect(200, "PUT", path, e.admin.token, in, &got)
-	if got.ClientSecretSet {
+	if got.HasClientSecret || got.ClientSecretSet {
 		t.Fatalf("empty removes the secret: %+v", got)
 	}
 	p.secret = "" // a public client

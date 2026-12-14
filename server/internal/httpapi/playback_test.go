@@ -6,6 +6,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -173,6 +174,15 @@ func TestDeprecatedSessionEncoderFollowsVideoEncoder(t *testing.T) {
 	} {
 		if got := httpapi.SessionEncoder(v); got != want || !got.Valid() {
 			t.Errorf("%s: encoder %q, want %q", v, got, want)
+		}
+	}
+}
+
+// The deprecated Track.isForced says what forced says.
+func TestDeprecatedTrackIsForcedFollowsForced(t *testing.T) {
+	for _, forced := range []bool{true, false} {
+		if got := httpapi.ToTrack(&mediafile.Track{Kind: mediafile.Subtitle, IsForced: forced}); got.Forced != forced || got.IsForced != forced {
+			t.Errorf("stored forced %v: forced %v, isForced %v", forced, got.Forced, got.IsForced)
 		}
 	}
 }

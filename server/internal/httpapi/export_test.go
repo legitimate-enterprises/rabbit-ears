@@ -43,3 +43,6 @@ func HLSQuote(s string) string { return hlsQuote(s) }
 
 // SessionEncoder is the deprecated Session.encoder of a VideoEncoder.
 var SessionEncoder = sessionEncoder
+
+// ToTrack is the API form of a stored track.
+var ToTrack = toTrack
