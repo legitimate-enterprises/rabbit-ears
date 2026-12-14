@@ -201,8 +201,9 @@ function SignedIn({
     void qc.invalidateQueries();
   }, [hides, qc]);
 
-  // A locked device is told nothing; the pick that unlocks it reads everything again.
-  useFollowLive(api, !me.locked, signOut);
+  // A locked device is told nothing, and Who's watching locks it: the follower stops there and
+  // starts again once a pick leaves.
+  useFollowLive(api, !me.locked && !atWho, signOut);
 
   return (
     <SessionContext.Provider value={session}>
