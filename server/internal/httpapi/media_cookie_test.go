@@ -430,6 +430,76 @@ func TestTheMediaCookieIsSecureOnAnHttpsPage(t *testing.T) {
 	}
 }
 
+// The cookie stops working once its device is signed out by a password
+// reset, by a password change on another device, or by deleting the account.
+func TestTheMediaCookieStopsWithItsDevice(t *testing.T) {
+	e := newEnv(t)
+	e.withPassword(e.plain)
+	avatar := "/profiles/" + itoa(e.plain.account.ID) + "/avatar"
+	const passed = http.StatusNotFound
+	at := func(cookie string) int {
+		s, _ := e.cookie("GET", avatar, cookie)
+		return s
+	}
+	minted := func(token string) string {
+		t.Helper()
+		c := e.mediaCookie(token, avatar)
+		if s := at(c); s != passed {
+			t.Fatalf("a good cookie = %d", s)
+		}
+		return c
+	}
+
+	phone, _ := e.secondDevice(e.plain, "Phone", "web")
+	c := minted(phone)
+	e.expect(204, "PUT", "/me/password", e.plain.token, map[string]any{"currentPassword": password, "newPassword": "second password"}, nil)
+	if s := at(c); s != http.StatusUnauthorized {
+		t.Errorf("after a password change elsewhere = %d", s)
+	}
+
+	o := e.mailing()
+	c = minted(e.plain.token)
+	e.requestReset(202, e.plain.account.Email)
+	var res api.SignInResult
+	e.expect(201, "POST", "/auth/password-resets/"+resetToken(t, o, e.plain.account.Email), "", device("password", password), &res)
+	if s := at(c); s != http.StatusUnauthorized {
+		t.Errorf("after a password reset = %d", s)
+	}
+
+	c = minted(res.Token)
+	e.deleteSelf(204, res.Token, password)
+	if s := at(c); s != http.StatusUnauthorized {
+		t.Errorf("after deleting the account = %d", s)
+	}
+}
+
+// A device switched to a kid keeps its cookie, which then answers as the kid
+// does, as the header would: a station the kid may not see is not found.
+func TestTheMediaCookieAnswersAsTheKidSwitchedTo(t *testing.T) {
+	e := newEnv(t)
+	e.stationClock()
+	films := e.library("movies")
+	pl := e.nightsPlaylist(map[uid.ID]int64{e.film(films, "Lantern", "2001-01-01", "R"): 90})
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Nights", "playlistId": pl, "visibility": "household"}, &st)
+	e.upload("/stations/"+itoa(st.Id)+"/image", e.plain.token, pngOf(t, 4, 4), &st)
+	path := strings.TrimPrefix(*st.ImageUrl, httpapi.BasePath)
+
+	tablet, _ := e.secondDevice(e.plain, "Tablet", "web")
+	c := e.mediaCookie(tablet, path)
+	if s, raw := e.cookie("GET", path, c); s != http.StatusOK {
+		t.Fatalf("as the adult = %d %s", s, raw)
+	}
+	k := e.kid(e.plain, "Kid")
+	e.expect(204, "POST", "/profiles/"+itoa(k.Id)+"/unlock", tablet, map[string]any{}, nil)
+	if s, raw := e.cookie("GET", path, c); s != http.StatusNotFound {
+		t.Errorf("as the kid = %d %s", s, raw)
+	}
+	if s, _, _ := e.send("GET", path, tablet, "", nil); s != http.StatusNotFound {
+		t.Errorf("as the kid by the header = %d", s)
+	}
+}
+
 // A lookup that fails answers 500 and tries nothing further: the store, not
 // the cookie, failed, and another cookie could name another device.
 func TestAFailedMediaCookieLookupFailsClosed(t *testing.T) {
