@@ -405,6 +405,17 @@ describe("tuneIn", () => {
     expect(t.onAir).toEqual({ status: "between_programs", next: now, upNext: [now] });
   });
 
+  it("a program on air that has nothing to play gives way to the next, at resumesAt", async () => {
+    const dead = movie(2, "Too Short", local(15, 16));
+    const next = movie(3, "Next", local(17, 18));
+    const { api: a } = api({ status: "on_air", now: dead, positionMs: 0, upNext: [next] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off", resumesAt: next.startsAt }, 409)),
+    );
+    expect(t).toMatchObject({ state: "between_programs", resumesAt: next.startsAt });
+    expect(t.onAir).toEqual({ status: "between_programs", next, upNext: [next] });
+  });
+
   // A browser clock 30 seconds ahead of the server's.
   const server = () => Date.now() - 30_000;
   const iso = (ms: number) => new Date(ms).toISOString();

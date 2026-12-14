@@ -112,17 +112,18 @@ export async function tuneIn<S extends { onAir?: OnAir }>(
     const date = Date.parse(r.response.headers.get("Date") ?? "");
     if (date) skew = date - Date.now();
     const { onAir } = await ok(Promise.resolve(r));
-    // A program that started since the refusal is next, joined by the call at resumesAt.
-    if (onAir.status === "on_air")
+    // On air but refused: either the program started since the refusal, and is next, or it has
+    // nothing to play, and the program at resumesAt is next.
+    if (onAir.status === "on_air") {
+      const playable = (p: Program) =>
+        !e.resumesAt || Date.parse(p.startsAt) >= Date.parse(e.resumesAt);
+      const upNext = [onAir.now!, ...onAir.upNext].filter(playable).slice(0, 10);
       return {
         state: "between_programs",
-        onAir: {
-          status: "between_programs",
-          next: onAir.now,
-          upNext: [onAir.now!, ...onAir.upNext].slice(0, 10),
-        },
+        onAir: { status: "between_programs", next: upNext[0], upNext },
         resumesAt: e.resumesAt,
       };
+    }
     return { state: onAir.status, onAir, resumesAt: e.resumesAt };
   }
 }
