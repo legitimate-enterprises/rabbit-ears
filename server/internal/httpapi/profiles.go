@@ -1,27 +1,19 @@
 package httpapi
 
 import (
-	"bytes"
 	"cmp"
 	"context"
-	"errors"
-	"fmt"
-	"net/http"
-	"os"
 	"slices"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/friend"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
 )
 
 // member resolves a member of the device household, anything else being not
@@ -123,63 +115,6 @@ func (s *Server) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMe
 	return api.GetMe200JSONResponse(me), nil
 }
 
-// withAvatars fills avatarUrl on each adult whose email has a Gravatar.
-func (s *Server) withAvatars(ctx context.Context, as ...*api.Account) {
-	for _, a := range as {
-		if a.Email != nil {
-			a.AvatarUrl = s.avatarURL(ctx, a.Id, string(a.Kind), *a.Email)
-		}
-	}
-}
-
-// avatarURL is the avatarUrl of an adult whose email has a Gravatar, while
-// the gravatar setting is on, else nil. A picture that cannot be had is
-// left out, so Gravatar never fails a request.
-func (s *Server) avatarURL(ctx context.Context, id uid.ID, kind, email string) *string {
-	if kind != account.Adult || email == "" || !s.gravatarOn() {
-		return nil
-	}
-	path, err := s.svc.Avatars.Picture(ctx, email)
-	if err != nil {
-		logstore.Log("gravatar").Warn("Gravatar picture unavailable", "err", err)
-	}
-	if path == "" {
-		return nil
-	}
-	return optStr(fmt.Sprintf("%s/profiles/%s/avatar", BasePath, id))
-}
-
-// avatarSubject resolves a profile whose picture the caller may fetch: any
-// of the device household, one the active profile sees, or the sender of a
-// friend request or profile offer the active adult received and has not
-// declined. Anyone else is not found.
-func (s *Server) avatarSubject(ctx context.Context, id uid.ID) (*account.Account, error) {
-	p := caller(ctx)
-	a, err := s.svc.Accounts.Profile(p.device.HouseholdID, id)
-	if !errors.Is(err, db.ErrNotFound) {
-		return a, err
-	}
-	ok, err := s.svc.Accounts.Repo().Sees(p.profile, id)
-	if err == nil && !ok {
-		ok, err = s.askedBy(p.profile, id)
-	}
-	if err != nil || !ok {
-		return nil, orNotFound(err)
-	}
-	return s.svc.Accounts.Repo().Get(id)
-}
-
-// askedBy reports whether id sent a friend request or profile offer that a
-// still lists as received.
-func (s *Server) askedBy(a *account.Account, id uid.ID) (bool, error) {
-	reqs, err := s.svc.Friends.Received(a)
-	if err != nil || slices.ContainsFunc(reqs, func(r *friend.Request) bool { return r.FromID == id }) {
-		return err == nil, err
-	}
-	offers, err := s.svc.Offers.Received(a)
-	return slices.ContainsFunc(offers, func(o *offer.Offer) bool { return o.FromID == id }), err
-}
-
 // placed fills, on profiles shown on a device of a household, how many
 // households each is in, whether an adult is only present in that one, and
 // its Home rows.
@@ -211,58 +146,6 @@ func (s *Server) shown(ctx context.Context, a *account.Account) (api.Account, er
 		return out, err
 	}
 	return out, s.placed(caller(ctx).device.HouseholdID, &out)
-}
-
-func (s *Server) gravatarOn() bool {
-	if s.svc.Avatars == nil {
-		return false
-	}
-	info, err := s.svc.Server.Get()
-	return err == nil && info.Gravatar
-}
-
-// avatarBytes is the server's copy of a's Gravatar picture: not found for a
-// kid, an adult without one, and while the gravatar setting is off.
-func (s *Server) avatarBytes(ctx context.Context, a *account.Account) ([]byte, error) {
-	if a.Kind != account.Adult || a.Email == "" || !s.gravatarOn() {
-		return nil, errNotFound
-	}
-	path, err := s.svc.Avatars.Picture(ctx, a.Email)
-	if err != nil || path == "" {
-		return nil, orNotFound(err)
-	}
-	return os.ReadFile(path) //nolint:gosec // path is the gravatar cache's, named by a hash
-}
-
-// shownAvatarURL is a's avatarUrl while the caller may fetch it with
-// getProfileAvatar, else nil.
-func (s *Server) shownAvatarURL(ctx context.Context, a *account.Account) (*string, error) {
-	url := s.avatarURL(ctx, a.ID, a.Kind, a.Email)
-	if url == nil {
-		return nil, nil
-	}
-	if _, err := s.avatarSubject(ctx, a.ID); errors.Is(err, errNotFound) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	return url, nil
-}
-
-// GetProfileAvatar serves the server's copy of an adult's Gravatar picture
-// to any device of the household, locked or not, and to the profiles
-// avatarSubject allows.
-func (s *Server) GetProfileAvatar(ctx context.Context, r api.GetProfileAvatarRequestObject) (api.GetProfileAvatarResponseObject, error) {
-	a, err := s.avatarSubject(ctx, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	b, err := s.avatarBytes(ctx, a)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetProfileAvatar200ImageResponse{Body: bytes.NewReader(b), ContentType: http.DetectContentType(b), ContentLength: int64(len(b)),
-		Headers: api.GetProfileAvatar200ResponseHeaders{CacheControl: artworkCache}}, nil
 }
 
 // SetProfilePreferences sets a profile's color, autoplay, skip amounts,
@@ -367,30 +250,6 @@ func (s *Server) me(p principal) (api.Me, error) {
 	return out, s.placed(h.ID, as...)
 }
 
-// signedIn answers a sign-in, listing the adult's households when they are
-// in more than one.
-func (s *Server) signedIn(sg *service.Signed) (api.SignInResult, error) {
-	me, err := s.me(principal{device: sg.Device, account: sg.Adult, profile: sg.Adult})
-	out := api.SignInResult{Token: sg.Token, Me: me}
-	if err != nil {
-		return out, err
-	}
-	hs, err := s.svc.Accounts.Repo().Households(sg.Adult)
-	if err != nil || len(hs) < 2 {
-		return out, err
-	}
-	choices := []api.HouseholdChoice{}
-	for _, id := range hs {
-		h, err := s.svc.Households.Repo().Get(id)
-		if err != nil {
-			return out, err
-		}
-		choices = append(choices, api.HouseholdChoice{Id: h.ID, Name: h.Name})
-	}
-	out.Households = &choices
-	return out, nil
-}
-
 // MoveDevice moves the calling device to another household its adult is in.
 // It acts as that adult again, its playback ends and it leaves Watch
 // together, as what they showed belongs to the household it left.
@@ -410,17 +269,6 @@ func (s *Server) MoveDevice(ctx context.Context, r api.MoveDeviceRequestObject) 
 		return nil, err
 	}
 	return api.MoveDevice204Response{}, s.svc.Playback.EndDevice(p.device.ID)
-}
-
-// SignOut revokes the calling device.
-func (s *Server) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.SignOutResponseObject, error) {
-	if err := s.svc.Devices.Repo().Revoke(caller(ctx).device.ID, time.Now().UTC()); err != nil {
-		return nil, err
-	}
-	if err := s.svc.Together.LeaveDevice(caller(ctx).device.ID, nil); err != nil {
-		return nil, err
-	}
-	return api.SignOut204Response{}, s.svc.Playback.EndDevice(caller(ctx).device.ID)
 }
 
 // signedOut finishes signing out the devices a change revoked, as sign-out
@@ -701,290 +549,9 @@ func (s *Server) DisallowItem(ctx context.Context, r api.DisallowItemRequestObje
 	return api.DisallowItem204Response{}, s.svc.Accounts.Repo().Disallow(r.ProfileId, r.ItemId)
 }
 
-// ListWatchStates pages a profile's watch state, most recent first.
-func (s *Server) ListWatchStates(ctx context.Context, r api.ListWatchStatesRequestObject) (api.ListWatchStatesResponseObject, error) {
-	who, err := s.profile(ctx, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.WatchStates.Repo().List(r.ProfileId, r.Params.ParentId, service.BrowseAudienceFor(who), limit+1, offset)
-	if err != nil {
-		return nil, err
-	}
-	rows, next := window(rows, limit, offset)
-	return api.ListWatchStates200JSONResponse{Items: mapAll(rows, toWatchState), NextOffset: next}, nil
-}
-
-// GetWatchState returns one item's state for a profile.
-func (s *Server) GetWatchState(ctx context.Context, r api.GetWatchStateRequestObject) (api.GetWatchStateResponseObject, error) {
-	if err := s.watchable(ctx, r.ProfileId, r.ItemId); err != nil {
-		return nil, err
-	}
-	w, err := s.svc.WatchStates.Repo().Get(r.ProfileId, r.ItemId)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetWatchState200JSONResponse(toWatchState(w)), nil
-}
-
-// PutWatchState marks an item watched or unwatched, or sets where to resume.
-func (s *Server) PutWatchState(ctx context.Context, r api.PutWatchStateRequestObject) (api.PutWatchStateResponseObject, error) {
-	if err := s.watchable(ctx, r.ProfileId, r.ItemId); err != nil {
-		return nil, err
-	}
-	def, err := s.watchedEdition(r.ItemId, r.Body.EditionId)
-	if err != nil {
-		return nil, err
-	}
-	w, err := s.svc.WatchStates.Save(r.ProfileId, r.ItemId, watchedAt(r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
-		w.Mark(r.Body.Watched, or(r.Body.PositionMs, 0))
-		w.EditionID = def
-	})
-	if err != nil {
-		return nil, err
-	}
-	return api.PutWatchState200JSONResponse(toWatchState(w)), nil
-}
-
-// RecordPlay counts one finished play the server did not stream.
-func (s *Server) RecordPlay(ctx context.Context, r api.RecordPlayRequestObject) (api.RecordPlayResponseObject, error) {
-	if err := s.watchable(ctx, r.ProfileId, r.ItemId); err != nil {
-		return nil, err
-	}
-	ed, err := s.watchedEdition(r.ItemId, r.Body.EditionId)
-	if err != nil {
-		return nil, err
-	}
-	w, err := s.svc.WatchStates.Repo().RecordPlay(r.ProfileId, r.ItemId, ed, *watchedAt(&r.Body.At))
-	if err != nil {
-		return nil, err
-	}
-	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
-	return api.RecordPlay200JSONResponse(toWatchState(w)), nil
-}
-
-// watchedEdition is the edition id, of the item, a watch state names: the
-// default for nil, and nil when the item has none.
-func (s *Server) watchedEdition(itemID uid.ID, id *uid.ID) (*uid.ID, error) {
-	if id != nil {
-		ed, err := s.edition(itemID, *id)
-		return &ed, err
-	}
-	switch ed, err := s.svc.Editions.Repo().Default(itemID); {
-	case err == nil:
-		return &ed.ID, nil
-	case !errors.Is(err, db.ErrNotFound):
-		return nil, err
-	}
-	return nil, nil
-}
-
-// watchable resolves a profile of the device and an item that profile may
-// see; an item outside a kid's filter is not found.
-func (s *Server) watchable(ctx context.Context, profileID, itemID uid.ID) error {
-	who, err := s.profile(ctx, profileID)
-	if err != nil {
-		return err
-	}
-	_, err = s.visibleTo(service.AudienceFor(who), itemID)
-	return err
-}
-
-// watchedAt is the instant a client says a change happened, to the
-// millisecond and never ahead of now; nil is now.
-func watchedAt(at *time.Time) *time.Time {
-	if at == nil {
-		return nil
-	}
-	v, now := db.Instant(*at), db.Now()
-	if v.After(now) {
-		v = now
-	}
-	return &v
-}
-
-// DeleteWatchState forgets one item's state for a profile.
-func (s *Server) DeleteWatchState(ctx context.Context, r api.DeleteWatchStateRequestObject) (api.DeleteWatchStateResponseObject, error) {
-	if err := s.watchable(ctx, r.ProfileId, r.ItemId); err != nil {
-		return nil, err
-	}
-	repo := s.svc.WatchStates.Repo()
-	var err error
-	if at := watchedAt(r.Params.At); at != nil {
-		err = repo.DeleteAt(r.ProfileId, r.ItemId, *at)
-	} else {
-		err = repo.Delete(r.ProfileId, r.ItemId)
-	}
-	if err != nil {
-		return nil, err
-	}
-	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
-	return api.DeleteWatchState204Response{}, nil
-}
-
-// DismissWatchState takes an item out of progress, keeping whether it was
-// watched.
-func (s *Server) DismissWatchState(ctx context.Context, r api.DismissWatchStateRequestObject) (api.DismissWatchStateResponseObject, error) {
-	if err := s.watchable(ctx, r.ProfileId, r.ItemId); err != nil {
-		return nil, err
-	}
-	at := time.Now().UTC()
-	if v := watchedAt(r.Params.At); v != nil {
-		at = *v
-	}
-	if err := s.svc.WatchStates.Repo().DismissAt(r.ProfileId, r.ItemId, at); err != nil {
-		return nil, err
-	}
-	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
-	return api.DismissWatchState204Response{}, nil
-}
-
-// Setup is first run, taken only from the server's own network: until it is
-// done, whoever reaches the port could make themselves admin.
-func (s *Server) Setup(ctx context.Context, r api.SetupRequestObject) (api.SetupResponseObject, error) {
-	if !fromHomeNetwork(ctx) {
-		return nil, fail(http.StatusForbidden, api.ErrorCodeForbidden, "first run must be opened from a device on the server's own network")
-	}
-	b := r.Body
-	sg, err := s.svc.Auth.Setup(b.ServerName, b.Name, string(b.Email), b.Password, b.DeviceName, string(b.Platform))
-	if err != nil {
-		return nil, err
-	}
-	res, err := s.signedIn(sg)
-	return api.Setup201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
-}
-
-// SignIn exchanges an adult's email and password for a device token.
-func (s *Server) SignIn(ctx context.Context, r api.SignInRequestObject) (api.SignInResponseObject, error) {
-	b := r.Body
-	sg, err := s.svc.Auth.SignIn(service.SourceKey(clientIP(ctx)), string(b.Email), b.Password, b.DeviceName, string(b.Platform))
-	if errors.Is(err, service.ErrUnauthenticated) {
-		logstore.Log("auth").Warn("Failed sign-in for " + string(b.Email) + " on " + b.DeviceName)
-	}
-	if err != nil {
-		return nil, err
-	}
-	res, err := s.signedIn(sg)
-	return api.SignIn201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
-}
-
-// GetJoin previews a join link for the Accept screen.
-func (s *Server) GetJoin(ctx context.Context, r api.GetJoinRequestObject) (api.GetJoinResponseObject, error) {
-	a, j, by, err := s.svc.Auth.PreviewJoin(service.SourceKey(clientIP(ctx)), r.Code)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetJoin200JSONResponse{Name: a.Name, InvitedBy: optStr(by), ExpiresAt: j.ExpiresAt}, nil
-}
-
-// RequestPasswordReset mails a reset link, answering alike whether or not
-// an account holds the email.
-func (s *Server) RequestPasswordReset(ctx context.Context, r api.RequestPasswordResetRequestObject) (api.RequestPasswordResetResponseObject, error) {
-	if err := s.svc.Auth.RequestReset(service.SourceKey(clientIP(ctx)), string(r.Body.Email)); err != nil {
-		return nil, err
-	}
-	return api.RequestPasswordReset202Response{}, nil
-}
-
-// ResetPassword redeems a reset link and signs the device in.
-func (s *Server) ResetPassword(ctx context.Context, r api.ResetPasswordRequestObject) (api.ResetPasswordResponseObject, error) {
-	b := r.Body
-	sg, out, err := s.svc.Auth.ResetPassword(service.SourceKey(clientIP(ctx)), r.Token, b.Password, b.DeviceName, string(b.Platform))
-	if err := s.signedOut(out, err); err != nil {
-		return nil, err
-	}
-	logstore.Msg("Reset the password of ", logstore.Profile.Of(sg.Adult.ID, sg.Adult.Name), " by a mailed link").Info(logstore.Log("auth"))
-	res, err := s.signedIn(sg)
-	return api.ResetPassword201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
-}
-
-// ChangePassword replaces the password of the active adult and signs out
-// their other devices.
-func (s *Server) ChangePassword(ctx context.Context, r api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
-	p := caller(ctx)
-	if p.asKid() {
-		return nil, errForbidden
-	}
-	return api.ChangePassword204Response{}, s.signedOut(s.svc.Auth.ChangePassword(service.SourceKey(clientIP(ctx)), p.device.ID, p.profile, r.Body.CurrentPassword, r.Body.NewPassword, actor(ctx)))
-}
-
-// AcceptJoin consumes a join link and signs the device in.
-func (s *Server) AcceptJoin(ctx context.Context, r api.AcceptJoinRequestObject) (api.AcceptJoinResponseObject, error) {
-	b := r.Body
-	sg, err := s.svc.Auth.AcceptJoin(service.SourceKey(clientIP(ctx)), r.Code, b.Name, b.Password, b.DeviceName, string(b.Platform))
-	if err != nil {
-		return nil, err
-	}
-	res, err := s.signedIn(sg)
-	return api.AcceptJoin201JSONResponse{SignedInJSONResponse: api.SignedInJSONResponse(res)}, err
-}
-
-// SetProfilePin sets or resets the PIN of the adult or a kid.
-func (s *Server) SetProfilePin(ctx context.Context, r api.SetProfilePinRequestObject) (api.SetProfilePinResponseObject, error) {
-	a, err := s.pinTarget(ctx, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	return api.SetProfilePin204Response{}, s.svc.Auth.SetPIN(a, r.Body.Pin, actor(ctx))
-}
-
-// ClearProfilePin removes a PIN.
-func (s *Server) ClearProfilePin(ctx context.Context, r api.ClearProfilePinRequestObject) (api.ClearProfilePinResponseObject, error) {
-	a, err := s.pinTarget(ctx, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	return api.ClearProfilePin204Response{}, s.svc.Auth.SetPIN(a, "", actor(ctx))
-}
-
-// UnlockProfile switches the device to a profile of its household. A kid
-// may switch back to the adult, so only the household bounds it.
-func (s *Server) UnlockProfile(ctx context.Context, r api.UnlockProfileRequestObject) (api.UnlockProfileResponseObject, error) {
-	p := caller(ctx)
-	a, err := s.svc.Accounts.Profile(p.device.HouseholdID, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	return api.UnlockProfile204Response{}, s.svc.Auth.Switch(p.device, a, r.Body.Pin)
-}
-
-// LockDevice holds the device at Who's watching until a profile is unlocked.
-// Its playback ends and it leaves Watch together, as on sign-out.
-func (s *Server) LockDevice(ctx context.Context, _ api.LockDeviceRequestObject) (api.LockDeviceResponseObject, error) {
-	id := caller(ctx).device.ID
-	if err := s.svc.Devices.Repo().Lock(id, time.Now().UTC()); err != nil {
-		return nil, err
-	}
-	if err := s.svc.Together.LeaveDevice(id, nil); err != nil {
-		return nil, err
-	}
-	return api.LockDevice204Response{}, s.svc.Playback.EndDevice(id)
-}
-
 // SuggestCeilings answers the Add a kid form's birthday hint.
 func (s *Server) SuggestCeilings(_ context.Context, r api.SuggestCeilingsRequestObject) (api.SuggestCeilingsResponseObject, error) {
 	age := account.Age(r.Params.Birthday.Time, time.Now().UTC())
 	movie, tv := account.SuggestCeilings(age)
 	return api.SuggestCeilings200JSONResponse{Age: age, MovieCeiling: api.MovieRating(movie), TvCeiling: api.TvRating(tv)}, nil
-}
-
-// ListShowProgress pages the profile's progress through each show it sees.
-func (s *Server) ListShowProgress(ctx context.Context, r api.ListShowProgressRequestObject) (api.ListShowProgressResponseObject, error) {
-	who, err := s.profile(ctx, r.ProfileId)
-	if err != nil {
-		return nil, err
-	}
-	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.WatchStates.Repo().ShowProgress(r.ProfileId, service.BrowseAudienceFor(who), limit+1, offset)
-	if err != nil {
-		return nil, err
-	}
-	rows, next := window(rows, limit, offset)
-	return api.ListShowProgress200JSONResponse{Items: mapAll(rows, toShowProgress), NextOffset: next}, nil
-}
-
-func toShowProgress(v *watchstate.ShowProgress) api.ShowProgress {
-	return api.ShowProgress{ShowId: v.ShowID, Seasons: v.Seasons, Episodes: v.Episodes, Unwatched: v.Unwatched,
-		InProgress: v.InProgress, LastPlayedAt: v.LastPlayedAt, NextEpisodeId: v.NextEpisodeID}
 }
