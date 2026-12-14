@@ -2,6 +2,7 @@ package review_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -30,9 +31,14 @@ func TestRaiseSettleAndSweep(t *testing.T) {
 	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	year := 2001
 	rv := &review.Review{LibraryID: l.ID, ItemID: &show.ID, Reason: review.TiedCandidates, RaisedAt: t0, Evidence: []review.Evidence{
-		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2316", Title: "The Office", Country: "US"},
-		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2996", Title: "The Office", Year: &year, Country: "GB"}}}
+		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2316", Title: "The Office", Countries: []string{"US", "GB", "CA"}},
+		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2996", Title: "The Office", Year: &year, Countries: []string{"GB"}}}}
 	must(t, r.Raise(rv))
+	first, err := r.Get(rv.ID)
+	must(t, err)
+	if ev := first.Evidence; len(ev) != 2 || !slices.Equal(ev[0].Countries, []string{"US", "GB", "CA"}) || !slices.Equal(ev[1].Countries, []string{"GB"}) {
+		t.Fatalf("countries %+v", ev)
+	}
 	loose := &review.Review{LibraryID: l.ID, Path: "/tv/loose.mkv", Reason: review.Unrecognized, RaisedAt: t0.Add(time.Minute)}
 	must(t, r.Raise(loose))
 	must(t, r.SetDismissed(rv.ID, &t0, nil))

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -14,7 +15,7 @@ func toIdentityReview(r *review.Review) api.IdentityReview {
 	out.ItemKind, out.Title, out.Path = optEnum[api.AnyItemKind](r.ItemKind), text(r.Title), text(r.Path)
 	for _, e := range r.Evidence {
 		ev := api.IdentityEvidence{Role: api.IdentityEvidenceRole(e.Role), ExternalId: text(e.ExternalID), Title: text(e.Title),
-			Year: e.Year, Country: text(e.Country), Path: text(e.Path)}
+			Year: e.Year, Country: text(strings.Join(e.Countries, ",")), Path: text(e.Path)}
 		if e.Provider != "" {
 			p := api.IdentityEvidenceProvider(e.Provider)
 			ev.Provider = &p

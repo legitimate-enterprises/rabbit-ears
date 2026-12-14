@@ -31,7 +31,7 @@ func TestIdentityReviewsAdminReadAndDismiss(t *testing.T) {
 	of := &review.Review{LibraryID: lib, ItemID: &show, Reason: review.ConflictingIdentity, RaisedAt: raised, Evidence: []review.Evidence{
 		{Role: review.Current, Provider: "tmdb", ExternalID: "2316", Title: "The Office", Year: &year},
 		{Role: review.Stated, Provider: "tvdb", ExternalID: "78107", Path: "/tv/The Office (2001) {tvdb-78107}"},
-		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2996", Title: "The Office", Year: &year, Country: "GB"}}}
+		{Role: review.Candidate, Provider: "tmdb", ExternalID: "2996", Title: "The Office", Year: &year, Countries: []string{"GB", "IE"}}}}
 	must(t, e.svc.Reviews.Repo().Raise(of))
 	loose := &review.Review{LibraryID: lib, Path: "/tv/stray.mkv", Reason: review.Unrecognized, RaisedAt: raised.Add(time.Hour)}
 	must(t, e.svc.Reviews.Repo().Raise(loose))
@@ -64,7 +64,7 @@ func TestIdentityReviewsAdminReadAndDismiss(t *testing.T) {
 	if *got.ItemId != show || *got.ItemKind != "show" || *got.Title != "The Office" || got.Path != nil || !got.RaisedAt.Equal(raised) || got.DismissedAt != nil || len(got.Evidence) != 3 {
 		t.Fatalf("%+v", got)
 	}
-	if ev := got.Evidence[2]; ev.Role != api.Candidate || *ev.Provider != api.IdentityEvidenceProviderTmdb || *ev.ExternalId != "2996" || *ev.Year != 2001 || *ev.Country != "GB" || ev.Path != nil {
+	if ev := got.Evidence[2]; ev.Role != api.Candidate || *ev.Provider != api.IdentityEvidenceProviderTmdb || *ev.ExternalId != "2996" || *ev.Year != 2001 || *ev.Country != "GB,IE" || ev.Path != nil {
 		t.Fatalf("%+v", ev)
 	}
 

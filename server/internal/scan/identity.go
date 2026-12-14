@@ -84,7 +84,7 @@ func (st *stated) say(path string, id parse.Identity) {
 			st.clash = true
 		}
 		st.Country = id.Country
-		st.said = append(st.said, review.Evidence{Role: review.Stated, Country: id.Country, Path: path})
+		st.said = append(st.said, review.Evidence{Role: review.Stated, Countries: []string{id.Country}, Path: path})
 	}
 }
 
@@ -218,7 +218,7 @@ func candidates(rs []tmdb.Result) []review.Evidence {
 	out := make([]review.Evidence, len(rs))
 	for i, r := range rs {
 		out[i] = review.Evidence{Role: review.Candidate, Provider: "tmdb", ExternalID: strconv.FormatInt(r.ID, 10), Title: r.Title,
-			Country: strings.Join(r.OriginCountry, ",")}
+			Countries: r.OriginCountry}
 		if y, err := strconv.Atoi(strings.SplitN(r.ReleaseDate, "-", 2)[0]); err == nil {
 			out[i].Year = &y
 		}

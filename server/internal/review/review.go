@@ -6,6 +6,7 @@ package review
 import (
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
@@ -69,7 +70,7 @@ type Evidence struct {
 	ExternalID string
 	Title      string
 	Year       *int
-	Country    string
+	Countries  []string // ISO 3166-1 alpha-2 codes
 	Path       string
 }
 
@@ -106,14 +107,18 @@ func scan(s db.Scanner) (*Review, error) {
 }
 
 func (r *Repo) evidence(rv *Review) error {
-	rows, err := r.d.Query(`SELECT role, provider, external_id, title, year, country, path FROM identity_evidence
-		WHERE review_id = ? ORDER BY position`, rv.ID)
+	rows, err := r.d.Query(`SELECT role, provider, external_id, title, year, path,
+		(SELECT group_concat(country, ',' ORDER BY position) FROM identity_evidence_country WHERE identity_evidence_id = e.id)
+		FROM identity_evidence e WHERE review_id = ? ORDER BY position`, rv.ID)
 	rv.Evidence, err = db.Collect(rows, err, func(s db.Scanner) (Evidence, error) {
 		var e Evidence
-		var provider, external, title, country, path sql.NullString
+		var provider, external, title, path, countries sql.NullString
 		var year sql.NullInt64
-		err := s.Scan(&e.Role, &provider, &external, &title, &year, &country, &path)
-		e.Provider, e.ExternalID, e.Title, e.Country, e.Path = provider.String, external.String, title.String, country.String, path.String
+		err := s.Scan(&e.Role, &provider, &external, &title, &year, &path, &countries)
+		e.Provider, e.ExternalID, e.Title, e.Path = provider.String, external.String, title.String, path.String
+		if countries.String != "" {
+			e.Countries = strings.Split(countries.String, ",")
+		}
 		if year.Valid {
 			y := int(year.Int64)
 			e.Year = &y
@@ -189,10 +194,17 @@ func (r *Repo) Raise(rv *Review) error {
 			return db.Wrap(err)
 		}
 		for i, e := range rv.Evidence {
-			if _, err := d.Exec(`INSERT INTO identity_evidence (id, review_id, position, role, provider, external_id, title, year, country, path,
-				created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, uid.New(), rv.ID, i, e.Role, db.NullStr(e.Provider),
-				db.NullStr(e.ExternalID), db.NullStr(e.Title), e.Year, db.NullStr(e.Country), db.NullStr(e.Path), t, t); err != nil {
+			id := uid.New()
+			if _, err := d.Exec(`INSERT INTO identity_evidence (id, review_id, position, role, provider, external_id, title, year, path,
+				created_at, modified_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, id, rv.ID, i, e.Role, db.NullStr(e.Provider),
+				db.NullStr(e.ExternalID), db.NullStr(e.Title), e.Year, db.NullStr(e.Path), t, t); err != nil {
 				return db.Wrap(err)
+			}
+			for j, c := range e.Countries {
+				if _, err := d.Exec(`INSERT INTO identity_evidence_country (identity_evidence_id, position, country) VALUES (?,?,?)`,
+					id, j, c); err != nil {
+					return db.Wrap(err)
+				}
 			}
 		}
 		return nil

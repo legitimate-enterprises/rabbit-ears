@@ -385,7 +385,7 @@ func TestMatchMadeBeforeIdentityIsReviewedNotReplaced(t *testing.T) {
 		t.Fatalf("UK %s was %s matched %d, US %s was %s matched %d", gotUK.ID, uk.ID, e.matched(gotUK), gotUS.ID, us.ID, e.matched(gotUS))
 	}
 	if len(rs) != 1 || *rs[0].ItemID != uk.ID || rs[0].Reason != review.ConflictingIdentity ||
-		!slices.Equal(said(rs[0]), []string{"current tmdb 2316", "stated tvdb 78107", "candidate tmdb 2996"}) || rs[0].Evidence[2].Country != "GB" {
+		!slices.Equal(said(rs[0]), []string{"current tmdb 2316", "stated tvdb 78107", "candidate tmdb 2996"}) || !slices.Equal(rs[0].Evidence[2].Countries, []string{"GB"}) {
 		t.Fatalf("reviews %+v", rs)
 	}
 	stampUS, err := e.items.IdentityStamp(us.ID)

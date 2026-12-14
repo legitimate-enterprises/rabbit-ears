@@ -125,7 +125,7 @@ var (
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "favorite_collection", "favorite_playlist", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible",
-		"playlist_progress", "collection_progress"}
+		"playlist_progress", "collection_progress", "identity_evidence_country"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration", "sync_scope"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -980,5 +980,37 @@ func TestMigrateYouTubePlaylistsKeepsThePlaylists(t *testing.T) {
 	exec(t, d, `UPDATE playlist SET account_id = ? WHERE id = ?`, id(2), id(10))
 	if got := strings1(t, d, `SELECT next_run_at FROM task WHERE kind = 'smart'`); got[0] != "0" {
 		t.Errorf("a playlist moving owner does not wake the smart task: %v", got)
+	}
+}
+
+// Each evidence row's countries move to one row each, in their order; a
+// row without any gets none, and the column goes.
+func TestMigrateSplitsEvidenceCountries(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 35); err != nil {
+		t.Fatal(err)
+	}
+	id := func(n byte) []byte { return append(make([]byte, 15), n) }
+	exec(t, d, `INSERT INTO library (id, name, kind, created_at, modified_at) VALUES (?, 'Shows', 'tv', 0, 0)`, id(1))
+	exec(t, d, `INSERT INTO identity_review (id, library_id, path, reason, raised_at, created_at, modified_at)
+		VALUES (?, ?, '/tv/x', 'tied_candidates', 0, 0, 0)`, id(2), id(1))
+	for i, c := range []any{nil, "GB", "US,GB,CA", ""} {
+		exec(t, d, `INSERT INTO identity_evidence (id, review_id, position, role, country, created_at, modified_at)
+			VALUES (?, ?, ?, 'candidate', ?, 0, 0)`, id(byte(10+i)), id(2), i, c)
+	}
+	if err := db.MigrateTo(d, 36); err != nil {
+		t.Fatal(err)
+	}
+	got := strings1(t, d, `SELECT e.position || ' ' || COALESCE(group_concat(c.position || c.country, ',' ORDER BY c.position), '-')
+		FROM identity_evidence e LEFT JOIN identity_evidence_country c ON c.identity_evidence_id = e.id GROUP BY e.id ORDER BY e.position`)
+	if want := []string{"0 -", "1 0GB", "2 0US,1GB,2CA", "3 -"}; !slices.Equal(got, want) {
+		t.Errorf("countries %q, want %q", got, want)
+	}
+	if n := strings1(t, d, `SELECT COUNT(*) FROM pragma_table_info('identity_evidence') WHERE name = 'country'`); n[0] != "0" {
+		t.Error("identity_evidence.country is still there")
+	}
+	exec(t, d, `DELETE FROM identity_review`)
+	if n := strings1(t, d, `SELECT COUNT(*) FROM identity_evidence_country`); n[0] != "0" {
+		t.Errorf("%s countries outlive their evidence", n[0])
 	}
 }
