@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CONTINUE_WATCHING, NEXT_UP } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
+import { language } from "@rabbit-ears/core/format";
 import { day } from "@rabbit-ears/core/changelog";
 import { Icon, webChangelog } from "@rabbit-ears/web-ui";
 import { remember, remembered } from "../device";
@@ -132,15 +133,6 @@ export function Browsing() {
   );
 }
 
-/** A language's name in English, else its code. */
-const languageName = (code: string) => {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-};
-
 /**
  * The languages of the library's tracks of a kind, and the profile's own when the library no
  * longer has it, after blank; choosing one saves it at once.
@@ -182,7 +174,7 @@ function LanguageSelect({
       <option value="">{blank}</option>
       {codes.map((c) => (
         <option key={c} value={c}>
-          {languageName(c)}
+          {language(c)}
         </option>
       ))}
     </select>

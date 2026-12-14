@@ -25,6 +25,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
+    "iso-639-2": "3.0.2",
     "openapi-fetch": "0.17.0"
   }
 }

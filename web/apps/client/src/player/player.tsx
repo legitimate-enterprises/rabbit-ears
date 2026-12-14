@@ -9,7 +9,7 @@ import { NEXT_UP, WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { epCode, epTitle, setAutoplay, title, type Item } from "@rabbit-ears/core/data";
 import { named } from "@rabbit-ears/core/editions";
-import { clock } from "@rabbit-ears/core/format";
+import { clock, language } from "@rabbit-ears/core/format";
 import {
   initialPick,
   levelIndex,
@@ -496,7 +496,7 @@ export function Player({
         tr.kind = "subtitles";
         tr.src = src;
         tr.srclang = sc.language ?? "";
-        tr.label = sc.title || sc.language || "Subtitles";
+        tr.label = sc.title || (sc.language ? language(sc.language) : "Subtitles");
         tr.dataset.id = sc.trackId;
         tr.dataset.forced = String(sc.forced);
         tracks.push(tr);
@@ -1179,7 +1179,10 @@ export function Player({
       .filter((t) => t.kind === "subtitle" && !t.isForced)
       .map((tr) => ({
         key: tr.id,
-        name: [tr.title || tr.language || "Subtitles", tr.subtitleIsText === false ? "(image)" : ""]
+        name: [
+          tr.title || (tr.language ? language(tr.language) : "Subtitles"),
+          tr.subtitleIsText === false ? "(image)" : "",
+        ]
           .filter(Boolean)
           .join(" "),
         checked: !sub.off && sub.id === tr.id,

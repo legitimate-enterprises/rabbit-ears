@@ -8,7 +8,7 @@ import { bytes } from "@rabbit-ears/core/admin-format";
 import { artKey } from "@rabbit-ears/core/artwork";
 import { inProgress, resumeFraction, title, watchState, type Item } from "@rabbit-ears/core/data";
 import { defaultEdition, preselect, resumes } from "@rabbit-ears/core/editions";
-import { left, runtime, subtitles } from "@rabbit-ears/core/format";
+import { language, left, runtime, subtitles } from "@rabbit-ears/core/format";
 import { statusesOf, watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
@@ -35,7 +35,7 @@ import { WatchedBar } from "../components/tile";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 
-const lang = (t: Schemas["Track"]) => t.title || t.language || "Unknown";
+const lang = (t: Schemas["Track"]) => t.title || language(t.language);
 const audioList = (audio: Schemas["Track"][]) =>
   audio
     .map(

@@ -8,6 +8,7 @@ import {
   episodeSubOut,
   hms,
   join,
+  language,
   minutes,
   movieSub,
   seasonSub,
@@ -307,15 +308,60 @@ describe("videoSub", () => {
   });
 });
 
+describe("language", () => {
+  it("names ISO 639-1 and 639-2 codes, region dropped, through the platform", () => {
+    expect(["en", "eng", "fre", "fra", "ger", "deu", "es-419", "pt_BR"].map(language)).toEqual([
+      "English",
+      "English",
+      "French",
+      "French",
+      "German",
+      "German",
+      "Spanish",
+      "Portuguese",
+    ]);
+    expect([undefined, "", "und", "UND"].map(language)).toEqual(Array(4).fill("Unknown"));
+  });
+  it("names a code the platform does not know from the ISO table, else by the code", () => {
+    // Berber languages, a 639-2 collective code, has no CLDR name.
+    expect(new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of("ber")).toBe(
+      undefined,
+    );
+    expect(language("ber")).toBe("Berber languages");
+    expect(language("xyz")).toBe("XYZ");
+  });
+});
+
 describe("without Intl.DisplayNames, as on Hermes", () => {
-  it("loads, and names a language by its code", async () => {
+  it("names ISO 639-1, 639-2/B and 639-2/T codes from the ISO table, else by the code", async () => {
     const real = Object.getOwnPropertyDescriptor(Intl, "DisplayNames")!;
     Reflect.deleteProperty(Intl, "DisplayNames");
     try {
       vi.resetModules();
       const { language } = await import("./format");
-      expect(language("eng")).toBe("ENG");
-      expect(language("fr-CA")).toBe("FR");
+      expect(
+        ["eng", "en", "fr-CA", "fre", "fra", "GER", "deu", "chi", "zho", "zh"].map(language),
+      ).toEqual([
+        "English",
+        "English",
+        "French",
+        "French",
+        "French",
+        "German",
+        "German",
+        "Chinese",
+        "Chinese",
+        "Chinese",
+      ]);
+      // The first of a name's alternatives, as the platform would give.
+      expect(["spa", "es", "dut", "nld", "gsw"].map(language)).toEqual([
+        "Spanish",
+        "Spanish",
+        "Dutch",
+        "Dutch",
+        "Swiss German",
+      ]);
+      expect(language("xyz")).toBe("XYZ");
       expect(language("und")).toBe("Unknown");
     } finally {
       Object.defineProperty(Intl, "DisplayNames", real);

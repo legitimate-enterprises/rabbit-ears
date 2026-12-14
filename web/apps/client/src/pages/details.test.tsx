@@ -102,7 +102,7 @@ describe("movie page", () => {
     const details = screen.getByRole("region", { name: "Details" });
     expect(await within(details).findByText("Direct play on this device")).toBeTruthy();
     expect(within(details).getByText("Audio").nextElementSibling!.textContent).toBe(
-      "eng - EAC3 5.1",
+      "English - EAC3 5.1",
     );
     expect(within(details).getByText("File").nextElementSibling!.textContent).toBe(
       "Dune (2021).mkv - 3.5 GB",
@@ -561,7 +561,7 @@ describe("episode page", () => {
     expect(
       within(screen.getByRole("region", { name: "Details" })).getByText("Audio").nextElementSibling!
         .textContent,
-    ).toBe("eng - 5.1");
+    ).toBe("English - 5.1");
   });
 
   it("holds Go to show and Go to season, and for the show's audience", async () => {

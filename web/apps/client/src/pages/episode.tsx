@@ -13,7 +13,7 @@ import {
   type WatchState,
 } from "@rabbit-ears/core/data";
 import { resumeHref } from "@rabbit-ears/core/editions";
-import { airDate, left, runtime, subtitles } from "@rabbit-ears/core/format";
+import { airDate, language, left, runtime, subtitles } from "@rabbit-ears/core/format";
 import { watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
@@ -81,7 +81,7 @@ export default function EpisodePage() {
   const rt = e.metadata?.runtimeMinutes;
   const frac = resumeFraction(w, (rt ?? 0) * 60000);
   const video = useVideoLine(e.id, f);
-  const lang = (t: Schemas["Track"]) => t.title || t.language || "Unknown";
+  const lang = (t: Schemas["Track"]) => t.title || language(t.language);
 
   return (
     <>

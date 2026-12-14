@@ -1,3 +1,4 @@
+import { iso6392 } from "iso-639-2";
 import type { Schemas } from "./api";
 
 export const runtimeYear = (min?: number, year?: number) =>
@@ -134,7 +135,7 @@ export const since = (date: string, now = Date.now()) => {
   return y2 === 1 ? "last year" : `${y2} years ago`;
 };
 
-// Made on first use: Hermes (React Native) has no Intl.DisplayNames, and there the code stands in.
+// Made on first use: Hermes (React Native) has no Intl.DisplayNames, and there the ISO table stands in.
 let names: Intl.DisplayNames | null | undefined;
 const namer = () =>
   names === undefined
@@ -142,15 +143,30 @@ const namer = () =>
         ? new Intl.DisplayNames(["en"], { type: "language", fallback: "none" })
         : null)
     : names;
-/** English name of a probed language code, any region dropped; "Unknown" when missing or und. */
+let table: Map<string, string> | undefined;
+/** The ISO 639-2 English name of a 639-1 or 639-2 (B or T) code; the first of its alternatives. */
+const isoName = (code: string) =>
+  (table ??= new Map(
+    iso6392.flatMap((l) =>
+      [l.iso6391, l.iso6392B, l.iso6392T].flatMap((c) =>
+        c ? [[c, l.name.split(";")[0]] as const] : [],
+      ),
+    ),
+  )).get(code);
+/**
+ * English name of a probed language code, any region dropped: the platform's, else the ISO
+ * table's, else the code; "Unknown" when missing or und.
+ */
 export const language = (code?: string) => {
-  const base = code?.split(/[-_]/)[0];
-  if (!base || base.toLowerCase() === "und") return "Unknown";
+  const base = code?.split(/[-_]/)[0].toLowerCase();
+  if (!base || base === "und") return "Unknown";
+  let name: string | undefined;
   try {
-    return namer()?.of(base) ?? base.toUpperCase();
+    name = namer()?.of(base);
   } catch {
-    return base.toUpperCase();
+    // A code the platform rejects as malformed is named as one it does not know.
   }
+  return name ?? isoName(base) ?? base.toUpperCase();
 };
 const english = (t: Schemas["Track"]) => /^(eng|en)([-_]|$)/i.test(t.language ?? "");
 const label = (t: Schemas["Track"]) => {
