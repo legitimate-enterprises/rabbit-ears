@@ -1,6 +1,6 @@
 # Node comes from the PATH (nvm users: select an LTS first).
 .DEFAULT_GOAL := help
-.PHONY: help deps generate build run test test-unit test-e2e style lint format clean screenshots screenshots-web screenshots-server
+.PHONY: help deps generate build run test test-unit test-e2e style lint format clean core-pack screenshots screenshots-web screenshots-server
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -9,22 +9,22 @@ deps: ## Install npm packages from the lockfile, generate the API client
 	npm ci
 	$(MAKE) --no-print-directory generate
 
-generate: ## Regenerate src/api/schema.gen.ts from the server's OpenAPI spec
+generate: ## Regenerate packages/core/src/schema.gen.ts from the server's OpenAPI spec
 	npm run generate
 
 # The server's build runs this one where only the server's deps ran.
 node_modules: package-lock.json
 	npm ci
 
-build: node_modules ## Typecheck and bundle the app into dist/
+build: node_modules ## Bundle the client into dist/ and the admin into dist/admin/
 	npm run build
 
-run: ## Vite dev server (proxies /api to the server)
+run: ## Client and admin Vite dev servers on 5173 (admin under /admin/), proxying /api to the server
 	npm run dev
 
 test: test-unit test-e2e ## Every tier
 
-test-unit: ## Vitest
+test-unit: ## Vitest: core in Node, web-ui and the apps in jsdom
 	npm run unit
 
 # Only this target uses the browsers, so it installs them. On a CI runner
@@ -53,10 +53,13 @@ style: ## Prettier in checking mode
 format: ## Prettier in place
 	npm run format
 
-lint: ## API client drift against the spec, ESLint, then type checking; cheapest first
+lint: ## API client drift and core version against the spec, ESLint, then type checking; cheapest first
 	npm run -s drift
 	npm run lint
 	npm run typecheck
 
+core-pack: node_modules ## The core package as build/rabbit-ears-core-<version>.tgz, as a release attaches it
+	npm run -s pack-core
+
 clean: ## Remove build products and node_modules
-	rm -rf dist node_modules
+	rm -rf dist build packages/core/dist node_modules

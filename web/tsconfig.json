@@ -1,24 +1,15 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM"],
-    "types": ["vite/client", "node"],
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "isolatedModules": true,
-    // For src/cast/receiver.test.ts, which tests the Cast receiver's plain JS in ../docs/site/cast/.
-    "allowJs": true
+    "types": ["node"]
   },
   "include": [
-    "src",
-    "e2e",
-    "screenshots",
-    "vite.config.ts",
+    "vitest.config.ts",
+    "vite.shared.ts",
     "playwright.config.ts",
-    "playwright.screenshots.config.ts",
-    "eslint.config.js"
+    "eslint.config.js",
+    "scripts",
+    "playwright"
   ]
 }

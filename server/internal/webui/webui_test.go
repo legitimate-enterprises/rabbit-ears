@@ -10,8 +10,10 @@ import (
 )
 
 var built = fstest.MapFS{
-	"index.html":    {Data: []byte("app")},
-	"assets/app.js": {Data: []byte("js")},
+	"index.html":            {Data: []byte("app")},
+	"assets/app.js":         {Data: []byte("js")},
+	"admin/index.html":      {Data: []byte("admin")},
+	"admin/assets/admin.js": {Data: []byte("admin js")},
 }
 
 func get(t *testing.T, h http.Handler, method, path string) (*http.Response, string) {
@@ -22,34 +24,30 @@ func get(t *testing.T, h http.Handler, method, path string) (*http.Response, str
 	return w.Result(), string(b)
 }
 
-// The app's path routes have no file behind them, so every path that is not
-// a file loads its page.
+// The apps' path routes have no file behind them, so every path that is not
+// a file loads its app's page: the admin app's under /admin/, the client's
+// everywhere else.
 func TestServesPagesForPathsAndFilesAsTheyAre(t *testing.T) {
 	h := Handler(built)
 	for path, want := range map[string]string{
 		"/": "app", "/link?code=7KQ4-MNP2": "app", "/join/abc": "app", "/administrator": "app",
+		"/movie/abc": "app", "/preferences/household/kid/abc": "app",
 		"/assets/app.js": "js",
+		"/admin":         "admin", "/admin/": "admin", "/admin/households": "admin", "/admin/occasions/new": "admin",
+		"/admin/assets/admin.js": "admin js",
 	} {
 		res, body := get(t, h, "GET", path)
 		if res.StatusCode != 200 || body != want {
 			t.Errorf("GET %s = %d %q, want %q", path, res.StatusCode, body, want)
 		}
 	}
-	if res, _ := get(t, h, "GET", "/assets/gone.js"); res.StatusCode != 404 {
-		t.Errorf("a missing asset = %d, want 404", res.StatusCode)
+	for _, path := range []string{"/assets/gone.js", "/admin/assets/gone.js"} {
+		if res, _ := get(t, h, "GET", path); res.StatusCode != 404 {
+			t.Errorf("missing asset %s = %d, want 404", path, res.StatusCode)
+		}
 	}
 	if res, _ := get(t, h, "POST", "/"); res.StatusCode != 405 {
 		t.Errorf("POST / = %d, want 405", res.StatusCode)
-	}
-}
-
-// The admin pages are the app's #/admin routes, which /admin/ opens.
-func TestRedirectsTheAdminAddressToTheAdminRoute(t *testing.T) {
-	for _, path := range []string{"/admin", "/admin/", "/admin/households"} {
-		res, _ := get(t, Handler(built), "GET", path)
-		if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/#/admin" {
-			t.Errorf("GET %s = %d to %q, want 302 to /#/admin", path, res.StatusCode, res.Header.Get("Location"))
-		}
 	}
 }
 
@@ -62,9 +60,15 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 		page.Header.Get("Referrer-Policy") != "no-referrer" || page.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("page headers %v", page.Header)
 	}
-	asset, _ := get(t, h, "GET", "/assets/app.js")
-	if !strings.Contains(asset.Header.Get("Cache-Control"), "immutable") {
-		t.Errorf("asset headers %v", asset.Header)
+	admin, _ := get(t, h, "GET", "/admin/households")
+	if admin.Header.Get("Cache-Control") != "no-cache" || admin.Header.Get("X-Frame-Options") != "DENY" {
+		t.Errorf("admin page headers %v", admin.Header)
+	}
+	for _, path := range []string{"/assets/app.js", "/admin/assets/admin.js"} {
+		asset, _ := get(t, h, "GET", path)
+		if !strings.Contains(asset.Header.Get("Cache-Control"), "immutable") {
+			t.Errorf("%s headers %v", path, asset.Header)
+		}
 	}
 }
 
@@ -83,7 +87,7 @@ func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
 // A binary built without the web client embeds an empty site.
 func TestAnEmptySiteAnswersNotFound(t *testing.T) {
 	h := Handler(fstest.MapFS{".gitignore": {Data: []byte("*")}})
-	for _, path := range []string{"/", "/link", "/.gitignore"} {
+	for _, path := range []string{"/", "/link", "/admin/", "/.gitignore"} {
 		if res, _ := get(t, h, "GET", path); res.StatusCode != 404 {
 			t.Errorf("GET %s = %d, want 404", path, res.StatusCode)
 		}

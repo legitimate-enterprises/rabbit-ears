@@ -1,5 +1,6 @@
-// Package webui serves the web client from inside the server binary, so the
-// address a TV or a join link names opens it.
+// Package webui serves the web apps from inside the server binary, so the
+// address a TV or a join link names opens it: the client at /, the admin
+// console at /admin/.
 package webui
 
 import (
@@ -10,8 +11,9 @@ import (
 	"strings"
 )
 
-// site holds web/dist as `make build` copied it; a plain `go build` embeds
-// whatever is there, which in a fresh checkout is nothing.
+// site holds web/dist as `make build` copied it, the admin app in admin/; a
+// plain `go build` embeds whatever is there, which in a fresh checkout is
+// nothing.
 //
 //go:embed all:site
 var site embed.FS
@@ -25,9 +27,10 @@ func Site() fs.FS {
 	return sub
 }
 
-// Handler serves a built web client: its files as they are, and for every
-// other path its one page, since the app routes /link and /join/<code>
-// itself. A site with no pages answers 404.
+// Handler serves the built web apps: their files as they are, and for every
+// other path its app's one page, since each app routes its own paths:
+// admin/index.html under /admin/, index.html everywhere else. A site without
+// that page answers 404.
 func Handler(site fs.FS) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -45,19 +48,17 @@ func Handler(site fs.FS) http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "+
 			"worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-		hashed := strings.HasPrefix(name, "assets/")
+		admin := name == "admin" || strings.HasPrefix(name, "admin/")
+		hashed := strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "admin/assets/")
 		if st, err := fs.Stat(site, name); err != nil || st.IsDir() || strings.HasPrefix(path.Base(name), ".") {
 			if hashed {
 				http.NotFound(w, r)
 				return
 			}
-			// /admin/ opens the app's #/admin routes; a fragment it carried
-			// is dropped.
-			if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
-				http.Redirect(w, r, "/#/admin", http.StatusFound)
-				return
-			}
 			name = "index.html"
+			if admin {
+				name = "admin/index.html"
+			}
 		}
 		h.Set("Cache-Control", "no-cache")
 		if hashed {

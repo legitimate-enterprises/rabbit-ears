@@ -1,7 +1,8 @@
 name: release
 
 # A `v<version>` tag, which `make release` pushes, publishes that
-# version as a GitHub release: one archive per platform and their checksums.
+# version as a GitHub release: one archive per platform and their checksums,
+# and the @rabbit-ears/core package as an npm tarball of the same version.
 # It installs nothing; whoever runs a server takes the archive from there.
 #
 # The runner is a Mac because codesign signs the macOS binary; Go builds the
@@ -42,6 +43,7 @@ jobs:
       - run: make -C server dist
         env:
           CODESIGN_IDENTITY: Developer ID Application
+      - run: make -C web core-pack
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,4 +51,5 @@ jobs:
           scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            server/build/dist/*.tar.gz server/build/dist/SHA256SUMS
+            server/build/dist/*.tar.gz server/build/dist/SHA256SUMS \
+            web/build/rabbit-ears-core-*.tgz

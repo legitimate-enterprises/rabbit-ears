@@ -1,0 +1,434 @@
+// Watch together: the sync rule against a fake player, against a mocked API.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApi } from "./api";
+import { color } from "./data";
+import { findTogether, listed, others, Sync, type Port, type Together } from "./together";
+import { type Handler, calls, mockFetch } from "./test-support";
+import { uid } from "./uid";
+
+const until = (f: () => unknown, timeout = 4000) =>
+  vi.waitFor(() => expect(f()).toBeTruthy(), { timeout });
+const ts = "2026-01-01T00:00:00Z";
+const page = (items: unknown[]) => ({ items });
+const member = (accountId: number, name: string) => ({
+  accountId: uid(accountId),
+  name,
+  color: color(uid(accountId)),
+  role: "guest" as const,
+  deviceName: "Apple TV",
+  platform: "tvos" as const,
+  present: true,
+  joinedAt: ts,
+});
+const HELGA = member(5, "Helga");
+const BEA = { ...member(1, "Bea"), thisDevice: true };
+const JASON = member(2, "Jason");
+const wt = (extra: Partial<Together> = {}): Together => ({
+  id: uid(3),
+  itemId: uid(10),
+  kind: "movie",
+  title: "Dune",
+  status: "joined",
+  started: false,
+  members: [HELGA, BEA],
+  joinBy: ts,
+  joinMsLeft: 252_000,
+  playing: false,
+  positionMs: 0,
+  version: 1,
+  serverTime: ts,
+  openedAt: ts,
+  // On this clock, in effect now at positionMs unless the test says otherwise.
+  serverTimeMs: Date.now(),
+  effectiveAtMs: Date.now(),
+  effectivePositionMs: extra.positionMs ?? 0,
+  ...extra,
+});
+const waiting = (extra: Partial<Together> = {}) =>
+  wt({ status: "waiting", members: [HELGA], ...extra });
+
+class FakePort implements Port {
+  isPaused = true;
+  pos = 0;
+  seeks: number[] = [];
+  paused = () => this.isPaused;
+  ms = () => this.pos;
+  play = () => (this.isPaused = false);
+  pause = () => (this.isPaused = true);
+  seek = (ms: number) => (this.pos = ms) && this.seeks.push(ms);
+  isTranscoding = false;
+  jumps: [number, number][] = [];
+  transcoding = () => this.isTranscoding;
+  jumped = (ms: number, driftMs: number) => this.jumps.push([ms, driftMs]);
+  loaded?: () => "starting" | "buffering" | "ready";
+}
+const sync = (
+  state: Together,
+  routes: Record<string, Handler | unknown>,
+  port = new FakePort(),
+) => {
+  const seen: Together[] = [];
+  const api = createApi({
+    baseUrl: "http://x/api/v2",
+    tokens: { get: () => "t" },
+    fetch: mockFetch(routes),
+  });
+  return { s: new Sync(api, state, port, (w) => seen.push(w)), port, seen };
+};
+
+beforeEach(() => {
+  calls.length = 0;
+});
+
+describe("Sync", () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it("plays and pauses to match the shared state and seeks only when more than 0.5 s off", async () => {
+    let shared = wt({ playing: true, positionMs: 1000, version: 2 });
+    const { s, port } = sync(wt(), { [`GET /watch-together/${uid(3)}`]: () => shared });
+    port.pos = 1200;
+    await s.poll();
+    expect(port.isPaused).toBe(false);
+    expect(port.seeks).toEqual([]);
+
+    port.pos = 1800;
+    await s.poll();
+    expect(port.seeks.length).toBe(1);
+    expect(Math.abs(port.seeks[0] - 1000)).toBeLessThan(200);
+
+    port.pos = 61_500;
+    shared = wt({ playing: false, positionMs: 61_500, version: 3 });
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks.length).toBe(1);
+  });
+
+  it("allows a transcode 3 s of drift either way, and tells of each jump with how far off it was", async () => {
+    const shared = wt({ playing: true, positionMs: 10_000, version: 2 });
+    const { s, port } = sync(wt(), { [`GET /watch-together/${uid(3)}`]: () => shared });
+    port.isTranscoding = true;
+    for (const pos of [7_100, 12_900]) {
+      port.pos = pos;
+      await s.poll();
+    }
+    expect(port.seeks).toEqual([]);
+    port.pos = 6_000;
+    await s.poll();
+    expect(port.seeks.length).toBe(1);
+    expect(port.jumps.length).toBe(1);
+    expect(Math.abs(port.jumps[0][0] - 10_000)).toBeLessThan(200);
+    expect(Math.abs(port.jumps[0][1] + 4_000)).toBeLessThan(200);
+  });
+
+  it("takes a transcode that lags under 3 s for one catching up, not the viewer's seek", async () => {
+    const { s, port } = sync(wt({ playing: true, positionMs: 10_000 }), {});
+    port.isPaused = false;
+    port.isTranscoding = true;
+    port.pos = 7_500;
+    s.local();
+    await wait(30);
+    expect(calls).toEqual([]);
+  });
+
+  const HOLD = uid(40);
+  const held = (extra: Partial<Together> = {}) =>
+    wt({
+      positionMs: 60_000,
+      version: 2,
+      hold: {
+        id: HOLD,
+        positionMs: 60_000,
+        devices: [{ accountId: uid(1), name: "Bea", status: "opening", thisDevice: true }],
+      },
+      ...extra,
+    });
+
+  it("sits paused on a hold's position and tells each change of its status once", async () => {
+    const port = new FakePort();
+    let loaded: "starting" | "buffering" | "ready" = "starting";
+    port.loaded = () => loaded;
+    port.isPaused = false;
+    port.pos = 50_000;
+    const { s } = sync(
+      wt({ playing: true, positionMs: 50_000 }),
+      {
+        [`GET /watch-together/${uid(3)}`]: () => held(),
+        [`PUT /watch-together/${uid(3)}/readiness`]: () => held(),
+      },
+      port,
+    );
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks).toEqual([60_000]);
+    const told = () =>
+      calls.filter((c) => c.key.endsWith("/readiness")).map((c) => c.body as { status: string });
+    await until(() => told().length === 1);
+    expect(told()[0]).toEqual({ holdId: HOLD, status: "starting" });
+    s.ready();
+    loaded = "buffering";
+    s.ready();
+    s.ready();
+    loaded = "ready";
+    s.ready();
+    await until(() => told().length === 3);
+    expect(told().map((b) => b.status)).toEqual(["starting", "buffering", "ready"]);
+    port.pos = 64_000;
+    s.ready();
+    // Off its frame it is buffering again, and the hold seeks it back.
+    await until(() => told().length >= 4);
+    expect(told()[3].status).toBe("buffering");
+    expect(port.pos).toBe(60_000);
+  });
+
+  it("catches up on one that plays: waits paused at the shared position until it can play at once, then plays there", async () => {
+    const port = new FakePort();
+    let loaded: "starting" | "buffering" | "ready" = "buffering";
+    port.loaded = () => loaded;
+    port.pos = 50_000;
+    const { s } = sync(wt({ playing: true, positionMs: 60_000, version: 2 }), {}, port);
+    s.follow();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks.length).toBe(1);
+    expect(Math.abs(port.seeks[0] - 60_000)).toBeLessThan(200);
+    s.ready();
+    s.follow();
+    s.local();
+    expect(port.isPaused).toBe(true);
+    expect(port.seeks.length).toBe(1);
+    await wait(600);
+    loaded = "ready";
+    s.ready();
+    expect(port.isPaused).toBe(false);
+    expect(Math.abs(port.pos - 60_600)).toBeLessThan(200);
+    expect(calls).toEqual([]);
+  });
+
+  it("cancels a hold with a pause for the viewer's play, and holds again for the viewer's seek", async () => {
+    const { s, port } = sync(held(), {
+      [`PUT /watch-together/${uid(3)}/state`]: () => held({ version: 3 }),
+    });
+    const sent = () => calls.filter((c) => c.key.endsWith("/state")).map((c) => c.body);
+    port.pos = 60_000;
+    s.local();
+    expect(sent()).toEqual([]);
+    port.isPaused = false;
+    s.local();
+    expect(port.isPaused).toBe(true);
+    await until(() => s.wt.version === 3);
+    expect(sent()).toEqual([{ playing: false, positionMs: 60_000 }]);
+    port.pos = 90_000;
+    s.local();
+    await until(() => sent().length === 2);
+    expect(sent()[1]).toEqual({ playing: true, positionMs: 90_000 });
+  });
+
+  it("holds a transcode to the hold's own frame, not its 3 s allowance", async () => {
+    const { s, port } = sync(wt(), { [`GET /watch-together/${uid(3)}`]: () => held() });
+    port.isTranscoding = true;
+    port.pos = 61_500;
+    await s.poll();
+    expect(port.seeks).toEqual([60_000]);
+  });
+
+  it("holds each poll with the version it has", async () => {
+    const { s } = sync(wt({ version: 4 }), {
+      [`GET /watch-together/${uid(3)}`]: () => wt({ version: 4 }),
+    });
+    await s.poll();
+    expect(calls[0].query).toBe("?after=4&waits=true");
+  });
+
+  it("reports its latest quick round trip on held polls and actions, and nothing before it has one", async () => {
+    const { s, port } = sync(wt({ playing: true, positionMs: 5000 }), {
+      [`GET /watch-together/${uid(3)}`]: () => wt({ playing: true, positionMs: 5000 }),
+      [`PUT /watch-together/${uid(3)}/state`]: () =>
+        wt({ playing: false, positionMs: 7000, version: 2 }),
+    });
+    await s.poll();
+    expect(calls[0].query).toBe("?after=1&waits=true");
+    await s.sample();
+    expect(calls[1].query).toBe("?waits=true");
+    await s.poll();
+    expect(calls[2].query).toMatch(/^\?after=1&rttMs=\d+&waits=true$/);
+    await wait(30); // a change still ahead by a few ms is met, not sent over
+    port.isPaused = true;
+    port.pos = 7000;
+    s.local();
+    await until(() => s.wt.version === 2);
+    expect(calls[3].query).toMatch(/^\?rttMs=\d+&waits=true$/);
+  });
+
+  it("asks again at once when a hold ran out", async () => {
+    let held = 0;
+    const { s } = sync(wt(), {
+      [`GET /watch-together/${uid(3)}`]: async (_b: unknown, url: URL) => {
+        if (!url.search.includes("after")) return wt();
+        held++;
+        if (held === 1) await wait(1100);
+        return wt();
+      },
+    });
+    const run = s.start();
+    // Three samples, a hold of 1.1 s, then the next hold with no gap.
+    await until(() => calls.filter((c) => c.query.includes("after")).length >= 2, 1800);
+    s.stop();
+    await run;
+    expect(held).toBeGreaterThanOrEqual(2);
+  });
+
+  it("applies a change at its instant on the server's clock", async () => {
+    const { s, port } = sync(wt(), {
+      [`GET /watch-together/${uid(3)}`]: () =>
+        wt({
+          playing: true,
+          positionMs: 30_000,
+          effectiveAtMs: Date.now() + 10_000 + 150,
+          version: 2,
+        }),
+    });
+    s.offset = 10_000;
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+    await until(() => !port.isPaused);
+    expect(port.seeks.length).toBe(1);
+    expect(Math.abs(port.seeks[0] - 30_000)).toBeLessThan(100);
+  });
+
+  it("estimates the server's clock from the quickest round trip", async () => {
+    const { s } = sync(wt(), {
+      [`GET /watch-together/${uid(3)}`]: () => wt({ serverTimeMs: Date.now() + 60_000 }),
+    });
+    await s.sample();
+    expect(Math.abs(s.offset - 60_000)).toBeLessThan(100);
+  });
+
+  it("sends the viewer's pause with its position, and nothing for a change that follows the shared state", async () => {
+    const { s, port } = sync(wt({ playing: true, positionMs: 5000 }), {
+      [`PUT /watch-together/${uid(3)}/state`]: () =>
+        wt({ playing: false, positionMs: 7000, version: 2 }),
+    });
+    port.isPaused = false;
+    port.pos = 5000;
+    s.local();
+    expect(calls.length).toBe(0);
+
+    port.isPaused = true;
+    port.pos = 7000;
+    s.local();
+    await until(() => s.wt.version === 2);
+    expect(calls.map((c) => c.key)).toEqual([`PUT /watch-together/${uid(3)}/state`]);
+    expect(calls[0].body).toEqual({ playing: false, positionMs: 7000 });
+  });
+
+  it("holds the viewer's own play for the instant both start at", async () => {
+    const { s, port } = sync(wt({ positionMs: 5000 }), {
+      [`PUT /watch-together/${uid(3)}/state`]: () =>
+        wt({ playing: true, positionMs: 5000, effectiveAtMs: Date.now() + 200, version: 2 }),
+    });
+    port.isPaused = false;
+    port.pos = 5000;
+    s.local();
+    expect(port.isPaused).toBe(true);
+    await until(() => s.wt.version === 2);
+    expect(calls[0].body).toEqual({ playing: true, positionMs: 5000 });
+    expect(port.isPaused).toBe(true);
+    await until(() => !port.isPaused);
+  });
+
+  it("sends a seek of more than 2 s while playing", async () => {
+    const { s, port } = sync(wt({ playing: true, positionMs: 5000 }), {
+      [`PUT /watch-together/${uid(3)}/state`]: () =>
+        wt({ playing: true, positionMs: 90_000, version: 2 }),
+    });
+    port.isPaused = false;
+    port.pos = 90_000;
+    s.local();
+    await until(() => s.wt.version === 2);
+    expect(calls[0].body).toEqual({ playing: true, positionMs: 90_000 });
+  });
+
+  it("leaves a failed send to the next poll, which sees that it ended", async () => {
+    const { s, port, seen } = sync(wt({ playing: true }), {});
+    port.isPaused = true;
+    s.local();
+    await wait(50);
+    expect(calls.map((c) => c.key)).toEqual([`PUT /watch-together/${uid(3)}/state`]);
+    await s.poll();
+    expect(seen.at(-1)!.status).toBe("ended");
+  });
+
+  it("ignores an answer older than one it has", async () => {
+    const { s, port } = sync(wt({ version: 5, playing: false }), {
+      [`GET /watch-together/${uid(3)}`]: () => wt({ version: 4, playing: true }),
+    });
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+    expect(s.wt.version).toBe(5);
+  });
+
+  it("follows the shared state and sends the viewer's own play while alone in it", async () => {
+    const alone = waiting({ members: [BEA], positionMs: 4000 });
+    const { s, port } = sync(alone, {
+      [`GET /watch-together/${uid(3)}`]: () => ({ ...alone, version: 2 }),
+      [`PUT /watch-together/${uid(3)}/state`]: () =>
+        waiting({ members: [BEA], version: 3, playing: true, started: true, positionMs: 4000 }),
+    });
+    port.isPaused = false;
+    port.pos = 4000;
+    await s.poll();
+    expect(port.isPaused).toBe(true);
+
+    port.isPaused = false;
+    s.local();
+    await until(() => s.wt.version === 3);
+    expect(calls.find((c) => c.key.startsWith("PUT"))!.body).toEqual({
+      playing: true,
+      positionMs: 4000,
+    });
+    await until(() => !port.isPaused);
+  });
+
+  it("ends and stops polling when the server no longer knows it", async () => {
+    const { s, seen } = sync(wt(), {});
+    await s.poll();
+    expect(seen.at(-1)!.status).toBe("ended");
+    await s.poll();
+    expect(calls.length).toBe(1);
+  });
+
+  it("extrapolates the position while playing", () => {
+    const { s } = sync(wt({ playing: true, positionMs: 1000 }), {});
+    expect(s.expected(Date.now() + 3000)).toBeGreaterThanOrEqual(3990);
+  });
+});
+
+describe("others", () => {
+  it("names the other members, the profile's own other device by its device name", () => {
+    expect(others(wt(), uid(1))).toEqual(["Helga"]);
+    const here = { ...BEA, deviceName: "Laptop", thisDevice: true };
+    const there = { ...BEA, deviceName: "Living Room", thisDevice: false };
+    expect(others(wt({ members: [HELGA, here, JASON, there] }), uid(1))).toEqual([
+      "Helga",
+      "Jason",
+      "Living Room",
+    ]);
+    expect(others(wt({ status: "waiting", members: [here] }), uid(1))).toEqual([]);
+  });
+
+  it("lists names as a sentence does", () => {
+    expect(listed([])).toBe("");
+    expect(listed(["Helga"])).toBe("Helga");
+    expect(listed(["Helga", "Jason"])).toBe("Helga and Jason");
+    expect(listed(["Helga", "Jason", "Wren"])).toBe("Helga, Jason and Wren");
+  });
+
+  it("is not in one that only the profile's other device is in", async () => {
+    const there = { ...BEA, deviceName: "Living Room", thisDevice: false };
+    const waits = wt({ status: "waiting", members: [there] });
+    const api = createApi({
+      baseUrl: "http://x/api/v2",
+      fetch: mockFetch({ "GET /watch-together": page([waits]) }),
+    });
+    expect(await findTogether(api, uid(10), uid(1))).toBeUndefined();
+  });
+});

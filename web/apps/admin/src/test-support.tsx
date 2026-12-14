@@ -1,0 +1,58 @@
+// Shared by the admin's component tests: the real app and generated client against a mocked
+// API, at a path under /admin. Each test file gets its own copy of this module's state.
+import { render } from "@testing-library/react";
+import { mockFetch, type Handler } from "@rabbit-ears/core/test-support";
+import { uid } from "@rabbit-ears/core/uid";
+import { App, newQueryClient } from "./app";
+
+export { calls, json, none, until } from "@rabbit-ears/core/test-support";
+
+export const ts = "2026-01-01T00:00:00Z";
+export const page = (items: unknown[]) => ({ items });
+export const health = { status: "ok", version: "1.2.3", setupRequired: false, serverName: "Den" };
+
+const ada = {
+  id: uid(1),
+  kind: "adult",
+  name: "Ada",
+  email: "ada@example.com",
+  isAdmin: true,
+  hasPin: false,
+  pinLocked: false,
+  pending: false,
+  filterMode: "ratings",
+  createdAt: ts,
+  modifiedAt: ts,
+};
+
+/** Ada, the admin, acting as active. */
+export const me = (active = 1, extra = {}) => ({
+  device: { id: uid(9) },
+  account: ada,
+  activeProfileId: uid(active),
+  household: { id: uid(1), name: "Ada", adultId: uid(1), createdAt: ts },
+  profiles: [ada],
+  locked: false,
+  ...extra,
+});
+
+/** What every admin page reads first. */
+export const shell = (extra: Record<string, Handler | unknown> = {}) => ({
+  "GET /health": health,
+  "GET /me": me(),
+  "GET /attention": { identity: 0, unstreamable: 0, missing: 0, failed: 0 },
+  ...extra,
+});
+
+/** Renders the admin app at path, under /admin, signed in unless token is null. */
+export function renderAdmin(
+  path: string,
+  routes: Record<string, Handler | unknown>,
+  { token = "tok" as string | null } = {},
+) {
+  history.replaceState(null, "", `/admin${path}`);
+  if (token) localStorage.setItem("rabbit-ears.admin.token", token);
+  else localStorage.removeItem("rabbit-ears.admin.token");
+  const client = newQueryClient();
+  return { client, ...render(<App client={client} fetch={mockFetch(routes)} />) };
+}

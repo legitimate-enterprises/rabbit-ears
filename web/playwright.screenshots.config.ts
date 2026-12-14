@@ -25,7 +25,7 @@ export default defineConfig({
     { name: "server", testMatch: "server.shots.ts" },
   ],
   webServer: {
-    command: `RABBIT_EARS_API=${SCREENSHOTS_SERVER} npx vite --port ${WEB} --strictPort`,
+    command: `RABBIT_EARS_API=${SCREENSHOTS_SERVER} npx vite --config legacy.vite.config.ts --port ${WEB} --strictPort`,
     url: `http://localhost:${WEB}/`,
   },
 });

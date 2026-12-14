@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 // own that routes by Host, so it is sent its own.
 const api = process.env.RABBIT_EARS_API ?? "http://localhost:8477";
 export default defineConfig({
+  // The icons moved with the client app.
+  publicDir: "apps/client/public",
   server: {
     port: 5173,
     proxy: { "/api": { target: api, changeOrigin: api.startsWith("https:") } },

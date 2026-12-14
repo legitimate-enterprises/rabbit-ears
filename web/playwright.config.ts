@@ -1,20 +1,21 @@
 import { defineConfig } from "@playwright/test";
-import { API_BASE } from "./src/api/client";
+import { API_BASE } from "./packages/core/src/api.ts";
 
-// Real server (built from ../server, fresh database, the fixtures as media)
-// behind the Vite dev server, which proxies /api to it.
+// Real server (built from ../server, fresh database, the fixtures as media) behind the client's
+// Vite dev server, which proxies /api to it and /admin to the admin app's dev server.
 const API = 18477;
 const WEB = 15173;
+const ADMIN = 15175;
 const data = `${process.env.TMPDIR ?? "/tmp"}/rabbit-ears-e2e`;
 
 export default defineConfig({
-  testDir: "e2e",
-  testMatch: "*.e2e.ts",
+  testDir: "apps",
+  testMatch: /\/e2e\/[^/]+\.e2e\.ts$/,
   timeout: 90_000,
   workers: 1,
   use: { baseURL: `http://localhost:${WEB}`, trace: "retain-on-failure" },
-  // Google Chrome, not the bundled Chromium, which has no H.264 or HLS. The
-  // admin spec sets the server up, so it runs once, first.
+  // Google Chrome, not the bundled Chromium, which has no H.264 or HLS. The client's specs run
+  // in Firefox and WebKit too, after Chrome's.
   projects: [
     {
       name: "chrome",
@@ -25,7 +26,7 @@ export default defineConfig({
     },
     {
       name: "firefox",
-      testMatch: "viewer.e2e.ts",
+      testMatch: /\/client\/e2e\/[^/]+\.e2e\.ts$/,
       dependencies: ["chrome"],
       use: {
         browserName: "firefox",
@@ -34,7 +35,7 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testMatch: "viewer.e2e.ts",
+      testMatch: /\/client\/e2e\/[^/]+\.e2e\.ts$/,
       dependencies: ["chrome"],
       use: { browserName: "webkit" },
     },
@@ -46,7 +47,11 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
-      command: `RABBIT_EARS_API=http://localhost:${API} npx vite --port ${WEB} --strictPort`,
+      command: `RABBIT_EARS_API=http://localhost:${API} RABBIT_EARS_ADMIN_PORT=${ADMIN} npm run dev -w @rabbit-ears/admin`,
+      url: `http://localhost:${ADMIN}/admin/`,
+    },
+    {
+      command: `RABBIT_EARS_API=http://localhost:${API} RABBIT_EARS_ADMIN_PORT=${ADMIN} npm run dev -w @rabbit-ears/client -- --port ${WEB} --strictPort`,
       url: `http://localhost:${WEB}/`,
     },
   ],

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // No DOM: core runs on platforms without one. Node's types stand in for the fetch, URL
+    // and timer globals every platform has; ESLint bans the Node-only ones.
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["src", "vitest.config.ts"]
+}
