@@ -16,7 +16,7 @@ let elsewhere = 0;
 export const fromElsewhere = () => ({ "X-Forwarded-For": `203.0.113.${(elsewhere++ % 254) + 1}` });
 
 /** Sends the page's next request to url as from fromElsewhere's address. */
-export const nextFromElsewhere = (page: Page, url: string | RegExp) =>
+export const nextFromElsewhere = (page: Page, url: Parameters<Page["route"]>[0]) =>
   page.route(
     url,
     (route) => route.continue({ headers: { ...route.request().headers(), ...fromElsewhere() } }),
