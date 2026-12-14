@@ -6,7 +6,7 @@ import type Hls from "hls.js";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { NEXT_UP, WATCH_TOGETHER } from "@rabbit-ears/core/copy";
-import { API_BASE, ok, type Schemas } from "@rabbit-ears/core";
+import { ok, type Schemas } from "@rabbit-ears/core";
 import { epCode, epTitle, setAutoplay, title, type Item } from "@rabbit-ears/core/data";
 import { named } from "@rabbit-ears/core/editions";
 import { clock } from "@rabbit-ears/core/format";
@@ -97,14 +97,15 @@ export interface Prepared {
 /** The player for a station's session; the tune page started it. */
 export const stationPlay = (live: Live): Prepared => ({ pb: live.pb, live, itemId: "", files: [] });
 
+/** The display group as the remote outputs set it, as AirPlay's route does. */
+const outputDisplay = (d: Snapshot["display"], video: HTMLVideoElement | null) =>
+  remoteOutputs.reduce((d, o) => (o.display && video ? o.display(d, video) : d), d);
+
 /** The capability snapshot a session of this player starts with, its display as the outputs set it. */
 export const playerSnapshot = (pb: Playback, video: RefObject<HTMLVideoElement | null>) =>
   deviceSnapshot(pb.choice).then((s): Snapshot => ({
     ...s,
-    display: remoteOutputs.reduce(
-      (d, o) => (o.display && video.current ? o.display(d, video.current) : d),
-      s.display,
-    ),
+    display: outputDisplay(s.display, video.current),
   }));
 
 /** The player's screen when its session could not start: why, and a way Home. */
@@ -541,7 +542,7 @@ export function Player({
     };
     // The element reads 0 until the stream has loaded and moved to its start, and a
     // report of that 0 would erase the resume point.
-    const here = () => startMs ?? video.currentTime * 1000;
+    const here = () => (remote ? out.state().positionMs : (startMs ?? video.currentTime * 1000));
     for (const e of ["timeupdate", "seeked"])
       video.addEventListener(e, () => video.currentTime > 0 && (startMs = undefined));
 
@@ -602,9 +603,10 @@ export function Player({
       setSub({ id, off: isOff });
       if (isOff) out.textTrack(undefined, true);
       // The server replaces the whole selection, so the audio track goes with every pick.
-      void adjust(() =>
-        pb.tracks({ audioTrackId: p.audioTrackId, subtitleTrackId: id }, here()),
-      ).then(closeMenus);
+      // A remote output's tracks come with its stream, so it shows the pick once the answer plays.
+      void adjust(() => pb.tracks({ audioTrackId: p.audioTrackId, subtitleTrackId: id }, here()))
+        .then(() => remote && out.textTrack(subId, subOff))
+        .then(closeMenus);
     };
     const nextSub = () => {
       const all = subOpts();
@@ -973,7 +975,11 @@ export function Player({
       unwatch = watchGroups(
         browserEnv(lib),
         () => pb.choice,
-        (c) => !remote && void adjust(() => pb.groups(c, here())),
+        (c) =>
+          !remote &&
+          void adjust(() =>
+            pb.groups(c.display ? { ...c, display: outputDisplay(c.display, video) } : c, here()),
+          ),
         browserTarget(),
       );
     });
@@ -983,7 +989,7 @@ export function Player({
       const s = pb.stream;
       return {
         api,
-        baseUrl: `${window.location.origin}${API_BASE}`,
+        baseUrl: window.location.origin,
         start: live
           ? {
               kind: "station",
@@ -994,6 +1000,7 @@ export function Player({
             }
           : {
               kind: "item",
+              profileId: me,
               itemId: p.itemId,
               editionId: p.editionId,
               positionMs: Math.round(out.state().positionMs),
@@ -1028,7 +1035,8 @@ export function Player({
           syncPlaying();
         },
         changed: () => (paint(), syncVolume(), syncPlaying()),
-        stream: (s) => show(s),
+        // The session calls a pick makes go to the session in play, the cast one while casting.
+        stream: (s) => ((pb.stream = s), show(s)),
         ended: (at) => {
           out = local;
           remote = false;
@@ -1036,7 +1044,7 @@ export function Player({
           if (live) return live.retune();
           void navigate(`/play/${p.itemId}?pos=${Math.round(at)}`, { replace: true });
         },
-        reload: (s, at) => void attach(s, at),
+        reload: (s, at) => ((pb.stream = s), void attach(s, at)),
       }),
     );
 

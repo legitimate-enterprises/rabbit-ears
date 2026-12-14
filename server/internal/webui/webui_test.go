@@ -72,12 +72,12 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 	}
 }
 
-// A page loads scripts from this server only; hls.js plays through blob
-// URLs and a worker made from one.
+// A page loads scripts from this server and the Cast sender SDK's host only;
+// hls.js plays through blob URLs and a worker made from one.
 func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
 	page, _ := get(t, Handler(built), "GET", "/join/abc")
 	csp := page.Header.Get("Content-Security-Policy")
-	for _, want := range []string{"default-src 'self'", "media-src 'self' blob:", "worker-src 'self' blob:", "frame-ancestors 'none'"} {
+	for _, want := range []string{"default-src 'self'", "script-src 'self' www.gstatic.com;", "media-src 'self' blob:", "worker-src 'self' blob:", "frame-ancestors 'none'"} {
 		if !strings.Contains(csp, want) {
 			t.Errorf("policy %q lacks %q", csp, want)
 		}

@@ -12,9 +12,10 @@
  *   the file's MIME type for a file stream, and endLocal, which ends the
  *   local session (and stops its position reports) before the cast one starts.
  * - While casting: mirrors the receiver's media status (RemotePlayer) in its
- *   UI and sends play, pause, seek, stop, text track and volume as standard
- *   Cast media commands. A track or quality pick calls the usual session
- *   endpoints and passes the PlaybackUpdate to Casting.apply. Watch Together
+ *   UI and sends play, pause, seek, stop, text track (castTracks) and volume
+ *   as standard Cast media commands. A track or quality pick calls the usual
+ *   session endpoints and passes the PlaybackUpdate to Casting.apply, which
+ *   LOADs again on a restart or new subtitles. Watch Together
  *   seeks the receiver to castSyncSeek's answer.
  * - onStream: the receiver moved to a new stream (station retune, fallback);
  *   the player's menus follow it. onEnded: the receiver ended the session;
@@ -185,11 +186,27 @@ export async function startCasting(
       return stream;
     },
     async apply(u) {
+      const was = stream;
       stream = u.stream;
-      if (u.action === "restart") await load(u.stream);
+      if (u.action === "restart" || sidecarKey(u.stream) !== sidecarKey(was)) await load(u.stream);
     },
     dispose: () => session.removeMessageListener(NS, fn),
   };
+}
+
+// A receiver gets its text tracks with a LOAD only.
+const sidecarKey = (s: Stream) => s.sidecars.map((c) => `${c.trackId} ${c.url}`).join("\n");
+
+/**
+ * The receiver's active text track ids for a pick, as the local player shows tracks: trackId's,
+ * else only a forced one, none when off. The receiver numbers the sidecars from 1 in order.
+ */
+export function castTracks(stream: Stream, trackId: string | undefined, off: boolean): number[] {
+  if (off) return [];
+  const i = stream.sidecars.findIndex((c) =>
+    trackId === undefined ? c.forced : c.trackId === trackId,
+  );
+  return i < 0 ? [] : [i + 1];
 }
 
 /** Where to seek the receiver for Watch Together, or undefined within the cast drift. */

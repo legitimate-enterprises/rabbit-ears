@@ -5,6 +5,7 @@ import {
   CAST_DRIFT_MS,
   NS,
   castSyncSeek,
+  castTracks,
   loadRequest,
   serverBase,
   startCasting,
@@ -255,6 +256,46 @@ describe("startCasting", () => {
 
     c.dispose();
     expect(listeners).toHaveLength(0);
+  });
+
+  it("reloads a continue whose subtitles changed, since a receiver's tracks come with its LOAD", async () => {
+    const { session } = fakeSession();
+    const c = await startCasting(
+      deps(session),
+      { kind: "item", request: { profileId: "p", itemId: "i" } },
+      { title: "x", network, endLocal: async () => {} },
+    );
+    const subs = stream({
+      positionMs: 70_000,
+      sidecars: [{ trackId: "t1", format: "webvtt", forced: false, url: "/api/v2/subs/t1.vtt" }],
+    });
+    await c.apply({ action: "continue", stream: subs });
+    expect(session.loadMedia).toHaveBeenCalledTimes(2);
+    const req = session.loadMedia.mock.calls[1][0] as unknown as { currentTime: number };
+    expect(req.currentTime).toBe(70);
+    await c.apply({ action: "continue", stream: { ...subs, positionMs: 80_000 } });
+    expect(session.loadMedia).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("castTracks", () => {
+  const sc = (trackId: string, forced: boolean) => ({
+    trackId,
+    forced,
+    format: "webvtt" as const,
+    url: `/api/v2/subs/${trackId}.vtt`,
+  });
+  const s = stream({ sidecars: [sc("forced", true), sc("full", false), sc("other", false)] });
+
+  it("numbers tracks as the receiver does, from 1 in sidecar order", () => {
+    expect(castTracks(s, "full", false)).toEqual([2]);
+    expect(castTracks(s, "other", false)).toEqual([3]);
+  });
+
+  it("shows only the forced track without a pick, and none when off", () => {
+    expect(castTracks(s, undefined, false)).toEqual([1]);
+    expect(castTracks(stream(), undefined, false)).toEqual([]);
+    expect(castTracks(s, "full", true)).toEqual([]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { act, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
 import { calls, item, json, none, page, renderApp, shell, until } from "../test-support";
 import {
@@ -102,6 +102,8 @@ describe("a remote output", () => {
         "POST /playback/sessions": () => json(stream, 201),
         [`PUT /playback/sessions/${uid(7)}/position`]: none,
         [`DELETE /playback/sessions/${uid(7)}`]: none,
+        [`PUT /playback/sessions/${uid(8)}/position`]: none,
+        [`PUT /playback/sessions/${uid(8)}/tracks`]: () => json({ action: "continue", stream }),
       }),
     );
     await until(() => hooks);
@@ -110,9 +112,10 @@ describe("a remote output", () => {
     act(() => screen.getByRole("button", { name: "Cast" }).click());
     expect(pick).toHaveBeenCalledOnce();
     expect(handover()).toMatchObject({
+      baseUrl: window.location.origin,
       title: "T5",
       sessionId: uid(7),
-      start: { kind: "item", itemId: uid(5), positionMs: 0 },
+      start: { kind: "item", profileId: uid(1), itemId: uid(5), positionMs: 0 },
       network: { auto: true },
     });
 
@@ -140,5 +143,19 @@ describe("a remote output", () => {
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
     act(() => screen.getByRole("button", { name: "Forward 10 seconds" }).click());
     expect(remote.seek).toHaveBeenCalledWith(40_000);
+
+    // A pick while casting goes to the cast session, at the receiver's position.
+    const cast = { ...stream, sessionId: uid(8) };
+    act(() => hooks.stream(cast as never));
+    act(() => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "c" })));
+    await until(() => (remote.apply as Mock).mock.calls.length);
+    expect(calls.find((c) => c.key === `PUT /playback/sessions/${uid(8)}/position`)?.body).toEqual({
+      positionMs: 30_000,
+      paused: false,
+    });
+    expect(calls.some((c) => c.key === `PUT /playback/sessions/${uid(7)}/tracks`)).toBe(false);
+    // The receiver shows the pick once the answer has played.
+    await until(() => (remote.textTrack as Mock).mock.calls.length === 2);
+    expect((remote.textTrack as Mock).mock.lastCall).toEqual([undefined, true]);
   });
 });

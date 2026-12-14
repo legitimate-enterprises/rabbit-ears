@@ -3,6 +3,9 @@
 // once it connects. A remote output plugs in through attach: the player shows its button while
 // it is available, hands over what plays, and takes playback back when the remote session ends.
 import type { Api, Schemas } from "@rabbit-ears/core";
+import { airPlay } from "./cast/airplay";
+import { castPossible, chromecast } from "./cast/chromecast";
+import { airPlayAvailable } from "./cast/sender";
 
 type Stream = Schemas["PlaybackStream"];
 type Update = Schemas["PlaybackUpdate"];
@@ -12,6 +15,7 @@ type Display = Schemas["DisplayCapabilities"];
 export type OutputStart =
   | {
       kind: "item";
+      profileId: string;
       itemId: string;
       editionId?: string;
       positionMs: number;
@@ -59,7 +63,7 @@ export interface Output {
 /** What the player hands a remote output, read when it is asked for. */
 export interface Handover {
   api: Api;
-  /** The server as this page reaches it: origin and API base. */
+  /** The server's origin as this page reaches it; stream URLs are relative to it. */
   baseUrl: string;
   start: OutputStart;
   title: string;
@@ -133,5 +137,8 @@ export function localOutput(video: HTMLVideoElement, apply: (u: Update) => Promi
   };
 }
 
-/** The remote outputs every player offers, in button order; none until one is registered here. */
-export const remoteOutputs: RemoteOutput[] = [];
+/** The remote outputs every player offers, in button order: those this browser can use. */
+export const remoteOutputs: RemoteOutput[] = [
+  ...(airPlayAvailable(window) ? [airPlay] : []),
+  ...(castPossible(window) ? [chromecast()] : []),
+];

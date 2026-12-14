@@ -17,6 +17,9 @@ const PATHS: Record<string, string> = {
   next: "M5 5l9 7-9 7zM17 5v14",
   full: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   pip: "M3 5h18v14H3zM12 12h7v5h-7z",
+  cast: "M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 8 8M2 16a5 5 0 0 1 4 4M2 20h.01",
+  airplay:
+    "M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1M12 15l5 6H7z",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   plus: "M12 5v14M5 12h14",
   chev: "M6 15l6-6 6 6",
