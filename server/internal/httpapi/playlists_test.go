@@ -56,7 +56,7 @@ func TestPlaylistsMoviesLifecycle(t *testing.T) {
 
 	var pl api.Playlist
 	e.expect(201, "POST", base, tok, map[string]any{"name": "Weekend", "kind": "movies"}, &pl)
-	if pl.Name != "Weekend" || pl.Kind != api.PlaylistKindMovies || pl.ProfileId != e.plain.account.ID || pl.ItemCount != 0 || pl.ArtItemId != nil {
+	if pl.Name != "Weekend" || pl.Kind != api.LibraryKindMovies || pl.ProfileId != e.plain.account.ID || pl.ItemCount != 0 || pl.ArtItemId != nil {
 		t.Fatalf("%+v", pl)
 	}
 	e.expect(400, "POST", base, tok, map[string]any{"name": "   ", "kind": "movies"}, nil)
@@ -141,7 +141,7 @@ func TestPlaylistsMoviesLifecycle(t *testing.T) {
 	}
 	e.expect(409, "PUT", one, tok, map[string]any{"name": "Friday", "kind": "tv"}, nil)
 	e.expect(200, "PUT", base+"/"+itoa(spare.Id), tok, map[string]any{"name": "Other", "kind": "music"}, &spare)
-	if spare.Kind != api.PlaylistKindMusic {
+	if spare.Kind != api.LibraryKindMusic {
 		t.Fatalf("%+v", spare)
 	}
 

@@ -226,7 +226,7 @@ func TestTheBuiltInPlaylists(t *testing.T) {
 		t.Fatalf("%v %v", names(mine), names(kids))
 	}
 	for _, pl := range kids.Items {
-		if pl.Smart == nil || !*pl.Smart || pl.Kind != api.PlaylistKindMusic {
+		if pl.Smart == nil || !*pl.Smart || pl.Kind != api.LibraryKindMusic {
 			t.Fatalf("%+v", pl)
 		}
 	}

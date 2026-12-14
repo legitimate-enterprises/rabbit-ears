@@ -12,6 +12,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -19,10 +20,10 @@ import (
 // seasons and episodes; music holds artists, albums and songs; youtube holds
 // videos and channels.
 const (
-	Movies  = "movies"
-	TV      = "tv"
-	Music   = "music"
-	YouTube = "youtube"
+	Movies  = library.Movies
+	TV      = library.TV
+	Music   = library.Music
+	YouTube = library.YouTube
 )
 
 // Playlist belongs to one adult's profile.

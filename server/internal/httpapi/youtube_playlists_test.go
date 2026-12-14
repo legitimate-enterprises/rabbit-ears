@@ -36,7 +36,7 @@ func TestYouTubePlaylistLifecycle(t *testing.T) {
 	music := e.library("music")
 	tok, me := e.plain.token, e.plain.account.ID
 	pl, path := e.youtubePlaylist(e.plain, "Workshop")
-	if pl.Kind != api.PlaylistKindYoutube || pl.UnwatchedCount == nil || *pl.UnwatchedCount != 0 {
+	if pl.Kind != api.LibraryKindYoutube || pl.UnwatchedCount == nil || *pl.UnwatchedCount != 0 {
 		t.Fatalf("created %+v", pl)
 	}
 
@@ -172,7 +172,7 @@ func TestYouTubePlaylistsAndStationsForKids(t *testing.T) {
 	// A station over it: the kid lists it only while every row is visible.
 	var st api.Station
 	e.expect(201, "POST", "/stations", tok, map[string]any{"name": "Shop", "playlistId": pl.Id, "visibility": "household"}, &st)
-	if st.Kind != api.PlaylistKindYoutube || st.Timing != api.Continuous {
+	if st.Kind != api.LibraryKindYoutube || st.Timing != api.Continuous {
 		t.Fatalf("a YouTube station %+v", st)
 	}
 	if len(st.OnAir.UpNext) == 0 || st.OnAir.UpNext[0].Video == nil || st.OnAir.UpNext[0].Kind != api.PlaylistEntryKindVideo {
@@ -195,7 +195,7 @@ func TestYouTubePlaylistsAndStationsForKids(t *testing.T) {
 	// A station of its own takes the kind too.
 	var own api.Station
 	e.expect(201, "POST", "/stations", tok, map[string]any{"name": "Own", "kind": "youtube"}, &own)
-	if own.Kind != api.PlaylistKindYoutube {
+	if own.Kind != api.LibraryKindYoutube {
 		t.Fatalf("an own station %+v", own)
 	}
 }

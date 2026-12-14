@@ -1268,30 +1268,6 @@ func (e PlaylistEntryKind) Valid() bool {
 	}
 }
 
-// Defines values for PlaylistKind.
-const (
-	PlaylistKindMovies  PlaylistKind = "movies"
-	PlaylistKindMusic   PlaylistKind = "music"
-	PlaylistKindTv      PlaylistKind = "tv"
-	PlaylistKindYoutube PlaylistKind = "youtube"
-)
-
-// Valid indicates whether the value is a known member of the PlaylistKind enum.
-func (e PlaylistKind) Valid() bool {
-	switch e {
-	case PlaylistKindMovies:
-		return true
-	case PlaylistKindMusic:
-		return true
-	case PlaylistKindTv:
-		return true
-	case PlaylistKindYoutube:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for PlaylistShareAccess.
 const (
 	PlaylistShareAccessRead  PlaylistShareAccess = "read"
@@ -4999,7 +4975,7 @@ type PlaylistInput struct {
 }
 
 // PlaylistKind The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
-type PlaylistKind string
+type PlaylistKind = LibraryKind
 
 // PlaylistPage defines model for PlaylistPage.
 type PlaylistPage struct {

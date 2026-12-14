@@ -7563,11 +7563,8 @@ export interface components {
              */
             at?: string;
         };
-        /**
-         * @description The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
-         * @enum {string}
-         */
-        PlaylistKind: "movies" | "tv" | "music" | "youtube";
+        /** @description The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first. */
+        PlaylistKind: components["schemas"]["LibraryKind"];
         Playlist: {
             id: components["schemas"]["Id"];
             /** @description The owner's profile. */

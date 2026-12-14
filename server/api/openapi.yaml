@@ -10946,14 +10946,13 @@ components:
 
     # Playlists.
     PlaylistKind:
-      type: string
       description: >-
         The library kind a playlist holds. movies takes movies and
         collections; tv takes shows, seasons and episodes; music takes
         artists, albums and songs; youtube takes YouTube videos and
         channels, a channel standing for its videos by publish date, oldest
         first.
-      enum: [movies, tv, music, youtube]
+      $ref: "#/components/schemas/LibraryKind"
 
     Playlist:
       type: object

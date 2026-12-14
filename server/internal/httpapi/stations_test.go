@@ -65,7 +65,7 @@ func TestStationLifecycle(t *testing.T) {
 	in := map[string]any{"name": "Late Show", "playlistId": pl, "visibility": "household", "days": []string{"friday", "saturday"},
 		"times": []map[string]string{{"from": "16:00", "to": "02:00"}}}
 	e.expect(201, "POST", "/stations", e.plain.token, in, &st)
-	if st.Name != "Late Show" || st.Kind != api.PlaylistKindMovies || st.OwnerId != e.plain.account.ID || st.HouseholdId != e.plain.household.ID ||
+	if st.Name != "Late Show" || st.Kind != api.LibraryKindMovies || st.OwnerId != e.plain.account.ID || st.HouseholdId != e.plain.household.ID ||
 		st.Order != api.StationOrderPlaylist || st.Visibility != api.StationVisibilityHousehold || len(st.Days) != 2 || st.Days[0] != api.Friday ||
 		len(st.Times) != 1 || st.Times[0].From != "16:00" || st.Times[0].To != "02:00" || st.Rating == nil || *st.Rating != "PG" ||
 		st.Timing != api.Hour {
@@ -237,7 +237,7 @@ func TestStationsForKids(t *testing.T) {
 	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "B strong", "playlistId": strong, "visibility": "household"}, &r)
 	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "C mixed", "playlistId": mixed, "visibility": "household"}, &x)
 	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "D music", "playlistId": songs.Id, "visibility": "household"}, &m)
-	if m.Kind != api.PlaylistKindMusic || m.Rating != nil || m.OnAir.Status != api.OnAir || m.OnAir.Now == nil || m.OnAir.Now.Song == nil {
+	if m.Kind != api.LibraryKindMusic || m.Rating != nil || m.OnAir.Status != api.OnAir || m.OnAir.Now == nil || m.OnAir.Now.Song == nil {
 		t.Fatalf("a music station has no rating and plays at once: %+v", m)
 	}
 	if x.Rating != nil {
@@ -415,7 +415,7 @@ func TestStationOwnsItsPlaylist(t *testing.T) {
 	pl := me + "/playlists/" + itoa(st.PlaylistId)
 	var p api.Playlist
 	e.expect(200, "GET", pl, e.plain.token, nil, &p)
-	if st.Kind != api.PlaylistKindMovies || p.Kind != api.PlaylistKindMovies || p.ItemCount != 0 || st.OnAir.Next != nil {
+	if st.Kind != api.LibraryKindMovies || p.Kind != api.LibraryKindMovies || p.ItemCount != 0 || st.OnAir.Next != nil {
 		t.Fatalf("%+v %+v", st, p)
 	}
 	e.expect(201, "POST", pl+"/entries", e.plain.token, map[string]any{"itemId": meadow}, nil)
@@ -439,7 +439,7 @@ func TestStationOwnsItsPlaylist(t *testing.T) {
 	var empty api.Station
 	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Later", "kind": "movies"}, &empty)
 	e.expect(200, "PUT", "/stations/"+itoa(empty.Id), e.plain.token, map[string]any{"name": "Later", "kind": "tv"}, &empty)
-	if empty.Kind != api.PlaylistKindTv || empty.Timing != api.HalfHour {
+	if empty.Kind != api.LibraryKindTv || empty.Timing != api.HalfHour {
 		t.Fatalf("a new kind without a timing takes its own: %+v", empty)
 	}
 	var music api.Station
@@ -452,7 +452,7 @@ func TestStationOwnsItsPlaylist(t *testing.T) {
 	// deletes the one it owns.
 	owned := empty.PlaylistId
 	e.expect(200, "PUT", "/stations/"+itoa(empty.Id), e.plain.token, map[string]any{"name": "Later", "playlistId": songs.Id}, &empty)
-	if empty.PlaylistId != songs.Id || empty.Kind != api.PlaylistKindMusic {
+	if empty.PlaylistId != songs.Id || empty.Kind != api.LibraryKindMusic {
 		t.Fatalf("%+v", empty)
 	}
 	e.expect(404, "GET", me+"/playlists/"+itoa(owned), e.plain.token, nil, nil)
