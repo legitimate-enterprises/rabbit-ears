@@ -224,12 +224,12 @@ export function mergeCrew(crew: Schemas["Credit"][]) {
   return [...by.values()].map(({ credit, jobs }) => ({ ...credit, job: jobs.join(", ") }));
 }
 
-export const VERDICT = {
+export const VERDICT: Record<Schemas["Verdict"], string> = {
   direct_play: "Direct play",
   remux: "Remux",
   audio_transcode: "Audio transcode",
   video_transcode: "Video transcode",
-} as const;
+};
 
 export interface DetailRow {
   label: string;

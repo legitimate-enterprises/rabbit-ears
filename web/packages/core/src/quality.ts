@@ -43,11 +43,9 @@ export const initialPick = (s: Stream): Pick => (s.auto ? "auto" : 0);
 const verdict = (r: Rung) =>
   r.blocked
     ? "Wi-Fi only"
-    : r.verdict === "direct_play"
-      ? "Direct play"
-      : r.verdict === "remux"
-        ? "Remux"
-        : "Transcode";
+    : r.verdict === "direct_play" || r.verdict === "remux"
+      ? VERDICT[r.verdict]
+      : "Transcode";
 
 /** level is the variant hls.js is on, which the Auto row names once known. */
 export function qualityMenu(
