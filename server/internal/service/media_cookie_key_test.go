@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"crypto/hkdf"
 	"crypto/sha256"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -41,11 +41,12 @@ func TestMediaCookieKeyIsItsOwnDerivation(t *testing.T) {
 func TestMediaCookieLabelIsUsedOnlyOnce(t *testing.T) {
 	call := regexp.MustCompile(`hkdf\.Key\(`)
 	uses := 0
-	err := filepath.WalkDir("../..", func(p string, d os.DirEntry, err error) error {
+	root := os.DirFS("../..")
+	err := fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
 		}
-		src, err := os.ReadFile(p)
+		src, err := fs.ReadFile(root, p)
 		if err != nil {
 			return err
 		}
