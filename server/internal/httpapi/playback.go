@@ -564,10 +564,9 @@ func (s *Server) recordPosition(v *session.Session, positionMs int64) error {
 	play := watchstate.Play{Finished: true, PlaylistID: v.PlaylistID, CollectionID: v.CollectionID}
 	if song {
 		// A song's play reloads no screen anywhere, so its state is saved untold.
-		_, _, err = saveWatchStateIn(s.svc.WatchStates.Repo(), v.AccountID, v.ItemID, nil, play, change)
-		return err
+		return s.svc.WatchStates.SaveUntold(v.AccountID, v.ItemID, play, change)
 	}
-	_, err = s.saveWatchState(v.AccountID, v.ItemID, play, change)
+	_, err = s.svc.WatchStates.Save(v.AccountID, v.ItemID, nil, play, change)
 	return err
 }
 

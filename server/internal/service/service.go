@@ -130,7 +130,8 @@ func New(d *sql.DB) *Services {
 	stations := NewStationService(station.New(d), playlist.New(d), item.New(d))
 	watching := NewWatchTogetherService(together.New(d), item.New(d), account.New(d))
 	smarts := smart.New(d)
-	playback.Events, stations.Events, watching.Events, smarts.Events = events, events, events, events
+	watchStates := NewWatchStateService(watchstate.New(d))
+	playback.Events, stations.Events, watching.Events, smarts.Events, watchStates.Events = events, events, events, events, events
 	s := &Services{
 		Events:       events,
 		EventHold:    Hold,
@@ -153,7 +154,7 @@ func New(d *sql.DB) *Services {
 		Friends:      NewFriendService(d),
 		Sessions:     NewSessionService(session.New(d)),
 		Playback:     playback,
-		WatchStates:  NewWatchStateService(watchstate.New(d)),
+		WatchStates:  watchStates,
 		Favorites:    NewFavoriteService(favorite.New(d)),
 		Tasks:        NewTaskService(task.New(d)),
 		Auth:         NewAuthService(d),
@@ -478,10 +479,16 @@ func NewSessionService(repo *session.Repo) *SessionService { return &SessionServ
 func (s *SessionService) Repo() *session.Repo { return s.repo }
 
 // WatchStateService manages per-account watch progress.
-type WatchStateService struct{ repo *watchstate.Repo }
+type WatchStateService struct {
+	repo *watchstate.Repo
+	// Events hears of each state change that moves what a profile sees.
+	Events *live.Hub
+}
 
 // NewWatchStateService returns a WatchStateService over repo.
-func NewWatchStateService(repo *watchstate.Repo) *WatchStateService { return &WatchStateService{repo} }
+func NewWatchStateService(repo *watchstate.Repo) *WatchStateService {
+	return &WatchStateService{repo: repo}
+}
 
 // Repo exposes the repository.
 func (s *WatchStateService) Repo() *watchstate.Repo { return s.repo }

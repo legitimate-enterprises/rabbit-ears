@@ -17,7 +17,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/friend"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
@@ -738,7 +737,7 @@ func (s *Server) PutWatchState(ctx context.Context, r api.PutWatchStateRequestOb
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.saveWatchStateAt(r.ProfileId, r.ItemId, watchedAt(r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
+	w, err := s.svc.WatchStates.Save(r.ProfileId, r.ItemId, watchedAt(r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
 		w.Mark(r.Body.Watched, or(r.Body.PositionMs, 0))
 		w.EditionID = def
 	})
@@ -761,7 +760,7 @@ func (s *Server) RecordPlay(ctx context.Context, r api.RecordPlayRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	s.watchStateChanged(r.ProfileId, r.ItemId)
+	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
 	return api.RecordPlay200JSONResponse(toWatchState(w)), nil
 }
 
@@ -792,12 +791,6 @@ func (s *Server) watchable(ctx context.Context, profileID, itemID uid.ID) error 
 	return err
 }
 
-// saveWatchState loads or starts a state, applies change, stamps it played
-// now and saves it, logging a play it counts as play.
-func (s *Server) saveWatchState(accountID, itemID uid.ID, play watchstate.Play, change func(*watchstate.State)) (*watchstate.State, error) {
-	return s.saveWatchStateAt(accountID, itemID, nil, play, change)
-}
-
 // watchedAt is the instant a client says a change happened, to the
 // millisecond and never ahead of now; nil is now.
 func watchedAt(at *time.Time) *time.Time {
@@ -809,71 +802,6 @@ func watchedAt(at *time.Time) *time.Time {
 		v = now
 	}
 	return &v
-}
-
-// saveWatchStateAt is saveWatchState as of at, nil for now. A change as of
-// an earlier instant than the stored state's is dropped, and the stored
-// state answered.
-func (s *Server) saveWatchStateAt(accountID, itemID uid.ID, at *time.Time, play watchstate.Play, change func(*watchstate.State)) (*watchstate.State, error) {
-	var w *watchstate.State
-	var tell bool
-	err := s.svc.WatchStates.Repo().InTx(func(repo *watchstate.Repo) error {
-		var err error
-		w, tell, err = saveWatchStateIn(repo, accountID, itemID, at, play, change)
-		return err
-	})
-	if tell && err == nil {
-		s.watchStateChanged(accountID, itemID)
-	}
-	return w, err
-}
-
-// saveWatchStateIn is saveWatchStateAt through repo, reporting whether the
-// change is to be told instead of telling it, so a caller in a transaction
-// tells only what commits.
-func saveWatchStateIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.Time, play watchstate.Play,
-	change func(*watchstate.State)) (*watchstate.State, bool, error) {
-	w, err := repo.Get(accountID, itemID)
-	if errors.Is(err, db.ErrNotFound) {
-		w, err = &watchstate.State{AccountID: accountID, ItemID: itemID}, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	was := *w
-	change(w)
-	now := time.Now().UTC()
-	w.LastPlayedAt = &now
-	if at == nil {
-		err = repo.Save(w)
-	} else {
-		w.LastPlayedAt = at
-		var saved bool
-		if saved, err = repo.SaveAt(w, *at); err == nil && !saved {
-			w, err = repo.Get(accountID, itemID)
-			return w, false, err
-		}
-	}
-	if err == nil && w.PlayCount > was.PlayCount {
-		err = repo.LogPlay(accountID, itemID, *w.LastPlayedAt, play)
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	// Told when it is new, its mark changes, or its position jumps or
-	// leaves or reaches the start, which is what puts it in or out of
-	// progress; a position that only plays on is told when its session ends.
-	jump := w.PositionMs - was.PositionMs
-	return w, was.ChangedAt.IsZero() || w.Watched != was.Watched || max(jump, -jump) >= watchStateJump ||
-		(w.PositionMs == 0) != (was.PositionMs == 0), nil
-}
-
-// watchStateJump is how far a position must move at once to be told: more
-// than the reports of a session playing on are apart.
-const watchStateJump = 30_000
-
-func (s *Server) watchStateChanged(accountID, itemID uid.ID) {
-	s.svc.Events.Publish(live.Event{Kind: live.WatchState, AccountIDs: []uid.ID{accountID}, ItemID: &itemID})
 }
 
 // DeleteWatchState forgets one item's state for a profile.
@@ -891,7 +819,7 @@ func (s *Server) DeleteWatchState(ctx context.Context, r api.DeleteWatchStateReq
 	if err != nil {
 		return nil, err
 	}
-	s.watchStateChanged(r.ProfileId, r.ItemId)
+	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
 	return api.DeleteWatchState204Response{}, nil
 }
 
@@ -908,7 +836,7 @@ func (s *Server) DismissWatchState(ctx context.Context, r api.DismissWatchStateR
 	if err := s.svc.WatchStates.Repo().DismissAt(r.ProfileId, r.ItemId, at); err != nil {
 		return nil, err
 	}
-	s.watchStateChanged(r.ProfileId, r.ItemId)
+	s.svc.WatchStates.Changed(r.ProfileId, r.ItemId)
 	return api.DismissWatchState204Response{}, nil
 }
 

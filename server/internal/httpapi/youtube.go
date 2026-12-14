@@ -10,7 +10,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
 )
 
@@ -163,25 +162,12 @@ func (s *Server) PutYouTubeChannelWatchState(ctx context.Context, r api.PutYouTu
 	if err != nil {
 		return nil, err
 	}
-	at := watchedAt(r.Body.At)
-	var tell []uid.ID
-	err = s.svc.WatchStates.Repo().InTx(func(repo *watchstate.Repo) error {
-		for _, v := range videos {
-			_, changed, err := saveWatchStateIn(repo, r.ProfileId, v.ID, at, watchstate.Play{}, func(w *watchstate.State) { w.Mark(r.Body.Watched, 0) })
-			if err != nil {
-				return err
-			}
-			if changed {
-				tell = append(tell, v.ID)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+	ids := make([]uid.ID, len(videos))
+	for i, v := range videos {
+		ids[i] = v.ID
 	}
-	for _, id := range tell {
-		s.watchStateChanged(r.ProfileId, id)
+	if err := s.svc.WatchStates.Mark(r.ProfileId, ids, r.Body.Watched, watchedAt(r.Body.At)); err != nil {
+		return nil, err
 	}
 	return api.PutYouTubeChannelWatchState204Response{}, nil
 }

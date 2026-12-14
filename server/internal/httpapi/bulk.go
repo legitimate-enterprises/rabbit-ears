@@ -11,7 +11,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
 )
 
@@ -75,25 +74,8 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 			return nil, invalid("itemIds", "only movies, shows, seasons, episodes, channels and videos are watched")
 		}
 	}
-	at := watchedAt(r.Body.At)
-	var tell []uid.ID
-	err = s.svc.WatchStates.Repo().InTx(func(repo *watchstate.Repo) error {
-		for _, id := range marks {
-			_, changed, err := saveWatchStateIn(repo, r.ProfileId, id, at, watchstate.Play{}, func(w *watchstate.State) { w.Mark(r.Body.Watched, 0) })
-			if err != nil {
-				return err
-			}
-			if changed {
-				tell = append(tell, id)
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	if err := s.svc.WatchStates.Mark(r.ProfileId, marks, r.Body.Watched, watchedAt(r.Body.At)); err != nil {
 		return nil, err
-	}
-	for _, id := range tell {
-		s.watchStateChanged(r.ProfileId, id)
 	}
 	return api.PutWatchStates204Response{}, nil
 }
