@@ -339,11 +339,11 @@ export function resetMusic() {
   bump();
 }
 
+const subscribe = (f: () => void) => (watchers.add(f), () => void watchers.delete(f));
+const readVersion = () => version;
+
 /** The running engine, read again on every change of song, queue or play state. */
 export function useMusic(): Music | undefined {
-  useSyncExternalStore(
-    (f) => (watchers.add(f), () => void watchers.delete(f)),
-    () => version,
-  );
+  useSyncExternalStore(subscribe, readVersion);
   return engine;
 }
