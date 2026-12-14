@@ -243,7 +243,7 @@ describe("Sync", () => {
       [`GET /watch-together/${uid(3)}`]: () => wt({ version: 4 }),
     });
     await s.poll();
-    expect(calls[0].query).toBe("?after=4&waits=true");
+    expect(calls[0].query).toBe("?afterVersion=4&waits=true");
   });
 
   it("reports its latest quick round trip on held polls and actions, and nothing before it has one", async () => {
@@ -253,11 +253,11 @@ describe("Sync", () => {
         wt({ playing: false, positionMs: 7000, version: 2 }),
     });
     await s.poll();
-    expect(calls[0].query).toBe("?after=1&waits=true");
+    expect(calls[0].query).toBe("?afterVersion=1&waits=true");
     await s.sample();
     expect(calls[1].query).toBe("?waits=true");
     await s.poll();
-    expect(calls[2].query).toMatch(/^\?after=1&rttMs=\d+&waits=true$/);
+    expect(calls[2].query).toMatch(/^\?afterVersion=1&rttMs=\d+&waits=true$/);
     await wait(30); // a change still ahead by a few ms is met, not sent over
     port.isPaused = true;
     port.pos = 7000;
@@ -270,7 +270,7 @@ describe("Sync", () => {
     let held = 0;
     const { s } = sync(wt(), {
       [`GET /watch-together/${uid(3)}`]: async (_b: unknown, url: URL) => {
-        if (!url.search.includes("after")) return wt();
+        if (!url.search.includes("afterVersion")) return wt();
         held++;
         if (held === 1) await wait(1100);
         return wt();
@@ -278,7 +278,7 @@ describe("Sync", () => {
     });
     const run = s.start();
     // Three samples, a hold of 1.1 s, then the next hold with no gap.
-    await until(() => calls.filter((c) => c.query.includes("after")).length >= 2, 1800);
+    await until(() => calls.filter((c) => c.query.includes("afterVersion")).length >= 2, 1800);
     s.stop();
     await run;
     expect(held).toBeGreaterThanOrEqual(2);

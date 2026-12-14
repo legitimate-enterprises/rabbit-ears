@@ -84,7 +84,7 @@ const get = (api: Api, watchTogetherId: string, after?: number, rttMs?: number) 
       params: {
         path: { watchTogetherId },
         query: {
-          ...(after === undefined ? {} : { after }),
+          ...(after === undefined ? {} : { afterVersion: after }),
           ...(rttMs === undefined ? {} : { rttMs }),
           waits: true,
         },
