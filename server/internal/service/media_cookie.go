@@ -57,10 +57,18 @@ func (s *MediaCookieService) macKey() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.key, err = hkdf.Key(sha256.New, k.PrivateKey, nil, "rabbit-ears media cookie", sha256.Size); err != nil {
+	if s.key, err = deriveMediaCookieKey(k.PrivateKey); err != nil {
 		return nil, err
 	}
 	return s.key, nil
+}
+
+// mediaCookieKeyInfo is the HKDF label for media cookies alone; another
+// key derived from the TLS key takes a label of its own.
+const mediaCookieKeyInfo = "rabbit-ears media cookie"
+
+func deriveMediaCookieKey(tlsKey []byte) ([]byte, error) {
+	return hkdf.Key(sha256.New, tlsKey, nil, mediaCookieKeyInfo, sha256.Size)
 }
 
 func (s *MediaCookieService) mac(b []byte) ([]byte, error) {
