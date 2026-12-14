@@ -48,10 +48,10 @@ func (s *Server) ListTasks(_ context.Context, r api.ListTasksRequestObject) (api
 }
 
 // CreateTask adds a task.
-func (s *Server) CreateTask(_ context.Context, r api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
+func (s *Server) CreateTask(ctx context.Context, r api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
 	var t task.Task
 	taskFrom(r.Body, &t)
-	if err := s.svc.Tasks.Repo().Create(&t); err != nil {
+	if err := s.svc.Tasks.Repo().Create(&t, actor(ctx)); err != nil {
 		return nil, err
 	}
 	return api.CreateTask201JSONResponse(toTask(&t, nil)), nil
@@ -68,13 +68,13 @@ func (s *Server) GetTask(_ context.Context, r api.GetTaskRequestObject) (api.Get
 }
 
 // ReplaceTask rewrites a task's schedule.
-func (s *Server) ReplaceTask(_ context.Context, r api.ReplaceTaskRequestObject) (api.ReplaceTaskResponseObject, error) {
+func (s *Server) ReplaceTask(ctx context.Context, r api.ReplaceTaskRequestObject) (api.ReplaceTaskResponseObject, error) {
 	t, err := s.svc.Tasks.Repo().Get(r.TaskId)
 	if err != nil {
 		return nil, err
 	}
 	taskFrom(r.Body, t)
-	if err := s.svc.Tasks.Repo().Update(t); err != nil {
+	if err := s.svc.Tasks.Repo().Update(t, actor(ctx)); err != nil {
 		return nil, err
 	}
 	v, err := s.task(t)

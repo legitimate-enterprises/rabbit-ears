@@ -21,15 +21,15 @@ func TestTaskCRUDAndDue(t *testing.T) {
 	c := &task.Task{Name: "off", Kind: "scan", Enabled: false, NextRunAt: &past}
 	d := &task.Task{Name: "manual", Kind: "backup", Enabled: true}
 	for _, x := range []*task.Task{a, b, c, d} {
-		if err := r.Create(x); err != nil {
+		if err := r.Create(x, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := r.Create(&task.Task{Name: "scan", Kind: "x"}); !errors.Is(err, db.ErrConflict) {
+	if err := r.Create(&task.Task{Name: "scan", Kind: "x"}, nil); !errors.Is(err, db.ErrConflict) {
 		t.Fatal(err)
 	}
 	zero := 0
-	if err := r.Create(&task.Task{Name: "bad", Kind: "x", IntervalSeconds: &zero}); err == nil {
+	if err := r.Create(&task.Task{Name: "bad", Kind: "x", IntervalSeconds: &zero}, nil); err == nil {
 		t.Fatal("zero interval accepted")
 	}
 	due, _ := r.Due(now)
@@ -45,7 +45,7 @@ func TestTaskCRUDAndDue(t *testing.T) {
 	}
 	g.NextRunAt = &future
 	g.Enabled = false
-	if err := r.Update(g); err != nil {
+	if err := r.Update(g, nil); err != nil {
 		t.Fatal(err)
 	}
 	if due, _ := r.Due(now); len(due) != 0 {
@@ -57,7 +57,7 @@ func TestTaskCRUDAndDue(t *testing.T) {
 	if err := r.Delete(d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Update(d); !errors.Is(err, db.ErrNotFound) {
+	if err := r.Update(d, nil); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
 }
@@ -65,7 +65,7 @@ func TestTaskCRUDAndDue(t *testing.T) {
 func TestRuns(t *testing.T) {
 	r := task.New(dbtest.Open(t))
 	tk := &task.Task{Name: "scan", Kind: "scan", Enabled: true}
-	if err := r.Create(tk); err != nil {
+	if err := r.Create(tk, nil); err != nil {
 		t.Fatal(err)
 	}
 	t0 := time.Now().UTC().Truncate(time.Millisecond)
@@ -136,7 +136,7 @@ func TestRuns(t *testing.T) {
 func TestRunSummary(t *testing.T) {
 	r := task.New(dbtest.Open(t))
 	tk := &task.Task{Name: "Scan", Kind: "scan:1", Enabled: true}
-	if err := r.Create(tk); err != nil {
+	if err := r.Create(tk, nil); err != nil {
 		t.Fatal(err)
 	}
 	run, err := r.StartRun(tk.ID, time.Now())
@@ -166,7 +166,7 @@ func TestRunRequests(t *testing.T) {
 	a := &task.Task{Name: "a", Kind: "scan", Enabled: true}
 	b := &task.Task{Name: "b", Kind: "scan", Enabled: false}
 	for _, x := range []*task.Task{a, b} {
-		if err := r.Create(x); err != nil {
+		if err := r.Create(x, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -184,7 +184,7 @@ func TestRunRequests(t *testing.T) {
 		t.Fatalf("a request runs even a disabled task: %+v", req)
 	}
 	a.RunRequestedAt = nil
-	if err := r.Update(a); err != nil {
+	if err := r.Update(a, nil); err != nil {
 		t.Fatal(err)
 	}
 	if req, _ := r.Requested(); len(req) != 1 || req[0].ID != b.ID {

@@ -96,11 +96,11 @@ func TestAttentionCountsWhatThePageLists(t *testing.T) {
 	must(t, reviews.Raise(&review.Review{LibraryID: lib, Path: "/movies/a.mkv", Reason: review.Unrecognized, RaisedAt: now}))
 	dismissed := &review.Review{LibraryID: lib, Path: "/movies/b.mkv", Reason: review.Unrecognized, RaisedAt: now}
 	must(t, reviews.Raise(dismissed))
-	must(t, reviews.SetDismissed(dismissed.ID, &now))
+	must(t, reviews.SetDismissed(dismissed.ID, &now, nil))
 	tasks := e.svc.Tasks.Repo()
 	for i, errText := range []string{"library folder /movies unreadable", "", "earlier failure"} {
 		tk := &task.Task{Name: "T" + itoa(int64(i)), Kind: "k" + itoa(int64(i)), Enabled: true}
-		must(t, tasks.Create(tk))
+		must(t, tasks.Create(tk, nil))
 		run, err := tasks.StartRun(tk.ID, now)
 		must(t, err)
 		must(t, tasks.FinishRun(run.ID, errText, now))
@@ -150,7 +150,7 @@ func TestReadAFileAgain(t *testing.T) {
 	e := newEnv(t)
 	lib, _, noDuration, _ := e.problemFiles()
 	tk := &task.Task{Name: "Scan", Kind: scan.ScanKind(lib), Enabled: true}
-	must(t, e.svc.Tasks.Repo().Create(tk))
+	must(t, e.svc.Tasks.Repo().Create(tk, nil))
 
 	e.expect(202, "POST", "/media-files/"+itoa(noDuration.ID)+"/probe", e.admin.token, nil, nil)
 	f, err := e.svc.MediaFiles.Repo().File(noDuration.ID)

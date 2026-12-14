@@ -282,7 +282,7 @@ func TestSmartListsRunAfterMetadataAndWhenTheLibraryChanges(t *testing.T) {
 		}
 		return "0 of 2 smart lists changed", nil
 	}
-	must(t, tasks.Create(&task.Task{Name: "Smart lists", Kind: SmartKind, Enabled: true, NextRunAt: e.clock}))
+	must(t, tasks.Create(&task.Task{Name: "Smart lists", Kind: SmartKind, Enabled: true, NextRunAt: e.clock}, nil))
 	must(t, r.Sync())
 	sm, err := tasks.ByName("Smart lists")
 	if err != nil || sm.Kind != SmartKind || sm.IntervalSeconds == nil || *sm.IntervalSeconds != 3600 || sm.NextRunAt == nil || !sm.Enabled {

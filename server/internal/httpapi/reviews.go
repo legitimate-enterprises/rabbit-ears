@@ -55,7 +55,7 @@ func (s *Server) GetIdentityReview(_ context.Context, r api.GetIdentityReviewReq
 
 // UpdateIdentityReview dismisses or reopens a review. One already
 // dismissed keeps when it was.
-func (s *Server) UpdateIdentityReview(_ context.Context, r api.UpdateIdentityReviewRequestObject) (api.UpdateIdentityReviewResponseObject, error) {
+func (s *Server) UpdateIdentityReview(ctx context.Context, r api.UpdateIdentityReviewRequestObject) (api.UpdateIdentityReviewResponseObject, error) {
 	rv, err := s.svc.Reviews.Repo().Get(r.IdentityReviewId)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (s *Server) UpdateIdentityReview(_ context.Context, r api.UpdateIdentityRev
 			now := time.Now().UTC()
 			rv.DismissedAt = &now
 		}
-		if err := s.svc.Reviews.Repo().SetDismissed(rv.ID, rv.DismissedAt); err != nil {
+		if err := s.svc.Reviews.Repo().SetDismissed(rv.ID, rv.DismissedAt, actor(ctx)); err != nil {
 			return nil, err
 		}
 	}

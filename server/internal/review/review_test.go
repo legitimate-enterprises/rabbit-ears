@@ -35,7 +35,7 @@ func TestRaiseSettleAndSweep(t *testing.T) {
 	must(t, r.Raise(rv))
 	loose := &review.Review{LibraryID: l.ID, Path: "/tv/loose.mkv", Reason: review.Unrecognized, RaisedAt: t0.Add(time.Minute)}
 	must(t, r.Raise(loose))
-	must(t, r.SetDismissed(rv.ID, &t0))
+	must(t, r.SetDismissed(rv.ID, &t0, nil))
 
 	again := &review.Review{LibraryID: l.ID, ItemID: &show.ID, Reason: review.TiedCandidates, RaisedAt: t0.Add(time.Hour),
 		Evidence: []review.Evidence{{Role: review.Stated, Provider: "tvdb", ExternalID: "78107", Path: "/tv/The Office"}}}

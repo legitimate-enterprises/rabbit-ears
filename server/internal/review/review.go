@@ -154,9 +154,9 @@ func (r *Repo) Count(f Filter) (int, error) {
 	return n, db.Wrap(err)
 }
 
-// SetDismissed dismisses a review at at, or with nil opens it again.
-func (r *Repo) SetDismissed(id uid.ID, at *time.Time) error {
-	return db.ExecOne(r.d, `UPDATE identity_review SET dismissed_at = ?, modified_at = ? WHERE id = ?`, db.NullMs(at), db.Ms(now()), id)
+// SetDismissed dismisses a review at at, or with nil opens it again, by by.
+func (r *Repo) SetDismissed(id uid.ID, at *time.Time, by *uid.ID) error {
+	return db.ExecOne(r.d, `UPDATE identity_review SET dismissed_at = ?, modified_at = ?, modified_by = ? WHERE id = ?`, db.NullMs(at), db.Ms(now()), by, id)
 }
 
 func now() time.Time { return db.Now() }

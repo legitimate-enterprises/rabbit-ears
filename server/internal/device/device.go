@@ -95,11 +95,11 @@ func (r *Repo) ByAccount(accountID uid.ID) ([]*Device, error) {
 	return r.list(`SELECT `+cols+` FROM device WHERE account_id = ? AND deleted_at IS NULL ORDER BY id`, accountID)
 }
 
-// Update writes the mutable fields.
-func (r *Repo) Update(v *Device) error {
+// Update writes the mutable fields, changed by by.
+func (r *Repo) Update(v *Device, by *uid.ID) error {
 	v.ModifiedAt = db.Now()
-	return db.ExecOne(r.d, `UPDATE device SET name=?, platform=?, household_id=?, last_seen_at=?, revoked_at=?, modified_at=? WHERE id=?`,
-		v.Name, v.Platform, v.HouseholdID, db.NullMs(v.LastSeenAt), db.NullMs(v.RevokedAt), db.Ms(v.ModifiedAt), v.ID)
+	return db.ExecOne(r.d, `UPDATE device SET name=?, platform=?, household_id=?, last_seen_at=?, revoked_at=?, modified_at=?, modified_by=? WHERE id=?`,
+		v.Name, v.Platform, v.HouseholdID, db.NullMs(v.LastSeenAt), db.NullMs(v.RevokedAt), db.Ms(v.ModifiedAt), by, v.ID)
 }
 
 // SetProfile switches the profile a device acts as and unlocks the device.

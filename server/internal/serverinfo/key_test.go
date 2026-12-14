@@ -93,7 +93,7 @@ func TestKeyIsMadeOnceAndKeptAcrossUpgradeAndRestarts(t *testing.T) {
 	if err != nil || string(again.Certificate) != string(first.Certificate) || string(again.PrivateKey) != string(first.PrivateKey) {
 		t.Fatal("a second ask made another key", err)
 	}
-	if err := r.Update(&Info{Name: "Attic"}); err != nil {
+	if err := r.Update(&Info{Name: "Attic"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	restarted, err := open(t, path).Key()

@@ -57,7 +57,7 @@ func (s *Server) ReplaceDevice(ctx context.Context, r api.ReplaceDeviceRequestOb
 	case !revoke:
 		d.RevokedAt = nil
 	}
-	if err := s.svc.Devices.Repo().Update(d); err != nil {
+	if err := s.svc.Devices.Repo().Update(d, actor(ctx)); err != nil {
 		return nil, err
 	}
 	what := "Updated device "

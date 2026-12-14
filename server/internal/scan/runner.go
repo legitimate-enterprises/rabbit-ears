@@ -109,13 +109,13 @@ func (r *Runner) Sync() error {
 	now := r.S.Now().UTC()
 	want := map[string]bool{MetadataKind: true}
 	if byKind[MetadataKind] == nil {
-		if err := r.Tasks.Create(&task.Task{Name: metadataName, Kind: MetadataKind, IntervalSeconds: new(int(metadataEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
+		if err := r.Tasks.Create(&task.Task{Name: metadataName, Kind: MetadataKind, IntervalSeconds: new(int(metadataEvery.Seconds())), Enabled: true, NextRunAt: &now}, nil); err != nil {
 			return err
 		}
 	}
 	for _, k := range [][2]string{{PreviewsKind, previewsName}, {LocalKind, localName}} {
 		if byKind[k[0]] == nil {
-			if err := r.Tasks.Create(&task.Task{Name: k[1], Kind: k[0], Enabled: true, NextRunAt: &now}); err != nil {
+			if err := r.Tasks.Create(&task.Task{Name: k[1], Kind: k[0], Enabled: true, NextRunAt: &now}, nil); err != nil {
 				return err
 			}
 		}
@@ -128,18 +128,18 @@ func (r *Runner) Sync() error {
 		switch t := byKind[k.kind]; {
 		case !k.on:
 		case t == nil:
-			if err := r.Tasks.Create(&task.Task{Name: k.name, Kind: k.kind, IntervalSeconds: &hourly, Enabled: true, NextRunAt: &now}); err != nil {
+			if err := r.Tasks.Create(&task.Task{Name: k.name, Kind: k.kind, IntervalSeconds: &hourly, Enabled: true, NextRunAt: &now}, nil); err != nil {
 				return err
 			}
 		case t.IntervalSeconds == nil || *t.IntervalSeconds != hourly:
 			t.IntervalSeconds = &hourly
-			if err := r.Tasks.Update(t); err != nil {
+			if err := r.Tasks.Update(t, nil); err != nil {
 				return err
 			}
 		}
 	}
 	if r.Purge != nil && byKind[PurgeKind] == nil {
-		if err := r.Tasks.Create(&task.Task{Name: purgeName, Kind: PurgeKind, IntervalSeconds: new(int(purgeEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
+		if err := r.Tasks.Create(&task.Task{Name: purgeName, Kind: PurgeKind, IntervalSeconds: new(int(purgeEvery.Seconds())), Enabled: true, NextRunAt: &now}, nil); err != nil {
 			return err
 		}
 	}
@@ -160,12 +160,12 @@ func (r *Runner) Sync() error {
 		name := "Scan " + l.Name
 		switch t := byKind[kind]; {
 		case t == nil:
-			if err := r.Tasks.Create(&task.Task{Name: name, Kind: kind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: &now}); err != nil {
+			if err := r.Tasks.Create(&task.Task{Name: name, Kind: kind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: &now}, nil); err != nil {
 				return err
 			}
 		case t.Name != name:
 			t.Name = name
-			if err := r.Tasks.Update(t); err != nil {
+			if err := r.Tasks.Update(t, nil); err != nil {
 				return err
 			}
 		}

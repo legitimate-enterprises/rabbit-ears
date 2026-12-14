@@ -113,11 +113,12 @@ func TestIn(t *testing.T) {
 var (
 	userTables = []string{"library", "library_folder", "household", "account", "join_code", "playlist",
 		"playlist_entry", "station", "station_time", "sso_provider", "cover", "download",
-		"profile_offer", "occasion", "friend_request", "smart_list", "api_key", "watch_together"}
-	systemTables = []string{"track", "chapter", "device", "playback_session", "task", "task_run",
+		"profile_offer", "occasion", "friend_request", "smart_list", "api_key", "watch_together", "device", "task",
+		"identity_review"}
+	systemTables = []string{"track", "chapter", "playback_session", "task_run",
 		"throughput_sample", "log_entry", "genre", "person", "credit", "seek_preview", "device_link", "item",
 		"edition", "media_file", "station_program", "account_identity", "conversion",
-		"identity_review", "identity_evidence", "smart_group", "smart_condition", "collection", "password_reset"}
+		"identity_evidence", "smart_group", "smart_condition", "collection", "password_reset"}
 	keyedTables = []string{"account_allow", "session_plan_entry", "watch_state", "collection_movie",
 		"edition_file", "station_day", "station_loop", "playlist_share", "watch_together_member",
 		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
@@ -246,7 +247,7 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 				}
 			}
 		}
-		user := slices.Contains(userTables, tb)
+		user := slices.Contains(userTables, tb) || tb == "server_info"
 		for _, a := range []string{"created_by", "modified_by"} {
 			c, ok := has[a]
 			if ok != user {

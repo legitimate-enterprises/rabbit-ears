@@ -8,6 +8,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/review"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -415,4 +416,55 @@ func TestAdminAddsProfilesToAnyHousehold(t *testing.T) {
 	missing := "/households/" + itoa(uid.New())
 	e.expect(404, "POST", missing+"/kids", e.admin.token, map[string]any{"name": "Kat", "birthday": "2018-05-01"}, nil)
 	e.expect(404, "POST", missing+"/adults", e.admin.token, map[string]any{"name": "Cy", "email": "cy@example.test"}, nil)
+}
+
+// Changing the settings, a task, an identity review or a device records the
+// acting profile; only a task made through the API records its maker.
+func TestAdminWritesRecordTheirEditor(t *testing.T) {
+	e := newEnv(t)
+	editors := func(table string, id any) (created, modified *uid.ID) {
+		t.Helper()
+		must(t, e.db.QueryRow(`SELECT created_by, modified_by FROM `+table+` WHERE id = ?`, id).Scan(&created, &modified))
+		return created, modified
+	}
+	admin := e.admin.account.ID
+	is := func(what string, got *uid.ID, want *uid.ID) {
+		t.Helper()
+		if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("%s %v, want %v", what, got, want)
+		}
+	}
+
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den"}, nil)
+	c, m := editors("server_info", 1)
+	is("settings created_by", c, nil)
+	is("settings modified_by", m, &admin)
+
+	var tk api.Task
+	e.expect(201, "POST", "/tasks", e.admin.token, map[string]any{"name": "Scan Films", "kind": "scan"}, &tk)
+	c, m = editors("task", tk.Id)
+	is("task created_by", c, &admin)
+	is("task modified_by", m, &admin)
+	scanner := e.svc.Tasks.Repo()
+	task, err := scanner.Get(tk.Id)
+	must(t, err)
+	must(t, scanner.Update(task, nil))
+	_, m = editors("task", tk.Id)
+	is("task modified_by after the server's own write", m, nil)
+	e.expect(200, "PUT", "/tasks/"+itoa(tk.Id), e.admin.token, map[string]any{"name": "Scan Films", "kind": "scan", "enabled": false}, nil)
+	_, m = editors("task", tk.Id)
+	is("replaced task modified_by", m, &admin)
+
+	lib := e.library("movies")
+	rv := &review.Review{LibraryID: lib, Path: "/movies/a.mkv", Reason: review.Unrecognized, RaisedAt: time.Now().UTC()}
+	must(t, e.svc.Reviews.Repo().Raise(rv))
+	e.expect(200, "PUT", "/identity-reviews/"+itoa(rv.ID), e.admin.token, map[string]any{"dismissed": true}, nil)
+	c, m = editors("identity_review", rv.ID)
+	is("review created_by", c, nil)
+	is("review modified_by", m, &admin)
+
+	e.expect(200, "PUT", "/devices/"+itoa(e.plain.deviceID), e.admin.token, map[string]any{"name": "Kitchen"}, nil)
+	c, m = editors("device", e.plain.deviceID)
+	is("device created_by", c, nil)
+	is("device modified_by", m, &admin)
 }

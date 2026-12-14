@@ -86,11 +86,11 @@ func (r *Repo) Save(name string) error {
 	return db.Wrap(err)
 }
 
-// Update writes the editable fields of the server row; db.ErrNotFound
-// before first run.
-func (r *Repo) Update(i *Info) error {
-	return db.ExecOne(r.d, `UPDATE server_info SET name = ?, tasks_paused = ?, gravatar = ?, modified_at = ? WHERE id = 1`,
-		i.Name, i.TasksPaused, i.Gravatar, db.Ms(time.Now().UTC()))
+// Update writes the editable fields of the server row, changed by by;
+// db.ErrNotFound before first run.
+func (r *Repo) Update(i *Info, by *uid.ID) error {
+	return db.ExecOne(r.d, `UPDATE server_info SET name = ?, tasks_paused = ?, gravatar = ?, modified_at = ?, modified_by = ? WHERE id = 1`,
+		i.Name, i.TasksPaused, i.Gravatar, db.Ms(time.Now().UTC()), by)
 }
 
 // SetTMDBKey saves the TMDB API key, or removes it when key is empty;

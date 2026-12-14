@@ -28,7 +28,7 @@ func TestSaveAndRename(t *testing.T) {
 
 func TestUpdateRenamesAndPausesTasks(t *testing.T) {
 	r := serverinfo.New(dbtest.Open(t))
-	if err := r.Update(&serverinfo.Info{Name: "x"}); !errors.Is(err, db.ErrNotFound) {
+	if err := r.Update(&serverinfo.Info{Name: "x"}, nil); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("no row before first run: %v", err)
 	}
 	if err := r.Save("Den"); err != nil {
@@ -37,7 +37,7 @@ func TestUpdateRenamesAndPausesTasks(t *testing.T) {
 	if i, _ := r.Get(); i.TasksPaused {
 		t.Fatal("tasks start unpaused")
 	}
-	if err := r.Update(&serverinfo.Info{Name: "Attic", TasksPaused: true}); err != nil {
+	if err := r.Update(&serverinfo.Info{Name: "Attic", TasksPaused: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if i, err := r.Get(); err != nil || i.Name != "Attic" || !i.TasksPaused {
@@ -65,7 +65,7 @@ func TestTMDBKeyIsStoredKeptAndRemoved(t *testing.T) {
 	if err := r.SetTMDBKey("abc"); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Update(&serverinfo.Info{Name: "Attic", TasksPaused: true}); err != nil {
+	if err := r.Update(&serverinfo.Info{Name: "Attic", TasksPaused: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if i, err := r.Get(); err != nil || i.TMDBKey != "abc" {
@@ -132,7 +132,7 @@ func TestReadAheadStartsAtFiveMinutes(t *testing.T) {
 	if err := r.SetReadAhead(120); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Update(&serverinfo.Info{Name: "Attic"}); err != nil {
+	if err := r.Update(&serverinfo.Info{Name: "Attic"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if s, err := r.ReadAhead(); err != nil || s != 120 {
@@ -165,7 +165,7 @@ func TestTranscodeLimitsStartAtTheEngineDefaults(t *testing.T) {
 	if err := r.SetTranscodeLimits(2, 4_000_000_000); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Update(&serverinfo.Info{Name: "Attic"}); err != nil {
+	if err := r.Update(&serverinfo.Info{Name: "Attic"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if i, err := r.Get(); err != nil || i.MaxTranscodes != 2 || i.TranscodeCacheCapBytes != 4_000_000_000 {
@@ -199,7 +199,7 @@ func TestEmailStartsOffAndIsKept(t *testing.T) {
 	if err := r.SetEmail(want); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Update(&serverinfo.Info{Name: "Attic"}); err != nil {
+	if err := r.Update(&serverinfo.Info{Name: "Attic"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if i, err := r.Get(); err != nil || i.Email != want {

@@ -73,7 +73,7 @@ func TestDevice(t *testing.T) {
 		t.Fatal("other household's device revoked")
 	}
 	g.Name = "Renamed"
-	if err := r.Update(g); err != nil {
+	if err := r.Update(g, nil); err != nil {
 		t.Fatal(err)
 	}
 	if l, _ := r.ByAccount(acc); len(l) != 1 || l[0].Name != "Renamed" {

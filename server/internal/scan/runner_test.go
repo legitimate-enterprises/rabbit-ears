@@ -218,14 +218,14 @@ func TestPauseAndDisableTakeHoldMidTick(t *testing.T) {
 	for _, name := range []string{"Refresh metadata", "Seek previews"} {
 		other, _ := tasks.ByName(name)
 		other.NextRunAt = nil
-		must(t, tasks.Update(other))
+		must(t, tasks.Update(other, nil))
 	}
 	scan, _ := tasks.ByName("Scan L")
 	stations, _ := tasks.ByName("Schedule stations")
 	due := func() { // stations first, then the scan
 		for _, x := range []*task.Task{stations, scan} {
 			x.NextRunAt = e.clock
-			must(t, tasks.Update(x))
+			must(t, tasks.Update(x, nil))
 		}
 	}
 	held := func(when string) {
@@ -238,7 +238,7 @@ func TestPauseAndDisableTakeHoldMidTick(t *testing.T) {
 	during = func() {
 		off, _ := tasks.Get(scan.ID)
 		off.Enabled = false
-		must(t, tasks.Update(off))
+		must(t, tasks.Update(off, nil))
 	}
 	due()
 	held("it was disabled")
@@ -558,7 +558,7 @@ func TestInterruptedPreviewsResumeAtStart(t *testing.T) {
 	must(t, r.Sync())
 	pt, _ := tasks.ByName("Seek previews")
 	pt.NextRunAt = nil
-	must(t, tasks.Update(pt))
+	must(t, tasks.Update(pt, nil))
 	if _, err := tasks.StartRun(pt.ID, *e.clock); err != nil {
 		t.Fatal(err)
 	}
@@ -625,7 +625,7 @@ func TestStationsTaskRunsHourly(t *testing.T) {
 	runs := 0
 	r.Stations = func(context.Context) (string, error) { runs++; return "2 stations scheduled", nil }
 	*e.clock = e.clock.Add(20 * time.Minute)
-	must(t, tasks.Create(&task.Task{Name: "Schedule stations", Kind: StationsKind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: e.clock}))
+	must(t, tasks.Create(&task.Task{Name: "Schedule stations", Kind: StationsKind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: e.clock}, nil))
 	if err := r.Sync(); err != nil {
 		t.Fatal(err)
 	}

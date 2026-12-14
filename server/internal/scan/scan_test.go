@@ -610,7 +610,7 @@ func TestUnmountedVolumeKeepsItsReviews(t *testing.T) {
 			if len(rs) == 0 {
 				t.Fatal("no review raised")
 			}
-			must(t, e.s.Reviews.SetDismissed(rs[0].ID, e.clock))
+			must(t, e.s.Reviews.SetDismissed(rs[0].ID, e.clock, nil))
 
 			volume := filepath.Join(t.TempDir(), "volume")
 			must(t, os.Rename(e.root, volume))

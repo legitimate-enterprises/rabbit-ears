@@ -17,8 +17,10 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/gravatar"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/passwordreset"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/review"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sso"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -446,6 +448,10 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	rex := e.offer(202, e.admin.token, e.kid(e.admin, "Rex").Id, e.plain.account.Email)
 	e.expect(204, "DELETE", "/household/offers/"+itoa(rex.Id), e.plain.token, nil, nil)
 	e.expect(201, "POST", admins+"/"+itoa(given.Id)+"/shares", e.admin.token, map[string]any{"profileId": owner, "access": "read"}, nil)
+
+	must(t, e.svc.Tasks.Repo().Create(&task.Task{Name: "Seek previews", Kind: "previews"}, &owner))
+	must(t, e.svc.Reviews.Repo().Raise(&review.Review{LibraryID: itemOf(t, e, m).LibraryId, Path: "/movies/a.mkv",
+		Reason: review.Unrecognized, RaisedAt: time.Now().UTC()}))
 
 	doomed := []uid.ID{owner, k.Id, inv.Account.Id, ava.Id}
 	rs := refs(t, e)

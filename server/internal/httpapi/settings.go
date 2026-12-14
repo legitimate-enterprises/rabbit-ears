@@ -94,7 +94,7 @@ func (s *Server) ReplaceSettings(ctx context.Context, r api.ReplaceSettingsReque
 		}
 	}
 	gravatar := or(r.Body.Gravatar, info.Gravatar)
-	if err := s.svc.Server.Update(&serverinfo.Info{Name: r.Body.ServerName, TasksPaused: paused, Gravatar: gravatar}); err != nil {
+	if err := s.svc.Server.Update(&serverinfo.Info{Name: r.Body.ServerName, TasksPaused: paused, Gravatar: gravatar}, actor(ctx)); err != nil {
 		return nil, err
 	}
 	switch {

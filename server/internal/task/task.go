@@ -67,8 +67,8 @@ func scanTask(s db.Scanner) (*Task, error) {
 	return &t, nil
 }
 
-// Create inserts t, minting its ID unless set; names are unique.
-func (r *Repo) Create(t *Task) error {
+// Create inserts t, made by by, minting its ID unless set; names are unique.
+func (r *Repo) Create(t *Task, by *uid.ID) error {
 	if t.ID.IsZero() {
 		t.ID = uid.New()
 	}
@@ -78,8 +78,8 @@ func (r *Repo) Create(t *Task) error {
 	if t.IntervalSeconds != nil {
 		iv = *t.IntervalSeconds
 	}
-	_, err := r.d.Exec(`INSERT INTO task (id, name, kind, interval_seconds, enabled, next_run_at, created_at, modified_at, run_requested_at)
-		VALUES (?,?,?,?,?,?,?,?,?)`, t.ID, t.Name, t.Kind, iv, t.Enabled, db.NullMs(t.NextRunAt), db.Ms(now), db.Ms(now), db.NullMs(t.RunRequestedAt))
+	_, err := r.d.Exec(`INSERT INTO task (id, name, kind, interval_seconds, enabled, next_run_at, created_at, modified_at, run_requested_at, created_by, modified_by)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, t.ID, t.Name, t.Kind, iv, t.Enabled, db.NullMs(t.NextRunAt), db.Ms(now), db.Ms(now), db.NullMs(t.RunRequestedAt), by, by)
 	return db.Wrap(err)
 }
 
@@ -108,15 +108,15 @@ func (r *Repo) Due(now time.Time) ([]*Task, error) {
 	return r.tasks(`SELECT `+tcols+` FROM task WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ? ORDER BY next_run_at, id`, db.Ms(now))
 }
 
-// Update writes every mutable field of t.
-func (r *Repo) Update(t *Task) error {
+// Update writes every mutable field of t, changed by by.
+func (r *Repo) Update(t *Task, by *uid.ID) error {
 	var iv any
 	if t.IntervalSeconds != nil {
 		iv = *t.IntervalSeconds
 	}
 	t.ModifiedAt = db.Now()
-	return db.ExecOne(r.d, `UPDATE task SET name=?, kind=?, interval_seconds=?, enabled=?, next_run_at=?, run_requested_at=?, modified_at=? WHERE id=?`,
-		t.Name, t.Kind, iv, t.Enabled, db.NullMs(t.NextRunAt), db.NullMs(t.RunRequestedAt), db.Ms(t.ModifiedAt), t.ID)
+	return db.ExecOne(r.d, `UPDATE task SET name=?, kind=?, interval_seconds=?, enabled=?, next_run_at=?, run_requested_at=?, modified_at=?, modified_by=? WHERE id=?`,
+		t.Name, t.Kind, iv, t.Enabled, db.NullMs(t.NextRunAt), db.NullMs(t.RunRequestedAt), db.Ms(t.ModifiedAt), by, t.ID)
 }
 
 // Reschedule writes only a task's next run and pending Run now.

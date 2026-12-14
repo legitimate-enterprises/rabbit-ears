@@ -398,7 +398,7 @@ func TestMatchMadeBeforeIdentityIsReviewedNotReplaced(t *testing.T) {
 
 	// Dismissed, it stays dismissed while the folder still says so, and
 	// the confirmed match is not asked about again.
-	must(t, e.s.Reviews.SetDismissed(rs[0].ID, e.clock))
+	must(t, e.s.Reviews.SetDismissed(rs[0].ID, e.clock, nil))
 	e.mustScan()
 	if again := e.reviews(""); len(again) != 1 || again[0].ID != rs[0].ID || again[0].DismissedAt == nil || e.matched(gotUK) != 2316 || f.called("find tvdb_id 73244") != 1 {
 		t.Fatalf("a second scan: %+v, matched %d, calls %v", again, e.matched(gotUK), f.calls)
