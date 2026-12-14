@@ -172,6 +172,37 @@ func TestAirPlayListsSubtitleRenditions(t *testing.T) {
 	}
 }
 
+// An HLS quoted string holds no double quote, CR or LF (RFC 8216 4.2).
+func TestAirPlayRenditionNamesAreQuotable(t *testing.T) {
+	e := newEnv(t)
+	m := e.subtitled()
+	fs, err := e.svc.MediaFiles.Repo().FilesForItem(m)
+	must(t, err)
+	must(t, e.svc.MediaFiles.Repo().ReplaceTracks(fs[0].ID, []*mediafile.Track{
+		{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Profile: "High", Level: ptr(41), Width: ptr(1920), Height: ptr(1080),
+			FrameRate: ptr(24.0), BitDepth: ptr(8), PixelFormat: "yuv420p"},
+		{StreamIndex: 1, Kind: mediafile.Audio, Codec: "aac", Channels: ptr(2), IsDefault: true, Language: "eng"},
+		{StreamIndex: 2, Kind: mediafile.Subtitle, Codec: "subrip", SubtitleIsText: ptr(true), Language: "e\"n\ng", Title: "The \"Director\"\r\nCut"},
+	}))
+	var st api.PlaybackStream
+	e.expect(201, "POST", "/playback/sessions", e.plain.token, map[string]any{"profileId": e.plain.account.ID, "itemId": m, "snapshot": airplay(hlsOnly())}, &st)
+	_, b := e.get(st.StreamUrl)
+	master := string(b)
+	var media []string
+	for _, line := range strings.Split(master, "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") && !strings.HasSuffix(line, ".m3u8") {
+			t.Fatalf("a stray line %q: %s", line, master)
+		}
+		if strings.HasPrefix(line, "#EXT-X-MEDIA:") {
+			media = append(media, line)
+		}
+	}
+	if len(media) != 1 || strings.Contains(media[0], `\`) || strings.Count(media[0], `"`)%2 != 0 ||
+		!strings.Contains(media[0], `NAME="The 'Director'  Cut"`) || !strings.Contains(media[0], `LANGUAGE="e'n g"`) {
+		t.Fatalf("%s", master)
+	}
+}
+
 func TestAirPlayRenditionIsTimedToTheStream(t *testing.T) {
 	e := newEnv(t)
 	m := e.probed("hdr10-main10.mkv", "")

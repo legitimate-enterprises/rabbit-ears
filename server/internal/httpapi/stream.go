@@ -235,7 +235,7 @@ func (h *streams) master(w http.ResponseWriter, r *http.Request, s *streamReq) {
 			fmt.Fprintf(&b, ",RESOLUTION=%dx%d", rg.Width, rg.Height)
 		}
 		if codecs != "" {
-			fmt.Fprintf(&b, ",CODECS=%q", codecs)
+			fmt.Fprintf(&b, ",CODECS=%s", hlsQuote(codecs))
 		}
 		// AVFoundation refuses the whole playlist when an HDR variant states
 		// no frame rate, so the range goes only with one.
@@ -354,6 +354,14 @@ func (h *streams) airPlay(s *streamReq) bool {
 	return ok && snap.Display.AirPlay
 }
 
+// hlsUnquoted replaces what an HLS quoted string cannot hold (RFC 8216
+// 4.2): a double quote, CR or LF. Go's %q would escape them instead.
+var hlsUnquoted = strings.NewReplacer(`"`, "'", "\r", " ", "\n", " ")
+
+func hlsQuote(s string) string {
+	return `"` + hlsUnquoted.Replace(s) + `"`
+}
+
 func textSubtitle(t *mediafile.Track) bool {
 	return t.Kind == mediafile.Subtitle && t.SubtitleIsText != nil && *t.SubtitleIsText
 }
@@ -371,14 +379,14 @@ func (h *streams) renditions(b *strings.Builder, s *streamReq) bool {
 		if !textSubtitle(t) {
 			continue
 		}
-		name := cmp.Or(t.Title, t.Language, fmt.Sprintf("Subtitle %d", i+1))
+		name := hlsUnquoted.Replace(cmp.Or(t.Title, t.Language, fmt.Sprintf("Subtitle %d", i+1)))
 		if names[name] {
 			name = fmt.Sprintf("%s %d", name, i+1)
 		}
 		names[name], listed = true, true
-		fmt.Fprintf(b, `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME=%q`, name)
+		fmt.Fprintf(b, `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME=%s`, hlsQuote(name))
 		if t.Language != "" && t.Language != "und" {
-			fmt.Fprintf(b, ",LANGUAGE=%q", t.Language)
+			fmt.Fprintf(b, ",LANGUAGE=%s", hlsQuote(t.Language))
 		}
 		picked := s.entry.SubtitleAction == session.SubtitleSidecar && s.entry.SubtitleTrackID != nil && *s.entry.SubtitleTrackID == t.ID
 		yes := map[bool]string{true: "YES", false: "NO"}
