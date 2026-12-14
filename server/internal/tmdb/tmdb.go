@@ -28,6 +28,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/parse"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/respcache"
 )
 
 // Attribution is the notice TMDB's terms require wherever its data shows.
@@ -154,9 +155,9 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if key == "" {
 		return ErrNoKey
 	}
-	file := c.cacheFile(path, q)
-	if b, ok := c.cached(file); ok {
-		return json.Unmarshal(b, out)
+	name := c.cacheName(path, q)
+	if respcache.Load(c.cacheDir, name, cacheTTL, c.now(), out) {
+		return nil
 	}
 	b, err := c.fetch(ctx, key, path, q)
 	if err != nil {
@@ -165,7 +166,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if err := json.Unmarshal(b, out); err != nil {
 		return fmt.Errorf("%w: bad response: %w", ErrUnavailable, err)
 	}
-	c.store(file, b)
+	respcache.Store(c.cacheDir, name, b)
 	return nil
 }
 
@@ -219,7 +220,7 @@ func (c *Client) fetch(ctx context.Context, key, path string, q url.Values) ([]b
 }
 
 // The key stays out of the cache key so rotating it keeps the cache.
-func (c *Client) cacheFile(path string, q url.Values) string {
+func (c *Client) cacheName(path string, q url.Values) string {
 	keys := make([]string, 0, len(q))
 	for k := range q {
 		keys = append(keys, k)
@@ -230,29 +231,7 @@ func (c *Client) cacheFile(path string, q url.Values) string {
 	for _, k := range keys {
 		_, _ = fmt.Fprintf(h, "\x00%s=%s", k, strings.Join(q[k], ","))
 	}
-	return filepath.Join(c.cacheDir, hex.EncodeToString(h.Sum(nil))+".json")
-}
-
-func (c *Client) cached(file string) ([]byte, bool) {
-	if c.cacheDir == "" {
-		return nil, false
-	}
-	st, err := os.Stat(file)
-	if err != nil || c.now().Sub(st.ModTime()) > cacheTTL {
-		return nil, false
-	}
-	b, err := os.ReadFile(file) //nolint:gosec // path is a hash under the cache dir
-	return b, err == nil
-}
-
-// store is best effort: a failed cache write must not fail the lookup.
-func (c *Client) store(file string, b []byte) {
-	if c.cacheDir == "" {
-		return
-	}
-	if os.MkdirAll(c.cacheDir, 0o750) == nil {
-		_ = os.WriteFile(file, b, 0o600)
-	}
+	return hex.EncodeToString(h.Sum(nil)) + ".json"
 }
 
 // Result is one search hit, movie or show.

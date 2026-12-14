@@ -315,6 +315,27 @@ func TestResponsesAreCached(t *testing.T) {
 	}
 }
 
+func TestTruncatedCacheFileIsRefetched(t *testing.T) {
+	c, hits, _ := replay(t, map[string]string{"/movie/603": "movie_603.json"})
+	if _, err := c.Movie(context.Background(), 603); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(c.cacheDir, "*.json"))
+	if len(files) != 1 {
+		t.Fatalf("%d cache files, want 1", len(files))
+	}
+	if err := os.WriteFile(files[0], []byte(`{"id": 60`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m, err := c.Movie(context.Background(), 603)
+	if err != nil || m.Runtime != 136 || *hits != 2 {
+		t.Fatalf("truncated entry not refetched: %d hits, %+v, %v", *hits, m, err)
+	}
+	if _, err := c.Movie(context.Background(), 603); err != nil || *hits != 2 {
+		t.Errorf("repaired entry not served from the cache: %d hits, %v", *hits, err)
+	}
+}
+
 func TestLimiterSpacesRequests(t *testing.T) {
 	base := time.Unix(1000, 0)
 	now := base

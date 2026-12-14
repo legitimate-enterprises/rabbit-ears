@@ -28,6 +28,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/parse"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/respcache"
 )
 
 // UserAgent identifies the server to MusicBrainz with a contact address.
@@ -147,13 +148,9 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	q.Set("fmt", "json")
 	u := c.base + path + "?" + q.Encode()
 	h := sha256.Sum256([]byte(path + "?" + q.Encode()))
-	file := filepath.Join(c.cacheDir, hex.EncodeToString(h[:])+".json")
-	if c.cacheDir != "" {
-		if st, err := os.Stat(file); err == nil && c.now().Sub(st.ModTime()) <= cacheTTL {
-			if b, err := os.ReadFile(file); err == nil { //nolint:gosec // path is a hash under the cache dir
-				return json.Unmarshal(b, out)
-			}
-		}
+	name := hex.EncodeToString(h[:]) + ".json"
+	if respcache.Load(c.cacheDir, name, cacheTTL, c.now(), out) {
+		return nil
 	}
 	b, err := c.do(ctx, u, "application/json")
 	if err != nil {
@@ -162,10 +159,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if err := json.Unmarshal(b, out); err != nil {
 		return fmt.Errorf("%w: bad response: %w", ErrUnavailable, err)
 	}
-	// Best effort: a failed cache write must not fail the lookup.
-	if c.cacheDir != "" && os.MkdirAll(c.cacheDir, 0o750) == nil {
-		_ = os.WriteFile(file, b, 0o600)
-	}
+	respcache.Store(c.cacheDir, name, b)
 	return nil
 }
 

@@ -117,6 +117,29 @@ func TestReleaseFlow(t *testing.T) {
 	}
 }
 
+func TestTruncatedCacheFileIsRefetched(t *testing.T) {
+	c, hits, _ := fake(t, 0)
+	ctx := context.Background()
+	if _, err := c.SearchRelease(ctx, "The Example Band", "First Light"); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(filepath.Join(c.cacheDir, "*.json"))
+	if len(files) != 1 {
+		t.Fatalf("%d cache files, want 1", len(files))
+	}
+	if err := os.WriteFile(files[0], []byte(`{"releases": [`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := *hits
+	rs, err := c.SearchRelease(ctx, "The Example Band", "First Light")
+	if err != nil || len(rs) != 2 || *hits != before+1 {
+		t.Fatalf("truncated entry not refetched: %d requests, %+v, %v", *hits-before, rs, err)
+	}
+	if _, err := c.SearchRelease(ctx, "The Example Band", "First Light"); err != nil || *hits != before+1 {
+		t.Errorf("repaired entry not served from the cache: %v", err)
+	}
+}
+
 func TestCoverArt(t *testing.T) {
 	c, hits, _ := fake(t, 0)
 	dir := t.TempDir()
