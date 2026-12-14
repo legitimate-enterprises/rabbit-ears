@@ -231,6 +231,9 @@ func TestStreamCORS(t *testing.T) {
 		req, err := http.NewRequest(method, root+path, nil)
 		must(t, err)
 		req.Header.Set("Origin", "https://receiver.example")
+		if method != "OPTIONS" {
+			e.authorize(req, e.plain.token)
+		}
 		for k, v := range hdr {
 			req.Header.Set(k, v)
 		}
@@ -256,6 +259,17 @@ func TestStreamCORS(t *testing.T) {
 	}
 	if res := send("GET", "/api/v2/health", nil); res.Header.Get("Access-Control-Allow-Origin") != "" {
 		t.Fatal("the rest of the API stays same-origin")
+	}
+	sess := "/api/v2/playback/sessions/" + itoa(st.SessionId)
+	for _, res := range []*http.Response{
+		send("GET", sess, nil),
+		send("OPTIONS", sess+"/position", map[string]string{"Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "authorization, content-type"}),
+	} {
+		for k := range res.Header {
+			if strings.HasPrefix(k, "Access-Control-") {
+				t.Fatalf("an authenticated route stays same-origin: %d %v", res.StatusCode, res.Header)
+			}
+		}
 	}
 }
 
