@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
@@ -206,5 +207,19 @@ func TestOpenOfARowNotInThePlayOrder(t *testing.T) {
 	}
 	if got, _ := o.s.Playlists.Repo().Get(p.ID); got.LastPlayedAt != nil {
 		t.Fatalf("stamped %v", got.LastPlayedAt)
+	}
+}
+
+// Open keeps the snapshot it is given as the session's own: a retune and
+// every later update replan from it, so a Cast session's WebVTT-only
+// subtitles and an AirPlay display stay as the handler narrowed them.
+func TestOpenKeepsTheSnapshotItIsGiven(t *testing.T) {
+	o := newOpening(t)
+	snap := o.snap
+	snap.Subtitles, snap.Display.AirPlay = []string{"webvtt"}, true
+	s, err := o.s.Playback.Open(o.start(func(in *service.PlaybackStart) { in.Snapshot = snap }))
+	o.must(err)
+	if got, _, ok := o.s.Playback.Live(s.ID); !ok || !reflect.DeepEqual(got, snap) {
+		t.Fatalf("live snapshot %+v, %v; want %+v", got, ok, snap)
 	}
 }
