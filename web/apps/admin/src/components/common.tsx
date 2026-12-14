@@ -1,7 +1,7 @@
 // The building blocks of admin pages: the page header, titled cards, sortable grids, settings
 // rows, switches that save, confirmations, side sheets and dates.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ago, local } from "@rabbit-ears/core/admin-format";
+import { agoShort, local } from "@rabbit-ears/core/admin-format";
 import { Dialog, ErrorLine, messageOf } from "@rabbit-ears/web-ui";
 
 export const Sub = ({ children }: { children: ReactNode }) => (
@@ -240,7 +240,7 @@ export const Day = ({ iso }: { iso?: string }) =>
 /** "4d ago", with the full local time on hover. */
 export const When = ({ iso }: { iso?: string }) => (
   <time className="sub" dateTime={iso} title={iso ? local(iso) : undefined}>
-    {ago(iso)}
+    {agoShort(iso)}
   </time>
 );
 

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { age, ago, LOG_LEVELS, platformName, timeLeft } from "./admin-format";
+import { age, agoShort, LOG_LEVELS, platformName, timeLeft } from "./admin-format";
 import { modelName, simulated } from "./device-models";
 
-describe("ago", () => {
+describe("agoShort", () => {
   it("is compact, with no space before the unit", () => {
     const now = Date.parse("2026-01-10T12:00:00Z");
-    expect(ago(undefined, now)).toBe("Never");
-    expect(ago("2026-01-10T11:59:30Z", now)).toBe("Just now");
-    expect(ago("2026-01-10T11:23:00Z", now)).toBe("37m ago");
-    expect(ago("2026-01-10T02:00:00Z", now)).toBe("10h ago");
-    expect(ago("2026-01-06T11:00:00Z", now)).toBe("4d ago");
+    expect(agoShort(undefined, now)).toBe("Never");
+    expect(agoShort("2026-01-10T11:59:30Z", now)).toBe("Just now");
+    expect(agoShort("2026-01-10T11:23:00Z", now)).toBe("37m ago");
+    expect(agoShort("2026-01-10T02:00:00Z", now)).toBe("10h ago");
+    expect(agoShort("2026-01-06T11:00:00Z", now)).toBe("4d ago");
   });
 });
 

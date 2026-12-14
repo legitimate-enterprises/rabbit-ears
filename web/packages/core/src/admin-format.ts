@@ -1,6 +1,6 @@
 import type { Schemas } from "./api";
 
-export function ago(iso?: string, now = Date.now()): string {
+export function agoShort(iso?: string, now = Date.now()): string {
   if (!iso) return "Never";
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   if (s < 60) return "Just now";
