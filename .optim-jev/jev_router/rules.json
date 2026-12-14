@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "paths": {
+    ".github/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "CI workflows and actions; errors break releases"
+    },
+    "changelog-server.json": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release changelog data for server; simple edits"
+    },
+    "changelog-web.json": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release changelog data for web; simple edits"
+    },
+    "docs/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "documentation and docs site; simple edits"
+    },
+    "screenshots/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "store screenshots written by make screenshots; not to be hand-edited"
+    },
+    "scripts/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "release and fixture shell scripts; moderate care"
+    },
+    "server/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "Go media server: library, playback, transcoding, sync; subtle invariants"
+    },
+    "server/api/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "OpenAPI spec and generated code; changes ripple to every client"
+    },
+    "server/cmd/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "server entry points and wiring; modest changes"
+    },
+    "server/internal/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "domain packages, services, HTTP API, DB; many cross-package invariants"
+    },
+    "web/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "TypeScript front end: client, admin, shared packages; feature work"
+    },
+    "web/apps/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "client player and admin UI apps with tests; mostly feature work"
+    },
+    "web/packages/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "shared core logic used by both apps; changes ripple widely"
+    },
+    "web/playwright/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "end-to-end test support; mechanical edits"
+    },
+    "web/screenshots/": {
+      "write": [
+        "haiku",
+        "sonnet",
+        "opus"
+      ],
+      "why": "screenshot test specs; mechanical edits"
+    }
+  }
+}
