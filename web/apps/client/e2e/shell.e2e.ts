@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { api, email, password, quiet, seed, signIn } from "../../../playwright/support";
+import {
+  api,
+  email,
+  nextFromElsewhere,
+  password,
+  quiet,
+  seed,
+  signIn,
+} from "../../../playwright/support";
 import { provider } from "../../../playwright/sso-provider";
 
 test.beforeEach(({ page }) => page.addInitScript(quiet));
@@ -45,6 +53,7 @@ test("a wrong password is refused, and signing out returns to sign in", async ({
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(`${password}!`);
+  await nextFromElsewhere(page, /\/auth\/sign-in$/);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toHaveText("Email or password is wrong.");
   await signIn(page);

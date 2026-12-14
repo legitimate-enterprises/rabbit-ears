@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { api, password, seed, seedAdult, signIn } from "../../../playwright/support";
+import {
+  api,
+  fromElsewhere,
+  nextFromElsewhere,
+  password,
+  seed,
+  seedAdult,
+  signIn,
+} from "../../../playwright/support";
 
 test("an adult opens Preferences from the profile menu, changes two sections, and old links land there", async ({
   page,
@@ -160,6 +168,10 @@ test("an adult deletes their own account and every device of theirs signs out", 
     const ask = page.getByRole("dialog", { name: "Delete your account?" });
     await expect(ask).toContainText("It cannot be undone. The household stays as it is.");
     await ask.getByLabel("Password").fill("not the password");
+    await nextFromElsewhere(
+      page,
+      (u) => u.pathname.startsWith(api) && u.pathname.endsWith("/me/deletion"),
+    );
     await ask.getByRole("button", { name: "Delete account" }).click();
     await expect(ask.getByRole("alert")).toHaveText("The password is wrong.");
     await ask.getByLabel("Password").fill(password);
@@ -169,6 +181,7 @@ test("an adult deletes their own account and every device of theirs signs out", 
     // The other device hears it on its held poll, with no reload.
     await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible({ timeout: 20_000 });
     const back = await request.post(`${api}/auth/sign-in`, {
+      headers: fromElsewhere(),
       data: { email: gil.email, password, deviceName: "e2e", platform: "web" },
     });
     expect(back.status()).toBe(401);

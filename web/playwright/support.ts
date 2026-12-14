@@ -9,6 +9,20 @@ export const email = "ada@example.com";
 export const password = "correct horse battery";
 export const api = API_BASE;
 
+// The server refuses a source after 10 failed sign-ins in 10 minutes, and every spec's requests
+// come from this host, so a failure a spec draws on purpose is sent as from an address of its
+// own, which the server believes from a proxy on its host.
+let elsewhere = 0;
+export const fromElsewhere = () => ({ "X-Forwarded-For": `203.0.113.${(elsewhere++ % 254) + 1}` });
+
+/** Sends the page's next request to url as from fromElsewhere's address. */
+export const nextFromElsewhere = (page: Page, url: string | RegExp) =>
+  page.route(
+    url,
+    (route) => route.continue({ headers: { ...route.request().headers(), ...fromElsewhere() } }),
+    { times: 1 },
+  );
+
 // Audio still decodes and plays, at 1% so a run is not heard across the room.
 export const quiet = () => {
   const play = HTMLMediaElement.prototype.play;

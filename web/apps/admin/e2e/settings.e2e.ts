@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, email, password } from "../../../playwright/support";
+import { api, email, fromElsewhere, password } from "../../../playwright/support";
 import { admin, open, unique } from "./profiles-support";
 
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
@@ -156,6 +156,7 @@ test("an admin changes their password, then changes it back", async ({ page, req
     account.getByText("Password changed. Your other devices are signed out."),
   ).toBeVisible();
   const old = await request.post(`${api}/auth/sign-in`, {
+    headers: fromElsewhere(),
     data: { email, password, deviceName: "old", platform: "web" },
   });
   expect(old.ok()).toBeFalsy();
