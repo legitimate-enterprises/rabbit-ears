@@ -88,7 +88,7 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 	e := p.e
 	w := p.open(p.helga, p.movie)
 	// role, joinBy and joinMsLeft are deprecated, kept for older clients.
-	if w.Status != api.WatchTogetherStatusWaiting || w.ItemId != p.movie || w.Kind != api.WatchTogetherKindMovie || w.Title != "Heat" ||
+	if w.Status != api.WatchTogetherStatusWaiting || w.ItemId != p.movie || w.Kind != api.VideoTitleKindMovie || w.Title != "Heat" ||
 		w.Started || len(w.Members) != 1 || w.Members[0].Role != api.Host ||
 		w.Members[0].AccountId != e.plain.account.ID || w.Members[0].DeviceName != "Laptop" || w.Members[0].Platform != api.PlatformWeb ||
 		!w.Members[0].Present || w.JoinMsLeft != 300_000 || w.Playing || w.PositionMs != 0 || w.Version != 1 ||
@@ -313,11 +313,11 @@ func TestWatchTogetherWhoMayTakePart(t *testing.T) {
 	e.expect(400, "POST", "/watch-together", p.helga, map[string]any{"itemId": show}, nil)
 	e.expect(400, "POST", "/watch-together", p.helga, map[string]any{"itemId": tb.channel}, nil)
 	e.expect(404, "POST", "/watch-together", p.helga, map[string]any{"itemId": uid.N(999_999)}, nil)
-	if w := p.open(p.helga, ep); w.Kind != api.WatchTogetherKindEpisode || w.Title == "" {
+	if w := p.open(p.helga, ep); w.Kind != api.VideoTitleKindEpisode || w.Title == "" {
 		t.Fatalf("an episode: %+v", w)
 	}
 	video := p.open(p.helga, tb.newer)
-	if video.Kind != api.WatchTogetherKindVideo || video.Title == "" {
+	if video.Kind != api.VideoTitleKindVideo || video.Title == "" {
 		t.Fatalf("a video: %+v", video)
 	}
 

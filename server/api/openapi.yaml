@@ -9628,7 +9628,7 @@ components:
       required: [itemId, kind, title]
       properties:
         itemId: { $ref: "#/components/schemas/Id" }
-        kind: { type: string, enum: [movie, episode, video] }
+        kind: { $ref: "#/components/schemas/VideoTitleKind" }
         title:
           type: string
           description: "What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition."
@@ -11440,10 +11440,13 @@ components:
       description: Members have no roles. host is the earliest member and guest every other, for clients written before lobbies.
       enum: [host, guest]
 
-    WatchTogetherKind:
+    VideoTitleKind:
       type: string
-      description: What the title is, for opening its details.
+      description: What a video title is, for opening its details.
       enum: [movie, episode, video]
+
+    WatchTogetherKind:
+      $ref: "#/components/schemas/VideoTitleKind"
 
     WatchTogetherMember:
       type: object

@@ -6424,8 +6424,7 @@ export interface components {
         /** @description What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId and index, or collectionId, it came from. */
         UpNext: {
             itemId: components["schemas"]["Id"];
-            /** @enum {string} */
-            kind: "movie" | "episode" | "video";
+            kind: components["schemas"]["VideoTitleKind"];
             /** @description What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition. */
             title: string;
             /** @description From a playlist, the edition its row plays; absent for the default. */
@@ -7940,10 +7939,11 @@ export interface components {
          */
         WatchTogetherRole: "host" | "guest";
         /**
-         * @description What the title is, for opening its details.
+         * @description What a video title is, for opening its details.
          * @enum {string}
          */
-        WatchTogetherKind: "movie" | "episode" | "video";
+        VideoTitleKind: "movie" | "episode" | "video";
+        WatchTogetherKind: components["schemas"]["VideoTitleKind"];
         WatchTogetherMember: {
             accountId: components["schemas"]["Id"];
             /** @description As Helga in In sync with Helga. */

@@ -42,7 +42,7 @@ func (s *Server) GetUpNext(ctx context.Context, r api.GetUpNextRequestObject) (a
 	}
 	next := np.Item
 	out := api.UpNext{Index: np.Index, EditionId: np.EditionID, CollectionId: r.Params.CollectionId}
-	out.ItemId, out.Kind = next.ID, api.UpNextKind(next.Kind)
+	out.ItemId, out.Kind = next.ID, api.VideoTitleKind(next.Kind)
 	if next.Kind == item.Video {
 		v, err := one(s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ID: &next.ID, AccountID: &who.ID, Audience: a}))
 		if err != nil {

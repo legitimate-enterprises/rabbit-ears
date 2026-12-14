@@ -57,7 +57,7 @@ func TestUpNextEpisodes(t *testing.T) {
 	me, tok := e.plain.account.ID, e.plain.token
 
 	got := e.upNext(tok, me, s1e1, "")
-	if got.ItemId != s1e2 || got.Kind != api.UpNextKindEpisode || got.Item == nil || got.Item.Id != s1e2 || got.Video != nil {
+	if got.ItemId != s1e2 || got.Kind != api.VideoTitleKindEpisode || got.Item == nil || got.Item.Id != s1e2 || got.Video != nil {
 		t.Fatalf("the next episode by number: %+v", got)
 	}
 	e.gone(s1e3)
@@ -97,7 +97,7 @@ func TestUpNextMoviesAndVideos(t *testing.T) {
 	e.tmdbCollection(10, "Saga", last, third, rated, first)
 	me, tok := e.plain.account.ID, e.plain.token
 
-	if got := e.upNext(tok, me, first, ""); got.ItemId != rated || got.Kind != api.UpNextKindMovie || got.Title != "Two" {
+	if got := e.upNext(tok, me, first, ""); got.ItemId != rated || got.Kind != api.VideoTitleKindMovie || got.Title != "Two" {
 		t.Fatalf("the next film by release: %+v", got)
 	}
 	e.gone(third)
@@ -117,7 +117,7 @@ func TestUpNextMoviesAndVideos(t *testing.T) {
 
 	tb := e.youtubeLibrary()
 	got := e.upNext(tok, me, tb.older, "")
-	if got.ItemId != tb.newer || got.Kind != api.UpNextKindVideo || got.Video == nil || got.Video.Id != tb.newer || got.Item != nil || got.Title != "Building a bench" {
+	if got.ItemId != tb.newer || got.Kind != api.VideoTitleKindVideo || got.Video == nil || got.Video.Id != tb.newer || got.Item != nil || got.Title != "Building a bench" {
 		t.Fatalf("the next video by publish date: %+v", got)
 	}
 	if got := e.upNext(tok, me, tb.newer, ""); !got.ItemId.IsZero() {
