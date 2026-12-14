@@ -592,7 +592,7 @@ export function Player({
         { id: undefined, off: true },
         { id: undefined, off: false },
         ...(fileOf()?.tracks ?? [])
-          .filter((t) => t.kind === "subtitle" && !t.isForced)
+          .filter((t) => t.kind === "subtitle" && !t.forced)
           .map((t) => ({ id: t.id, off: false })),
       ];
       return ids;
@@ -1176,7 +1176,7 @@ export function Player({
       on: () => ctl.current?.pickSub(undefined, false),
     },
     ...(file?.tracks ?? [])
-      .filter((t) => t.kind === "subtitle" && !t.isForced)
+      .filter((t) => t.kind === "subtitle" && !t.forced)
       .map((tr) => ({
         key: tr.id,
         name: [

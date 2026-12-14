@@ -80,7 +80,7 @@ export function useWatchTogether(itemId: string | undefined): WatchTogether {
       api.GET("/watch-together/{watchTogetherId}", {
         params: {
           path: { watchTogetherId: w.id },
-          query: { ...(after === undefined ? {} : { after }), waits: true },
+          query: { ...(after === undefined ? {} : { afterVersion: after }), waits: true },
         },
       }),
     ).catch((e: unknown) => {

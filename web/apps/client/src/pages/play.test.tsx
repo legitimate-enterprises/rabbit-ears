@@ -173,7 +173,7 @@ describe("controls", () => {
     id: uid(id),
     kind: "subtitle",
     title,
-    isForced: false,
+    forced: false,
   });
   const subtitled = async (path: string, sidecars: unknown[] = [], who: unknown = me(1)) => {
     play(path, {
