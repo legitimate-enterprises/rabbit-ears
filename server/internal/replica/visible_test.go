@@ -531,3 +531,70 @@ INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified
 		t.Error("a card of a stranger shared with, or of a revoked friend")
 	}
 }
+
+// editorsHeld are household 201's snapshot editors of Helga's household,
+// Partner's account and the occasion, as "created>modified" of fixture
+// numbers, 0 for NULL.
+func editorsHeld(t *testing.T, d *sql.DB) []string {
+	t.Helper()
+	r, _ := snapshotOf(t, syncOf(t, d), uid.N(201))
+	var out []string
+	for _, q := range []struct {
+		table string
+		id    int
+	}{{"household", 202}, {"account", 102}, {"occasion", 301}} {
+		var c, m int64
+		row := r.QueryRow(`SELECT `+fixtureNo("created_by")+`, `+fixtureNo("modified_by")+` FROM `+q.table+` WHERE id = ?`, uid.N(q.id)) //nolint:gosec // the test's own names
+		if err := row.Scan(&c, &m); err != nil {
+			t.Fatalf("%s %d: %v", q.table, q.id, err)
+		}
+		out = append(out, fmt.Sprintf("%d>%d", c, m))
+	}
+	return out
+}
+
+// fixtureNo is the fixture number of the id in column c, 0 for NULL.
+func fixtureNo(c string) string {
+	s := `CASE ` + c
+	for _, n := range []int{101, 102, 103, 111, 112, 121, 131, 141} {
+		id := uid.N(n)
+		s += fmt.Sprintf(` WHEN X'%x' THEN %d`, id[:], n)
+	}
+	return s + ` ELSE 0 END`
+}
+
+// The editors of a household, an account or an occasion reach a household
+// only when it relates to them: Sam, a stranger, is NULL until a member
+// befriends him or he joins the household, and NULL again after; each
+// change reaches the household as a diff.
+func TestPeopleRowsNameOnlyRelatedEditors(t *testing.T) {
+	ctx := context.Background()
+	d := peopleDB(t)
+	mustExec(t, d, `UPDATE household SET created_by = uid(141), modified_by = uid(111) WHERE id = uid(202);
+UPDATE account SET created_by = uid(141), modified_by = uid(111) WHERE id = uid(102);
+INSERT INTO occasion (id, name, month, day, days_before, days_after, active, created_at, modified_at, created_by, modified_by)
+  VALUES (uid(301), 'Snow', 1, 2, 3, 4, 1, 0, 0, uid(141), uid(102));`)
+	if got, w := editorsHeld(t, d), []string{"0>111", "0>111", "0>102"}; !slices.Equal(got, w) {
+		t.Errorf("with Sam a stranger: %v, want %v", got, w)
+	}
+	s := syncOf(t, d)
+	c := copyOf{}
+	since, err := pull(ctx, s, uid.N(201), c, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct{ write, when string }{
+		{`INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(102), uid(141)), max(uid(102), uid(141)), 0)`, "befriending Sam"},
+		{`DELETE FROM friendship WHERE a_id = min(uid(102), uid(141)) AND b_id = max(uid(102), uid(141))`, "unfriending Sam"},
+		{`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(201), uid(141), 0)`, "Sam joining"},
+		{`DELETE FROM household_member WHERE household_id = uid(201) AND account_id = uid(141)`, "Sam leaving"},
+	} {
+		mustExec(t, d, step.write)
+		since = diffPull(t, s, uid.N(201), c, since, step.when)
+		converged(t, d, uid.N(201), c, since, "after "+step.when)
+	}
+	mustExec(t, d, `INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(102), uid(141)), max(uid(102), uid(141)), 0)`)
+	if got, w := editorsHeld(t, d), []string{"141>111", "141>111", "141>102"}; !slices.Equal(got, w) {
+		t.Errorf("with Sam a friend: %v, want %v", got, w)
+	}
+}

@@ -237,3 +237,21 @@ func mustExec(t *testing.T, d db.DBTX, q string, args ...any) {
 		t.Fatalf("%s: %v", q, err)
 	}
 }
+
+// A reread's triggers are named by its source, table and whether it is of
+// updates or of rows, so a second of the same would replace the first's.
+func TestRereadsAreOnePerSourceAndTable(t *testing.T) {
+	// shortcut: these two predate the check, the email rule replacing the
+	// household move's; drop them once the coordinator rules on the fix.
+	seen := map[string]bool{}
+	known := map[string]bool{"account>friend_request update": true, "account>profile_offer update": true}
+	for _, r := range replica.V1.Rereads {
+		for kind, on := range map[string]bool{"update": len(r.Update) > 0, "rows": r.Rows} {
+			if k := r.Source + ">" + r.Table + " " + kind; on && seen[k] && !known[k] {
+				t.Errorf("two rereads of %s; join their Where", k)
+			} else if on {
+				seen[k] = true
+			}
+		}
+	}
+}

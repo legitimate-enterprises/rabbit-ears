@@ -233,8 +233,8 @@ var V1 = Schema{
 		// holiday, the key of its dates in the snapshot's holiday_date.
 		{Name: "occasion", Source: "occasion", Key: []string{"id"}, Cols: append(plain("id", "name"),
 			append([]Col{{Name: "holiday", Expr: `CASE WHEN month IS NULL THEN ` + holidayKey("id") + ` END`, Watch: []string{"month"}, Type: "TEXT"}},
-				plain("month", "day", "days_before", "days_after", "color1", "color2", "color3", "created_at", "modified_at", "created_by",
-					"modified_by", "wash_strength", "wash_brightness", "wash_sharpness", "wash_reach")...)...),
+				slices.Concat(plain("month", "day", "days_before", "days_after", "color1", "color2", "color3", "created_at", "modified_at"),
+					editors, plain("wash_strength", "wash_brightness", "wash_sharpness", "wash_reach"))...)...),
 			Scope: `active AND ?1 IS NOT NULL`},
 		{Name: "occasion_keyword", Source: "occasion_keyword", Key: []string{"occasion_id", "keyword_id"}, Cols: plain("occasion_id", "keyword_id"),
 			Scope: activeOccasion},
@@ -252,14 +252,14 @@ var V1 = Schema{
 			"backdrop_path", "created_at", "modified_at")},
 		{Name: "collection_movie", Source: "collection_movie", Key: []string{"collection_id", "item_id"}, Cols: plain("collection_id", "item_id")},
 
-		{Name: "household", Source: "household", Key: []string{"id"}, Cols: plain("id", "name", "adult_id", "created_at", "modified_at", "created_by",
-			"modified_by"),
+		{Name: "household", Source: "household", Key: []string{"id"}, Cols: append(plain("id", "name", "adult_id", "created_at", "modified_at"),
+			editors...),
 			Scope: `id IN (` + households + `)`},
-		{Name: "account", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "kind", "email", "name", "is_admin",
-			"household_id", "birthday", "filter_mode", "movie_ceiling", "tv_ceiling", "revoked_at", "created_at", "modified_at",
-			"created_by", "modified_by", "hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds",
-			"audio_language", "subtitle_language"),
-			Col{Name: "has_pin", Expr: `COALESCE(pin_hash, '') <> ''`, Watch: []string{"pin_hash"}}, pending),
+		{Name: "account", Source: "account", Key: []string{"id"}, Cols: slices.Concat(plain("id", "kind", "email", "name", "is_admin",
+			"household_id", "birthday", "filter_mode", "movie_ceiling", "tv_ceiling", "revoked_at", "created_at", "modified_at"),
+			editors, plain("hide_kids_content", "color", "no_autoplay", "skip_forward_seconds", "skip_back_seconds",
+				"audio_language", "subtitle_language"),
+			[]Col{{Name: "has_pin", Expr: `COALESCE(pin_hash, '') <> ''`, Watch: []string{"pin_hash"}}, pending}),
 			Scope: `id IN (` + members + `)`},
 		// The other accounts members see, as a share shows them.
 		{Name: "account_card", Source: "account", Key: []string{"id"}, Cols: append(plain("id", "name", "kind", "color", "household_id",
@@ -426,17 +426,19 @@ var V1 = Schema{
 			{Source: "server_info", Update: []string{"metadata_source", "metadata_mode"}, Table: "item",
 				Where: func(string) string { return `kind IN ('` + item.Movie + `','` + item.Show + `')` }},
 			// A pair made or ended changes who knows the account it names: its
-			// card, households and friendships, and the owner of its playlists
-			// and stations.
-			{Source: "account_visible", Rows: true, Table: "account", Where: func(row string) string { return `id = ` + row + `.account_id` }},
+			// card, households and friendships, the owner of its playlists and
+			// stations, and the editor of the people rows it edited.
+			{Source: "account_visible", Rows: true, Table: "account",
+				Where: func(row string) string { return `id = ` + row + `.account_id OR ` + editedByAccount(row) }},
 			{Source: "account_visible", Rows: true, Table: "household",
 				Where: func(row string) string {
-					return `id IN (SELECT household_id FROM membership WHERE account_id = ` + row + `.account_id)`
+					return `id IN (SELECT household_id FROM membership WHERE account_id = ` + row + `.account_id) OR ` + editedByAccount(row)
 				}},
 			{Source: "account_visible", Rows: true, Table: "friendship",
 				Where: func(row string) string { return row + `.account_id IN (a_id, b_id)` }},
 			{Source: "account_visible", Rows: true, Table: "playlist", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
 			{Source: "account_visible", Rows: true, Table: "station", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
+			{Source: "account_visible", Rows: true, Table: "occasion", Where: editedByAccount},
 			// A friendship made or ended changes the friend cards of the two,
 			// and the editors their households are named.
 			{Source: "friendship", Rows: true, Table: "account", Where: func(row string) string { return `id IN (` + row + `.a_id, ` + row + `.b_id)` }},
@@ -507,6 +509,12 @@ var V1 = Schema{
 // row's two, whom editors names only to who relates to them.
 func editedBy(row string) string {
 	return `created_by IN (` + row + `.a_id, ` + row + `.b_id) OR modified_by IN (` + row + `.a_id, ` + row + `.b_id)`
+}
+
+// editedByAccount is whether a row's editors include the account_visible
+// row's account.
+func editedByAccount(row string) string {
+	return row + `.account_id IN (created_by, modified_by)`
 }
 
 // activeOccasion is whether the row's occasion is active, as only those
