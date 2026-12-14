@@ -73,6 +73,7 @@ test("the queue reorders, drops a song and clears, and Stop hides the player", a
   page,
   request,
 }) => {
+  await page.addInitScript(slow);
   const headers = await seed(request);
   await seedMusic(request, headers);
   await signIn(page);
