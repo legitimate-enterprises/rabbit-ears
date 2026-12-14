@@ -8,7 +8,19 @@
       "HLS playlists keep quotes and line breaks out of track names and other attributes.",
       "Genres can be listed for one kind of item, such as the albums songs are filed under.",
       "A station's schedule can start from a given time, such as now.",
-      "A browser fetches images with an HttpOnly cookie the server sets for an hour, which holds no device token; the cookie holding the token is deprecated."
+      "A browser fetches images with an HttpOnly cookie the server sets for an hour, which holds no device token; the cookie holding the token is deprecated.",
+      "Images take only the media cookie set for this server’s address and the image’s path, and the cookie is marked Secure on a page served over https, a proxy’s included.",
+      "The client’s pages allow scripts only from Google’s Cast paths, and the admin pages from none.",
+      "Admin station lists name each station’s owner and household in fields of their own.",
+      "A station whose program has nothing left to play answers that it is off the air, with when to tune in again.",
+      "A device’s tunes to stations are answered one at a time, so two quick tunes cannot end each other’s sessions.",
+      "Sync, session bitrate and encoder, forced subtitle and settings secret fields have clearer names; the old names still work.",
+      "Settings, tasks, identity reviews and devices record who last changed them, named only to people who can see them, on every device’s offline copy too.",
+      "A profile that moves household keeps its outgoing friend requests and offers on every device.",
+      "Deleting an account ends its Watch Together sessions only once the deletion has gone through.",
+      "A transcode that cannot write a segment fails instead of playing on broken, and such write errors are logged.",
+      "An unreadable TMDB or MusicBrainz cache file is fetched again.",
+      "Offline copies enforce the same uniqueness the server does."
     ]
   },
   {
