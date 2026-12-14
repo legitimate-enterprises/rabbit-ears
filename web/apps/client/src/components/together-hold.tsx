@@ -3,16 +3,7 @@
 // cancelled.
 import "@rabbit-ears/web-ui/together.css";
 import { useEffect, useState } from "react";
-import type { HoldRow, Together } from "@rabbit-ears/core/together";
-
-/** Each hold status's details, as every client words them. */
-const DETAILS: Record<HoldRow["status"], string> = {
-  opening: "opening the player",
-  starting: "starting the stream",
-  buffering: "buffering",
-  ready: "ready",
-  not_responding: "not responding",
-};
+import { HOLD_DETAILS, type HoldRow, type Together } from "@rabbit-ears/core/together";
 
 const Ring = () => (
   <circle cx="16" cy="16" r="15" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="3" />
@@ -108,7 +99,7 @@ export function useHoldCard() {
                   {d.name}
                   {d.deviceName ? <span className="dev">{` · ${d.deviceName}`}</span> : null}
                 </span>
-                <span className="what">{`(${DETAILS[d.status]})`}</span>
+                <span className="what">{`(${HOLD_DETAILS[d.status]})`}</span>
               </div>
             ))}
           </div>

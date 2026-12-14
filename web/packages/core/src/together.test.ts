@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "./api";
 import { color } from "./data";
-import { findTogether, listed, others, Sync, type Port, type Together } from "./together";
+import { findTogether, HOLD_DETAILS, listed, others, Sync, type Port, type Together } from "./together";
 import { type Handler, calls, mockFetch } from "./test-support";
 import { uid } from "./uid";
 
@@ -430,5 +430,17 @@ describe("others", () => {
       fetch: mockFetch({ "GET /watch-together": page([waits]) }),
     });
     expect(await findTogether(api, uid(10), uid(1))).toBeUndefined();
+  });
+});
+
+describe("HOLD_DETAILS", () => {
+  it("words every hold status", () => {
+    expect(HOLD_DETAILS).toEqual({
+      opening: "opening the player",
+      starting: "starting the stream",
+      buffering: "buffering",
+      ready: "ready",
+      not_responding: "not responding",
+    });
   });
 });

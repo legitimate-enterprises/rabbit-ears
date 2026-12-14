@@ -9,6 +9,15 @@ export type Member = Together["members"][number];
 export type HoldRow = NonNullable<Together["hold"]>["devices"][number];
 export type Readiness = Schemas["WatchTogetherReadinessInput"]["status"];
 
+/** Each hold status's details, as every client words them. */
+export const HOLD_DETAILS: Record<HoldRow["status"], string> = {
+  opening: "opening the player",
+  starting: "starting the stream",
+  buffering: "buffering",
+  ready: "ready",
+  not_responding: "not responding",
+};
+
 /** A playing client more than this far from the shared position seeks to it. */
 const DRIFT_MS = 500;
 /** DRIFT_MS on a transcode, where each seek can cost the encoder a restart and the player a stall. */
