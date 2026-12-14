@@ -8,8 +8,11 @@ const station = (id: number, name: string, extra = {}) => ({
   id: uid(id),
   name,
   kind: "movies",
-  ownerId: uid(1),
-  householdId: uid(1),
+  // The deprecated ids name nobody, so the page shows the admin ones or nothing.
+  ownerId: "00000000-0000-7000-8000-000000000000",
+  householdId: "00000000-0000-7000-8000-000000000000",
+  ownerAccountId: uid(1),
+  ownerHouseholdId: uid(1),
   playlistId: uid(9),
   order: "playlist",
   visibility: "household",
@@ -103,7 +106,7 @@ describe("stations", () => {
     open(
       [
         station(4, "Beta", { rating: "R" }),
-        station(5, "Alpha", { rating: "G", householdId: uid(2) }),
+        station(5, "Alpha", { rating: "G", ownerHouseholdId: uid(2) }),
         station(6, "Gamma", { rating: "PG", visibility: "server" }),
       ],
       [home(1, "Ada’s household"), home(2, "Mark’s household")],

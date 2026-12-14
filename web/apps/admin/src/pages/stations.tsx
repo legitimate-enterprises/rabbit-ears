@@ -64,8 +64,8 @@ export default function StationsPage() {
   const cols: Col<Station>[] = [
     { name: "Station", cell: (s) => <b>{s.name}</b> },
     { name: "Type", cell: (s) => KIND[s.kind] },
-    { name: "Owner", cell: (s) => owner.get(s.ownerId) ?? "" },
-    { name: "Household", cell: (s) => home.get(s.householdId) ?? "" },
+    { name: "Owner", cell: (s) => owner.get(s.ownerAccountId ?? "") ?? "" },
+    { name: "Household", cell: (s) => home.get(s.ownerHouseholdId ?? "") ?? "" },
     {
       name: "Rating",
       cell: (s) => s.rating ?? <Sub>None</Sub>,
@@ -107,7 +107,7 @@ export default function StationsPage() {
           items={list}
           empty="No stations yet."
           rowKey={(s) => s.id}
-          only={(s) => !household || s.householdId === household}
+          only={(s) => !household || s.ownerHouseholdId === household}
         />
       </Card>
     </div>
