@@ -1,26 +1,25 @@
 .DEFAULT_GOAL := help
-.PHONY: help deps generate build dist run test test-unit test-integration test-race style lint drift clean
+.PHONY: help deps generate build dist run test test-unit test-integration test-race style format lint drift clean
 
 PORT ?= 8477
 
 help: ## Print this target list
 	@grep -hE '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-# Without Homebrew, which installs the latest, golangci-lint is this one.
-GOLANGCI_LINT_VERSION := v2.15.0
+# Local and CI lint with this release, built here from source by the local
+# Go toolchain, whatever golangci-lint is on the PATH.
+GOLANGCI_LINT_VERSION := v2.16.0
+GOLANGCI_LINT := build/tools/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-# Where `go install` puts tools; the PATH may lack it, so it is searched last.
-TOOLS_BIN = $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
-
-deps: ## Require ffmpeg, install golangci-lint (Homebrew, else its release binary), download Go modules, generate API code
+deps: $(GOLANGCI_LINT) ## Require ffmpeg, build golangci-lint, download Go modules, generate API code
 	@command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null \
 		|| { echo "ffmpeg and ffprobe are required (README Building)" >&2; exit 1; }
-	export PATH="$$PATH:$(TOOLS_BIN)"; command -v golangci-lint >/dev/null \
-		|| { command -v brew >/dev/null && brew install golangci-lint; } \
-		|| curl --fail --silent --show-error --location https://golangci-lint.run/install.sh \
-			| sh -s -- -b "$(TOOLS_BIN)" $(GOLANGCI_LINT_VERSION)
 	go mod download
 	$(MAKE) --no-print-directory generate
+
+$(GOLANGCI_LINT):
+	GOBIN="$(CURDIR)/build/tools" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	mv build/tools/golangci-lint $@
 
 generate: ## Regenerate api/api.gen.go from api/openapi.yaml
 	go generate ./api
@@ -62,7 +61,7 @@ run: ## Run the server on PORT (default 8477)
 test: test-integration ## Every tier
 
 test-unit: ## go test without the tests that need ffmpeg or fixtures/
-	go test -short ./...
+	go test -short -timeout 30m ./...
 
 # Every test, the unit tier included: `go test` has no way to run only the
 # rest. httpapi alone outlasts go test's 10-minute default on a slow runner.
@@ -79,10 +78,13 @@ test-race: ## Every test under the race detector; a quarter of an hour on a fast
 style: ## gofmt in checking mode
 	@out="$$(gofmt -l .)"; [ -z "$$out" ] || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 
+format: ## gofmt in place
+	gofmt -w .
+
 # GOOS reaches the files only the other system builds.
-lint: drift ## golangci-lint for each supported system, and spec drift
-	@export PATH="$$PATH:$(TOOLS_BIN)"; for os in linux darwin; do \
-		echo "golangci-lint ($$os)"; GOOS=$$os golangci-lint run ./... || exit 1; \
+lint: drift $(GOLANGCI_LINT) ## golangci-lint for each supported system, and spec drift
+	@for os in linux darwin; do \
+		echo "golangci-lint ($$os)"; GOOS=$$os $(GOLANGCI_LINT) run ./... || exit 1; \
 	done
 
 drift: ## Fail if api/api.gen.go is stale against api/openapi.yaml

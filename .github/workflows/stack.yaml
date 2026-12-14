@@ -12,9 +12,9 @@ on:
         type: string
         required: true
       tests:
-        description: The stack's test targets as a JSON list; '[]' for none.
+        description: The stack's test targets as a JSON list.
         type: string
-        default: '["test-unit"]'
+        required: true
       systems:
         description: The runners the tests run on, as a JSON list.
         type: string
@@ -59,7 +59,6 @@ jobs:
   test:
     name: ${{ matrix.target }} (${{ matrix.os }})
     needs: lint
-    if: inputs.tests != '[]'
     strategy:
       fail-fast: false
       matrix:

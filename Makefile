@@ -66,7 +66,7 @@ style: ## Formatter checks in every stack
 	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s style || exit $$?; done
 
 format: ## Formatters in place (the fix for `make style`)
-	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s format 2>/dev/null || true; done
+	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s format || exit $$?; done
 
 lint: ## Linters in every stack
 	@for s in $(STACKS); do $(MAKE) --no-print-directory -C $$s lint || exit $$?; done

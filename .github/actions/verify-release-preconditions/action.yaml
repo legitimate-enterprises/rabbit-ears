@@ -13,10 +13,6 @@ inputs:
       job declaring an explicit `permissions:` block must list actions:read, or
       the lookup 403s.
     required: true
-  ci-workflow:
-    description: Workflow file whose run vouches for the commit.
-    required: false
-    default: ci.yaml
 runs:
   using: composite
   steps:
@@ -32,9 +28,8 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-        CI_WORKFLOW: ${{ inputs.ci-workflow }}
       run: |
-        conclusion="$(gh run list --workflow "$CI_WORKFLOW" --branch main \
+        conclusion="$(gh run list --workflow ci.yaml --branch main \
           --commit "$GITHUB_SHA" --limit 1 \
           --json conclusion --jq '.[0].conclusion // "none"')"
         if [ "$conclusion" != "success" ]; then
