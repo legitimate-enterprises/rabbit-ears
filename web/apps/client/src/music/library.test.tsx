@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
 import { calls, renderApp, until } from "../test-support";
-import { resetMusic } from "./engine";
+import { music, resetMusic } from "./engine";
 import { album, artist, base, json, page, SONGS, stubBrowser, ts } from "./test-fixtures";
 
 vi.mock("hls.js", () => ({ default: class {} }));
@@ -173,6 +173,30 @@ describe("music section", () => {
     open("/music?view=songs&shown=4", paged);
     await waitFor(() => expect(rows()).toBe(4));
     expect(songs().map((c) => new URLSearchParams(c.query).get("offset"))).toEqual(["0", "2"]);
+  });
+
+  it("queues every song of the list from a song played, reading the pages not yet shown", async () => {
+    open("/music?view=songs&sort=popular", {
+      "GET /music/songs": (_: unknown, u: URL) =>
+        ({
+          0: { items: SONGS.slice(0, 2), nextOffset: 2, total: 4 },
+          2: { items: SONGS.slice(2, 3), nextOffset: 3, total: 4 },
+          3: { items: SONGS.slice(3), total: 4 },
+        })[Number(u.searchParams.get("offset"))],
+    });
+    const u = userEvent.setup();
+    await waitFor(() => expect(document.querySelectorAll(".tracks .tr")).toHaveLength(2));
+    await u.click(document.querySelectorAll<HTMLElement>(".tracks .tr")[1]);
+    await until(() => music()?.q.songs.length);
+    expect(music()!.q.songs.map((x) => x.title)).toEqual(SONGS.map((x) => x.title));
+    expect(music()!.q.current!.title).toBe("Bodysnatchers");
+    const read = calls
+      .filter((c) => c.key === "GET /music/songs")
+      .map((c) => new URLSearchParams(c.query));
+    expect(read.map((q) => q.get("offset"))).toEqual(["0", "2", "3"]);
+    expect(read.every((q) => q.get("sort") === "popular")).toBe(true);
+    // The list shows only what was read for it.
+    expect(document.querySelectorAll(".tracks .tr")).toHaveLength(2);
   });
 
   it("says the library has no songs from the first page, and asks only under a genre", async () => {

@@ -124,6 +124,14 @@ it("paged reads every page in order", async () => {
   expect(await paged(async (o) => pages[o])).toEqual([1, 2, 3]);
 });
 
+it("paged reads on from a given offset, following the offsets the pages give", async () => {
+  const pages: Record<number, { items: number[]; nextOffset?: number }> = {
+    2: { items: [3, 4], nextOffset: 4 },
+    4: { items: [5] },
+  };
+  expect(await paged(async (o) => pages[o], 2)).toEqual([3, 4, 5]);
+});
+
 describe("browserModel", () => {
   it.each([
     [

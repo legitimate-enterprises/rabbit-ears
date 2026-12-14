@@ -110,9 +110,10 @@ export async function ok<T>(
 
 export async function paged<T>(
   get: (offset: number) => Promise<{ items: T[]; nextOffset?: number }>,
+  from = 0,
 ): Promise<T[]> {
   const out: T[] = [];
-  for (let offset: number | undefined = 0; offset !== undefined;) {
+  for (let offset: number | undefined = from; offset !== undefined;) {
     const p = await get(offset);
     out.push(...p.items);
     offset = p.nextOffset;

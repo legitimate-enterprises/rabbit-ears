@@ -8,6 +8,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
+import { messageOf, toast } from "@rabbit-ears/web-ui";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 import {
@@ -288,6 +289,25 @@ export function SongsView() {
       void fetchNextPage();
   }, [everything, restoring, loaded, wasShown, hasNextPage, isFetching, fetchNextPage]);
   const shown = all?.filter((x) => fav.keeps(x.id)) ?? [];
+  // A song plays in a queue of the whole list, so the pages not yet read are read first.
+  const unread = songs.data?.pages.at(-1)?.nextOffset;
+  const playFrom = async (i: number) => {
+    try {
+      const rest =
+        unread === undefined
+          ? []
+          : await paged(
+              (offset) =>
+                ok(
+                  api.GET("/music/songs", { params: { query: { ...query, limit: PAGE, offset } } }),
+                ),
+              unread,
+            );
+      play([...shown, ...rest.filter((x) => fav.keeps(x.id))], i, "Songs", "/music?view=songs");
+    } catch (x) {
+      toast(messageOf(x));
+    }
+  };
   const sel = useSelection(shown.map((x) => x.id));
   const empty = !s.pick ? songs.data?.pages[0].total === 0 : total === 0;
   return (
@@ -315,7 +335,7 @@ export function SongsView() {
                 sub={`${x.artistName} · ${x.albumTitle}`}
                 ms={x.durationMs}
                 playing={x.id === current}
-                onPlay={() => play(shown, i, "Songs", "/music?view=songs")}
+                onPlay={() => void playFrom(i)}
                 selection={sel.itemProps(x.id)}
               />
             ))}
