@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -70,7 +72,7 @@ func TestSyncAnswersOnlyASignedInDevice(t *testing.T) {
 	locked, _, err := e.svc.Devices.Register(e.plain.account.ID, e.plain.household.ID, "Tablet", "ios")
 	must(t, err)
 	e.expect(204, "POST", "/me/lock", locked, nil, nil)
-	for _, path := range []string{"/sync/changes?schema=1", "/sync/snapshot?schema=1", "/sync/version?after=0"} {
+	for _, path := range []string{"/sync/changes?schema=1", "/sync/snapshot?schema=1", "/sync/version?afterVersion=0"} {
 		raw := e.expect(401, "GET", path, "", nil, nil)
 		if errorCode(t, raw) != "unauthorized" {
 			t.Errorf("%s without a token: %s", path, raw)
@@ -86,16 +88,20 @@ func TestSyncValidatesParameters(t *testing.T) {
 	tok := e.plain.token
 	_, v, _ := e.snapshot(tok)
 	for _, path := range []string{
-		"/sync/changes", "/sync/changes?schema=0", "/sync/changes?schema=1&since=-1", "/sync/changes?schema=1&limit=0",
-		"/sync/changes?schema=1&limit=5001", fmt.Sprintf("/sync/changes?schema=1&since=%d&cursor=nonsense", v),
-		"/sync/snapshot", "/sync/snapshot?schema=2", "/sync/version", "/sync/version?after=-1",
+		"/sync/changes", "/sync/changes?schema=0", "/sync/changes?schema=1&afterVersion=-1", "/sync/changes?schema=1&limit=0",
+		"/sync/changes?schema=1&limit=5001", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d&after=nonsense", v),
+		"/sync/snapshot", "/sync/snapshot?schema=2", "/sync/version", "/sync/version?afterVersion=-1",
+		// The deprecated names are checked as their replacements are, and
+		// not taken beside them.
+		"/sync/changes?schema=1&since=-1", "/sync/version?after=-1",
+		"/sync/changes?schema=1&afterVersion=0&since=0", "/sync/changes?schema=1&after=x&cursor=x", "/sync/version?afterVersion=0&after=0",
 	} {
 		if raw := e.expect(400, "GET", path, tok, nil, nil); errorCode(t, raw) != "bad_request" {
 			t.Errorf("%s: %s", path, raw)
 		}
 	}
 	var c api.SyncChanges
-	e.expect(200, "GET", "/sync/changes?schema=2&since=0", tok, nil, &c)
+	e.expect(200, "GET", "/sync/changes?schema=2&afterVersion=0", tok, nil, &c)
 	want := api.SyncRanges{ApiMin: "0.21.0", ApiMax: "1.2.3", SchemaMin: 1, SchemaMax: 1}
 	if c.Mode != api.Unsupported || c.Ranges != want || c.Version != nil || c.Tables != nil {
 		t.Errorf("a schema the server lacks: %+v", c)
@@ -117,7 +123,7 @@ func TestSyncSnapshotThenChanges(t *testing.T) {
 	if h != e.plain.household.ID {
 		t.Errorf("snapshot of household %s", h)
 	}
-	since := fmt.Sprintf("/sync/changes?schema=1&since=%d", v)
+	since := fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d", v)
 	e.expect(200, "GET", since, tok, nil, &c)
 	if c.Mode != api.Diff || c.Version == nil || *c.Version != v || c.Cursor != nil || len(*c.Tables)+len(*c.Tombstones) != 0 {
 		t.Fatalf("caught up: %+v", c)
@@ -151,7 +157,7 @@ func (e *env) wait(token string, v int64) (bool, time.Duration) {
 	e.t.Helper()
 	var b api.SyncBell
 	began := time.Now()
-	e.expect(200, "GET", fmt.Sprintf("/sync/version?after=%d", v), token, nil, &b)
+	e.expect(200, "GET", fmt.Sprintf("/sync/version?afterVersion=%d", v), token, nil, &b)
 	if b.Ranges.SchemaMin != 1 {
 		e.t.Errorf("ranges %+v", b.Ranges)
 	}
@@ -192,7 +198,7 @@ func TestSyncDoorbellRefusesASignedOutDevice(t *testing.T) {
 		must(t, e.svc.Devices.Repo().Revoke(e.plain.deviceID, time.Now()))
 	}()
 	began := time.Now()
-	e.expect(401, "GET", fmt.Sprintf("/sync/version?after=%d", v), tok, nil, nil)
+	e.expect(401, "GET", fmt.Sprintf("/sync/version?afterVersion=%d", v), tok, nil, nil)
 	if took := time.Since(began); took > 3*time.Second {
 		t.Errorf("answered after %v", took)
 	}
@@ -277,5 +283,35 @@ func TestSyncHidesAServerWideStationsOwnerNoMemberSees(t *testing.T) {
 	}
 	if named(e.admin) || named(e.adult("stranger@example.test", false)) {
 		t.Fatal("a household learns who owns a server-wide station")
+	}
+}
+
+// A client that predates afterVersion and after pages through the same
+// changes with since and cursor, and waits with after.
+func TestSyncAnswersTheDeprecatedParameterNames(t *testing.T) {
+	e := synced(t)
+	tok := e.plain.token
+	_, v, _ := e.snapshot(tok)
+	e.renameProfile(e.plain, "Renamed")
+	page := func(path string) api.SyncChanges {
+		t.Helper()
+		var c api.SyncChanges
+		e.expect(200, "GET", path, tok, nil, &c)
+		return c
+	}
+	now := page(fmt.Sprintf("/sync/changes?schema=1&limit=1&afterVersion=%d", v))
+	then := page(fmt.Sprintf("/sync/changes?schema=1&limit=1&since=%d", v))
+	if now.Cursor == nil || !reflect.DeepEqual(now, then) {
+		t.Fatalf("first page by afterVersion %+v, by since %+v", now, then)
+	}
+	now = page(fmt.Sprintf("/sync/changes?schema=1&limit=1&afterVersion=%d&after=%s", v, url.QueryEscape(*now.Cursor)))
+	then = page(fmt.Sprintf("/sync/changes?schema=1&limit=1&since=%d&cursor=%s", v, url.QueryEscape(*then.Cursor)))
+	if now.Tables == nil || !reflect.DeepEqual(now, then) {
+		t.Fatalf("next page by after %+v, by cursor %+v", now, then)
+	}
+	var b api.SyncBell
+	e.expect(200, "GET", fmt.Sprintf("/sync/version?after=%d", v), tok, nil, &b)
+	if !b.Changed {
+		t.Fatal("the bell by after missed a change")
 	}
 }

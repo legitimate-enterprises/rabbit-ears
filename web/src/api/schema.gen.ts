@@ -4014,9 +4014,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The shared state. Members ask again, with `after`, as soon as each answer arrives, while waiting, on details and in the player.
+         * The shared state. Members ask again, with `afterVersion`, as soon as each answer arrives, while waiting, on details and in the player.
          * @description Plain HTTP long polling, so every client can follow along, Roku
-         *     included. With `after`, the answer waits until `version` passes it
+         *     included. With `afterVersion`, the answer waits until `version` passes it
          *     or the Watch together ends, at most 25 seconds, then answers the
          *     state as it stands; without, it answers at once. Each poll by a
          *     member marks that member present; a member unseen for 30 seconds is
@@ -4033,7 +4033,7 @@ export interface paths {
          *     action, and one that sends neither, as a client written before them
          *     does, needs the full second. A client
          *     estimates its offset from the server's clock from the
-         *     `serverTimeMs` of a few answers without `after`, taking the one
+         *     `serverTimeMs` of a few answers without `afterVersion`, taking the one
          *     with the shortest round trip as answered at its midpoint. A change
          *     whose instant is still ahead is applied at that instant on the
          *     client's estimate of the server's clock, the sender's own player
@@ -4778,10 +4778,11 @@ export interface paths {
          *     waitSyncVersion.
          *
          *     Every change the server makes moves a version, one global counter.
-         *     A pass asks with `since`, the version the replica holds, and without
-         *     `cursor`. An answer with mode `diff` and a `cursor` has more to read:
-         *     the client asks again with the same `since` and `schema` and that
-         *     cursor, until an answer comes without one. Each row appears at most
+         *     A pass asks with `afterVersion`, the version the replica holds, and
+         *     without `after`. An answer with mode `diff` and a `cursor` has more
+         *     to read: the client asks again with the same `afterVersion` and
+         *     `schema` and that cursor as `after`, until an answer comes without
+         *     one. Each row appears at most
          *     once per pass, in its state at the time it was read; it replaces the
          *     replica's row of the same key in that table. Each tombstone deletes
          *     the replica's row of that key, if it holds one. The replica has no
@@ -4790,18 +4791,20 @@ export interface paths {
          *
          *     `version` is the watermark: a client that applied every page of a
          *     pass holds everything up to `version`, and asks from it next time.
-         *     A page with a `cursor` reports `since` as its `version`, so a client
-         *     that stops mid-pass keeps its `since` and loses nothing by starting
-         *     the pass again.
+         *     A page with a `cursor` reports `afterVersion` as its `version`, so a
+         *     client that stops mid-pass keeps its `afterVersion` and loses nothing
+         *     by starting the pass again.
          *
          *     Mode `snapshot` carries no rows: the client replaces its replica with
          *     getSyncSnapshot, then catches up from that snapshot's version. It is
-         *     the answer, on any page, when `since` is absent; when `since` is older
-         *     than the deletions the server keeps (90 days) or newer than the
-         *     server's version, as after a restore; when, after `since`, a device
+         *     the answer, on any page, when `afterVersion` is absent; when
+         *     `afterVersion` is older than the deletions the server keeps (90 days)
+         *     or newer than the server's version, as after a restore; when, after
+         *     `afterVersion`, a device
          *     moved into the household, an occasion's dates changed or one was made
          *     active or inactive, or the server was upgraded; and, on a first page,
-         *     when more rows changed since `since` than half the replica holds.
+         *     when more rows changed since `afterVersion` than half the replica
+         *     holds.
          *     Every other change to which rows the household's replica holds, such
          *     as a profile joining or leaving a household, a share made or ended, an
          *     account's email changing, or a station made, deleted or changing
@@ -4841,7 +4844,7 @@ export interface paths {
          *     Its one-row table replica_meta holds `schema`, `version`, the
          *     version the snapshot was taken at, and `household_id`. The client replaces
          *     its replica with the file whole, then asks getSyncChanges with
-         *     `since` set to replica_meta's `version`. A `schema` outside
+         *     `afterVersion` set to replica_meta's `version`. A `schema` outside
          *     SyncRanges' schemaMin to schemaMax answers 400.
          *
          *     Its table account_visible, (`profile_id`, `account_id`) both id BLOBs
@@ -4895,7 +4898,7 @@ export interface paths {
         };
         /**
          * Wait until this device's replica has changes to read.
-         * @description A long poll, held as listEvents is, at most 25 seconds. It answers `changed` true as soon as getSyncChanges since `after` would answer a row, a tombstone or mode `snapshot`, else false when the time is up; it carries no data. A client asks with the version its replica holds while it is in the foreground, runs getSyncChanges on true, and asks again at once on false. A write elsewhere that the household cannot see does not ring, except a deletion from a table keyed by a single id, which reaches every household as a tombstone.
+         * @description A long poll, held as listEvents is, at most 25 seconds. It answers `changed` true as soon as getSyncChanges after `afterVersion` would answer a row, a tombstone or mode `snapshot`, else false when the time is up; it carries no data. A client asks with the version its replica holds while it is in the foreground, runs getSyncChanges on true, and asks again at once on false. A write elsewhere that the household cannot see does not ring, except a deletion from a table keyed by a single id, which reaches every household as a tombstone.
          */
         get: operations["waitSyncVersion"];
         put?: never;
@@ -8462,7 +8465,7 @@ export interface components {
             tombstones?: components["schemas"]["SyncTombstones"][];
         };
         SyncBell: {
-            /** @description True when getSyncChanges since `after` has something to answer. */
+            /** @description True when getSyncChanges after `afterVersion` has something to answer. */
             changed: boolean;
             ranges: components["schemas"]["SyncRanges"];
         };
@@ -15989,6 +15992,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description The `version` the client holds; the answer waits for a later one. */
+                afterVersion?: number;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
                 after?: number;
                 /** @description The member's latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. */
                 rttMs?: components["parameters"]["WatchTogetherRttMs"];
@@ -16908,8 +16916,18 @@ export interface operations {
                 /** @description The sync schema the client's replica uses. */
                 schema: number;
                 /** @description The `version` the replica holds; absent for none. */
-                since?: number;
+                afterVersion?: number;
                 /** @description The `cursor` of the previous page of this pass; opaque. */
+                after?: string;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
+                since?: number;
+                /**
+                 * @deprecated
+                 * @description after; a bad_request with it.
+                 */
                 cursor?: string;
                 /** @description At most this many rows and tombstones on the page. */
                 limit?: number;
@@ -16960,9 +16978,14 @@ export interface operations {
     };
     waitSyncVersion: {
         parameters: {
-            query: {
-                /** @description The `version` the replica holds. */
-                after: number;
+            query?: {
+                /** @description The `version` the replica holds; required, unless an older client sends after. */
+                afterVersion?: number;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
+                after?: number;
             };
             header?: never;
             path?: never;

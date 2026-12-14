@@ -182,7 +182,7 @@ func TestWatchTogetherPushesEachChange(t *testing.T) {
 		out := make(chan api.WatchTogether, 1)
 		go func() {
 			var got api.WatchTogether
-			e.do("GET", togetherPath(w)+"?after="+itoa(int64(after)), token, nil, &got)
+			e.do("GET", togetherPath(w)+"?afterVersion="+itoa(int64(after)), token, nil, &got)
 			out <- got
 		}()
 		return out
@@ -438,7 +438,7 @@ func TestWatchTogetherWithKids(t *testing.T) {
 			}
 		}
 		e.expect(404, "GET", togetherPath(w), token, nil, nil)
-		e.expect(404, "GET", togetherPath(w)+"?after=0", token, nil, nil)
+		e.expect(404, "GET", togetherPath(w)+"?afterVersion=0", token, nil, nil)
 		join(404, token, w)
 		p.state(404, token, w, true, 0)
 		e.expect(404, "DELETE", togetherPath(w), token, nil, nil)
@@ -880,4 +880,20 @@ func TestWatchTogetherIsFoundBySeeingEveryMember(t *testing.T) {
 	}
 	finds(dave.token, solo, true)
 	finds(alice.token, solo, true)
+}
+
+// A client that predates afterVersion polls with after and hears the same
+// version; it cannot send both.
+func TestWatchTogetherAnswersTheDeprecatedAfter(t *testing.T) {
+	p := newPair(t)
+	e := p.e
+	w := p.open(p.helga, p.movie)
+	e.expect(200, "POST", togetherPath(w)+"/join", p.joan, nil, nil)
+	var now, then api.WatchTogether
+	e.expect(200, "GET", togetherPath(w)+"?afterVersion=1", p.helga, nil, &now)
+	e.expect(200, "GET", togetherPath(w)+"?after=1", p.helga, nil, &then)
+	if now.Version != 2 || then.Version != now.Version || then.Status != now.Status || len(then.Members) != len(now.Members) {
+		t.Fatalf("by afterVersion %+v, by after %+v", now, then)
+	}
+	e.expect(400, "GET", togetherPath(w)+"?afterVersion=1&after=1", p.helga, nil, nil)
 }

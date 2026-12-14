@@ -52,7 +52,7 @@ func TestADiscoveredMovieIsListedAndPlaysBeforeItsMetadata(t *testing.T) {
 	}
 
 	var c api.SyncChanges
-	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&since=%d", v), e.plain.token, nil, &c)
+	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d", v), e.plain.token, nil, &c)
 	i := slices.IndexFunc(*c.Tables, func(tb api.SyncTable) bool { return tb.Name == "item" })
 	if c.Mode != api.Diff || i < 0 || !slices.ContainsFunc((*c.Tables)[i].Rows, func(r []any) bool { return r[0] == movie.String() }) {
 		t.Fatalf("the sync feed lacks the movie: %+v", c)

@@ -54,6 +54,18 @@ Each still answers as before, and still replays from an offline queue.
 An old client cannot mark a channel `kids` or anything `adults`.
 
 ------------------------------------------------------------------------
+## API parameters
+Each is still taken in place of its replacement; a request that sends both
+is a bad_request.
+
+| Parameter                | Since  | Replacement    | Effect now        |
+|--------------------------|--------|----------------|-------------------|
+| `getSyncChanges.since`   | 0.53.0 | `afterVersion` | As `afterVersion` |
+| `getSyncChanges.cursor`  | 0.53.0 | `after`        | As `after`        |
+| `waitSyncVersion.after`  | 0.53.0 | `afterVersion` | As `afterVersion` |
+| `getWatchTogether.after` | 0.53.0 | `afterVersion` | As `afterVersion` |
+
+------------------------------------------------------------------------
 ## Replica columns
 Sync schema 1 still holds each, computed from its replacement. A write a client
 makes to one locally is replaced by the server's value on the next sync.

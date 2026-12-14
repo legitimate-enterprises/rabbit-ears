@@ -187,14 +187,18 @@ func (s *Server) reportNeeds(id uid.ID, me together.Member, rttMs, floorMs *int,
 	s.svc.Together.Report(id, me.DeviceID, conv(rttMs), conv(floorMs), waits != nil && *waits)
 }
 
-// GetWatchTogether is the members' poll, held for a change with after.
+// GetWatchTogether is the members' poll, held for a change with
+// afterVersion.
 func (s *Server) GetWatchTogether(ctx context.Context, r api.GetWatchTogetherRequestObject) (api.GetWatchTogetherResponseObject, error) {
 	me := togetherCaller(ctx)
+	after, err := renamed("afterVersion", r.Params.AfterVersion, "after", r.Params.After)
+	if err != nil {
+		return nil, err
+	}
 	s.reportNeeds(r.WatchTogetherId, me, r.Params.RttMs, r.Params.FloorMs, r.Params.Waits)
 	var v service.Shared
-	var err error
-	if r.Params.After != nil {
-		v, err = s.svc.Together.Wait(ctx, me.AccountID, r.WatchTogetherId, *r.Params.After, audience(ctx))
+	if after != nil {
+		v, err = s.svc.Together.Wait(ctx, me.AccountID, r.WatchTogetherId, *after, audience(ctx))
 	} else {
 		v, err = s.svc.Together.Poll(me.AccountID, r.WatchTogetherId, audience(ctx))
 	}

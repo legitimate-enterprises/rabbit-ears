@@ -285,7 +285,8 @@ func TestSyncScalarsAreUntyped(t *testing.T) {
 }
 
 // Everything the spec deprecates is listed in deprecations.md, by its
-// operation id or by the name of its field or schema.
+// operation id, the name of its field or schema, or its operation id and
+// parameter name.
 func TestEveryDeprecationIsListed(t *testing.T) {
 	doc, err := api.GetSpec()
 	if err != nil {
@@ -308,11 +309,19 @@ func TestEveryDeprecationIsListed(t *testing.T) {
 	n := 0
 	for _, item := range doc.Paths.Map() {
 		for _, op := range item.Operations() {
+			// The embedded spec capitalizes operation ids.
+			id := strings.ToLower(op.OperationID[:1]) + op.OperationID[1:]
 			if op.Deprecated {
 				n++
 				reason(op.OperationID, op.Extensions)
-				// The embedded spec capitalizes operation ids.
-				want(strings.ToLower(op.OperationID[:1]) + op.OperationID[1:])
+				want(id)
+			}
+			for _, p := range op.Parameters {
+				if p.Value.Deprecated {
+					n++
+					reason(id+"."+p.Value.Name, p.Value.Extensions)
+					want(id + "." + p.Value.Name)
+				}
 			}
 		}
 	}

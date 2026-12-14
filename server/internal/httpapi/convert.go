@@ -67,6 +67,18 @@ func mapErr[T, U any](in []T, f func(T) (U, error)) ([]U, error) {
 	return out, nil
 }
 
+// renamed is a query parameter sent as name, or as old, its deprecated
+// name, by a client that predates name; sent as both, it is a bad_request.
+func renamed[T any](name string, v *T, old string, was *T) (*T, error) {
+	if was == nil {
+		return v, nil
+	}
+	if v != nil {
+		return nil, invalid(old, "send "+name+" alone")
+	}
+	return was, nil
+}
+
 func or[T any](p *T, def T) T {
 	if p == nil {
 		return def

@@ -28,7 +28,15 @@ func (s *Server) GetSyncChanges(ctx context.Context, r api.GetSyncChangesRequest
 	if r.Params.Schema != replica.V1.Version {
 		return out, nil
 	}
-	p, err := s.svc.Sync.Changes(ctx, caller(ctx).device.HouseholdID, r.Params.Since, or(r.Params.Cursor, ""), or(r.Params.Limit, 1000))
+	since, err := renamed("afterVersion", r.Params.AfterVersion, "since", r.Params.Since)
+	if err != nil {
+		return nil, err
+	}
+	cursor, err := renamed("after", r.Params.After, "cursor", r.Params.Cursor)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.svc.Sync.Changes(ctx, caller(ctx).device.HouseholdID, since, or(cursor, ""), or(r.Params.Limit, 1000))
 	if errors.Is(err, replica.ErrCursor) {
 		return nil, fail(http.StatusBadRequest, api.ErrorCodeBadRequest, "cursor is not one of this pass's")
 	}
@@ -70,8 +78,15 @@ func (s *Server) GetSyncSnapshot(ctx context.Context, r api.GetSyncSnapshotReque
 }
 
 // WaitSyncVersion holds until the household has something to read since
-// after, looking again whenever the version moves.
+// afterVersion, looking again whenever the version moves.
 func (s *Server) WaitSyncVersion(ctx context.Context, r api.WaitSyncVersionRequestObject) (api.WaitSyncVersionResponseObject, error) {
+	after, err := renamed("afterVersion", r.Params.AfterVersion, "after", r.Params.After)
+	if err != nil {
+		return nil, err
+	}
+	if after == nil {
+		return nil, invalid("afterVersion", "required")
+	}
 	out := api.WaitSyncVersion200JSONResponse{Ranges: s.syncRanges()}
 	household := caller(ctx).device.HouseholdID
 	timeout := time.NewTimer(s.svc.EventHold)
@@ -86,7 +101,7 @@ func (s *Server) WaitSyncVersion(ctx context.Context, r api.WaitSyncVersionReque
 		}
 		if v != seen {
 			seen = v
-			if out.Changed, err = s.svc.Sync.Changed(ctx, household, r.Params.After); err != nil || out.Changed {
+			if out.Changed, err = s.svc.Sync.Changed(ctx, household, *after); err != nil || out.Changed {
 				return out, err
 			}
 		}

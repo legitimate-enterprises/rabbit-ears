@@ -537,7 +537,7 @@ func TestReplayedTouchesReachTheNextChanges(t *testing.T) {
 	rejected(t, res[1], "not_found")
 
 	var c api.SyncChanges
-	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&since=%d", v), e.plain.token, nil, &c)
+	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d", v), e.plain.token, nil, &c)
 	if c.Mode != api.Diff || len(*c.Tables) != 1 || len(*c.Tombstones) != 1 {
 		t.Fatalf("%+v", c)
 	}

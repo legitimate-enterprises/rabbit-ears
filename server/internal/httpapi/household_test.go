@@ -165,7 +165,7 @@ func TestAnAdultOfTheHouseholdRenamesIt(t *testing.T) {
 	}
 
 	var c api.SyncChanges
-	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&since=%d", v), e.plain.token, nil, &c)
+	e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d", v), e.plain.token, nil, &c)
 	i := slices.IndexFunc(*c.Tables, func(t api.SyncTable) bool { return t.Name == "household" })
 	if i < 0 {
 		t.Fatalf("no household rows: %+v", c)
