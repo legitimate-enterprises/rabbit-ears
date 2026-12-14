@@ -90,8 +90,8 @@ func (s *Server) RetuneStreamStation(ctx context.Context, r api.RetuneStreamStat
 	if err != nil {
 		return nil, err
 	}
-	live := r.Body != nil && or(r.Body.Live, false)
-	out, err := s.tuneStation(context.WithValue(ctx, principalKey{}, p), *v.StationID, snap, sel, live)
+	onLive := r.Body != nil && or(r.Body.Live, false)
+	out, err := s.tuneStation(context.WithValue(ctx, principalKey{}, p), *v.StationID, snap, sel, onLive)
 	return api.RetuneStreamStation201JSONResponse(out), err
 }
 

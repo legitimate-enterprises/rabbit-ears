@@ -375,7 +375,7 @@ func (h *streams) renditions(b *strings.Builder, s *streamReq) bool {
 	if !h.airPlay(s) {
 		return false
 	}
-	names, listed := map[string]bool{}, false
+	names, listed, yes := map[string]bool{}, false, map[bool]string{true: "YES", false: "NO"}
 	for i, t := range s.media.Tracks {
 		if !textSubtitle(t) {
 			continue
@@ -390,7 +390,6 @@ func (h *streams) renditions(b *strings.Builder, s *streamReq) bool {
 			fmt.Fprintf(b, ",LANGUAGE=%s", hlsQuote(t.Language))
 		}
 		picked := s.entry.SubtitleAction == session.SubtitleSidecar && s.entry.SubtitleTrackID != nil && *s.entry.SubtitleTrackID == t.ID
-		yes := map[bool]string{true: "YES", false: "NO"}
 		fmt.Fprintf(b, ",DEFAULT=%s,AUTOSELECT=%s,FORCED=%s,URI=\"subtitles/%s.m3u8\"\n", yes[picked], yes[picked || t.IsForced], yes[t.IsForced], t.ID)
 	}
 	return listed
