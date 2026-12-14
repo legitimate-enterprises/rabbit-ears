@@ -508,9 +508,7 @@ func (m *Manager) start(st Stream, n int) (*encoder, error) {
 		return nil, fmt.Errorf("%w: %w", ErrEncoder, err)
 	}
 	go func() {
-		e.err = cmd.Wait()
-		e.finish(e.err == nil)
-		close(e.done)
+		e.exit(cmd.Wait())
 		if e.err != nil && !e.killed.Load() {
 			log.Error("Encoder exited", "err", e.err, "stderr", tail(e.stderr.String(), 400))
 		}

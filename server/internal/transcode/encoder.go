@@ -42,6 +42,7 @@ type encoder struct {
 	part   *os.File // that segment so far
 	scale  uint32   // video timescale, from the init segment
 	shift  float64  // seconds the TS muxer added to the source's timeline
+	failed error    // a segment could not be written; the run stops on it
 }
 
 // pace pauses the encoder once it leads the player and resumes it when the
@@ -176,8 +177,10 @@ func (e *encoder) finish(clean bool) {
 		return
 	}
 	e.joinLocked()
-	if clean {
-		_ = e.flush()
+	if clean && e.failed == nil {
+		if err := e.flush(); err != nil {
+			e.failLocked(err)
+		}
 	} else if e.part != nil {
 		_ = e.part.Close()
 		_ = os.Remove(e.part.Name())
@@ -185,8 +188,34 @@ func (e *encoder) finish(clean bool) {
 	}
 }
 
+// exit ends the run that exited with err: it joins what the run left and
+// closes done.
+func (e *encoder) exit(err error) {
+	e.finish(err == nil)
+	e.mu.Lock()
+	if e.failed != nil {
+		err = e.failed
+	}
+	e.mu.Unlock()
+	e.err = err
+	close(e.done)
+}
+
+// failLocked stops the run on a segment it could not write: joining on
+// would publish what follows a hole the player waits on.
+func (e *encoder) failLocked(err error) {
+	if e.failed != nil {
+		return
+	}
+	e.failed = fmt.Errorf("segment %d could not be written: %w", e.seg, err)
+	logstore.Log("transcode").Error(fmt.Sprintf("Segment %d could not be published", e.seg), "err", err)
+	if e.cmd != nil && e.cmd.Process != nil {
+		_ = e.cmd.Process.Kill()
+	}
+}
+
 func (e *encoder) joinLocked() {
-	for {
+	for e.failed == nil {
 		p := filepath.Join(e.dir, gopName(e.gops, e.ts))
 		b, err := os.ReadFile(p) //nolint:gosec // the encoder's own output
 		if err != nil {
@@ -200,12 +229,14 @@ func (e *encoder) joinLocked() {
 		// has its decode times guessed, which puts a keyframe file a few
 		// frames either side of its bound.
 		for e.seg+1 < len(e.bounds) && at >= e.bounds[e.seg+1].At-boundSlack {
-			if e.flush() != nil {
+			if err := e.flush(); err != nil {
+				e.failLocked(err)
 				return
 			}
 		}
 		if e.part == nil {
 			if e.part, err = os.CreateTemp(e.dir, ".seg-*"); err != nil {
+				e.failLocked(err)
 				return
 			}
 		}
@@ -213,6 +244,7 @@ func (e *encoder) joinLocked() {
 			b = fragments(b)
 		}
 		if _, err := e.part.Write(b); err != nil {
+			e.failLocked(err)
 			return
 		}
 		_ = os.Remove(p)
@@ -263,11 +295,11 @@ func (e *encoder) flush() error {
 		}
 		e.part = nil
 		if err != nil {
-			logstore.Log("transcode").Error(fmt.Sprintf("Segment %d could not be published", e.seg), "err", err)
+			return err
 		}
 	}
 	e.seg++
-	return err
+	return nil
 }
 
 // keepBehind is how many segments, a few minutes of video, stay on disk

@@ -1069,7 +1069,7 @@ func TestKeyframeFileDecodingBeforeItsBoundStartsItsSegment(t *testing.T) {
 }
 
 // A clean exit that cannot publish the last segment leaves it missing, so
-// the failure is logged.
+// the failure is logged and is the run's error.
 func TestFailedLastSegmentIsLogged(t *testing.T) {
 	var logged bytes.Buffer
 	prev := slog.Default()
@@ -1081,10 +1081,43 @@ func TestFailedLastSegmentIsLogged(t *testing.T) {
 	must(t, os.MkdirAll(filepath.Join(blocked, "x"), 0o750))
 	part, err := os.CreateTemp(dir, ".seg-*")
 	must(t, err)
-	e := &encoder{dir: dir, start: 3, seg: 3, bounds: make([]Bound, 5), part: part}
-	e.finish(true)
+	e := &encoder{dir: dir, start: 3, seg: 3, bounds: make([]Bound, 5), part: part, done: make(chan struct{})}
+	e.exit(nil)
 	if got := logged.String(); !strings.Contains(got, "Segment 3 could not be published") {
 		t.Fatalf("the lost segment is not logged: %q", got)
+	}
+	if e.err == nil {
+		t.Fatal("a run that lost its last segment exited clean")
+	}
+}
+
+// A segment that cannot be published mid-run fails the run: nothing past
+// it is published, and a player waiting on it gets the failure at once
+// rather than after Config.Wait.
+func TestUnpublishableSegmentFailsTheRun(t *testing.T) {
+	dir := t.TempDir()
+	const scale = 16000
+	for i, at := range []float64{10, 14, 18, 22} {
+		must(t, os.WriteFile(filepath.Join(dir, gopName(i, false)), fragment(uint64((lead+at)*scale)), 0o600))
+	}
+	// A non-empty folder under the segment's name makes the rename fail.
+	must(t, os.MkdirAll(filepath.Join(dir, SegmentName(6), "x"), 0o750))
+	e := &encoder{dir: dir, start: 5, seg: 5, scale: scale, bounds: append(make([]Bound, 5), Bound{10}, Bound{14}, Bound{18}, Bound{22}),
+		done: make(chan struct{}), stderr: &bytes.Buffer{}}
+	e.assemble()
+	e.assemble()
+	if _, err := os.Stat(filepath.Join(dir, SegmentName(5))); err != nil {
+		t.Fatalf("segment 5, before the failure: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, SegmentName(7))); err == nil {
+		t.Fatal("segment 7 published past the lost segment 6")
+	}
+	e.exit(nil)
+	must(t, os.RemoveAll(filepath.Join(dir, SegmentName(6))))
+	m := &Manager{cfg: Config{Wait: time.Minute}}
+	began := time.Now()
+	if _, err := m.wait(context.Background(), e, SegmentName(6)); !errors.Is(err, ErrEncoder) || time.Since(began) > 5*time.Second {
+		t.Fatalf("waiting on the lost segment: %v after %s", err, time.Since(began))
 	}
 }
 
