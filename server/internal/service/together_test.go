@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/together"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -27,6 +29,7 @@ type joinedPair struct {
 	// third is a profile of the household that has not joined.
 	third together.Member
 	now   *time.Time
+	d     *sql.DB
 }
 
 func newJoinedPair(t *testing.T, start time.Time) joinedPair {
@@ -64,7 +67,7 @@ func newJoinedPair(t *testing.T, start time.Time) joinedPair {
 	must(err)
 	_, err = s.Join(v.W.ID, members[1], item.Audience{}, false)
 	must(err)
-	return joinedPair{s, v.W.ID, members[0], members[1], members[2], &now}
+	return joinedPair{s, v.W.ID, members[0], members[1], members[2], &now, d}
 }
 
 // report is one poll by who, carrying a round trip and a floor, or nothing.
@@ -407,5 +410,57 @@ func TestWatchTogetherNamesWhoChangedIt(t *testing.T) {
 	*r.now = r.now.Add(service.QuietEnd)
 	if v, err := r.s.Poll(r.third.AccountID, r.id, none); err != nil || v.Status() != "ended" || v.W.ModifiedBy != nil {
 		t.Fatalf("ended by silence: %+v %v", v.W, err)
+	}
+}
+
+// Deleting an account takes its member rows. Watching, taken before, changes
+// nothing, so a deletion that fails or never runs leaves the Watch together
+// as it was; once one commits, Departed moves the Watch together on and
+// tells those who stay.
+func TestADeletedMemberDepartsOnlyOnceTheDeletionCommits(t *testing.T) {
+	p := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
+	p.s.Events = live.NewHub(100)
+	cursor := p.s.Events.Cursor()
+	before, err := together.New(p.d).Get(p.id)
+	must(t, err)
+	ids, err := p.s.Watching([]uid.ID{p.guest.AccountID})
+	must(t, err)
+	if len(ids) != 1 || ids[0] != p.id {
+		t.Fatalf("watching %v, want %s", ids, p.id)
+	}
+	// No deletion ran: nothing moved.
+	if w, err := together.New(p.d).Get(p.id); err != nil || w.Version != before.Version {
+		t.Fatalf("version %d before the deletion, want %d (%v)", w.Version, before.Version, err)
+	}
+	if es, _, _, _ := p.s.Events.Since(cursor); len(es) != 0 {
+		t.Fatalf("told %+v before the deletion", es)
+	}
+	must(t, account.New(p.d).Delete(p.guest.AccountID))
+	must(t, p.s.Departed(ids))
+	w, err := together.New(p.d).Get(p.id)
+	must(t, err)
+	ms, err := together.New(p.d).Members(p.id)
+	must(t, err)
+	if w.EndedAt != nil || w.Version != before.Version+1 || len(ms) != 1 || ms[0].AccountID != p.host.AccountID || w.ModifiedBy != nil {
+		t.Fatalf("after the guest's deletion: %+v, members %+v", w, ms)
+	}
+	es, _, _, _ := p.s.Events.Since(cursor)
+	if len(es) != 1 || es[0].Change != live.Left || len(es[0].MemberIDs) != 1 || es[0].MemberIDs[0] != p.host.AccountID {
+		t.Fatalf("told %+v, want the host told of a leave", es)
+	}
+}
+
+// Deleting every member ends the Watch together.
+func TestDeletingEveryMemberEndsTheWatchTogether(t *testing.T) {
+	p := newJoinedPair(t, time.Date(2026, 11, 17, 20, 0, 0, 0, time.UTC))
+	// The host is the household's adult, whose deletion takes the household
+	// and the Watch together with it; leave them out of the deletion.
+	must(t, p.s.Leave(p.host.AccountID, p.host.DeviceID, p.id, false, item.Audience{}))
+	ids, err := p.s.Watching([]uid.ID{p.guest.AccountID})
+	must(t, err)
+	must(t, account.New(p.d).Delete(p.guest.AccountID))
+	must(t, p.s.Departed(ids))
+	if w, err := together.New(p.d).Get(p.id); err != nil || w.EndedAt == nil || w.EndedBy != nil {
+		t.Fatalf("with every member deleted: %+v, %v", w, err)
 	}
 }

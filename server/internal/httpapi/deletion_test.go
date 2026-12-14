@@ -254,8 +254,8 @@ func TestDeletedAccountIsSignedOutEverywhere(t *testing.T) {
 	e.deleteSelf(204, cy.token, password)
 	select {
 	case code := <-polled:
-		// Cy leaves the Watch together before the account goes, and a poll
-		// that wakes to that event first may answer it; the next is refused.
+		// A poll that wakes to an event the deletion sends may answer it;
+		// the next is refused.
 		if code == 200 {
 			code, _ = e.do("GET", "/events?after="+cursor, phone, nil, nil)
 		}

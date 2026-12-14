@@ -216,13 +216,17 @@ func (s *Server) removed(gone []*account.Account, del func() (*service.SignedOut
 	if err != nil {
 		return err
 	}
-	for _, a := range gone {
-		if err := s.svc.Together.LeaveAccount(a.ID); err != nil {
-			return err
-		}
+	// The deletion takes the members' rows; the Watch togethers they were in
+	// are settled once it commits, so a failed one changes nothing.
+	watching, err := s.svc.Together.Watching(ids)
+	if err != nil {
+		return err
 	}
 	if err := s.signedOut(del()); err != nil {
 		return err
+	}
+	if err := s.svc.Together.Departed(watching); err != nil {
+		logstore.Log("playback").Error("Watch togethers of a deleted account not settled", "err", err)
 	}
 	if err := s.svc.Downloads.ReleaseConversions(claimed); err != nil {
 		logstore.Log("transcode").Warn("Conversions of a deleted account not released", "err", err)

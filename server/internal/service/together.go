@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -797,8 +798,78 @@ func (s *WatchTogetherService) LeaveDevice(deviceID uid.ID, keepItemID *uid.ID) 
 		func(m *together.Member) bool { return m.DeviceID == deviceID }, s.now())
 }
 
+// Watching lists the open Watch togethers any of accountIDs is a member
+// of. Deleting those accounts takes their member rows with them; Departed
+// then settles these.
+func (s *WatchTogetherService) Watching(accountIDs []uid.ID) ([]uid.ID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []uid.ID
+	for _, id := range accountIDs {
+		list, err := s.repo.ForAccount(id)
+		if err != nil {
+			return nil, err
+		}
+		for _, w := range list {
+			if !slices.Contains(out, w.ID) {
+				out = append(out, w.ID)
+			}
+		}
+	}
+	return out, nil
+}
+
+// Departed settles each Watch together in ids, from Watching, once a
+// committed deletion took some members' accounts and their member rows:
+// one left with nobody ends; the rest move to a new version and tell their
+// remaining members of the leave. It names no one as the editor, as those
+// who left no longer exist.
+func (s *WatchTogetherService) Departed(ids []uid.ID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	for _, id := range ids {
+		w, err := s.repo.Get(id)
+		if errors.Is(err, db.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		v, err := s.settle(w, now)
+		if err != nil {
+			return err
+		}
+		if v.W.EndedAt != nil {
+			continue
+		}
+		if len(v.Members) == 0 {
+			if err := s.end(v, now, nil, nil); err != nil {
+				return err
+			}
+			continue
+		}
+		member := func(d uid.ID) bool {
+			return slices.ContainsFunc(v.Members, func(m *together.Member) bool { return m.DeviceID == d })
+		}
+		maps.DeleteFunc(s.needs[id], func(d uid.ID, _ time.Duration) bool { return !member(d) })
+		maps.DeleteFunc(s.waits[id], func(d uid.ID, _ time.Time) bool { return !member(d) })
+		v.W.Version++
+		if err := s.save(v.W, nil); err != nil {
+			return err
+		}
+		s.announce(v, live.Left, nil)
+		logstore.Msg("Deleted profiles left Watch together").Info(logstore.Log("playback"), "watch_together_id", w.ID, "item_id", w.ItemID)
+		if err := s.settleHold(&v, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // LeaveAccount takes a profile out of the open Watch togethers it is in: a
-// revoked or deleted account has left on every device.
+// revoked account has left on every device. A deleted one goes through
+// Watching and Departed instead.
 func (s *WatchTogetherService) LeaveAccount(accountID uid.ID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
