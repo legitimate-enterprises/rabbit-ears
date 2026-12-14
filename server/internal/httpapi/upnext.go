@@ -3,14 +3,11 @@ package httpapi
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
 )
 
@@ -28,68 +25,23 @@ func (s *Server) GetUpNext(ctx context.Context, r api.GetUpNextRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
-	var out api.UpNext
-	var next *item.Item
-	browsing := service.BrowseAudienceFor(who)
-	// fromProgress answers the row after the anchor of the profile's
-	// progress in the container, when the item is that anchor.
-	fromProgress := func(kind string, id uid.ID) (bool, error) {
-		row, at, ok, anchored, err := s.svc.Progress.Next(kind, who.ID, id, it.ID, browsing)
-		if err != nil || !anchored || !ok {
-			return anchored, err
-		}
-		if next, err = s.svc.Items.Repo().Get(row.ItemID); err != nil {
-			return true, err
-		}
-		if kind == progress.Playlist {
-			out.Index, out.EditionId = &at, row.EditionID
-		}
-		return true, nil
-	}
+	var p *playlist.Playlist
 	switch pl, c := r.Params.PlaylistId, r.Params.CollectionId; {
 	case pl != nil && c != nil:
 		return nil, invalid("collectionId", "not with playlistId")
 	case pl != nil:
-		p, err := s.playlistOf(ctx, r.ProfileId, *pl, playlist.Read)
-		if err != nil {
+		if p, err = s.playlistOf(ctx, r.ProfileId, *pl, playlist.Read); err != nil {
 			return nil, err
-		}
-		if service.KeepsProgress(p) {
-			if anchored, err := fromProgress(progress.Playlist, p.ID); err != nil || anchored && next == nil {
-				return api.GetUpNext204Response{}, err
-			}
-		}
-		if next == nil {
-			row, at, ok, err := s.svc.UpNext.NextRow(p.ID, it.ID, r.Params.Index, a)
-			if err != nil || !ok {
-				return api.GetUpNext204Response{}, err
-			}
-			if next, err = s.svc.Items.Repo().Get(row.ItemID); err != nil {
-				return nil, err
-			}
-			out.Index = &at
-			out.EditionId = row.EditionID
 		}
 	case r.Params.Index != nil:
 		return nil, invalid("index", "only with playlistId")
-	case c != nil:
-		movies, err := s.svc.Collections.Repo().Movies(*c, browsing, -1, 0)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(movies, it.ID) {
-			return nil, errNotFound
-		}
-		out.CollectionId = c
-		if anchored, err := fromProgress(progress.Collection, *c); err != nil || anchored && next == nil {
-			return api.GetUpNext204Response{}, err
-		}
 	}
-	if next == nil {
-		if next, err = s.svc.UpNext.Next(it, a); err != nil || next == nil {
-			return api.GetUpNext204Response{}, err
-		}
+	np, err := s.svc.UpNext.After(who, it, p, r.Params.CollectionId, r.Params.Index)
+	if err != nil || np == nil {
+		return api.GetUpNext204Response{}, err
 	}
+	next := np.Item
+	out := api.UpNext{Index: np.Index, EditionId: np.EditionID, CollectionId: r.Params.CollectionId}
 	out.ItemId, out.Kind = next.ID, api.UpNextKind(next.Kind)
 	if next.Kind == item.Video {
 		v, err := one(s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ID: &next.ID, AccountID: &who.ID, Audience: a}))

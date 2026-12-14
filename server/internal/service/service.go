@@ -168,7 +168,6 @@ func New(d *sql.DB) *Services {
 		Together:     watching,
 		Local:        NewLocalCheckService(),
 		Downloads:    NewDownloadService(download.New(d), edition.New(d), mediafile.New(d), watchstate.New(d), playback),
-		UpNext:       NewUpNextService(item.New(d), collection.New(d), youtube.New(d), playlist.New(d), mediafile.New(d)),
 		Related:      NewRelatedService(item.New(d), collection.New(d)),
 		Smart:        smarts,
 		Server:       serverinfo.New(d),
@@ -182,6 +181,7 @@ func New(d *sql.DB) *Services {
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
 	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
 	s.Progress = NewProgressService(d, s.Playlists)
+	s.UpNext = NewUpNextService(item.New(d), collection.New(d), youtube.New(d), playlist.New(d), mediafile.New(d), s.Progress)
 	s.Home = NewHomeService(item.New(d), watchstate.New(d), youtube.New(d), mediafile.New(d), homerow.New(d), s.Occasions, s.Stations, s.Progress)
 	s.Channels = NewChannelService(s.Stations, s.Playback, playlist.New(d), item.New(d), mediafile.New(d), session.New(d))
 	return s

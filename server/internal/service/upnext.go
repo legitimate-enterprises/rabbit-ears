@@ -1,10 +1,15 @@
 package service
 
 import (
+	"slices"
+
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
 )
@@ -16,12 +21,84 @@ type UpNextService struct {
 	youtube     *youtube.Repo
 	playlists   *playlist.Repo
 	files       *mediafile.Repo
+	progress    *ProgressService
 }
 
 // NewUpNextService returns an UpNextService over its repositories.
 func NewUpNextService(items *item.Repo, collections *collection.Repo, yt *youtube.Repo, playlists *playlist.Repo,
-	files *mediafile.Repo) *UpNextService {
-	return &UpNextService{items, collections, yt, playlists, files}
+	files *mediafile.Repo, progress *ProgressService) *UpNextService {
+	return &UpNextService{items, collections, yt, playlists, files, progress}
+}
+
+// NextPlay is what plays next: the item and, for a playlist's row, the
+// row's index and edition.
+type NextPlay struct {
+	Item      *item.Item
+	Index     *int
+	EditionID *uid.ID
+}
+
+// After answers what plays when it ends for who: from a container where it
+// is the anchor of who's progress, the progress's next row; else the
+// playlist's next row (after index) when it was played from p, a playlist
+// who may read; else the next episode, film or video. It answers nil for
+// nothing, and db.ErrNotFound when it is not a movie of collectionID.
+func (s *UpNextService) After(who *account.Account, it *item.Item, p *playlist.Playlist, collectionID *uid.ID, index *int) (*NextPlay, error) {
+	a, browsing := AudienceFor(who), BrowseAudienceFor(who)
+	var out NextPlay
+	// fromProgress answers the row after the anchor of the profile's
+	// progress in the container, when the item is that anchor.
+	fromProgress := func(kind string, id uid.ID) (bool, error) {
+		row, at, ok, anchored, err := s.progress.Next(kind, who.ID, id, it.ID, browsing)
+		if err != nil || !anchored || !ok {
+			return anchored, err
+		}
+		if out.Item, err = s.items.Get(row.ItemID); err != nil {
+			return true, err
+		}
+		if kind == progress.Playlist {
+			out.Index, out.EditionID = &at, row.EditionID
+		}
+		return true, nil
+	}
+	switch {
+	case p != nil:
+		if KeepsProgress(p) {
+			if anchored, err := fromProgress(progress.Playlist, p.ID); err != nil || anchored && out.Item == nil {
+				return nil, err
+			}
+		}
+		if out.Item == nil {
+			row, at, ok, err := s.NextRow(p.ID, it.ID, index, a)
+			if err != nil || !ok {
+				return nil, err
+			}
+			if out.Item, err = s.items.Get(row.ItemID); err != nil {
+				return nil, err
+			}
+			out.Index = &at
+			out.EditionID = row.EditionID
+		}
+	case collectionID != nil:
+		movies, err := s.collections.Movies(*collectionID, browsing, -1, 0)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(movies, it.ID) {
+			return nil, db.ErrNotFound
+		}
+		if anchored, err := fromProgress(progress.Collection, *collectionID); err != nil || anchored && out.Item == nil {
+			return nil, err
+		}
+	}
+	if out.Item == nil {
+		next, err := s.Next(it, a)
+		if err != nil || next == nil {
+			return nil, err
+		}
+		out.Item = next
+	}
+	return &out, nil
 }
 
 // Next is what follows it for the audience, nil for nothing.
