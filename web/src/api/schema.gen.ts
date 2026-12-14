@@ -6763,8 +6763,10 @@ export interface components {
             /** @description Position of the plan entry in use. */
             currentEntry: number;
             plan: components["schemas"]["PlanEntry"][];
+            videoEncoder: components["schemas"]["VideoEncoder"];
             /**
-             * @description Video encoder of the entry in use; none for direct play and copied video.
+             * @deprecated
+             * @description videoEncoder, with hardware named videotoolbox.
              * @enum {string}
              */
             encoder: "videotoolbox" | "software" | "none";
@@ -6797,6 +6799,11 @@ export interface components {
             resync: boolean;
             events: components["schemas"]["SessionEvent"][];
         };
+        /**
+         * @description Video encoder of the entry in use; none for direct play and copied video.
+         * @enum {string}
+         */
+        VideoEncoder: "hardware" | "software" | "none";
         /**
          * @description Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end.
          * @enum {string}

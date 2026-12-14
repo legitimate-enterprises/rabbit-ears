@@ -161,9 +161,9 @@ func TestHLSTranscodePlays(t *testing.T) {
 	e := newEnv(t)
 	m := e.probed("hdr10-main10.mkv", "")
 	st := e.start(m, sdrWeb())
-	negotiated, encoder := api.NegotiatedEncoderSoftware, api.SessionEncoderSoftware
+	negotiated, encoder, videoEncoder := api.NegotiatedEncoderSoftware, api.SessionEncoderSoftware, api.VideoEncoderSoftware
 	if transcode.Hardware() {
-		negotiated, encoder = api.NegotiatedEncoderHardware, api.SessionEncoderVideotoolbox
+		negotiated, encoder, videoEncoder = api.NegotiatedEncoderHardware, api.SessionEncoderVideotoolbox, api.VideoEncoderHardware
 	}
 	if st.Entry.Verdict != api.VideoTranscode || st.StreamKind != api.PlaybackStreamStreamKindHls || st.Entry.SubtitleAction != api.PlanEntrySubtitleActionBurn ||
 		st.Negotiated.HdrFormat != nil || st.Negotiated.Encoder == nil || *st.Negotiated.Encoder != negotiated {
@@ -171,7 +171,7 @@ func TestHLSTranscodePlays(t *testing.T) {
 	}
 	var sess api.Session
 	e.expect(200, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, &sess)
-	if sess.Encoder != encoder || sess.TranscodeReason == nil || !strings.Contains(*sess.TranscodeReason, "hevc") {
+	if sess.VideoEncoder != videoEncoder || sess.Encoder != encoder || sess.TranscodeReason == nil || !strings.Contains(*sess.TranscodeReason, "hevc") {
 		t.Fatalf("now playing names the encoder and why: %+v", sess)
 	}
 	res, master := e.get(st.StreamUrl)

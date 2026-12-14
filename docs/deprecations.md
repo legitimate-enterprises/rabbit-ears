@@ -21,6 +21,7 @@ Each is still sent on every response that carried it.
 
 | Field                                            | Since  | Replacement                   | Value now                                                                                |
 |--------------------------------------------------|--------|-------------------------------|------------------------------------------------------------------------------------------|
+| `Session.encoder`                                | 0.53.0 | `Session.videoEncoder`        | `videoEncoder`, with `hardware` named `videotoolbox`                                     |
 | `Station.ownerId`                                | 0.49.0 | `Station.mine`                | The owner, or `00000000-0000-7000-8000-000000000000` to a profile that does not see them |
 | `Station.householdId`                            | 0.49.0 | `Station.mine`                | The owner's household, or `00000000-0000-7000-8000-000000000000` with `ownerId`          |
 | `DownloadBatchInput.quality`                     | 0.49.0 | `DownloadBatchTitle.quality`  | Applies to every title                                                                   |

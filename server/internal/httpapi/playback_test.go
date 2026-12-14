@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -75,7 +76,7 @@ func TestPlaybackSession(t *testing.T) {
 	var sess api.Session
 	e.expect(200, "GET", "/sessions/"+itoa(st.SessionId), e.admin.token, nil, &sess)
 	if sess.PositionMs != 90000 || sess.MediaFileId != f || len(sess.Plan) != 1 || sess.AccountId != k.Id ||
-		sess.Encoder != api.SessionEncoderNone || sess.TranscodeReason != nil {
+		sess.VideoEncoder != api.VideoEncoderNone || sess.Encoder != api.SessionEncoderNone || sess.TranscodeReason != nil {
 		t.Fatalf("%+v", sess)
 	}
 
@@ -160,4 +161,18 @@ func TestPlayabilityOnlyForWhatTheProfileMayPlay(t *testing.T) {
 	}
 	e.expect(404, "POST", "/items/"+itoa(r)+"/playability", e.plain.token, snapshot(), nil)
 	e.expect(200, "POST", "/items/"+itoa(m)+"/playability", e.plain.token, snapshot(), nil)
+}
+
+// The deprecated Session.encoder says what videoEncoder says, naming the
+// hardware encoder videotoolbox as it always has.
+func TestDeprecatedSessionEncoderFollowsVideoEncoder(t *testing.T) {
+	for v, want := range map[api.VideoEncoder]api.SessionEncoder{ //nolint:staticcheck // the type under test
+		api.VideoEncoderHardware: api.SessionEncoderVideotoolbox,
+		api.VideoEncoderSoftware: api.SessionEncoderSoftware,
+		api.VideoEncoderNone:     api.SessionEncoderNone,
+	} {
+		if got := httpapi.SessionEncoder(v); got != want || !got.Valid() {
+			t.Errorf("%s: encoder %q, want %q", v, got, want)
+		}
+	}
 }

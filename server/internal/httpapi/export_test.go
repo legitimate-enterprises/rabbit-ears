@@ -40,3 +40,6 @@ func (r *routes) HandleFunc(pattern string, _ func(http.ResponseWriter, *http.Re
 
 // HLSQuote is an HLS quoted-string attribute value of s.
 func HLSQuote(s string) string { return hlsQuote(s) }
+
+// SessionEncoder is the deprecated Session.encoder of a VideoEncoder.
+var SessionEncoder = sessionEncoder

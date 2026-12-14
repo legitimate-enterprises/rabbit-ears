@@ -9918,7 +9918,7 @@ components:
         telemetry fields are absent once the session has ended. The stream
         fields describe the plan entry in use and are absent when none is
         left.
-      required: [id, deviceId, deviceAccountId, deviceName, platform, accountId, itemId, mediaFileId, positionMs, paused, playing, currentEntry, plan, encoder, startedAt, modifiedAt, createdAt]
+      required: [id, deviceId, deviceAccountId, deviceName, platform, accountId, itemId, mediaFileId, positionMs, paused, playing, currentEntry, plan, videoEncoder, encoder, startedAt, modifiedAt, createdAt]
       properties:
         id: { $ref: "#/components/schemas/Id" }
         deviceId: { $ref: "#/components/schemas/Id" }
@@ -9968,10 +9968,13 @@ components:
         plan:
           type: array
           items: { $ref: "#/components/schemas/PlanEntry" }
+        videoEncoder: { $ref: "#/components/schemas/VideoEncoder" }
         encoder:
           type: string
           enum: [videotoolbox, software, none]
-          description: Video encoder of the entry in use; none for direct play and copied video.
+          deprecated: true
+          x-deprecated-reason: Use videoEncoder.
+          description: videoEncoder, with hardware named videotoolbox.
         transcodeReason:
           type: string
           description: Why the entry in use is not direct play. Known only for sessions this server process started.
@@ -10006,6 +10009,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SessionEvent" }
 
+    VideoEncoder:
+      type: string
+      enum: [hardware, software, none]
+      description: Video encoder of the entry in use; none for direct play and copied video.
     SessionEndReason:
       type: string
       description: "Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end."

@@ -252,18 +252,28 @@ func toPlanEntry(p *session.PlanEntry) api.PlanEntry {
 
 func toSession(s *session.Session, plan []*session.PlanEntry, d *device.Device) api.Session {
 	out := api.Session{Id: s.ID, DeviceId: s.DeviceID, AccountId: s.AccountID, ItemId: s.ItemID, MediaFileId: s.MediaFileID,
-		PositionMs: s.PositionMs, CurrentEntry: s.CurrentEntry, Plan: mapAll(plan, toPlanEntry), Encoder: api.SessionEncoderNone,
+		PositionMs: s.PositionMs, CurrentEntry: s.CurrentEntry, Plan: mapAll(plan, toPlanEntry), VideoEncoder: api.VideoEncoderNone,
 		StartedAt: s.StartedAt, CreatedAt: s.CreatedAt, ModifiedAt: s.ModifiedAt, EndedAt: s.EndedAt, DeviceAccountId: d.AccountID,
 		DeviceName: d.Name, Platform: api.Platform(d.Platform), DeviceModel: optStr(d.Model), AppVersion: optStr(d.AppVersion),
 		ClientIp: optStr(s.ClientIP), Local: s.Local, Paused: s.Paused,
 		PauseChangedAt: s.PausedChangedAt, EndReason: optEnum[api.SessionEndReason](s.EndReason), EndMessage: optStr(s.EndMessage)}
 	if s.CurrentEntry < len(plan) && plan[s.CurrentEntry].VideoAction == session.ActionConvert {
-		out.Encoder = api.SessionEncoderSoftware
+		out.VideoEncoder = api.VideoEncoderSoftware
 		if plan[s.CurrentEntry].Encoder == session.EncoderHardware {
-			out.Encoder = api.SessionEncoderVideotoolbox
+			out.VideoEncoder = api.VideoEncoderHardware
 		}
 	}
+	out.Encoder = sessionEncoder(out.VideoEncoder)
 	return out
+}
+
+// sessionEncoder is the deprecated Session.encoder of v, which named the
+// hardware encoder after VideoToolbox.
+func sessionEncoder(v api.VideoEncoder) api.SessionEncoder { //nolint:staticcheck // kept for clients that predate videoEncoder
+	if v == api.VideoEncoderHardware {
+		return api.SessionEncoderVideotoolbox
+	}
+	return api.SessionEncoder(v) //nolint:staticcheck // kept for clients that predate videoEncoder
 }
 
 func toWatchState(w *watchstate.State) api.WatchState {
