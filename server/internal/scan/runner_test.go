@@ -623,7 +623,7 @@ func TestStationsTaskRunsHourly(t *testing.T) {
 	runs := 0
 	r.Stations = func(context.Context) (string, error) { runs++; return "2 stations scheduled", nil }
 	*e.clock = e.clock.Add(20 * time.Minute)
-	must(t, tasks.Create(&task.Task{Name: "Schedule stations", Kind: StationsKind, IntervalSeconds: ptr(86400), Enabled: true, NextRunAt: e.clock}))
+	must(t, tasks.Create(&task.Task{Name: "Schedule stations", Kind: StationsKind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: e.clock}))
 	if err := r.Sync(); err != nil {
 		t.Fatal(err)
 	}

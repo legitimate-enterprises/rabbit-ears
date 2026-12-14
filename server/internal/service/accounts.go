@@ -776,7 +776,7 @@ func (s *AuthService) Switch(dev *device.Device, to *account.Account, pin *strin
 	}
 	var pid *uid.ID
 	if to.ID != dev.AccountID {
-		pid = ref(to.ID)
+		pid = new(to.ID)
 	}
 	dev.ProfileID, dev.LockedAt = pid, nil
 	return device.New(s.d).SetProfile(dev.ID, pid)
@@ -818,7 +818,7 @@ func AudienceFor(a *account.Account) item.Audience {
 	if a.Kind != account.Kid {
 		return item.Audience{}
 	}
-	return item.Audience{Kid: true, AccountID: ref(a.ID), AllowList: a.FilterMode == account.FilterAllowList,
+	return item.Audience{Kid: true, AccountID: new(a.ID), AllowList: a.FilterMode == account.FilterAllowList,
 		Movie: account.AtOrBelow(account.MovieRatings, a.MovieCeiling), TV: account.AtOrBelow(account.TVRatings, a.TVCeiling)}
 }
 

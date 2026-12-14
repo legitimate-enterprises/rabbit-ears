@@ -84,8 +84,6 @@ func nextNightly(now time.Time, hour int) time.Time {
 	return t
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // ScanKind is the kind of a library's scan task.
 func ScanKind(libraryID uid.ID) string { return scanKindPrefix + libraryID.String() }
 
@@ -111,7 +109,7 @@ func (r *Runner) Sync() error {
 	now := r.S.Now().UTC()
 	want := map[string]bool{MetadataKind: true}
 	if byKind[MetadataKind] == nil {
-		if err := r.Tasks.Create(&task.Task{Name: metadataName, Kind: MetadataKind, IntervalSeconds: ptr(int(metadataEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
+		if err := r.Tasks.Create(&task.Task{Name: metadataName, Kind: MetadataKind, IntervalSeconds: new(int(metadataEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
 			return err
 		}
 	}
@@ -141,7 +139,7 @@ func (r *Runner) Sync() error {
 		}
 	}
 	if r.Purge != nil && byKind[PurgeKind] == nil {
-		if err := r.Tasks.Create(&task.Task{Name: purgeName, Kind: PurgeKind, IntervalSeconds: ptr(int(purgeEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
+		if err := r.Tasks.Create(&task.Task{Name: purgeName, Kind: PurgeKind, IntervalSeconds: new(int(purgeEvery.Seconds())), Enabled: true, NextRunAt: &now}); err != nil {
 			return err
 		}
 	}
@@ -162,7 +160,7 @@ func (r *Runner) Sync() error {
 		name := "Scan " + l.Name
 		switch t := byKind[kind]; {
 		case t == nil:
-			if err := r.Tasks.Create(&task.Task{Name: name, Kind: kind, IntervalSeconds: ptr(86400), Enabled: true, NextRunAt: &now}); err != nil {
+			if err := r.Tasks.Create(&task.Task{Name: name, Kind: kind, IntervalSeconds: new(86400), Enabled: true, NextRunAt: &now}); err != nil {
 				return err
 			}
 		case t.Name != name:

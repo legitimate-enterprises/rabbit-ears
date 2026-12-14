@@ -238,7 +238,7 @@ func (s *PlaylistService) EntryFor(p *playlist.Playlist, it *item.Item, editionI
 	if !Holds(p.Kind, it.Kind) {
 		return nil, ErrWrongPlaylistKind
 	}
-	e := &playlist.Entry{PlaylistID: p.ID, ItemID: ref(it.ID), EditionID: editionID}
+	e := &playlist.Entry{PlaylistID: p.ID, ItemID: new(it.ID), EditionID: editionID}
 	title := it.Kind == item.Movie || it.Kind == item.Episode || it.Kind == item.Song
 	switch {
 	case !title && editionID != nil:
@@ -259,7 +259,7 @@ func (s *PlaylistService) EntryFor(p *playlist.Playlist, it *item.Item, editionI
 			return nil, ErrEditionRequired
 		}
 		if len(eds) == 1 {
-			e.EditionID = ref(eds[0].ID)
+			e.EditionID = new(eds[0].ID)
 		}
 	}
 	return e, nil
@@ -271,7 +271,7 @@ func (s *PlaylistService) AddCollection(p *playlist.Playlist, c *collection.Coll
 	if p.Kind != playlist.Movies {
 		return nil, ErrWrongPlaylistKind
 	}
-	e := &playlist.Entry{PlaylistID: p.ID, CollectionID: ref(c.ID), Rank: rank}
+	e := &playlist.Entry{PlaylistID: p.ID, CollectionID: new(c.ID), Rank: rank}
 	if id != nil {
 		e.ID = *id
 	}

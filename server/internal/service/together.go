@@ -102,8 +102,8 @@ type WatchTogetherService struct {
 }
 
 func (s *WatchTogetherService) announce(v Shared, change string, sessionID *uid.ID) {
-	s.Events.Publish(live.Event{Kind: live.WatchTogether, Change: change, MemberIDs: v.accountIDs(), ItemID: ref(v.W.ItemID),
-		WatchTogetherID: ref(v.W.ID), SessionID: sessionID})
+	s.Events.Publish(live.Event{Kind: live.WatchTogether, Change: change, MemberIDs: v.accountIDs(), ItemID: new(v.W.ItemID),
+		WatchTogetherID: new(v.W.ID), SessionID: sessionID})
 }
 
 // NewWatchTogetherService returns a WatchTogetherService over repo, whose
@@ -465,7 +465,7 @@ func (s *WatchTogetherService) drop(v *Shared, now time.Time, gone func(*togethe
 		return nil
 	}
 	// gone picks one device or one profile's, so one profile leaves.
-	by := ref(v.Members[slices.IndexFunc(v.Members, gone)].AccountID)
+	by := new(v.Members[slices.IndexFunc(v.Members, gone)].AccountID)
 	for _, m := range v.Members {
 		if !gone(m) {
 			continue
@@ -657,12 +657,12 @@ func (s *WatchTogetherService) Join(id uid.ID, guest together.Member, a item.Aud
 	v.Members = append(v.Members, &guest)
 	v.W.Version++
 	s.checkIn(id, guest.DeviceID, waits)
-	if err := s.save(v.W, ref(guest.AccountID)); err != nil {
+	if err := s.save(v.W, new(guest.AccountID)); err != nil {
 		return v, err
 	}
 	s.announce(v, live.Joined, nil)
 	s.logged(v, guest.AccountID, "joined Watch together", "device_id", guest.DeviceID)
-	return v, s.settleHold(&v, ref(guest.AccountID))
+	return v, s.settleHold(&v, new(guest.AccountID))
 }
 
 // SetState applies a member's play, pause or seek to every member at one
@@ -693,16 +693,16 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 	h := s.holds[id]
 	if h != nil {
 		if off := h.positionMs - positionMs; playing && max(off, -off) <= Drift.Milliseconds() {
-			return v, s.settleHold(&v, ref(accountID))
+			return v, s.settleHold(&v, new(accountID))
 		}
 		// Any other action ends this hold: a pause, as a press of play or
 		// pause is, cancels the start; a play elsewhere is a seek, held again.
 		delete(s.holds, id)
 		if !playing {
-			w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, now.Add(s.lead(v)), ref(accountID)
+			w.Playing, w.PositionMs, w.PositionAt, w.PausedBy = false, positionMs, now.Add(s.lead(v)), new(accountID)
 			w.Version++
 			s.logged(v, accountID, fmt.Sprintf("paused Watch together at %s, before everyone was ready", time.Duration(positionMs)*time.Millisecond))
-			return v, s.save(w, ref(accountID))
+			return v, s.save(w, new(accountID))
 		}
 	} else if off := w.SharedAt(now) - positionMs; playing == w.Playing && max(off, -off) <= Drift.Milliseconds() {
 		return v, nil
@@ -717,13 +717,13 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 	what = fmt.Sprintf("%s %s", what, time.Duration(positionMs)*time.Millisecond)
 	if playing && s.hold(&v, positionMs) {
 		s.logged(v, accountID, what)
-		return v, s.save(w, ref(accountID))
+		return v, s.save(w, new(accountID))
 	}
 	switch {
 	case playing:
 		w.PausedBy = nil
 	case w.Playing:
-		w.PausedBy = ref(accountID)
+		w.PausedBy = new(accountID)
 	}
 	lead := s.lead(v)
 	s.logged(v, accountID, what, "lead_ms", lead.Milliseconds())
@@ -736,7 +736,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 		w.StartedAt = &now
 	}
 	w.Version++
-	return v, s.save(w, ref(accountID))
+	return v, s.save(w, new(accountID))
 }
 
 // Ready records a member device's status in the hold holdID, which checks
@@ -758,11 +758,11 @@ func (s *WatchTogetherService) Ready(accountID, deviceID, id, holdID uid.ID, sta
 	if h := s.holds[id]; h != nil && h.id == holdID && h.status[deviceID] != status {
 		h.status[deviceID] = status
 		v.W.Version++
-		if err := s.save(v.W, ref(accountID)); err != nil {
+		if err := s.save(v.W, new(accountID)); err != nil {
 			return v, err
 		}
 	}
-	return v, s.settleHold(&v, ref(accountID))
+	return v, s.settleHold(&v, new(accountID))
 }
 
 // Leave takes the profile's member on a device out of a Watch together,

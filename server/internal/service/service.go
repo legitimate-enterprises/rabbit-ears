@@ -189,10 +189,6 @@ func New(d *sql.DB) *Services {
 	return s
 }
 
-// ref is a pointer to a copy of id, which no later change to its source
-// reaches.
-func ref(id uid.ID) *uid.ID { return &id }
-
 // eventBacklog is how many events the stream keeps; a follower further
 // back than that reloads what it shows.
 const eventBacklog = 512

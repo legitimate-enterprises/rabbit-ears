@@ -57,7 +57,7 @@ func (s *CoverService) Pick(o cover.Owner, playlistID, itemID uid.ID, backdrop b
 	if in, err := s.playlists.HasItem(playlistID, itemID); err != nil || !in {
 		return nil, errors.Join(err, ErrNotInPlaylist)
 	}
-	c := &cover.Cover{Owner: o, ItemID: ref(itemID), Backdrop: backdrop}
+	c := &cover.Cover{Owner: o, ItemID: new(itemID), Backdrop: backdrop}
 	return c, s.repo.Set(c, by)
 }
 

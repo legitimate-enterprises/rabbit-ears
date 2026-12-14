@@ -66,7 +66,7 @@ type StationService struct {
 // announce tells those st is shared with that it, its schedule or what it
 // has on changed.
 func (s *StationService) announce(st *station.Station) {
-	e := live.Event{Kind: live.Station, StationID: ref(st.ID)}
+	e := live.Event{Kind: live.Station, StationID: new(st.ID)}
 	switch st.Visibility {
 	case station.Private:
 		e.AccountIDs = []uid.ID{st.AccountID}

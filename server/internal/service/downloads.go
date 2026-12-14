@@ -161,7 +161,7 @@ func (s *DownloadService) Row(it *item.Item, editionID *uid.ID) (playlist.Row, e
 	}
 	switch ed, err := s.editions.Default(it.ID); {
 	case err == nil:
-		r.EditionID = ref(ed.ID)
+		r.EditionID = new(ed.ID)
 	case !errors.Is(err, db.ErrNotFound):
 		return r, err
 	}

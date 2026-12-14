@@ -337,7 +337,7 @@ func (p *PlaybackService) open(s *session.Session, plan []*session.PlanEntry, sn
 
 // Signal tells admins following every session of a change to one.
 func (p *PlaybackService) Signal(id uid.ID, change string) {
-	p.Events.Publish(live.Event{Kind: live.Session, Change: change, SessionID: ref(id)})
+	p.Events.Publish(live.Event{Kind: live.Session, Change: change, SessionID: new(id)})
 }
 
 // PlayingWithin is how recently a session must have reported to count as
@@ -363,8 +363,8 @@ func (p *PlaybackService) announce(s *session.Session, change string) {
 }
 
 func (p *PlaybackService) tell(s *session.Session, change string) {
-	p.Events.Publish(live.Event{Kind: live.Playback, Change: change, AccountIDs: []uid.ID{s.AccountID}, ItemID: ref(s.ItemID), SessionID: ref(s.ID),
-		DeviceID: ref(s.DeviceID)})
+	p.Events.Publish(live.Event{Kind: live.Playback, Change: change, AccountIDs: []uid.ID{s.AccountID}, ItemID: new(s.ItemID), SessionID: new(s.ID),
+		DeviceID: new(s.DeviceID)})
 }
 
 // ended frees an ended session's encoder and slot and announces it.
