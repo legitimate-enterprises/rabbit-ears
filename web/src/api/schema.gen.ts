@@ -2368,11 +2368,38 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The stream of the session's plan entry in use, for a Cast receiver, by the session's stream key.
+         * @description A fallback after an encoder failure keeps the stream key and moves the session to its next plan entry, whose URLs differ: a receiver whose media answers 404 asks here and loads the stream answered. A key that answers 404 here has ended with its session, or been replaced by a restart its sender loads.
+         */
+        get: operations["getStreamPlayback"];
         put?: never;
         post?: never;
         /** endPlayback for a Cast receiver, by the session's stream key. */
         delete: operations["endStreamPlayback"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/playback/streams/{streamKey}/artwork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The poster of the item the session plays, for a Cast receiver, by the session's stream key.
+         * @description The image the item's posterUrl names, and only that: no other item or image is reachable here. On a live station the item changes under the same key, so every use revalidates. Not found while the item has no poster.
+         */
+        get: operations["getStreamArtwork"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12919,6 +12946,30 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getStreamPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream in use. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaybackStream"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     endStreamPlayback: {
         parameters: {
             query?: {
@@ -12941,6 +12992,25 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getStreamArtwork: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description PlaybackStream.streamKey. */
+                streamKey: components["parameters"]["StreamKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CustomImage"];
+            304: components["responses"]["CustomImageCurrent"];
             404: components["responses"]["NotFound"];
         };
     };

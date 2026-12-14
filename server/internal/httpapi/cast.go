@@ -3,9 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"mime"
+	"path/filepath"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
@@ -90,4 +93,41 @@ func (s *Server) RetuneStreamStation(ctx context.Context, r api.RetuneStreamStat
 	live := r.Body != nil && or(r.Body.Live, false)
 	out, err := s.tuneStation(context.WithValue(ctx, principalKey{}, p), *v.StationID, snap, sel, live)
 	return api.RetuneStreamStation201JSONResponse(out), err
+}
+
+// GetStreamPlayback is the stream of the session's entry in use, for a
+// receiver whose media URLs a fallback replaced.
+func (s *Server) GetStreamPlayback(_ context.Context, r api.GetStreamPlaybackRequestObject) (api.GetStreamPlaybackResponseObject, error) {
+	v, err := s.keyed(r.StreamKey)
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.stream(v)
+	return api.GetStreamPlayback200JSONResponse(st), err
+}
+
+// GetStreamArtwork is the poster of the item the session plays, the one its
+// posterUrl names. A live station changes the item under the same key, so
+// every use revalidates.
+func (s *Server) GetStreamArtwork(ctx context.Context, r api.GetStreamArtworkRequestObject) (api.GetStreamArtworkResponseObject, error) {
+	v, err := s.keyed(r.StreamKey)
+	if err != nil {
+		return nil, err
+	}
+	it, err := s.svc.Items.Repo().Get(v.ItemID)
+	if err != nil {
+		return nil, err
+	}
+	path, err := s.svc.Items.Artwork(ctx, it, item.Audience{}, false)
+	if err != nil {
+		return nil, err
+	}
+	f, size, tag, err := openArtwork(path, r.Params.IfNoneMatch)
+	out := api.CustomImageImageResponse{ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
+		Headers: api.CustomImageResponseHeaders{CacheControl: "private, no-cache", ETag: tag}}
+	if err != nil || f == nil {
+		return current(out), err
+	}
+	out.Body = f
+	return api.GetStreamArtwork200ImageResponse{CustomImageImageResponse: out}, nil
 }

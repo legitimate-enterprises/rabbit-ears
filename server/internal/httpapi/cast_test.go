@@ -1,12 +1,18 @@
 package httpapi_test
 
 import (
+	"errors"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -285,4 +291,136 @@ func TestStreamKeyRetunesAStation(t *testing.T) {
 
 	st := e.start(lantern, snapshot())
 	e.expect(404, "POST", "/playback/streams/"+*st.StreamKey+"/retune", "", nil, nil)
+}
+
+// An encoder failure moves the session down its plan under the same key,
+// so a receiver whose media now answers 404 picks up the fallback by key.
+func TestStreamKeyAnswersTheFallbackStream(t *testing.T) {
+	e := newEnv(t)
+	m := e.subtitled()
+	st := e.start(m, hlsOnly())
+	key := "/playback/streams/" + *st.StreamKey
+	e.expect(404, "GET", "/playback/streams/nope", "", nil, nil)
+
+	var got api.PlaybackStream
+	e.expect(200, "GET", key, "", nil, &got)
+	if got.StreamUrl != st.StreamUrl || got.SessionId != st.SessionId {
+		t.Fatalf("%+v", got)
+	}
+
+	v, err := e.svc.Sessions.Repo().ByStreamKey(*st.StreamKey)
+	must(t, err)
+	e.svc.Playback.ServerFailed(v, v.CurrentEntry, errors.New("ffmpeg exited"))
+	if res, _ := e.get(st.StreamUrl); res.StatusCode != 404 {
+		t.Fatal("the failed entry's URLs are gone")
+	}
+	raw := e.expect(200, "GET", key, "", nil, &got)
+	if *got.StreamKey != *st.StreamKey || got.StreamUrl == st.StreamUrl {
+		t.Fatalf("the fallback, under the same key: %+v", got)
+	}
+	if res, _ := e.get(got.StreamUrl); res.StatusCode != 200 {
+		t.Fatalf("the fallback streams: %d", res.StatusCode)
+	}
+	for _, name := range []string{e.plain.account.Name, e.plain.account.Email, e.plain.account.ID.String(), "Laptop"} {
+		if strings.Contains(string(raw), name) {
+			t.Fatalf("the answer names %q: %s", name, raw)
+		}
+	}
+
+	// A restart replaces the key; the sender loads the new one.
+	var up api.PlaybackUpdate
+	e.expect(200, "PUT", "/playback/sessions/"+itoa(st.SessionId)+"/display", e.plain.token, airplay(hlsOnly())["display"], &up)
+	if up.Action != api.Restart {
+		t.Fatalf("%+v", up)
+	}
+	e.expect(404, "GET", key, "", nil, nil)
+	key = "/playback/streams/" + *up.Stream.StreamKey
+	e.expect(200, "GET", key, "", nil, &got)
+	e.expect(204, "DELETE", key, "", nil, nil)
+	e.expect(404, "GET", key, "", nil, nil)
+}
+
+// A receiver shows the poster each client shows for the item playing,
+// and nothing else: the key reaches no other item or image.
+func TestStreamKeyServesThePlayingPoster(t *testing.T) {
+	e := newEnv(t)
+	data := t.TempDir()
+	dbtest.DataDir(t, data)
+	e.svc.Items.Images, e.svc.Items.ImageDir = &fakeImages{}, filepath.Join(data, "images")
+	items, tok := e.svc.Items.Repo(), e.plain.token
+	stored := func(rel string) string {
+		p := filepath.Join(data, rel)
+		must(t, os.MkdirAll(filepath.Dir(p), 0o750))
+		must(t, os.WriteFile(p, []byte(rel), 0o600))
+		return p
+	}
+	artwork := func(key, ifNoneMatch string) (*http.Response, string) {
+		t.Helper()
+		req, err := http.NewRequest("GET", e.url+"/playback/streams/"+key+"/artwork?itemId="+uid.N(1).String(), nil)
+		must(t, err)
+		if ifNoneMatch != "" {
+			req.Header.Set("If-None-Match", ifNoneMatch)
+		}
+		res, err := http.DefaultClient.Do(req)
+		must(t, err)
+		defer func() { _ = res.Body.Close() }()
+		var b strings.Builder
+		_, _ = io.Copy(&b, res.Body)
+		return res, b.String()
+	}
+
+	films := e.library("movies")
+	movie := e.film(films, "Paper Kite", "2001-01-01", "PG")
+	must(t, items.SetMetadata(&item.Metadata{ItemID: movie, Status: item.Matched, PosterPath: "/kite.jpg", BackdropPath: "/kite-wide.jpg"}))
+	show, ep := e.show(e.library("tv"), "Harbor", "TV-PG")
+	must(t, items.SetMetadata(&item.Metadata{ItemID: show, Status: item.Matched, ContentRating: "TV-PG", PosterPath: "/harbor.jpg"}))
+	must(t, items.SetMetadata(&item.Metadata{ItemID: ep, Status: item.Matched, PosterPath: "/still.jpg"}))
+	song := e.song(e.library("music"), "Opening")
+	s, err := items.Get(song)
+	must(t, err)
+	must(t, items.SetLocal(&item.Metadata{ItemID: *s.ParentID, PosterPath: stored("thumbnails/music/beef.jpg")}))
+	tb := e.youtubeLibrary()
+	must(t, items.SetLocal(&item.Metadata{ItemID: tb.channel, Status: item.Matched, PosterPath: stored("cache/youtube/UCabc.jpg")}))
+
+	var it api.Item
+	var gotSong api.MusicSong
+	var video api.YouTubeVideo
+	e.expect(200, "GET", "/music/songs/"+itoa(song), tok, nil, &gotSong)
+	e.expect(200, "GET", "/youtube/videos/"+itoa(tb.newer), tok, nil, &video)
+	shows := map[uid.ID]*string{song: gotSong.PosterUrl, tb.newer: video.PosterUrl}
+	for _, id := range []uid.ID{movie, ep} {
+		e.expect(200, "GET", "/items/"+itoa(id), tok, nil, &it)
+		shows[id] = it.PosterUrl
+	}
+	for _, id := range []uid.ID{movie, ep, song} {
+		e.file(id, 600000)
+	}
+	for id, url := range shows {
+		_, want := e.art(tok, url)
+		st := e.start(id, snapshot())
+		res, got := artwork(*st.StreamKey, "")
+		if res.StatusCode != 200 || got != want || res.Header.Get("Cache-Control") != "private, no-cache" ||
+			res.Header.Get("Access-Control-Allow-Origin") != "*" {
+			t.Errorf("%s: %d %q, want %q, %v", want, res.StatusCode, got, want, res.Header)
+		}
+		if res, _ := artwork(*st.StreamKey, res.Header.Get("ETag")); res.StatusCode != 304 {
+			t.Errorf("%s: revalidation %d", want, res.StatusCode)
+		}
+	}
+
+	// A title without a poster shows none, not its backdrop or another's.
+	bare := e.film(films, "Zinc Kite", "2001-01-01", "PG")
+	must(t, items.SetMetadata(&item.Metadata{ItemID: bare, Status: item.Matched, ContentRating: "PG", BackdropPath: "/zinc-wide.jpg"}))
+	e.file(bare, 600000)
+	st := e.start(bare, snapshot())
+	if res, b := artwork(*st.StreamKey, ""); res.StatusCode != 404 {
+		t.Fatalf("%d %q", res.StatusCode, b)
+	}
+	e.expect(204, "DELETE", "/playback/streams/"+*st.StreamKey, "", nil, nil)
+	if res, _ := artwork(*st.StreamKey, ""); res.StatusCode != 404 {
+		t.Fatal("an ended session shows nothing")
+	}
+	if res, _ := artwork("nope", ""); res.StatusCode != 404 {
+		t.Fatal("an unknown key shows nothing")
+	}
 }

@@ -3519,6 +3519,24 @@ paths:
   /playback/streams/{streamKey}:
     parameters:
       - $ref: "#/components/parameters/StreamKey"
+    get:
+      operationId: getStreamPlayback
+      tags: [playback]
+      security: []
+      summary: The stream of the session's plan entry in use, for a Cast receiver, by the session's stream key.
+      description: >-
+        A fallback after an encoder failure keeps the stream key and moves
+        the session to its next plan entry, whose URLs differ: a receiver
+        whose media answers 404 asks here and loads the stream answered.
+        A key that answers 404 here has ended with its session, or been
+        replaced by a restart its sender loads.
+      responses:
+        "200":
+          description: The stream in use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaybackStream" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       operationId: endStreamPlayback
       tags: [playback]
@@ -3531,6 +3549,28 @@ paths:
           schema: { type: integer, format: int64, minimum: 0 }
       responses:
         "204": { description: Ended; the server stops any encoder. }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /playback/streams/{streamKey}/artwork:
+    parameters:
+      - $ref: "#/components/parameters/StreamKey"
+    get:
+      operationId: getStreamArtwork
+      tags: [playback]
+      security: []
+      summary: The poster of the item the session plays, for a Cast receiver, by the session's stream key.
+      description: >-
+        The image the item's posterUrl names, and only that: no other item
+        or image is reachable here. On a live station the item changes
+        under the same key, so every use revalidates. Not found while the
+        item has no poster.
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/CustomImage" }
+        "304": { $ref: "#/components/responses/CustomImageCurrent" }
         "404": { $ref: "#/components/responses/NotFound" }
 
   /playback/streams/{streamKey}/position:
