@@ -4014,9 +4014,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The shared state. Members ask again, with `after`, as soon as each answer arrives, while waiting, on details and in the player.
+         * The shared state. Members ask again, with `afterVersion`, as soon as each answer arrives, while waiting, on details and in the player.
          * @description Plain HTTP long polling, so every client can follow along, Roku
-         *     included. With `after`, the answer waits until `version` passes it
+         *     included. With `afterVersion`, the answer waits until `version` passes it
          *     or the Watch together ends, at most 25 seconds, then answers the
          *     state as it stands; without, it answers at once. Each poll by a
          *     member marks that member present; a member unseen for 30 seconds is
@@ -4033,7 +4033,7 @@ export interface paths {
          *     action, and one that sends neither, as a client written before them
          *     does, needs the full second. A client
          *     estimates its offset from the server's clock from the
-         *     `serverTimeMs` of a few answers without `after`, taking the one
+         *     `serverTimeMs` of a few answers without `afterVersion`, taking the one
          *     with the shortest round trip as answered at its midpoint. A change
          *     whose instant is still ahead is applied at that instant on the
          *     client's estimate of the server's clock, the sender's own player
@@ -4778,10 +4778,11 @@ export interface paths {
          *     waitSyncVersion.
          *
          *     Every change the server makes moves a version, one global counter.
-         *     A pass asks with `since`, the version the replica holds, and without
-         *     `cursor`. An answer with mode `diff` and a `cursor` has more to read:
-         *     the client asks again with the same `since` and `schema` and that
-         *     cursor, until an answer comes without one. Each row appears at most
+         *     A pass asks with `afterVersion`, the version the replica holds, and
+         *     without `after`. An answer with mode `diff` and a `cursor` has more
+         *     to read: the client asks again with the same `afterVersion` and
+         *     `schema` and that cursor as `after`, until an answer comes without
+         *     one. Each row appears at most
          *     once per pass, in its state at the time it was read; it replaces the
          *     replica's row of the same key in that table. Each tombstone deletes
          *     the replica's row of that key, if it holds one. The replica has no
@@ -4790,18 +4791,20 @@ export interface paths {
          *
          *     `version` is the watermark: a client that applied every page of a
          *     pass holds everything up to `version`, and asks from it next time.
-         *     A page with a `cursor` reports `since` as its `version`, so a client
-         *     that stops mid-pass keeps its `since` and loses nothing by starting
-         *     the pass again.
+         *     A page with a `cursor` reports `afterVersion` as its `version`, so a
+         *     client that stops mid-pass keeps its `afterVersion` and loses nothing
+         *     by starting the pass again.
          *
          *     Mode `snapshot` carries no rows: the client replaces its replica with
          *     getSyncSnapshot, then catches up from that snapshot's version. It is
-         *     the answer, on any page, when `since` is absent; when `since` is older
-         *     than the deletions the server keeps (90 days) or newer than the
-         *     server's version, as after a restore; when, after `since`, a device
+         *     the answer, on any page, when `afterVersion` is absent; when
+         *     `afterVersion` is older than the deletions the server keeps (90 days)
+         *     or newer than the server's version, as after a restore; when, after
+         *     `afterVersion`, a device
          *     moved into the household, an occasion's dates changed or one was made
          *     active or inactive, or the server was upgraded; and, on a first page,
-         *     when more rows changed since `since` than half the replica holds.
+         *     when more rows changed since `afterVersion` than half the replica
+         *     holds.
          *     Every other change to which rows the household's replica holds, such
          *     as a profile joining or leaving a household, a share made or ended, an
          *     account's email changing, or a station made, deleted or changing
@@ -4841,7 +4844,7 @@ export interface paths {
          *     Its one-row table replica_meta holds `schema`, `version`, the
          *     version the snapshot was taken at, and `household_id`. The client replaces
          *     its replica with the file whole, then asks getSyncChanges with
-         *     `since` set to replica_meta's `version`. A `schema` outside
+         *     `afterVersion` set to replica_meta's `version`. A `schema` outside
          *     SyncRanges' schemaMin to schemaMax answers 400.
          *
          *     Its table account_visible, (`profile_id`, `account_id`) both id BLOBs
@@ -4895,7 +4898,7 @@ export interface paths {
         };
         /**
          * Wait until this device's replica has changes to read.
-         * @description A long poll, held as listEvents is, at most 25 seconds. It answers `changed` true as soon as getSyncChanges since `after` would answer a row, a tombstone or mode `snapshot`, else false when the time is up; it carries no data. A client asks with the version its replica holds while it is in the foreground, runs getSyncChanges on true, and asks again at once on false. A write elsewhere that the household cannot see does not ring, except a deletion from a table keyed by a single id, which reaches every household as a tombstone.
+         * @description A long poll, held as listEvents is, at most 25 seconds. It answers `changed` true as soon as getSyncChanges after `afterVersion` would answer a row, a tombstone or mode `snapshot`, else false when the time is up; it carries no data. A client asks with the version its replica holds while it is in the foreground, runs getSyncChanges on true, and asks again at once on false. A write elsewhere that the household cannot see does not ring, except a deletion from a table keyed by a single id, which reaches every household as a tombstone.
          */
         get: operations["waitSyncVersion"];
         put?: never;
@@ -5230,9 +5233,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description One of the server's eight profile colors: #3C4170, #2E6B5B, #6B3A2E, #5B4A8A, #8A5A2B, #2E5B8A, #6B2E5A, #4A6B2E. Any other value is a bad_request. */
@@ -5355,9 +5358,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         HouseholdInput: {
@@ -5609,11 +5612,7 @@ export interface components {
             name: string;
             /** Format: email */
             email: string;
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
         HouseholdInvite: {
             account: components["schemas"]["Account"];
@@ -5624,21 +5623,19 @@ export interface components {
             joinCodeId?: components["schemas"]["Id"];
             /** Format: email */
             email: string;
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
+        /**
+         * @description Days until a join code expires.
+         * @default 7
+         * @enum {integer}
+         */
+        JoinCodeExpiryDays: 1 | 7 | 30;
         JoinCodeInput: {
             /** @description On createJoinCode: the new join code's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
             id?: components["schemas"]["Id"];
             accountId: components["schemas"]["Id"];
-            /**
-             * @default 7
-             * @enum {integer}
-             */
-            expiresInDays: 1 | 7 | 30;
+            expiresInDays?: components["schemas"]["JoinCodeExpiryDays"];
         };
         JoinCodeResendInput: {
             /** @description The new join code's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
@@ -5720,9 +5717,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Read-only summary of what a library holds; counts of kinds the library does not have are 0. */
@@ -5768,9 +5765,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         FolderPage: {
@@ -5781,6 +5778,11 @@ export interface components {
             id?: components["schemas"]["Id"];
             path: string;
         };
+        /**
+         * @description Any item's kind.
+         * @enum {string}
+         */
+        AnyItemKind: "movie" | "show" | "season" | "episode" | "artist" | "album" | "song" | "channel" | "video";
         /** @enum {string} */
         ItemKind: "movie" | "show" | "season" | "episode";
         /**
@@ -5988,9 +5990,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Exactly one of dates, or month with day. February 29 anchors only leap years. dates holds at most one date a year. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give none, and active absent gives true. On replaceOccasion, phrases, colors or active absent are left as stored, and an empty array clears phrases or colors. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion. */
@@ -6290,8 +6292,7 @@ export interface components {
             id: components["schemas"]["Id"];
             libraryId: components["schemas"]["Id"];
             itemId?: components["schemas"]["Id"];
-            /** @description The item's kind. */
-            itemKind?: string;
+            itemKind?: components["schemas"]["AnyItemKind"];
             /** @description The item's title as its names give it. */
             title?: string;
             /** @description The file, when no item could be made for it. */
@@ -6335,6 +6336,11 @@ export interface components {
             language?: string;
             title?: string;
             isDefault: boolean;
+            forced: boolean;
+            /**
+             * @deprecated
+             * @description forced.
+             */
             isForced: boolean;
             /** Format: int64 */
             bitrate?: number;
@@ -6430,8 +6436,7 @@ export interface components {
         /** @description What Up next plays: item for a movie or episode, video for a YouTube video. Play it with startPlayback, its itemId, its editionId, and the playlistId and index, or collectionId, it came from. */
         UpNext: {
             itemId: components["schemas"]["Id"];
-            /** @enum {string} */
-            kind: "movie" | "episode" | "video";
+            kind: components["schemas"]["VideoTitleKind"];
             /** @description What the card names: a movie's or video's title, an episode's as `Show · S1 E2 · Title`, and from a playlist ` · Edition` while the title has more than one edition. */
             title: string;
             /** @description From a playlist, the edition its row plays; absent for the default. */
@@ -6587,7 +6592,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             level: components["schemas"]["LogLevel"];
-            /** @description Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported. */
+            /** @description Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one. */
             source: string;
             /** @description The message as plain text, with the objects it names by name, or by id when they have none. */
             message: string;
@@ -6730,6 +6735,12 @@ export interface components {
              * Format: int64
              * @description Telemetry: the throughput the player measured, bits per second.
              */
+            measuredBitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description measuredBitrate.
+             */
             measuredBitrateBps?: number;
             /**
              * Format: int64
@@ -6743,6 +6754,12 @@ export interface components {
             /**
              * Format: int64
              * @description Telemetry: that variant's bits per second.
+             */
+            rungBitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description rungBitrate.
              */
             rungBitrateBps?: number;
             /**
@@ -6762,12 +6779,20 @@ export interface components {
              * Format: int64
              * @description The best rung's bits per second, as planned; absent when unknown.
              */
+            bitrate?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description bitrate.
+             */
             bitrateBps?: number;
             /** @description Position of the plan entry in use. */
             currentEntry: number;
             plan: components["schemas"]["PlanEntry"][];
+            videoEncoder: components["schemas"]["VideoEncoder"];
             /**
-             * @description Video encoder of the entry in use; none for direct play and copied video.
+             * @deprecated
+             * @description videoEncoder, with hardware named videotoolbox.
              * @enum {string}
              */
             encoder: "videotoolbox" | "software" | "none";
@@ -6800,6 +6825,11 @@ export interface components {
             resync: boolean;
             events: components["schemas"]["SessionEvent"][];
         };
+        /**
+         * @description Video encoder of the entry in use; none for direct play and copied video.
+         * @enum {string}
+         */
+        VideoEncoder: "hardware" | "software" | "none";
         /**
          * @description Why a session ended, when the server records it: admin, an admin stopped it. Absent for every other end.
          * @enum {string}
@@ -6889,7 +6919,7 @@ export interface components {
              *     removes it, anything else replaces it once TMDB accepts it; a key
              *     TMDB rejects is a bad_request on tmdbKey. While TMDB cannot be
              *     reached the key is stored unchecked. It is never returned; see
-             *     MetadataSources.tmdbConfigured.
+             *     MetadataSources.hasTmdbKey.
              */
             tmdbKey?: string;
             /** @description Absent keeps the setting. Saving or removing tmdbKey never changes it. */
@@ -6910,6 +6940,11 @@ export interface components {
             /** @description Absent when none is saved; mail is then sent without signing in. */
             username?: string;
             /** @description A password is saved; the password itself is never served. */
+            hasPassword: boolean;
+            /**
+             * @deprecated
+             * @description hasPassword.
+             */
             passwordSet: boolean;
             /**
              * Format: email
@@ -6926,7 +6961,7 @@ export interface components {
             encryption?: components["schemas"]["EmailEncryption"];
             /** @description Empty removes it. */
             username?: string;
-            /** @description Write-only; empty removes it. See EmailSettings.passwordSet. */
+            /** @description Write-only; empty removes it. See EmailSettings.hasPassword. */
             password?: string;
             /** @description An email address alone; empty removes it. */
             from?: string;
@@ -6959,6 +6994,11 @@ export interface components {
         };
         MetadataSources: {
             /** @description A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served. */
+            hasTmdbKey: boolean;
+            /**
+             * @deprecated
+             * @description hasTmdbKey.
+             */
             tmdbConfigured: boolean;
             /** @description Always present. */
             source?: components["schemas"]["MetadataSource"];
@@ -7173,14 +7213,20 @@ export interface components {
         };
         /** @enum {string} */
         Verdict: "direct_play" | "remux" | "audio_transcode" | "video_transcode";
+        /**
+         * @description What a plan entry does with a stream.
+         * @enum {string}
+         */
+        StreamAction: "copy" | "convert";
         PlanEntry: {
             position: number;
             verdict: components["schemas"]["Verdict"];
-            /** @enum {string} */
-            videoAction: "copy" | "convert";
-            /** @enum {string} */
-            audioAction: "copy" | "convert";
-            /** @enum {string} */
+            videoAction: components["schemas"]["StreamAction"];
+            audioAction: components["schemas"]["StreamAction"];
+            /**
+             * @description The server never sends convert.
+             * @enum {string}
+             */
             subtitleAction: "none" | "sidecar" | "convert" | "burn";
             bad: boolean;
             badReason?: string;
@@ -7564,11 +7610,8 @@ export interface components {
              */
             at?: string;
         };
-        /**
-         * @description The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first.
-         * @enum {string}
-         */
-        PlaylistKind: "movies" | "tv" | "music" | "youtube";
+        /** @description The library kind a playlist holds. movies takes movies and collections; tv takes shows, seasons and episodes; music takes artists, albums and songs; youtube takes YouTube videos and channels, a channel standing for its videos by publish date, oldest first. */
+        PlaylistKind: components["schemas"]["LibraryKind"];
         Playlist: {
             id: components["schemas"]["Id"];
             /** @description The owner's profile. */
@@ -7940,10 +7983,11 @@ export interface components {
          */
         WatchTogetherRole: "host" | "guest";
         /**
-         * @description What the title is, for opening its details.
+         * @description What a video title is, for opening its details.
          * @enum {string}
          */
-        WatchTogetherKind: "movie" | "episode" | "video";
+        VideoTitleKind: "movie" | "episode" | "video";
+        WatchTogetherKind: components["schemas"]["VideoTitleKind"];
         WatchTogetherMember: {
             accountId: components["schemas"]["Id"];
             /** @description As Helga in In sync with Helga. */
@@ -8279,6 +8323,11 @@ export interface components {
             issuer: string;
             clientId: string;
             /** @description A client secret is saved; the secret itself is never served. */
+            hasClientSecret: boolean;
+            /**
+             * @deprecated
+             * @description hasClientSecret.
+             */
             clientSecretSet: boolean;
             /** @description When set, the ID token's groups claim must hold it. */
             requiredGroup?: string;
@@ -8354,7 +8403,7 @@ export interface components {
         EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household" | "progress";
         Event: {
             kind: components["schemas"]["EventKind"];
-            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. */
+            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. Not a closed set: a client ignores a change it does not know. */
             change?: string;
             itemId?: components["schemas"]["Id"];
             /** @description The playback session of a playback event. On a watch_together `opened`, the session it was opened from: the device playing that session joins at once and plays, as Watch together in "Playing on" asks. */
@@ -8416,7 +8465,7 @@ export interface components {
             tombstones?: components["schemas"]["SyncTombstones"][];
         };
         SyncBell: {
-            /** @description True when getSyncChanges since `after` has something to answer. */
+            /** @description True when getSyncChanges after `afterVersion` has something to answer. */
             changed: boolean;
             ranges: components["schemas"]["SyncRanges"];
         };
@@ -8623,6 +8672,11 @@ export interface components {
             url: string;
         };
         /**
+         * @description Where a download's conversion stands.
+         * @enum {string}
+         */
+        ConversionStatus: "queued" | "converting" | "ready" | "failed";
+        /**
          * @description A device's claim on one title's file for a profile. Once status is
          *     ready, url is the file: a GET with the device's token as
          *     `Authorization: Bearer`, in ranges as the client likes, resumed
@@ -8649,8 +8703,7 @@ export interface components {
             editionId?: components["schemas"]["Id"];
             mediaFileId: components["schemas"]["Id"];
             quality: components["schemas"]["DownloadQuality"];
-            /** @enum {string} */
-            status: "queued" | "converting" | "ready" | "failed";
+            status: components["schemas"]["ConversionStatus"];
             verdict: components["schemas"]["Verdict"];
             container: string;
             /** Format: int64 */
@@ -8685,8 +8738,7 @@ export interface components {
         Conversion: {
             id: components["schemas"]["Id"];
             mediaFileId: components["schemas"]["Id"];
-            /** @enum {string} */
-            status: "queued" | "converting" | "ready" | "failed";
+            status: components["schemas"]["ConversionStatus"];
             verdict: components["schemas"]["Verdict"];
             /** @enum {string} */
             container: "mp4" | "m4a";
@@ -8794,15 +8846,6 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Not available in this server version. */
-        NotImplemented: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
-            };
-        };
         /** @description Device signed in. */
         SignedIn: {
             headers: {
@@ -8825,6 +8868,7 @@ export interface components {
     parameters: {
         /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
         LogLevel: components["schemas"]["LogLevel"];
+        /** @description Only entries from this source, as LogEntry.source. */
         LogSource: string;
         /** @description PlaybackStream.streamKey. */
         StreamKey: string;
@@ -10231,7 +10275,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getProfileAvatar: {
@@ -10257,7 +10300,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     suggestCeilings: {
@@ -11032,7 +11074,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listLibraries: {
@@ -11328,7 +11369,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listItems: {
@@ -11704,7 +11744,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     clearAudience: {
@@ -11728,7 +11767,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     setKidsContent: {
@@ -11759,7 +11797,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     clearKidsContent: {
@@ -11783,7 +11820,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listAllowedFor: {
@@ -11809,7 +11845,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listTrackLanguages: {
@@ -14125,6 +14160,7 @@ export interface operations {
             query?: {
                 /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
+                /** @description Only entries from this source, as LogEntry.source. */
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */
                 platform?: components["parameters"]["LogPlatform"];
@@ -14160,6 +14196,7 @@ export interface operations {
             query?: {
                 /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
+                /** @description Only entries from this source, as LogEntry.source. */
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */
                 platform?: components["parameters"]["LogPlatform"];
@@ -14564,7 +14601,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getMusicArtist: {
@@ -14589,7 +14625,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listMusicAlbums: {
@@ -14625,7 +14660,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getMusicAlbum: {
@@ -14650,7 +14684,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listMusicSongs: {
@@ -14685,7 +14718,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getMusicSong: {
@@ -14710,7 +14742,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listRecentlyPlayedMusic: {
@@ -14741,7 +14772,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listYouTubeChannels: {
@@ -14772,7 +14802,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getYouTubeChannel: {
@@ -14797,7 +14826,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     setYouTubeChannelForKids: {
@@ -14828,7 +14856,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listYouTubeVideos: {
@@ -14864,7 +14891,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getYouTubeVideo: {
@@ -14889,7 +14915,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getYouTubeVideoRelated: {
@@ -14914,7 +14939,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     putYouTubeChannelWatchState: {
@@ -14944,7 +14968,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listPlaylists: {
@@ -14975,7 +14998,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     createPlaylist: {
@@ -15007,7 +15029,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylist: {
@@ -15034,7 +15055,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     replacePlaylist: {
@@ -15067,7 +15087,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     deletePlaylist: {
@@ -15093,7 +15112,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listPlaylistEntries: {
@@ -15124,7 +15142,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     addPlaylistEntry: {
@@ -15157,7 +15174,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listPlaylistPlayOrder: {
@@ -15188,7 +15204,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylistEntry: {
@@ -15216,7 +15231,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     replacePlaylistEntry: {
@@ -15250,7 +15264,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     removePlaylistEntry: {
@@ -15277,7 +15290,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylistRules: {
@@ -15304,7 +15316,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     replacePlaylistRules: {
@@ -15336,7 +15347,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listPlaylistShares: {
@@ -15367,7 +15377,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     createPlaylistShare: {
@@ -15400,7 +15409,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylistShare: {
@@ -15429,7 +15437,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     replacePlaylistShare: {
@@ -15463,7 +15470,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     deletePlaylistShare: {
@@ -15490,7 +15496,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listPlaylistHouseholdShares: {
@@ -15521,7 +15526,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     createPlaylistHouseholdShare: {
@@ -15554,7 +15558,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylistHouseholdShare: {
@@ -15583,7 +15586,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     replacePlaylistHouseholdShare: {
@@ -15617,7 +15619,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     deletePlaylistHouseholdShare: {
@@ -15644,7 +15645,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getPlaylistImage: {
@@ -15830,7 +15830,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listShareHouseholds: {
@@ -15856,7 +15855,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listCollections: {
@@ -15882,7 +15880,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getCollection: {
@@ -15907,7 +15904,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listCollectionMovies: {
@@ -15936,7 +15932,6 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listWatchTogethers: {
@@ -15963,7 +15958,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     openWatchTogether: {
@@ -15992,13 +15986,17 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     getWatchTogether: {
         parameters: {
             query?: {
                 /** @description The `version` the client holds; the answer waits for a later one. */
+                afterVersion?: number;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
                 after?: number;
                 /** @description The member's latest round trip to the server, in milliseconds, from a request that was not held. Without it the member needs the full second. */
                 rttMs?: components["parameters"]["WatchTogetherRttMs"];
@@ -16027,7 +16025,6 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     leaveWatchTogether: {
@@ -16053,7 +16050,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     joinWatchTogether: {
@@ -16083,7 +16079,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     setWatchTogetherState: {
@@ -16122,7 +16117,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     reportWatchTogetherReadiness: {
@@ -16154,7 +16148,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     listStations: {
@@ -16923,8 +16916,18 @@ export interface operations {
                 /** @description The sync schema the client's replica uses. */
                 schema: number;
                 /** @description The `version` the replica holds; absent for none. */
-                since?: number;
+                afterVersion?: number;
                 /** @description The `cursor` of the previous page of this pass; opaque. */
+                after?: string;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
+                since?: number;
+                /**
+                 * @deprecated
+                 * @description after; a bad_request with it.
+                 */
                 cursor?: string;
                 /** @description At most this many rows and tombstones on the page. */
                 limit?: number;
@@ -16975,9 +16978,14 @@ export interface operations {
     };
     waitSyncVersion: {
         parameters: {
-            query: {
-                /** @description The `version` the replica holds. */
-                after: number;
+            query?: {
+                /** @description The `version` the replica holds; required, unless an older client sends after. */
+                afterVersion?: number;
+                /**
+                 * @deprecated
+                 * @description afterVersion; a bad_request with it.
+                 */
+                after?: number;
             };
             header?: never;
             path?: never;
