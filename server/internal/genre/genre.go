@@ -22,6 +22,7 @@ type Genre struct {
 // Filter narrows List. Zero values mean no constraint.
 type Filter struct {
 	LibraryID *uid.ID
+	Kind      string // an item kind; only genres items of that kind carry
 	Audience  item.Audience
 	Limit     int // 0 means 100
 	Offset    int
@@ -40,12 +41,12 @@ type Repo struct{ d db.DBTX }
 func New(d db.DBTX) *Repo { return &Repo{d} }
 
 // seen holds a genre to those with an item the audience sees (in library ?1
-// when set), by the links the metadata settings show; an adult with no
-// library sees every genre, unused ones too, but TMDB's while the settings
-// use no remote data.
-var seen = `((?1 IS NULL AND ?6 = 0 AND (genre.tmdb_id IS NULL OR (SELECT use_remote FROM metadata_setting)))
+// and of kind ?5 when set), by the links the metadata settings show; an
+// adult with neither sees every genre, unused ones too, but TMDB's while the
+// settings use no remote data.
+var seen = `((?1 IS NULL AND ?5 IS NULL AND ?6 = 0 AND (genre.tmdb_id IS NULL OR (SELECT use_remote FROM metadata_setting)))
 	OR EXISTS (SELECT 1 FROM item_genre_shown ig JOIN item ON item.id = ig.item_id
-	WHERE ig.genre_id = genre.id AND (?1 IS NULL OR item.library_id = ?1) AND ` + item.VisibleWhere + `))`
+	WHERE ig.genre_id = genre.id AND (?1 IS NULL OR item.library_id = ?1) AND (?5 IS NULL OR item.kind = ?5) AND ` + item.VisibleWhere + `))`
 
 const cols = `id, name, tmdb_id, created_at, modified_at`
 
@@ -106,7 +107,7 @@ func (r *Repo) query(q string, args ...any) ([]*Genre, error) {
 func (r *Repo) List(f Filter) ([]*Genre, error) {
 	f.Limit = db.Limit(f.Limit)
 	return r.query(`SELECT `+cols+` FROM genre WHERE `+seen+` ORDER BY name, id LIMIT ?2 OFFSET ?3`,
-		append([]any{f.LibraryID, f.Limit, f.Offset, nil, nil}, f.Audience.Args()...)...)
+		append([]any{f.LibraryID, f.Limit, f.Offset, nil, db.NullStr(f.Kind)}, f.Audience.Args()...)...)
 }
 
 // Seen reports whether the genre exists and the audience may see it.

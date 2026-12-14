@@ -2571,6 +2571,10 @@ paths:
           in: query
           description: Only genres of items in this library.
           schema: { $ref: "#/components/schemas/Id" }
+        - name: kind
+          in: query
+          description: Only genres of items of this kind, such as album for the genres songs are filed under.
+          schema: { type: string, enum: [movie, show, season, episode, artist, album, song, channel, video] }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:

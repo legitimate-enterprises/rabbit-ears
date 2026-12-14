@@ -28,6 +28,24 @@ func TestGenresCRUDAndKidAudience(t *testing.T) {
 	if len(page.Items) != 4 || page.Items[3].Id != western.Id {
 		t.Fatalf("adults see every genre by name: %+v", page)
 	}
+	// A kind keeps the genres items of that kind carry; an album's are not its artist's.
+	song, err := e.svc.Items.Repo().Get(e.song(c.music, "Tune"))
+	must(t, err)
+	album, err := e.svc.Items.Repo().Get(*song.ParentID)
+	must(t, err)
+	must(t, e.svc.Genres.Repo().SetForItem(album.ID, genre.Remote, []genre.Genre{{Name: "Jazz"}}))
+	must(t, e.svc.Genres.Repo().SetForItem(*album.ParentID, genre.Remote, []genre.Genre{{Name: "Bebop"}}))
+	for kind, want := range map[string][]string{"movie": {"Crime", "Family"}, "show": {"Kids"}, "album": {"Jazz"}, "artist": {"Bebop"}, "song": {}} {
+		e.expect(200, "GET", "/genres?kind="+kind, e.plain.token, nil, &page)
+		if got := genreNames(page); !slices.Equal(got, want) {
+			t.Fatalf("kind %s: %v, want %v", kind, got, want)
+		}
+	}
+	e.expect(200, "GET", "/genres?kind=album&libraryId="+itoa(c.music), e.plain.token, nil, &page)
+	if got := genreNames(page); !slices.Equal(got, []string{"Jazz"}) {
+		t.Fatalf("kind and library: %v", got)
+	}
+	e.expect(400, "GET", "/genres?kind=book", e.plain.token, nil, nil)
 	var item api.Item
 	e.expect(200, "GET", "/items/"+itoa(c.r), e.plain.token, nil, &item)
 	if item.Genres == nil || len(*item.Genres) != 1 || (*item.Genres)[0].Name != "Crime" {
@@ -57,6 +75,10 @@ func TestGenresCRUDAndKidAudience(t *testing.T) {
 	if len(page.Items) != 2 || page.Items[0].Name != "Family" || page.Items[1].Name != "Kids" {
 		t.Fatalf("a kid sees genres of visible items: %+v", page)
 	}
+	e.expect(200, "GET", "/genres?kind=movie", e.plain.token, nil, &page)
+	if got := genreNames(page); !slices.Equal(got, []string{"Family"}) {
+		t.Fatalf("a kid sees genres of visible items of the kind: %v", got)
+	}
 	e.expect(404, "GET", "/genres/"+itoa(crime), e.plain.token, nil, nil)
 	e.expect(200, "GET", "/items?genreId="+itoa(crime), e.plain.token, nil, &items)
 	if len(items.Items) != 0 {
@@ -72,6 +94,14 @@ func TestGenresCRUDAndKidAudience(t *testing.T) {
 	e.expect(403, "DELETE", id, e.plain.token, nil, nil)
 	e.expect(204, "DELETE", id, e.admin.token, nil, nil)
 	e.expect(404, "GET", id, e.admin.token, nil, nil)
+}
+
+func genreNames(page api.GenrePage) []string {
+	out := []string{}
+	for _, g := range page.Items {
+		out = append(out, g.Name)
+	}
+	return out
 }
 
 func TestPeopleCreditsSearchAndArtwork(t *testing.T) {

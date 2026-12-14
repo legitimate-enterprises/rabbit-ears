@@ -12,7 +12,7 @@ import (
 // ListGenres pages genres by name; a kid sees only genres of items they may see.
 func (s *Server) ListGenres(ctx context.Context, r api.ListGenresRequestObject) (api.ListGenresResponseObject, error) {
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.Genres.Repo().List(genre.Filter{LibraryID: r.Params.LibraryId, Audience: browse(ctx), Limit: limit + 1, Offset: offset})
+	rows, err := s.svc.Genres.Repo().List(genre.Filter{LibraryID: r.Params.LibraryId, Kind: enumStr(r.Params.Kind), Audience: browse(ctx), Limit: limit + 1, Offset: offset})
 	if err != nil {
 		return nil, err
 	}

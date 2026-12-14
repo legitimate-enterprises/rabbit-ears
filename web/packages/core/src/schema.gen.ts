@@ -11873,6 +11873,8 @@ export interface operations {
             query?: {
                 /** @description Only genres of items in this library. */
                 libraryId?: components["schemas"]["Id"];
+                /** @description Only genres of items of this kind, such as album for the genres songs are filed under. */
+                kind?: "movie" | "show" | "season" | "episode" | "artist" | "album" | "song" | "channel" | "video";
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
             };
