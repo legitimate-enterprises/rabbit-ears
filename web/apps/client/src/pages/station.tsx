@@ -2,7 +2,7 @@
 // plays. The server decides the order and what is on; this shows onAir as given.
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { KIND, minutes, VIS } from "@rabbit-ears/core/format";
 import { caption, clockAt, localDate, programTitle } from "@rabbit-ears/core/stations";
@@ -19,6 +19,68 @@ type Playlist = Schemas["Playlist"];
 
 /** Whether the profile adds, removes and reorders the playlist's entries; a smart one's follow its rules. */
 const editable = (adult: boolean, p: Playlist) => adult && p.access !== "read" && !p.smart;
+
+type Program = Schemas["StationProgram"];
+
+/** Programs by start, the one on now marked. */
+function Programs({ programs, on }: { programs: Program[]; on?: Program }) {
+  return (
+    <ol className="sched">
+      {programs.map((p) => {
+        const current = !!on && p.startsAt === on.startsAt && p.itemId === on.itemId;
+        return (
+          <li key={`${p.startsAt}-${p.itemId}`} aria-current={current ? "true" : undefined}>
+            <span className="when">{clockAt(p.startsAt)}</span>
+            <b>{programTitle(p)}</b>
+            {current ? <span className="tag on">On now</span> : null}
+            <span className="t">{minutes(p.durationMs)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A music station's day is hundreds of songs: from now, a page at a time; Show more reads the next. */
+function SongSchedule({ stationId, on }: { stationId: string; on?: Program }) {
+  const { api } = useSession();
+  // Not suspended: a first render that suspends loses its state, and so the instant.
+  const [since] = useState(() => new Date().toISOString());
+  const q = useInfiniteQuery({
+    queryKey: ["station", stationId, "schedule", since],
+    queryFn: ({ pageParam }) =>
+      ok(
+        api.GET("/stations/{stationId}/schedule", {
+          params: {
+            path: { stationId },
+            query: { date: localDate(), since, limit: 100, offset: pageParam },
+          },
+        }),
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (p) => p.nextOffset,
+    meta: { live: ["station", "playlist"] },
+  });
+  if (!q.data)
+    return q.error ? <ErrorLine message={messageOf(q.error)} /> : <p className="sub">Loading</p>;
+  const programs = q.data.pages.flatMap((p) => p.items);
+  if (!programs.length) return <p className="sub">Nothing scheduled today.</p>;
+  return (
+    <>
+      <Programs programs={programs} on={on} />
+      <button
+        type="button"
+        className="btn s more"
+        hidden={!q.hasNextPage}
+        // Disabled while a page is read, so a second click cannot ask for the same offset.
+        disabled={q.isFetching}
+        onClick={() => void q.fetchNextPage()}
+      >
+        Show more
+      </button>
+    </>
+  );
+}
 
 /** The station's playlist, as a playlist's entries are listed; each edit runs changed. */
 function Contents({
@@ -57,8 +119,7 @@ export default function StationPage() {
     queryFn: async () => {
       const path = { params: { path: { stationId } } };
       const s = await ok(api.GET("/stations/{stationId}", path));
-      // shortcut: a music station's day is hundreds of songs and the schedule has no "from now"
-      // filter, so its page shows only what is on and next; list it once the server can page from now.
+      // A music station's day is read from now, a page at a time, by SongSchedule.
       const programs =
         s.kind === "music"
           ? []
@@ -144,28 +205,16 @@ export default function StationPage() {
           <p className="sub">{caption(s).join(" · ")}</p>
         </div>
       </div>
-      {music ? null : (
-        <Section label="Today">
-          <h2 className="sec">Today</h2>
-          {programs.length ? (
-            <ol className="sched">
-              {programs.map((p) => {
-                const current = !!on && p.startsAt === on.startsAt && p.itemId === on.itemId;
-                return (
-                  <li key={`${p.startsAt}-${p.itemId}`} aria-current={current ? "true" : undefined}>
-                    <span className="when">{clockAt(p.startsAt)}</span>
-                    <b>{programTitle(p)}</b>
-                    {current ? <span className="tag on">On now</span> : null}
-                    <span className="t">{minutes(p.durationMs)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="sub">Nothing scheduled today.</p>
-          )}
-        </Section>
-      )}
+      <Section label="Today">
+        <h2 className="sec">Today</h2>
+        {music ? (
+          <SongSchedule stationId={stationId} on={on} />
+        ) : programs.length ? (
+          <Programs programs={programs} on={on} />
+        ) : (
+          <p className="sub">Nothing scheduled today.</p>
+        )}
+      </Section>
       {pl ? (
         <Section label="Contents">
           <h2 className="sec">Contents</h2>

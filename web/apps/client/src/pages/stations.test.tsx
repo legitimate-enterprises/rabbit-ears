@@ -173,17 +173,21 @@ describe("Station page", () => {
     );
   });
 
-  it("lists no day of songs for a music station, only what is on and next", async () => {
+  it("lists a music station's day from now, a page at a time", async () => {
+    const now = songProgram(40, "Paper Lanterns", later(-1));
+    const next = songProgram(41, "Slow Tide", later(2));
+    const opened = Date.now();
     renderApp(
       `/station/${uid(5)}`,
       shell({
         [`GET /stations/${uid(5)}`]: station(5, "Kitchen Radio", {
           kind: "music",
-          onAir: onNow(
-            songProgram(40, "Paper Lanterns", later(-1)),
-            songProgram(41, "Slow Tide", later(2)),
-          ),
+          onAir: onNow(now, next),
         }),
+        [`GET /stations/${uid(5)}/schedule`]: (_: unknown, u: URL) =>
+          u.searchParams.get("offset") === "0"
+            ? { items: [now, next], nextOffset: 2 }
+            : page([songProgram(42, "Harbor Lights", later(5))]),
         [`GET ${PL}`]: playlist(9, "Kitchen Radio", "music"),
       }),
     );
@@ -192,8 +196,24 @@ describe("Station page", () => {
       "On now: Paper Lanterns · Next: Slow Tide",
     );
     expect(document.querySelector(".art.sq240")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
-    expect(calls.some((c) => c.key === `GET /stations/${uid(5)}/schedule`)).toBe(false);
+    const today = await screen.findByRole("region", { name: "Today" });
+    const asked = new URLSearchParams(
+      calls.find((c) => c.key === `GET /stations/${uid(5)}/schedule`)!.query,
+    );
+    expect(asked.get("date")).toBe(localDate());
+    expect(Math.abs(Date.parse(asked.get("since")!) - opened)).toBeLessThan(60_000);
+    const rows = () =>
+      within(today)
+        .getAllByRole("listitem")
+        .map((li) => li.querySelector("b")!.textContent);
+    expect(rows()).toEqual(["Paper Lanterns", "Slow Tide"]);
+    expect(within(today).getAllByRole("listitem")[0].getAttribute("aria-current")).toBe("true");
+    // A hidden button has no accessible name to find it by.
+    const more = () => today.querySelector<HTMLButtonElement>("button.more")!;
+    expect(more().hidden).toBe(false);
+    await userEvent.setup().click(within(today).getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(rows()).toEqual(["Paper Lanterns", "Slow Tide", "Harbor Lights"]));
+    expect(more().hidden).toBe(true);
   });
 
   it("names the videos of a YouTube station's schedule by their titles", async () => {
