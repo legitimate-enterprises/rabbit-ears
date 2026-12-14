@@ -416,6 +416,15 @@ describe("tuneIn", () => {
     expect(t.onAir).toEqual({ status: "between_programs", next, upNext: [next] });
   });
 
+  it("a program on air with nothing to play and nothing after it shows nothing next", async () => {
+    const dead = movie(2, "Too Short", local(15, 16));
+    const { api: a } = api({ status: "on_air", now: dead, positionMs: 0, upNext: [] });
+    const t = await tuneIn(a, uid(4), () =>
+      started(() => json({ code: "off_air", message: "off" }, 409)),
+    );
+    expect(t.onAir).toEqual({ status: "between_programs", next: undefined, upNext: [] });
+  });
+
   // A browser clock 30 seconds ahead of the server's.
   const server = () => Date.now() - 30_000;
   const iso = (ms: number) => new Date(ms).toISOString();

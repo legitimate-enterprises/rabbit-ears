@@ -113,10 +113,10 @@ export async function tuneIn<S extends { onAir?: OnAir }>(
     if (date) skew = date - Date.now();
     const { onAir } = await ok(Promise.resolve(r));
     // On air but refused: either the program started since the refusal, and is next, or it has
-    // nothing to play, and the program at resumesAt is next.
+    // nothing to play, and the program at resumesAt, if any, is next.
     if (onAir.status === "on_air") {
       const playable = (p: Program) =>
-        !e.resumesAt || Date.parse(p.startsAt) >= Date.parse(e.resumesAt);
+        !!e.resumesAt && Date.parse(p.startsAt) >= Date.parse(e.resumesAt);
       const upNext = [onAir.now!, ...onAir.upNext].filter(playable).slice(0, 10);
       return {
         state: "between_programs",
