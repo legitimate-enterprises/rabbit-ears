@@ -1,7 +1,7 @@
 // Music's end of adding to a playlist and playing one. It needs the playlists feature's Add to
 // playlist button and playlist page.
 import { expect, test, type Page } from "@playwright/test";
-import { api, quiet, seed, seedMusic, signIn } from "../../../playwright/support";
+import { api, quiet, seed, seedMusic, signIn, slow } from "../../../playwright/support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -25,6 +25,7 @@ test("a song goes into a playlist from Now playing, and the playlist plays", asy
   page,
   request,
 }) => {
+  await page.addInitScript(slow);
   const headers = await seed(request);
   await seedMusic(request, headers);
   await signIn(page);
@@ -36,9 +37,6 @@ test("a song goes into a playlist from Now playing, and the playlist plays", asy
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
   await expect(mini(page)).toContainText("Opening");
   await mini(page).getByRole("button", { name: "Pause" }).click();
-  await expect(mini(page).getByRole("button", { name: "Play", exact: true })).toBeVisible();
-  // A 3 s song may have ended before the pause took, so what is added is what stopped.
-  const song = (await mini(page).locator(".np b").textContent())!;
   await mini(page).getByTitle("Now playing").click();
 
   const np = page.getByRole("region", { name: "Now playing" });
@@ -56,9 +54,9 @@ test("a song goes into a playlist from Now playing, and the playlist plays", asy
   await page.getByRole("link", { name: /Road trip/ }).click();
   await expect(page.getByRole("heading", { name: "Road trip" })).toBeVisible();
   const entries = page.getByRole("region", { name: "Entries" });
-  await expect(entries).toContainText(song);
+  await expect(entries).toContainText("Opening");
   await page.getByRole("main").getByRole("button", { name: "Play", exact: true }).click();
-  await expect(mini(page)).toContainText(song);
+  await expect(mini(page)).toContainText("Opening");
 
   // Playing from a playlist stamps it, so Recently played can list it.
   const me = await (await request.get(`${api}/me`, { headers })).json();

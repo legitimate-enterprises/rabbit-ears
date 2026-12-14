@@ -32,6 +32,16 @@ export const quiet = () => {
   };
 };
 
+// Media plays at a tenth of its speed, so a spec pauses a 3 s fixture song before it ends however
+// slow the browser is.
+export const slow = () => {
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    this.defaultPlaybackRate = this.playbackRate = 0.1;
+    return play.call(this);
+  };
+};
+
 type Headers = { Authorization: string };
 
 /** Makes a library's scan task due now, once, if it has never run. */

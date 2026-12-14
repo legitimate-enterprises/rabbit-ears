@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { api, quiet, seed, seedMusic, signIn } from "../../../playwright/support";
+import { api, quiet, seed, seedMusic, signIn, slow } from "../../../playwright/support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -44,6 +44,7 @@ test("an adult plays an album through to its end and it is recently played", asy
 });
 
 test("Now playing keeps the stream's details behind the art", async ({ page, request }) => {
+  await page.addInitScript(slow);
   const headers = await seed(request);
   await seedMusic(request, headers);
   await signIn(page);
