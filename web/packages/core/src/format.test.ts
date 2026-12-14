@@ -6,6 +6,7 @@ import {
   audioDetails,
   episodeSub,
   episodeSubOut,
+  formatParts,
   hms,
   join,
   language,
@@ -14,6 +15,7 @@ import {
   seasonSub,
   showSub,
   since,
+  spokenLanguage,
   subtitles,
   videoSub,
 } from "./format";
@@ -329,6 +331,21 @@ describe("language", () => {
     );
     expect(language("ber")).toBe("Berber languages");
     expect(language("xyz")).toBe("XYZ");
+  });
+});
+
+describe("the audio label", () => {
+  const audio = (language?: string) =>
+    formatParts([{ kind: "audio", codec: "aac", language, channelLayout: "5.1" }]).find(
+      (p) => p.icon === "vol",
+    )?.text;
+
+  it("names the language and the sound type, or only the sound type without a language", () => {
+    expect(audio("eng")).toBe("English · 5.1");
+    expect(audio("xyz")).toBe("XYZ · 5.1");
+    expect([undefined, "", "und", "UND", "und-US"].map(audio)).toEqual(Array(5).fill("5.1"));
+    expect([undefined, "", "und", "und_US"].map(spokenLanguage)).toEqual(Array(4).fill(undefined));
+    expect(spokenLanguage("en-US")).toBe("English");
   });
 });
 

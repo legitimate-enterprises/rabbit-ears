@@ -34,6 +34,7 @@ const file = (extra = {}) => ({
       isDefault: true,
     },
     { kind: "audio", codec: "eac3", language: "eng", channelLayout: "5.1", isDefault: true },
+    { kind: "audio", codec: "aac", language: "und", channelLayout: "stereo" },
     { kind: "subtitle", codec: "srt", language: "fra" },
   ],
   ...extra,
@@ -102,7 +103,7 @@ describe("movie page", () => {
     const details = screen.getByRole("region", { name: "Details" });
     expect(await within(details).findByText("Direct play on this device")).toBeTruthy();
     expect(within(details).getByText("Audio").nextElementSibling!.textContent).toBe(
-      "English - EAC3 5.1",
+      "English - EAC3 5.1, AAC stereo",
     );
     expect(within(details).getByText("File").nextElementSibling!.textContent).toBe(
       "Dune (2021).mkv - 3.5 GB",
@@ -561,7 +562,7 @@ describe("episode page", () => {
     expect(
       within(screen.getByRole("region", { name: "Details" })).getByText("Audio").nextElementSibling!
         .textContent,
-    ).toBe("English - 5.1");
+    ).toBe("English - 5.1, stereo");
   });
 
   it("holds Go to show and Go to season, and for the show's audience", async () => {

@@ -168,6 +168,9 @@ export const language = (code?: string) => {
   }
   return name ?? isoName(base) ?? base.toUpperCase();
 };
+/** The language a track names, as language names it; undefined for none (missing or und), never "Unknown". */
+export const spokenLanguage = (code?: string) =>
+  /^(und)?([-_]|$)/i.test(code ?? "") ? undefined : language(code);
 const english = (t: Schemas["Track"]) => /^(eng|en)([-_]|$)/i.test(t.language ?? "");
 const label = (t: Schemas["Track"]) => {
   const n = language(t.language);
@@ -224,7 +227,7 @@ export function formatParts(tracks: Probed[]): { icon: string; text: string }[] 
       text: video?.width || video?.height ? resolution(video.width ?? 0, video.height ?? 0) : "",
     },
     { icon: "sun", text: video?.hdrFormat ? HDR[video.hdrFormat] : "" },
-    { icon: "vol", text: audio ? join(language(audio.language), audio.channelLayout) : "" },
+    { icon: "vol", text: audio ? join(spokenLanguage(audio.language), audio.channelLayout) : "" },
     { icon: "cc", text: subs.join(", ") },
   ].filter((p) => p.text);
 }
