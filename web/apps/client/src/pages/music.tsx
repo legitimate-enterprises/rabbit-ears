@@ -1,5 +1,6 @@
 // Music: the library as albums, artists, songs, playlists and stations, one view at a time.
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { ViewTabs } from "../components/browse-tiles";
 import { PlaylistsView, usePlaylistsShown } from "../components/playlist-tiles";
 import { AlbumsView, ArtistsView, SongsView, StationsView } from "../music/library-views";
 
@@ -22,19 +23,16 @@ export default function MusicPage() {
     <>
       <div className="titlerow">
         <h1 className="hidden">Music</h1>
-        <nav className="vt" aria-label="View">
-          {(Object.keys(VIEWS) as View[])
-            .filter((v) => shown || v !== "playlists")
-            .map((v) => (
-              <Link
-                key={v}
-                to={v === "albums" ? "/music" : `/music?view=${v}`}
-                aria-current={v === view ? "page" : undefined}
-              >
-                {VIEWS[v][0]}
-              </Link>
-            ))}
-        </nav>
+        <ViewTabs
+          views={(Object.keys(VIEWS) as View[]).map(
+            (v) =>
+              (shown || v !== "playlists") && [
+                VIEWS[v][0],
+                v === "albums" ? "/music" : `/music?view=${v}`,
+                v === view,
+              ],
+          )}
+        />
       </div>
       <Current key={view} />
     </>

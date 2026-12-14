@@ -1,7 +1,8 @@
 // The YouTube section: Videos, Channels, Playlists and Stations behind view tabs. Its lists
 // filter and sort on the server, but for Favorites; the picks ride in the address. A kid sees
 // the channels the server lets them.
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { ViewTabs } from "../components/browse-tiles";
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { StationTiles } from "../components/station-tile";
 import { Controls, useControls, type Spec } from "../components/controls";
@@ -122,26 +123,20 @@ export default function YouTubePage() {
   const hasLists = usePlaylistsShown("youtube");
   const asked = query.get("view") as View;
   const view: View = VIEWS[asked] && (hasLists || asked !== "playlists") ? asked : "videos";
-  const tabs = (Object.entries(VIEWS) as [View, string][]).filter(
-    ([v]) => hasLists || v !== "playlists",
-  );
   return (
     <>
       <div className="titlerow">
         <h1 className="hidden">YouTube</h1>
-        {tabs.length < 2 ? null : (
-          <nav className="vt" aria-label="View">
-            {tabs.map(([v, label]) => (
-              <Link
-                key={v}
-                to={v === "videos" ? "/youtube" : `/youtube?view=${v}`}
-                aria-current={v === view ? "page" : undefined}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
-        )}
+        <ViewTabs
+          views={(Object.entries(VIEWS) as [View, string][]).map(
+            ([v, label]) =>
+              (hasLists || v !== "playlists") && [
+                label,
+                v === "videos" ? "/youtube" : `/youtube?view=${v}`,
+                v === view,
+              ],
+          )}
+        />
       </div>
       {view === "playlists" ? (
         <PlaylistsView kind="youtube" />
