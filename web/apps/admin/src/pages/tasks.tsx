@@ -6,11 +6,11 @@ import { every, local, timeLeft } from "@rabbit-ears/core/admin-format";
 import { runNow } from "@rabbit-ears/core/scan";
 import { messageOf, toast } from "@rabbit-ears/web-ui";
 import { Bar, Card, Grid, Header, Sub, Tag, When, type Col } from "../components/common";
+import { POLL_MS } from "../poll";
 import { useAdmin } from "../session";
 
 type Task = Schemas["Task"];
 
-const POLL_MS = 5000;
 // Missing values sort last when ascending.
 const NONE = 1e15;
 

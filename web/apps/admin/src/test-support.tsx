@@ -3,7 +3,8 @@
 import { render } from "@testing-library/react";
 import { mockFetch, type Handler } from "@rabbit-ears/core/test-support";
 import { uid } from "@rabbit-ears/core/uid";
-import { App, newQueryClient } from "./app";
+import { newQueryClient, TOKEN_KEY } from "@rabbit-ears/web-ui";
+import { App } from "./app";
 
 export { calls, json, none, until } from "@rabbit-ears/core/test-support";
 
@@ -51,8 +52,8 @@ export function renderAdmin(
   { token = "tok" as string | null } = {},
 ) {
   history.replaceState(null, "", `/admin${path}`);
-  if (token) localStorage.setItem("rabbit-ears.admin.token", token);
-  else localStorage.removeItem("rabbit-ears.admin.token");
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
   const client = newQueryClient();
   return { client, ...render(<App client={client} fetch={mockFetch(routes)} />) };
 }

@@ -9,7 +9,7 @@ import { createApi } from "@rabbit-ears/core";
 import { mockFetch, type Handler } from "@rabbit-ears/core/test-support";
 import type { Together } from "@rabbit-ears/core/together";
 import { uid } from "@rabbit-ears/core/uid";
-import { newQueryClient } from "../app";
+import { newQueryClient } from "@rabbit-ears/web-ui";
 import { SessionContext, type Session } from "../session";
 import { calls, json, me, none, page, renderApp, shell, ts, until } from "../test-support";
 import { useHoldCard } from "./together-hold";

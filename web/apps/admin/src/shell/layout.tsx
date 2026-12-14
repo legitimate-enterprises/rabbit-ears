@@ -5,12 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { ApiError, ok } from "@rabbit-ears/core";
 import { Brand } from "@rabbit-ears/web-ui";
+import { POLL_MS } from "../poll";
 import { routeOf, ROUTES } from "../routes";
 import { toClient, toWho, useAdmin } from "../session";
 import { PageBoundary } from "./page-boundary";
 
 /** How often the sidebar asks what needs attention, while the window is in view. */
-const ATTENTION_MS = 5000;
 
 /**
  * The count beside Needs attention. A page that settles something invalidates
@@ -24,7 +24,7 @@ function useAttentionCount() {
       const c = await ok(api.GET("/attention"));
       return c.identity + c.unstreamable + c.missing + c.failed;
     },
-    refetchInterval: ATTENTION_MS,
+    refetchInterval: POLL_MS,
   });
   // A device signed out, locked or switched off its admin since is told on every page by this
   // poll; else the next one retries.

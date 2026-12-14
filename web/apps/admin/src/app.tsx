@@ -1,14 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { newQueryClient } from "@rabbit-ears/web-ui";
 import { BrowserRouter } from "react-router";
 import { Boot } from "./boot";
-
-/** A fresh cache: data stays until a poll, a mutation or a page's own refetch reads it again. */
-export const newQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: { staleTime: Infinity, retry: false, refetchOnWindowFocus: false },
-    },
-  });
 
 export function App({
   client = newQueryClient(),

@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router";
 import { API_BASE, createApi } from "@rabbit-ears/core";
 import { mockFetch, type Handler } from "@rabbit-ears/core/test-support";
-import { newQueryClient } from "./app";
+import { newQueryClient } from "@rabbit-ears/web-ui";
 import { SessionContext, type Session } from "./session";
 import { acct, health, me } from "./test-support";
 

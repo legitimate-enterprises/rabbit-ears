@@ -13,7 +13,9 @@ export {
   report,
   reporter,
   titleFor,
+  TOKEN_KEY,
   tokens,
 } from "./platform";
+export { newQueryClient } from "./query-client";
 export { Accept, dashed, Reset, SignIn } from "./sign-in";
 export { serverChangelog, webChangelog } from "./changelogs";

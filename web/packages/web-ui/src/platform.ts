@@ -3,7 +3,8 @@
 import { API_BASE, browserModel, createApi, type Api, type TokenStore } from "@rabbit-ears/core";
 import { Reporter } from "@rabbit-ears/core/report";
 
-const KEY = "rabbit-ears.admin.token";
+/** The localStorage key of the device token, shared by the client and admin apps. */
+export const TOKEN_KEY = "rabbit-ears.admin.token";
 
 // The token's copy for <img>, which cannot send it in a header; the server takes it on image
 // routes only. Named after the port, as cookies are shared by every port of a host.
@@ -18,7 +19,7 @@ export const tokens: TokenStore = {
   // Reading it restores its cookie, which a browser may drop on its own.
   get() {
     try {
-      const t = localStorage.getItem(KEY) ?? undefined;
+      const t = localStorage.getItem(TOKEN_KEY) ?? undefined;
       if (t) mirror(t);
       return t;
     } catch {
@@ -28,8 +29,8 @@ export const tokens: TokenStore = {
   set(t) {
     mirror(t);
     try {
-      if (t) localStorage.setItem(KEY, t);
-      else localStorage.removeItem(KEY);
+      if (t) localStorage.setItem(TOKEN_KEY, t);
+      else localStorage.removeItem(TOKEN_KEY);
     } catch {
       /* storage blocked: the session lasts until reload */
     }

@@ -13,6 +13,7 @@ import { ok, type Schemas } from "@rabbit-ears/core";
 import { local, LOG_LEVELS, PLATFORMS, platformName } from "@rabbit-ears/core/admin-format";
 import { Input, messageOf, toast } from "@rabbit-ears/web-ui";
 import { Card, Header, Tag } from "../components/common";
+import { POLL_MS } from "../poll";
 import { useAdmin } from "../session";
 
 type Entry = Schemas["LogEntry"];
@@ -44,7 +45,6 @@ const WINDOWS: [string, string, number][] = [
   ["month", "Last 30 days", 30 * 86400e3],
 ];
 const PAGE = 100;
-const POLL_MS = 5000;
 const KINDS: Record<Schemas["LogRefKind"], string> = {
   profile: "Profile",
   household: "Household",

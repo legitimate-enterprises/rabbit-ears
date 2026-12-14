@@ -15,9 +15,8 @@ import {
   target,
   type Known,
 } from "../components/dashboard-lookups";
+import { POLL_MS } from "../poll";
 import { useAdmin } from "../session";
-
-const POLL_MS = 5000;
 
 const ENCODER: Record<Schemas["Session"]["encoder"], string> = {
   videotoolbox: "VideoToolbox",
