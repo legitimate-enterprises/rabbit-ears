@@ -32,9 +32,9 @@ the active profile's `account_visible` pairs, as
 ------------------------------------------------------------------------
 ## Full CRUD Exceptions
 Every domain model has create, read-one, list, update and delete in the REST
-API. Only the models below are excepted, each for the operations named. A row
-the server writes itself (from a scan, a probe, playback, a transcode, a task
-run, sync bookkeeping or `account_visible` upkeep) is not an exception.
+API, except the models below, each for the operations named. Rows the server
+writes itself (from a scan, a probe, playback, a transcode, a task run, sync
+bookkeeping or `account_visible` upkeep) need no REST CRUD.
 - `api_key`: no update; rotate replaces its secret.
 - `device`: no create; sign-in, join and a TV link create it.
 - `device_link`: the TV sign-in handshake; create, poll, approve, deny, list
@@ -54,9 +54,10 @@ run, sync bookkeeping or `account_visible` upkeep) is not an exception.
   readiness actions only.
 - `play`: create only.
 - `server_info`: the settings singleton; read and replace only.
-- Rows written whole with their parent: `smart_group` and `smart_condition`
-  (playlist rules), `credit`, `item_metadata`, `home_row` (profile
-  preferences), `station_day`, `station_time`, and the `occasion_*` rows.
+- Rows written whole with their parent: `smart_list`, `smart_group` and
+  `smart_condition` (playlist rules), `credit`, `item_metadata`, `home_row`
+  (profile preferences), `station_day`, `station_time`, and the `occasion_*`
+  rows.
 
 
 ------------------------------------------------------------------------

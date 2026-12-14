@@ -14,7 +14,9 @@
   - PKs are UUIDv7; `uid.ID` in Go, 16-byte BLOBs in SQLite, lowercase strings
     in the API.
   - Tables carry `created_at` and `modified_at` (Unix ms set in Go), except
-    join and child tables.
+    join and child tables, and `watch_state`, `playlist_progress` and
+    `collection_progress`, which record a profile's progress as of the
+    client's `changed_at`.
   - Unless the data wouldn't reasonably have a user-actor, tables carry FKs for
     `created_by` and `modified_by`.
   - Store temporal values as UTC instants; convert to local time in the view.
