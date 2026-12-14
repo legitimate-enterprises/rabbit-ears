@@ -5,29 +5,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func TestOffer(t *testing.T) {
 	d := dbtest.Open(t)
-	var ids []uid.ID
-	for _, name := range []string{"a", "b", "kid"} {
-		a := &account.Account{Kind: account.Adult, Email: name + "@example.test", Name: name}
-		if err := account.New(d).Create(a, nil); err != nil {
-			t.Fatal(err)
-		}
-		ids = append(ids, a.ID)
-	}
-	from, to, kid := ids[0], ids[1], ids[2]
-	h := &household.Household{Name: "Home", AdultID: from}
-	if err := household.New(d).Create(h, nil); err != nil {
-		t.Fatal(err)
-	}
+	from, to, kid := seed.Adult(t, d, "a@example.test").ID, seed.Adult(t, d, "b@example.test").ID, seed.Adult(t, d, "kid@example.test").ID
+	h := seed.Household(t, d, from)
 	r := offer.New(d)
 	now := time.UnixMilli(1_700_000_000_000).UTC()
 	life := time.Hour

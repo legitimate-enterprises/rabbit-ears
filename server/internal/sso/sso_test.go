@@ -7,6 +7,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sso"
 )
 
@@ -43,10 +44,7 @@ func TestProvidersAndIdentities(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 
-	a := &account.Account{Kind: account.Adult, Email: "ada@example.com", Name: "Ada"}
-	if err := account.New(d).Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
+	a := seed.Adult(t, d, "ada@example.com")
 	id := &sso.Identity{AccountID: a.ID, ProviderID: p.ID, Subject: "sub-1", Email: "ada@example.com"}
 	if err := r.CreateIdentity(id); err != nil {
 		t.Fatal(err)
@@ -54,10 +52,7 @@ func TestProvidersAndIdentities(t *testing.T) {
 	if err := r.CreateIdentity(&sso.Identity{AccountID: a.ID, ProviderID: p.ID, Subject: "sub-2"}); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("one identity per account and provider: %v", err)
 	}
-	b := &account.Account{Kind: account.Adult, Email: "bo@example.com", Name: "Bo"}
-	if err := account.New(d).Create(b, nil); err != nil {
-		t.Fatal(err)
-	}
+	b := seed.Adult(t, d, "bo@example.com")
 	if err := r.CreateIdentity(&sso.Identity{AccountID: b.ID, ProviderID: p.ID, Subject: "sub-1"}); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("one account per subject: %v", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
@@ -223,10 +224,7 @@ func TestAllowListInheritsFromAncestors(t *testing.T) {
 	if err := ar.Create(k, nil); err != nil {
 		t.Fatal(err)
 	}
-	l := &library.Library{Name: "tv", Kind: library.TV}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.TV)
 	show := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "S"}
 	if err := ir.Create(show); err != nil {
 		t.Fatal(err)

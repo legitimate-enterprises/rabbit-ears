@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
@@ -27,11 +28,7 @@ type fx struct {
 
 func setup(t *testing.T) *fx {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	return &fx{t: t, d: d, eds: edition.New(d), files: mediafile.New(d), items: item.New(d), lib: l.ID}
+	return &fx{t: t, d: d, eds: edition.New(d), files: mediafile.New(d), items: item.New(d), lib: seed.Library(t, d, library.Movies).ID}
 }
 
 func (x *fx) movie() uid.ID {

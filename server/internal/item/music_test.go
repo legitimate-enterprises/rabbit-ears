@@ -9,6 +9,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -169,10 +170,7 @@ func titles[T any](vs []T, title func(T) string) []string {
 // album artist.
 func TestMusicViews(t *testing.T) {
 	d := dbtest.OpenPreferLocal(t)
-	music := &library.Library{Name: "Music", Kind: library.Music}
-	if err := library.New(d).Create(music, nil); err != nil {
-		t.Fatal(err)
-	}
+	music := seed.Library(t, d, library.Music)
 	r, files := item.New(d), mediafile.New(d)
 	band := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "The Band", SortTitle: item.SortName("The Band")})
 	abba := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "Abba", SortTitle: "Abba"})
@@ -273,10 +271,7 @@ func TestMusicViews(t *testing.T) {
 // Refresh all makes albums due too; artists and songs are filled by them.
 func TestMarkAllDueIncludesAlbums(t *testing.T) {
 	d := dbtest.OpenPreferLocal(t)
-	music := &library.Library{Name: "Music", Kind: library.Music}
-	if err := library.New(d).Create(music, nil); err != nil {
-		t.Fatal(err)
-	}
+	music := seed.Library(t, d, library.Music)
 	r := item.New(d)
 	ar := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "A"})
 	al := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &ar.ID, Kind: item.Album, ParsedTitle: "B"})
@@ -294,10 +289,7 @@ func TestMarkAllDueIncludesAlbums(t *testing.T) {
 // row by its key among many, never walking every artist, album or song.
 func TestMusicByIDSearchesTheKey(t *testing.T) {
 	d := dbtest.Open(t)
-	music := &library.Library{Name: "Music", Kind: library.Music}
-	if err := library.New(d).Create(music, nil); err != nil {
-		t.Fatal(err)
-	}
+	music := seed.Library(t, d, library.Music)
 	p := &dbtest.Planner{DBTX: d}
 	r := item.New(p)
 	band := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "Band"})

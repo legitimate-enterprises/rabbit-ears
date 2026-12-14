@@ -8,9 +8,8 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/together"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -20,14 +19,8 @@ type person struct{ account, device uid.ID }
 
 func TestWatchTogether(t *testing.T) {
 	d := dbtest.Open(t)
-	owner := &account.Account{Kind: account.Adult, Email: "h@example.test", Name: "Helga"}
-	if err := account.New(d).Create(owner, nil); err != nil {
-		t.Fatal(err)
-	}
-	h := &household.Household{Name: "Home", AdultID: owner.ID}
-	if err := household.New(d).Create(h, nil); err != nil {
-		t.Fatal(err)
-	}
+	owner := seed.Adult(t, d, "h@example.test")
+	h := seed.Household(t, d, owner.ID)
 	other := &account.Account{Kind: account.Adult, Email: "j@example.test", Name: "Joan", HouseholdID: &h.ID}
 	if err := account.New(d).Create(other, nil); err != nil {
 		t.Fatal(err)
@@ -40,14 +33,7 @@ func TestWatchTogether(t *testing.T) {
 		}
 		people = append(people, person{a, dev.ID})
 	}
-	l := &library.Library{Name: "Movies", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	movie := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "Dune"}
-	if err := item.New(d).Create(movie); err != nil {
-		t.Fatal(err)
-	}
+	movie := seed.Movie(t, d, seed.Library(t, d, library.Movies).ID, "Dune")
 
 	r := together.New(d)
 	now := time.Now().UTC().Truncate(time.Millisecond)

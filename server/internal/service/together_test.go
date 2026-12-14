@@ -8,6 +8,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -54,10 +55,7 @@ func newJoinedPair(t *testing.T, start time.Time) joinedPair {
 		must(device.New(d).Create(dev))
 		members = append(members, together.Member{AccountID: a.ID, DeviceID: dev.ID})
 	}
-	l := &library.Library{Name: "Movies", Kind: library.Movies}
-	must(library.New(d).Create(l, nil))
-	movie := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "Dune"}
-	must(item.New(d).Create(movie))
+	movie := seed.Movie(t, d, seed.Library(t, d, library.Movies).ID, "Dune")
 
 	s := service.NewWatchTogetherService(together.New(d), item.New(d), account.New(d))
 	now := start

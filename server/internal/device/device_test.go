@@ -8,23 +8,15 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func household1(t *testing.T, d db.DBTX, email string) (uid.ID, uid.ID) {
 	t.Helper()
-	ar := account.New(d)
-	a := &account.Account{Kind: account.Adult, Email: email, Name: email, PasswordHash: "x"}
-	if err := ar.Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	h := &household.Household{Name: email, AdultID: a.ID}
-	if err := household.New(d).Create(h, nil); err != nil {
-		t.Fatal(err)
-	}
-	return a.ID, h.ID
+	a := seed.Adult(t, d, email)
+	return a.ID, seed.Household(t, d, a.ID).ID
 }
 
 func TestDevice(t *testing.T) {

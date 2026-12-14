@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -330,8 +331,7 @@ func TestBoundsAheadGivesWayToPlays(t *testing.T) {
 func clipFile(t *testing.T, clip string, durationMs int64) (*mediafile.Repo, *mediafile.File) {
 	t.Helper()
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	must(t, library.New(d).Create(l, nil))
+	l := seed.Library(t, d, library.Movies)
 	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "x"}
 	must(t, item.New(d).Create(it))
 	files := mediafile.New(d)

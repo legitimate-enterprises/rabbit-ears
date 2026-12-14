@@ -5,12 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -28,26 +26,13 @@ func plan() []*session.PlanEntry {
 
 func setup(t *testing.T) (*session.Repo, *session.Session) {
 	d := dbtest.Open(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", PasswordHash: "x"}
-	if err := account.New(d).Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	h := &household.Household{Name: "h", AdultID: a.ID}
-	if err := household.New(d).Create(h, nil); err != nil {
-		t.Fatal(err)
-	}
+	a := seed.Adult(t, d, "a@example.test")
+	h := seed.Household(t, d, a.ID)
 	dev := &device.Device{TokenHash: "t", Name: "d", Platform: "web", AccountID: a.ID, HouseholdID: h.ID}
 	if err := device.New(d).Create(dev); err != nil {
 		t.Fatal(err)
 	}
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "m"}
-	if err := item.New(d).Create(it); err != nil {
-		t.Fatal(err)
-	}
+	it := seed.Movie(t, d, seed.Library(t, d, library.Movies).ID, "m")
 	f := &mediafile.File{ItemID: &it.ID, Path: "/a.mkv"}
 	if err := mediafile.New(d).CreateFile(f); err != nil {
 		t.Fatal(err)

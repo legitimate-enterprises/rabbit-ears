@@ -8,19 +8,14 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func TestHomeRows(t *testing.T) {
 	d := dbtest.Open(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A"}
-	b := &account.Account{Kind: account.Adult, Email: "b@example.test", Name: "B"}
-	for _, x := range []*account.Account{a, b} {
-		if err := account.New(d).Create(x, nil); err != nil {
-			t.Fatal(err)
-		}
-	}
+	a, b := seed.Adult(t, d, "a@example.test"), seed.Adult(t, d, "b@example.test")
 	r := homerow.New(d)
 	defaults := []homerow.Row{{Kind: "next_up", Enabled: true}, {Kind: "on_now", Enabled: true}, {Kind: "occasion", Enabled: true},
 		{Kind: "recently_added", Enabled: true}, {Kind: "new_videos", Enabled: true}}

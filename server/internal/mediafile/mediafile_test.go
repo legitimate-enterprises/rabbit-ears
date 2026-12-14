@@ -14,6 +14,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
@@ -26,14 +27,8 @@ func i(n int) *int { return &n }
 
 func setup(t *testing.T) (*mediafile.Repo, uid.ID, uid.ID) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "x"}
-	if err := item.New(d).Create(it); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.Movies)
+	it := seed.Movie(t, d, l.ID, "x")
 	return mediafile.New(d), l.ID, it.ID
 }
 
@@ -308,14 +303,8 @@ func gone(paths ...string) bool {
 // A deleted file's seek preview frames and chapter thumbnails go with it.
 func TestDeleteFileRemovesWhatWasMadeFromIt(t *testing.T) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "x"}
-	if err := item.New(d).Create(it); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.Movies)
+	it := seed.Movie(t, d, l.ID, "x")
 	r := mediafile.New(d)
 	f := &mediafile.File{ItemID: &it.ID, Path: "/m/a.mkv"}
 	if err := r.CreateFile(f); err != nil {
@@ -334,14 +323,8 @@ func TestDeleteFileRemovesWhatWasMadeFromIt(t *testing.T) {
 // file deleted after the folder moved still takes it off disk.
 func TestDeleteFileAfterTheDataFolderMoved(t *testing.T) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "m", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "x"}
-	if err := item.New(d).Create(it); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.Movies)
+	it := seed.Movie(t, d, l.ID, "x")
 	r := mediafile.New(d)
 	f := &mediafile.File{ItemID: &it.ID, Path: "/m/a.mkv"}
 	if err := r.CreateFile(f); err != nil {
@@ -371,10 +354,7 @@ func TestDeleteFileAfterTheDataFolderMoved(t *testing.T) {
 // with it and its descendants, and keeps what another title's file has.
 func TestDeleteItemRemovesWhatWasMadeFromItsFiles(t *testing.T) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "t", Kind: library.TV}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.TV)
 	items := item.New(d)
 	show := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "s"}
 	if err := items.Create(show); err != nil {

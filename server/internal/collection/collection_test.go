@@ -10,6 +10,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -27,20 +28,13 @@ func setup(t *testing.T) fixture {
 	t.Helper()
 	d := dbtest.OpenPreferLocal(t)
 	f := fixture{d: d, r: collection.New(d), items: item.New(d)}
-	l := &library.Library{Name: "Movies", Kind: library.Movies}
-	must(t, library.New(d).Create(l, nil))
-	f.lib = l.ID
+	f.lib = seed.Library(t, d, library.Movies).ID
 	kid := uid.N(999)
 	f.kidPG = item.Audience{Kid: true, AccountID: &kid, Movie: []string{"G", "PG"}}
 	return f
 }
 
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = seed.Must
 
 func (f fixture) movie(t *testing.T, title, date, rating string) uid.ID {
 	t.Helper()

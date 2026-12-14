@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -16,18 +16,8 @@ import (
 
 func setup(t *testing.T) (*watchstate.Repo, uid.ID, uid.ID, []uid.ID) {
 	d := dbtest.Open(t)
-	a, b := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A"}, &account.Account{Kind: account.Adult, Email: "b@example.test", Name: "B"}
-	ar := account.New(d)
-	if err := ar.Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := ar.Create(b, nil); err != nil {
-		t.Fatal(err)
-	}
-	l := &library.Library{Name: "tv", Kind: library.TV}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	a, b := seed.Adult(t, d, "a@example.test"), seed.Adult(t, d, "b@example.test")
+	l := seed.Library(t, d, library.TV)
 	ir := item.New(d)
 	show := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "S"}
 	if err := ir.Create(show); err != nil {

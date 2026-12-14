@@ -9,9 +9,9 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -30,28 +30,19 @@ type world struct {
 	devices *device.Repo
 }
 
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = seed.Must
 
 func setup(t *testing.T) world {
 	t.Helper()
 	d := dbtest.Open(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A"}
-	must(t, account.New(d).Create(a, nil))
-	h := &household.Household{Name: "H", AdultID: a.ID}
-	must(t, household.New(d).Create(h, nil))
+	a := seed.Adult(t, d, "a@example.test")
+	h := seed.Household(t, d, a.ID)
 	k := &account.Account{Kind: account.Kid, Name: "K", HouseholdID: &h.ID, MovieCeiling: "PG"}
 	must(t, account.New(d).Create(k, nil))
 	dev := &device.Device{TokenHash: "x", Name: "Phone", Platform: "ios", AccountID: a.ID, HouseholdID: h.ID}
 	must(t, device.New(d).Create(dev))
-	l := &library.Library{Name: "Movies", Kind: library.Movies}
-	must(t, library.New(d).Create(l, nil))
-	m := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "Heat"}
-	must(t, item.New(d).Create(m))
+	l := seed.Library(t, d, library.Movies)
+	m := seed.Movie(t, d, l.ID, "Heat")
 	f := &mediafile.File{ItemID: &m.ID, Path: "/m/heat.mkv", SizeBytes: 10, FileModifiedAt: time.UnixMilli(1000).UTC(), Container: "mkv"}
 	must(t, mediafile.New(d).CreateFile(f))
 	return world{d, download.New(d), a.ID, k.ID, dev.ID, m.ID, f, device.New(d)}

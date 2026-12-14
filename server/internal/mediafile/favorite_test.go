@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -15,10 +16,7 @@ import (
 // a season that moves over whole; a favorite already there wins.
 func TestAbsorbKeepsFavorites(t *testing.T) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "tv", Kind: library.TV}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.TV)
 	items := item.New(d)
 	add := func(parent *uid.ID, kind string, season int) uid.ID {
 		it := &item.Item{LibraryID: l.ID, ParentID: parent, Kind: kind, ParsedTitle: "Lantern"}

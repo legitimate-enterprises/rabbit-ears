@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -28,21 +28,11 @@ type world struct {
 func newWorld(t *testing.T) world {
 	t.Helper()
 	d := dbtest.OpenPreferLocal(t)
-	l := &library.Library{Name: "YouTube", Kind: library.YouTube}
-	must(t, library.New(d).Create(l, nil))
-	w := world{r: youtube.New(d), items: item.New(d), files: mediafile.New(d), states: watchstate.New(d), library: l.ID}
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "Adult", PasswordHash: "x"}
-	must(t, account.New(d).Create(a, nil))
-	w.viewer = a.ID
-	return w
+	return world{r: youtube.New(d), items: item.New(d), files: mediafile.New(d), states: watchstate.New(d),
+		library: seed.Library(t, d, library.YouTube).ID, viewer: seed.Adult(t, d, "a@example.test").ID}
 }
 
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = seed.Must
 
 func (w world) item(t *testing.T, kind, title string, parent *uid.ID) uid.ID {
 	t.Helper()

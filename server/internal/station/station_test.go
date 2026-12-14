@@ -10,6 +10,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -59,10 +60,7 @@ func newWorld(t *testing.T) world {
 	check(t, account.New(d).Create(w.neighbor, nil))
 	w.kid = &account.Account{Kind: account.Kid, Name: "Kid", HouseholdID: &w.home, MovieCeiling: "PG", TVCeiling: "TV-Y"}
 	check(t, account.New(d).Create(w.kid, nil))
-	lib := &library.Library{Name: "Films", Kind: library.Movies}
-	check(t, library.New(d).Create(lib, nil))
-	m := &item.Item{LibraryID: lib.ID, Kind: item.Movie, ParsedTitle: "Lantern"}
-	check(t, item.New(d).Create(m))
+	m := seed.Movie(t, d, seed.Library(t, d, library.Movies).ID, "Lantern")
 	check(t, item.New(d).SetMetadata(&item.Metadata{ItemID: m.ID, Status: item.Matched, Title: "Lantern", ContentRating: "PG"}))
 	dur := int64(5400000)
 	f := &mediafile.File{ItemID: &m.ID, Path: "/films/lantern.mp4", SizeBytes: 1, FileModifiedAt: time.Now(), DurationMs: &dur}

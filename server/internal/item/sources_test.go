@@ -7,6 +7,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
@@ -155,10 +156,7 @@ func deref(s shownAs) string {
 func TestKidsReadTheShownRating(t *testing.T) {
 	d := dbtest.Open(t)
 	r := item.New(d)
-	l := &library.Library{Name: "mv", Kind: library.Movies}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	l := seed.Library(t, d, library.Movies)
 	m := mustCreate(t, r, &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "Cars"})
 	if err := r.SetMetadata(&item.Metadata{ItemID: m.ID, Status: item.Matched, ContentRating: "G"}); err != nil {
 		t.Fatal(err)

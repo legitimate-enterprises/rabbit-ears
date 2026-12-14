@@ -5,19 +5,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/passwordreset"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func TestReset(t *testing.T) {
 	d := dbtest.Open(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", PasswordHash: "x"}
-	if err := account.New(d).Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
+	a := seed.Adult(t, d, "a@example.test")
 	r := passwordreset.New(d)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	first := &passwordreset.Reset{TokenHash: "h1", AccountID: a.ID, ExpiresAt: now.Add(time.Hour)}

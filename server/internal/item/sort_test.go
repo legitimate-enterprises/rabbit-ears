@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -36,10 +37,7 @@ func TestSortTitleLeavesOutOneLeadingArticle(t *testing.T) {
 // that changes which.
 func TestSortTitleFollowsTheShownTitle(t *testing.T) {
 	d := dbtest.OpenPreferLocal(t)
-	lib := &library.Library{Name: "mv", Kind: library.Movies}
-	if err := library.New(d).Create(lib, nil); err != nil {
-		t.Fatal(err)
-	}
+	lib := seed.Library(t, d, library.Movies)
 	r := item.New(d)
 	m := mustCreate(t, r, &item.Item{LibraryID: lib.ID, Kind: item.Movie, ParsedTitle: "The Matrix"})
 	sorts := func(step, want string) {
@@ -125,9 +123,4 @@ func parsed(its []*item.Item) []string {
 	return out
 }
 
-func must(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
+var must = seed.Must

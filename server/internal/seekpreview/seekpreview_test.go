@@ -7,7 +7,7 @@ import (
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/seekpreview"
@@ -16,14 +16,7 @@ import (
 
 func TestPutReplacesPerFileAndCascades(t *testing.T) {
 	d := dbtest.Open(t)
-	l := &library.Library{Name: "L", Kind: library.Movies, ScanHour: 3}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
-	it := &item.Item{LibraryID: l.ID, Kind: item.Movie, ParsedTitle: "F"}
-	if err := item.New(d).Create(it); err != nil {
-		t.Fatal(err)
-	}
+	it := seed.Movie(t, d, seed.Library(t, d, library.Movies).ID, "F")
 	files := mediafile.New(d)
 	var fs []*mediafile.File
 	for _, p := range []string{"/a.mkv", "/b.mkv"} {

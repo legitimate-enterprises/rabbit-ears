@@ -5,25 +5,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/devicelink"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
 func TestDecideCollectAndStatus(t *testing.T) {
 	d := dbtest.Open(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", PasswordHash: "x"}
-	if err := account.New(d).Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	h := &household.Household{Name: "H", AdultID: a.ID}
-	if err := household.New(d).Create(h, nil); err != nil {
-		t.Fatal(err)
-	}
+	a := seed.Adult(t, d, "a@example.test")
+	h := seed.Household(t, d, a.ID)
 	dev := &device.Device{TokenHash: "t", Name: "TV", Platform: "roku", AccountID: a.ID, HouseholdID: h.ID}
 	if err := device.New(d).Create(dev); err != nil {
 		t.Fatal(err)

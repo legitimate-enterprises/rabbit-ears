@@ -12,6 +12,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/seed"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
@@ -47,14 +48,8 @@ func (f fixture) songsAlbumArtist(t *testing.T) *uid.ID {
 func setup(t *testing.T) fixture {
 	t.Helper()
 	d := dbtest.OpenPreferLocal(t)
-	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A"}
-	if err := account.New(d).Create(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	l := &library.Library{Name: "Music", Kind: library.Music}
-	if err := library.New(d).Create(l, nil); err != nil {
-		t.Fatal(err)
-	}
+	a := seed.Adult(t, d, "a@example.test")
+	l := seed.Library(t, d, library.Music)
 	f := fixture{r: playlist.New(d), items: item.New(d), adult: a.ID, lib: l.ID, d: d}
 	artist := &item.Item{LibraryID: l.ID, Kind: item.Artist, ParsedTitle: "Artist"}
 	if err := f.items.Create(artist); err != nil {
@@ -329,10 +324,7 @@ func TestPlayOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tv := &library.Library{Name: "TV", Kind: library.TV}
-	if err := library.New(f.d).Create(tv, nil); err != nil {
-		t.Fatal(err)
-	}
+	tv := seed.Library(t, f.d, library.TV)
 	show := mk(&item.Item{LibraryID: tv.ID, Kind: item.Show, ParsedTitle: "Show"})
 	s2 := mk(&item.Item{LibraryID: tv.ID, ParentID: &show, Kind: item.Season, ParsedTitle: "Show", SeasonNumber: n(2)})
 	s0 := mk(&item.Item{LibraryID: tv.ID, ParentID: &show, Kind: item.Season, ParsedTitle: "Show", SeasonNumber: n(0)})
@@ -438,10 +430,7 @@ func TestPlayOrderKeepsToTheAudience(t *testing.T) {
 		}
 		return it.ID
 	}
-	tv := &library.Library{Name: "TV", Kind: library.TV}
-	if err := library.New(f.d).Create(tv, nil); err != nil {
-		t.Fatal(err)
-	}
+	tv := seed.Library(t, f.d, library.TV)
 	show := mk(&item.Item{LibraryID: tv.ID, Kind: item.Show, ParsedTitle: "Show"})
 	s1 := mk(&item.Item{LibraryID: tv.ID, ParentID: &show, Kind: item.Season, ParsedTitle: "Show", SeasonNumber: n(1)})
 	s2 := mk(&item.Item{LibraryID: tv.ID, ParentID: &show, Kind: item.Season, ParsedTitle: "Show", SeasonNumber: n(2)})
@@ -520,10 +509,7 @@ func TestPlayOrderKeepsToTheAudience(t *testing.T) {
 // runtime, and an entry whose edition lost its files is skipped.
 func TestPlayOrderEditions(t *testing.T) {
 	f := setup(t)
-	films := &library.Library{Name: "Films", Kind: library.Movies}
-	if err := library.New(f.d).Create(films, nil); err != nil {
-		t.Fatal(err)
-	}
+	films := seed.Library(t, f.d, library.Movies)
 	m := &item.Item{LibraryID: films.ID, Kind: item.Movie, ParsedTitle: "Lantern"}
 	if err := f.items.Create(m); err != nil {
 		t.Fatal(err)
@@ -574,10 +560,7 @@ func TestPlayOrderEditions(t *testing.T) {
 // playback.
 func TestPlayOrderDefaultSkipsMissingFiles(t *testing.T) {
 	f := setup(t)
-	films := &library.Library{Name: "Films", Kind: library.Movies}
-	if err := library.New(f.d).Create(films, nil); err != nil {
-		t.Fatal(err)
-	}
+	films := seed.Library(t, f.d, library.Movies)
 	m := &item.Item{LibraryID: films.ID, Kind: item.Movie, ParsedTitle: "Lantern"}
 	if err := f.items.Create(m); err != nil {
 		t.Fatal(err)
@@ -687,10 +670,7 @@ func TestExpand(t *testing.T) {
 // episode's from its show, a movie's its own; an unrated row is "".
 func TestRatings(t *testing.T) {
 	f := setup(t)
-	tv := &library.Library{Name: "TV", Kind: library.TV}
-	if err := library.New(f.d).Create(tv, nil); err != nil {
-		t.Fatal(err)
-	}
+	tv := seed.Library(t, f.d, library.TV)
 	mk := func(it *item.Item) uid.ID {
 		t.Helper()
 		if err := f.items.Create(it); err != nil {
