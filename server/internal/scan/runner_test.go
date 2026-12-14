@@ -1,8 +1,10 @@
 package scan
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -703,5 +705,38 @@ func TestSeekPreviewsKeepKeyframes(t *testing.T) {
 	}
 	if need, _ := e.files.NeedingKeyframes(); probes != 1 || len(need) != 0 {
 		t.Fatalf("%d probes, %d files need keyframes", probes, len(need))
+	}
+}
+
+// A run closed while its work went on, as a restart's sweep closes one,
+// cannot take the work's progress or summary; each is logged, not dropped.
+func TestUnsavedProgressAndSummaryAreLogged(t *testing.T) {
+	var logged bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	e := newEnv(t, library.Movies, "")
+	r, tasks := newRunner(t, e)
+	r.Purge = func(context.Context) (string, error) {
+		p, err := tasks.ByName("Purge sync history")
+		if err != nil {
+			return "", err
+		}
+		run, err := tasks.LastRun(p.ID)
+		if err != nil {
+			return "", err
+		}
+		return "purged", tasks.FinishRun(run.ID, "", *e.clock)
+	}
+	must(t, r.Sync())
+	p, err := tasks.ByName("Purge sync history")
+	must(t, err)
+	if err := r.execute(context.Background(), p); err == nil {
+		t.Fatal("finishing a closed run succeeded")
+	}
+	for _, want := range []string{"Could not save task progress", "Could not save task summary"} {
+		if !strings.Contains(logged.String(), want) {
+			t.Errorf("%q not logged in %s", want, logged.String())
+		}
 	}
 }
