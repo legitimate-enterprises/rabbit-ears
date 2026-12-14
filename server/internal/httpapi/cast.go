@@ -3,8 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"mime"
-	"path/filepath"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -114,20 +112,9 @@ func (s *Server) GetStreamArtwork(ctx context.Context, r api.GetStreamArtworkReq
 	if err != nil {
 		return nil, err
 	}
-	it, err := s.svc.Items.Repo().Get(v.ItemID)
-	if err != nil {
-		return nil, err
-	}
-	path, err := s.svc.Items.Artwork(ctx, it, item.Audience{}, false)
-	if err != nil {
-		return nil, err
-	}
-	f, size, tag, err := openArtwork(path, r.Params.IfNoneMatch)
-	out := api.CustomImageImageResponse{ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
-		Headers: api.CustomImageResponseHeaders{CacheControl: "private, no-cache", ETag: tag}}
-	if err != nil || f == nil {
+	out, err := s.itemImage(ctx, v.ItemID, item.Audience{}, false, r.Params.IfNoneMatch)
+	if err != nil || out.Body == nil {
 		return current(out), err
 	}
-	out.Body = f
 	return api.GetStreamArtwork200ImageResponse{CustomImageImageResponse: out}, nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/cover"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -84,23 +85,7 @@ func (s *Server) serveCover(ctx context.Context, c *cover.Cover, ifNoneMatch *st
 		return api.CustomImageImageResponse{}, errNotFound
 	}
 	if c.ItemID != nil {
-		it, err := s.svc.Items.Repo().Get(*c.ItemID)
-		if err != nil {
-			return api.CustomImageImageResponse{}, err
-		}
-		path, err := s.svc.Items.Artwork(ctx, it, audience(ctx), c.Backdrop)
-		if err != nil {
-			return api.CustomImageImageResponse{}, err
-		}
-		// The cover's address stays while the title's art can change, so
-		// every use revalidates.
-		f, size, tag, err := openArtwork(path, ifNoneMatch)
-		out := api.CustomImageImageResponse{ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
-			Headers: api.CustomImageResponseHeaders{CacheControl: "private, no-cache", ETag: tag}}
-		if f != nil {
-			out.Body = f
-		}
-		return out, err
+		return s.itemImage(ctx, *c.ItemID, audience(ctx), c.Backdrop, ifNoneMatch)
 	}
 	tag := `"cover/` + c.ID.String() + `"`
 	out := api.CustomImageImageResponse{ContentType: "image/jpeg", Headers: api.CustomImageResponseHeaders{CacheControl: artworkCache, ETag: tag}}
@@ -109,6 +94,28 @@ func (s *Server) serveCover(ctx context.Context, c *cover.Cover, ifNoneMatch *st
 	}
 	b, err := s.svc.Covers.Repo().JPEG(c.ID)
 	out.Body, out.ContentLength = bytes.NewReader(b), int64(len(b))
+	return out, err
+}
+
+// itemImage opens a title's artwork as aud sees it. Its body is nil when
+// ifNoneMatch already names it.
+func (s *Server) itemImage(ctx context.Context, id uid.ID, aud item.Audience, backdrop bool, ifNoneMatch *string) (api.CustomImageImageResponse, error) {
+	it, err := s.svc.Items.Repo().Get(id)
+	if err != nil {
+		return api.CustomImageImageResponse{}, err
+	}
+	path, err := s.svc.Items.Artwork(ctx, it, aud, backdrop)
+	if err != nil {
+		return api.CustomImageImageResponse{}, err
+	}
+	// The address stays while the title's art can change, so every use
+	// revalidates.
+	f, size, tag, err := openArtwork(path, ifNoneMatch)
+	out := api.CustomImageImageResponse{ContentType: mime.TypeByExtension(filepath.Ext(path)), ContentLength: size,
+		Headers: api.CustomImageResponseHeaders{CacheControl: "private, no-cache", ETag: tag}}
+	if f != nil {
+		out.Body = f
+	}
 	return out, err
 }
 
