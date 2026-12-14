@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
@@ -33,7 +34,7 @@ func youtubeEnv(t *testing.T) *env {
 
 func (e *env) videos() map[string]*youtube.VideoView {
 	e.t.Helper()
-	vs, err := e.s.YouTube.Videos(youtube.VideoFilter{LibraryID: &e.lib.ID, Limit: -1})
+	vs, err := e.s.YouTube.Videos(youtube.VideoFilter{LibraryID: &e.lib.ID, Limit: db.NoLimit})
 	if err != nil {
 		e.t.Fatal(err)
 	}

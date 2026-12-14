@@ -250,9 +250,7 @@ func (r *Repo) Playing(accountID uid.ID, since time.Time) ([]*Session, error) {
 
 // List pages all sessions, newest first.
 func (r *Repo) List(limit, offset int) ([]*Session, error) {
-	if limit <= 0 {
-		limit = 100
-	}
+	limit = db.Limit(limit)
 	return r.list(`SELECT `+cols+` FROM playback_session ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`, limit, offset)
 }
 

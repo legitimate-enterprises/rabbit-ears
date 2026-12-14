@@ -344,7 +344,7 @@ func (s *ItemService) artistArt(ctx context.Context, id uid.ID, a item.Audience,
 	if backdrop {
 		return "", db.ErrNotFound
 	}
-	albums, err := s.repo.Albums(item.MusicFilter{ArtistID: &id, Sort: "year", Clean: a.Kid, Limit: 1000})
+	albums, err := s.repo.Albums(item.MusicFilter{ArtistID: &id, Sort: "year", Clean: a.Kid, Limit: db.NoLimit})
 	if err != nil {
 		return "", err
 	}

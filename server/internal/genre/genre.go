@@ -104,9 +104,7 @@ func (r *Repo) query(q string, args ...any) ([]*Genre, error) {
 
 // List pages genres by name.
 func (r *Repo) List(f Filter) ([]*Genre, error) {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
+	f.Limit = db.Limit(f.Limit)
 	return r.query(`SELECT `+cols+` FROM genre WHERE `+seen+` ORDER BY name, id LIMIT ?2 OFFSET ?3`,
 		append([]any{f.LibraryID, f.Limit, f.Offset, nil, nil}, f.Audience.Args()...)...)
 }

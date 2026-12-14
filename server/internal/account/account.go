@@ -212,9 +212,7 @@ func (r *Repo) query(q string, args ...any) ([]*Account, error) {
 
 // List returns accounts of a kind ("" for all) ordered by name, paged.
 func (r *Repo) List(kind string, limit, offset int) ([]*Account, error) {
-	if limit <= 0 {
-		limit = 100
-	}
+	limit = db.Limit(limit)
 	return r.query(`SELECT `+cols+` FROM account WHERE (?1 = '' OR kind = ?1) ORDER BY name COLLATE NOCASE, id LIMIT ?2 OFFSET ?3`, kind, limit, offset)
 }
 

@@ -187,7 +187,7 @@ type Filter struct {
 	// UTC day, the occasion and the item instead of by title: the same all
 	// that day, another the next. It needs OccasionID.
 	Daily  time.Time
-	Limit  int // 0 means 100
+	Limit  int // 0 means db.DefaultLimit, db.NoLimit every row
 	Offset int
 	// OccasionID keeps the occasion's members.
 	OccasionID *uid.ID
@@ -419,9 +419,7 @@ func (r *Repo) query(q string, args ...any) ([]*Item, error) {
 // any other kind's parsed title, ignoring case, then season and episode
 // number.
 func (r *Repo) List(f Filter) ([]*Item, error) {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
+	f.Limit = db.Limit(f.Limit)
 	if !f.Daily.IsZero() {
 		return r.daily(f)
 	}
@@ -461,8 +459,11 @@ func (r *Repo) daily(f Filter) ([]*Item, error) {
 		key[it.ID] = h.Sum64()
 	}
 	slices.SortFunc(all, func(x, y *Item) int { return cmp.Or(cmp.Compare(key[x.ID], key[y.ID]), x.ID.Compare(y.ID)) })
-	from := min(f.Offset, len(all))
-	return all[from:min(from+f.Limit, len(all))], nil
+	from, to := min(f.Offset, len(all)), len(all)
+	if f.Limit >= 0 {
+		to = min(from+f.Limit, len(all))
+	}
+	return all[from:to], nil
 }
 
 // Count returns how many items match f, ignoring paging.

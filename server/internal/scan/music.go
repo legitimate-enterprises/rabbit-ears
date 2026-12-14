@@ -302,7 +302,7 @@ func (s *Scanner) renameAbove(lib *library.Library, path string, in songInfo, su
 	if err != nil {
 		return err
 	}
-	albums, err := s.Items.List(item.Filter{ParentID: &artist.ID, Kind: item.Album, Limit: 100000})
+	albums, err := s.Items.List(item.Filter{ParentID: &artist.ID, Kind: item.Album, Limit: db.NoLimit})
 	if err != nil {
 		return err
 	}
@@ -320,7 +320,7 @@ func (s *Scanner) renameMoved(it *item.Item, name string, year *int, albums []*i
 		return err
 	}
 	for _, al := range albums {
-		songs, err := s.Items.List(item.Filter{ParentID: &al.ID, Kind: item.Song, Limit: 100000})
+		songs, err := s.Items.List(item.Filter{ParentID: &al.ID, Kind: item.Song, Limit: db.NoLimit})
 		if err != nil {
 			return err
 		}

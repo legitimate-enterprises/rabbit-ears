@@ -143,9 +143,7 @@ func (r *Repo) InsertClient(e *Entry) error {
 
 // List returns matching entries, newest first, each with its parts.
 func (r *Repo) List(f Filter) ([]*Entry, error) {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
+	f.Limit = db.Limit(f.Limit)
 	allowed := append(slices.Clone(levels), Troubleshooting)
 	if f.MinLevel == Troubleshooting {
 		allowed = []string{Troubleshooting}

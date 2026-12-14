@@ -41,15 +41,13 @@ type MusicFilter struct {
 	// Clean keeps what a kid hears, as VisibleOf says, and counts and adds
 	// up only songs not explicit.
 	Clean  bool
-	Limit  int // 0 means 100
+	Limit  int // 0 means db.DefaultLimit, db.NoLimit every row
 	Offset int
 }
 
 // args binds f as ?1 to ?11 in the order the music queries use.
 func (f MusicFilter) args() []any {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
+	f.Limit = db.Limit(f.Limit)
 	ids, _ := json.Marshal(f.IDs)
 	return []any{f.LibraryID, f.ArtistID, f.AlbumID, f.GenreID, f.Letter, f.Q, string(ids), f.AccountID, f.Limit, f.Offset, f.Clean}
 }
@@ -311,10 +309,7 @@ func (r *Repo) RecentMusic(accountID uid.ID, kind string, limit, offset int) ([]
 	if kind == "" {
 		q = parts["album"] + ` UNION ALL ` + parts["playlist"]
 	}
-	if limit <= 0 {
-		limit = 100
-	}
-	rows, err := r.d.Query(`SELECT * FROM (`+q+`) ORDER BY 3 DESC, 2 LIMIT ?2 OFFSET ?3`, accountID, limit, offset)
+	rows, err := r.d.Query(`SELECT * FROM (`+q+`) ORDER BY 3 DESC, 2 LIMIT ?2 OFFSET ?3`, accountID, db.Limit(limit), offset)
 	return db.Collect(rows, err, func(s db.Scanner) (Recent, error) {
 		var v Recent
 		var at int64

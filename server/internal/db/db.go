@@ -120,6 +120,21 @@ func ExecOne(d DBTX, query string, args ...any) error {
 	return nil
 }
 
+// DefaultLimit is how many rows a repository's page holds when asked for 0.
+const DefaultLimit = 100
+
+// NoLimit, as a page's limit, asks a repository for every row.
+const NoLimit = -1
+
+// Limit is a page's limit as SQL binds it: DefaultLimit for 0, and every row
+// for a negative one, which SQLite reads as no limit.
+func Limit(n int) int {
+	if n == 0 {
+		return DefaultLimit
+	}
+	return n
+}
+
 // Ms encodes an instant as Unix milliseconds, so the stored value is UTC
 // whatever zone the caller's time carries.
 func Ms(t time.Time) int64 { return t.UnixMilli() }

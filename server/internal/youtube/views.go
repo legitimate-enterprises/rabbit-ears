@@ -24,7 +24,7 @@ type ChannelFilter struct {
 	Sort      string  // title (default), latest, or best: a title starting with Q first
 	AccountID *uid.ID // whose watch state counts as unwatched
 	Audience  item.Audience
-	Limit     int // 0 means 100, negative means all
+	Limit     int // 0 means db.DefaultLimit, db.NoLimit every row
 	Offset    int
 }
 
@@ -46,14 +46,6 @@ type ChannelView struct {
 // posterURL is item t's poster URL, "" for none.
 func posterURL(t string) string { return `COALESCE(` + item.URLOf(item.PosterOf(t, "0")) + `, '')` }
 
-// limitOf is a filter's Limit as SQL binds it.
-func limitOf(n int) int {
-	if n == 0 {
-		return 100
-	}
-	return n
-}
-
 // Channels pages channels, reading item_shown by key; a LEFT JOIN onto it
 // builds the whole view.
 func (r *Repo) Channels(f ChannelFilter) ([]*ChannelView, error) {
@@ -74,7 +66,7 @@ func (r *Repo) Channels(f ChannelFilter) ([]*ChannelView, error) {
 		FROM item c
 		WHERE c.kind = 'channel' AND (?1 IS NULL OR c.library_id = ?1) AND (?3 = '' OR instr(lower(c.parsed_title), lower(?3)) > 0)
 			AND (?2 IS NULL AND EXISTS (SELECT 1 FROM item v WHERE v.parent_id = c.id) OR c.id = ?2) AND `+item.VisibleOf("c")+`
-		ORDER BY `+by+` LIMIT ?5 OFFSET ?11`, append(append([]any{f.LibraryID, f.ID, f.Q, f.AccountID, limitOf(f.Limit)}, f.Audience.Args()...), f.Offset)...)
+		ORDER BY `+by+` LIMIT ?5 OFFSET ?11`, append(append([]any{f.LibraryID, f.ID, f.Q, f.AccountID, db.Limit(f.Limit)}, f.Audience.Args()...), f.Offset)...)
 	return db.Collect(rows, err, func(s db.Scanner) (*ChannelView, error) {
 		var v ChannelView
 		var overview, external sql.NullString
@@ -102,7 +94,7 @@ type VideoFilter struct {
 	Sort      string
 	AccountID *uid.ID // whose watch state the views carry
 	Audience  item.Audience
-	Limit     int // 0 means 100, negative means all
+	Limit     int // 0 means db.DefaultLimit, db.NoLimit every row
 	Offset    int
 }
 
@@ -180,7 +172,7 @@ func (r *Repo) Videos(f VideoFilter) ([]*VideoView, error) {
 			AND (?14 = 0 OR COALESCE(w.position_ms, 0) > 0) AND `+item.VisibleOf("v")+`
 		ORDER BY `+by+` LIMIT ?12 OFFSET ?13`,
 		append(append([]any{f.LibraryID, f.ChannelID, f.ID, f.Unwatched, f.AccountID}, f.Audience.Args()...),
-			f.Q, limitOf(f.Limit), f.Offset, f.InProgress)...)
+			f.Q, db.Limit(f.Limit), f.Offset, f.InProgress)...)
 	return db.Collect(rows, err, func(s db.Scanner) (*VideoView, error) {
 		var v VideoView
 		var overview, external sql.NullString

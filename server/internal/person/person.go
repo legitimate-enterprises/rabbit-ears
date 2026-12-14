@@ -116,9 +116,7 @@ func (r *Repo) Delete(id uid.ID) error { return db.ExecOne(r.d, `DELETE FROM per
 
 // List pages people by name.
 func (r *Repo) List(f Filter) ([]*Person, error) {
-	if f.Limit <= 0 {
-		f.Limit = 100
-	}
+	f.Limit = db.Limit(f.Limit)
 	by := ``
 	if f.BestFirst {
 		by = `instr(lower(name), lower(?1)) != 1, `

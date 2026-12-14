@@ -56,7 +56,7 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 				}
 			}
 		case item.Season:
-			eps, err := s.svc.Items.Repo().List(item.Filter{ParentID: &it.ID, Kind: item.Episode, Audience: a, Limit: 10000})
+			eps, err := s.svc.Items.Repo().List(item.Filter{ParentID: &it.ID, Kind: item.Episode, Audience: a, Limit: db.NoLimit})
 			if err != nil {
 				return nil, err
 			}
@@ -64,7 +64,7 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 				marks = append(marks, ep.ID)
 			}
 		case item.Channel:
-			vs, err := s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ChannelID: &it.ID, Limit: -1})
+			vs, err := s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ChannelID: &it.ID, Limit: db.NoLimit})
 			if err != nil {
 				return nil, err
 			}

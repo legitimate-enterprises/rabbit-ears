@@ -46,7 +46,7 @@ func (s *Scanner) MatchMusic(ctx context.Context, lib *library.Library, yield fu
 	if err != nil {
 		return r.failed, false, err
 	}
-	if albums, err = s.Items.List(item.Filter{LibraryID: &lib.ID, Kind: item.Album, Limit: 1000000}); err != nil {
+	if albums, err = s.Items.List(item.Filter{LibraryID: &lib.ID, Kind: item.Album, Limit: db.NoLimit}); err != nil {
 		return r.failed, false, err
 	}
 	for _, al := range albums {

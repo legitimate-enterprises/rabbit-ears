@@ -68,7 +68,7 @@ func (s *Scanner) MatchLibrary(ctx context.Context, lib *library.Library, yield 
 	if err := s.checkIdentities(ctx, r, lib.ID); err != nil || r.stopped {
 		return r.failed, r.stopped, err
 	}
-	shows, err := s.Items.List(item.Filter{LibraryID: &lib.ID, Kind: item.Show, Limit: 100000})
+	shows, err := s.Items.List(item.Filter{LibraryID: &lib.ID, Kind: item.Show, Limit: db.NoLimit})
 	if err != nil {
 		return r.failed, false, err
 	}
@@ -423,7 +423,7 @@ func (s *Scanner) cacheImages(ctx context.Context, poster, backdrop string) {
 // fillEpisodes stores per-episode metadata for the show's seasons in the
 // library and returns the show's typical episode length (0 if unknown).
 func (s *Scanner) fillEpisodes(ctx context.Context, show *item.Item, d *tmdb.Details, now time.Time) (int, error) {
-	seasons, err := s.Items.List(item.Filter{ParentID: &show.ID, Kind: item.Season, Limit: 10000})
+	seasons, err := s.Items.List(item.Filter{ParentID: &show.ID, Kind: item.Season, Limit: db.NoLimit})
 	if err != nil {
 		return 0, err
 	}
@@ -446,7 +446,7 @@ func (s *Scanner) fillEpisodes(ctx context.Context, show *item.Item, d *tmdb.Det
 				runtimes = append(runtimes, e.Runtime)
 			}
 		}
-		kids, err := s.Items.List(item.Filter{ParentID: &season.ID, Kind: item.Episode, Limit: 10000})
+		kids, err := s.Items.List(item.Filter{ParentID: &season.ID, Kind: item.Episode, Limit: db.NoLimit})
 		if err != nil {
 			return 0, err
 		}

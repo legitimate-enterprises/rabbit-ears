@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
@@ -158,7 +159,7 @@ func (s *Server) PutYouTubeChannelWatchState(ctx context.Context, r api.PutYouTu
 	if err != nil || ch.Kind != item.Channel {
 		return nil, orNotFound(err)
 	}
-	videos, err := s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ChannelID: &ch.ID, Limit: -1})
+	videos, err := s.svc.YouTube.Repo().Videos(youtube.VideoFilter{ChannelID: &ch.ID, Limit: db.NoLimit})
 	if err != nil {
 		return nil, err
 	}

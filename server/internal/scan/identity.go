@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/musicbrainz"
@@ -342,7 +343,7 @@ func (s *Scanner) checkIdentities(ctx context.Context, r *run, libraryID uid.ID)
 		return err
 	}
 	for _, kind := range []string{item.Movie, item.Show} {
-		items, err := s.Items.List(item.Filter{LibraryID: &libraryID, Kind: kind, Limit: 1000000})
+		items, err := s.Items.List(item.Filter{LibraryID: &libraryID, Kind: kind, Limit: db.NoLimit})
 		if err != nil {
 			return err
 		}
