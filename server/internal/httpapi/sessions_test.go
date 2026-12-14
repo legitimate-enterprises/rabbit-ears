@@ -66,7 +66,7 @@ func TestAdminSessionsReportTheClientAndItsStream(t *testing.T) {
 	if s.ClientIp == nil || *s.ClientIp != "203.0.113.7" || s.Local == nil || *s.Local {
 		t.Fatalf("a device away is recorded at its address and not local: %+v", s)
 	}
-	if s.AccountId != k.Id || s.DeviceAccountId != e.plain.account.ID || s.DeviceName != "Laptop" || s.Platform != api.Web {
+	if s.AccountId != k.Id || s.DeviceAccountId != e.plain.account.ID || s.DeviceName != "Laptop" || s.Platform != api.PlatformWeb {
 		t.Fatalf("the profile playing and the adult signed in are both named: %+v", s)
 	}
 	if s.Playing.Kind != api.SessionPlayingKindMovie || s.Playing.Title != "Film" || s.Playing.StationId != nil || s.Playing.ShowId != nil {
@@ -247,7 +247,7 @@ func TestDeletingADeviceKeepsItsSessions(t *testing.T) {
 	if len(page.Items) != 1 || page.Items[0].Id != e.plain.deviceID {
 		t.Fatalf("%+v", page)
 	}
-	if s := e.adminSession(st.SessionId); s.EndedAt == nil || s.DeviceName != "Den TV" || s.Platform != api.Roku || s.DeviceAccountId != e.plain.account.ID {
+	if s := e.adminSession(st.SessionId); s.EndedAt == nil || s.DeviceName != "Den TV" || s.Platform != api.PlatformRoku || s.DeviceAccountId != e.plain.account.ID {
 		t.Fatalf("the session keeps its device's name: %+v", s)
 	}
 	var sessions api.SessionPage

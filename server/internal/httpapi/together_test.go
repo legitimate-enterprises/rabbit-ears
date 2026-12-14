@@ -90,7 +90,7 @@ func TestWatchTogetherTwoClients(t *testing.T) {
 	// role, joinBy and joinMsLeft are deprecated, kept for older clients.
 	if w.Status != api.WatchTogetherStatusWaiting || w.ItemId != p.movie || w.Kind != api.WatchTogetherKindMovie || w.Title != "Heat" ||
 		w.Started || len(w.Members) != 1 || w.Members[0].Role != api.Host ||
-		w.Members[0].AccountId != e.plain.account.ID || w.Members[0].DeviceName != "Laptop" || w.Members[0].Platform != api.Web ||
+		w.Members[0].AccountId != e.plain.account.ID || w.Members[0].DeviceName != "Laptop" || w.Members[0].Platform != api.PlatformWeb ||
 		!w.Members[0].Present || w.JoinMsLeft != 300_000 || w.Playing || w.PositionMs != 0 || w.Version != 1 ||
 		!w.JoinBy.Equal(w.OpenedAt.Add(5*time.Minute)) || w.EndedAt != nil || w.EndedById != nil {
 		t.Fatalf("opened %+v", w)

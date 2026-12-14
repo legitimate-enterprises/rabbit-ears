@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { Schemas } from "../api/client";
 import {
   CAST_DRIFT_MS,
@@ -151,6 +151,17 @@ describe("startCasting", () => {
     };
     return { session, media, api, ownBase: "http://10.0.0.2:8477" };
   };
+
+  it("casts on a PlaybackPlatform, which no device Platform carries", () => {
+    expectTypeOf<"chromecast">().toExtend<Schemas["PlaybackPlatform"]>();
+    expectTypeOf<"chromecast">().not.toExtend<Schemas["Platform"]>();
+    expectTypeOf<Schemas["PlaybackRequest"]["platform"]>().toEqualTypeOf<
+      Schemas["PlaybackPlatform"] | undefined
+    >();
+    expectTypeOf<Schemas["StationPlaybackRequest"]["platform"]>().toEqualTypeOf<
+      Schemas["PlaybackPlatform"] | undefined
+    >();
+  });
 
   it("asks the receiver, ends local playback, starts a chromecast session and LOADs it", async () => {
     const { session } = fakeSession();

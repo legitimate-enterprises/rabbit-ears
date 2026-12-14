@@ -158,16 +158,17 @@ export async function startCasting(
   const [health] = await Promise.all([api.health(), o.endLocal()]);
   const server = serverBase(health.publicUrl, deps.ownBase);
   const station = start.kind === "station";
+  const platform: Schemas["PlaybackPlatform"] = "chromecast";
   let stream =
     start.kind === "station"
       ? (
           await api.startStationPlayback(start.stationId, {
             ...start.request,
-            platform: "chromecast",
+            platform,
             snapshot,
           })
         ).stream
-      : await api.startPlayback({ ...start.request, platform: "chromecast", snapshot });
+      : await api.startPlayback({ ...start.request, platform, snapshot });
   const load = (s: Stream) => session.loadMedia(loadRequest(media, server, s, { ...o, station }));
   await load(stream);
 

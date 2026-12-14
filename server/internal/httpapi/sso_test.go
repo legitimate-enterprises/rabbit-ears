@@ -110,7 +110,7 @@ func TestSSOSignInEndToEnd(t *testing.T) {
 	}
 	var me api.Me
 	e.expect(200, "GET", "/me", signed.Token, nil, &me)
-	if me.Account.Id != e.plain.account.ID || me.Device.Platform != api.Web {
+	if me.Account.Id != e.plain.account.ID || me.Device.Platform != api.PlatformWeb {
 		t.Fatalf("%+v", me)
 	}
 	if status, _ := e.exchange(b, code); status != 401 {

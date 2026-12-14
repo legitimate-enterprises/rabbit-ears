@@ -67,6 +67,21 @@ func TestChromecastBurnsBitmapSubtitles(t *testing.T) {
 	if st.Entry.SubtitleAction != api.PlanEntrySubtitleActionBurn || st.Entry.Verdict != api.VideoTranscode {
 		t.Fatalf("a Cast receiver renders only WebVTT: %+v", st.Entry)
 	}
+	var sess api.PlaybackSession
+	e.expect(200, "GET", "/playback/sessions/"+itoa(st.SessionId), e.plain.token, nil, &sess)
+	var d api.Device
+	e.expect(200, "GET", "/devices/"+itoa(e.plain.deviceID), e.admin.token, nil, &d)
+	if sess.Platform != d.Platform || sess.Platform == "chromecast" {
+		t.Fatalf("a cast session reports its sender's platform: %q, device %q", sess.Platform, d.Platform)
+	}
+}
+
+// chromecast plays streams; no device signs in as one, so no Platform a
+// client decodes ever carries it.
+func TestChromecastIsNoDevicePlatform(t *testing.T) {
+	e := newEnv(t)
+	e.expect(400, "POST", "/device-links", "", map[string]any{"deviceName": "TV", "platform": "chromecast"}, nil)
+	e.expect(400, "POST", "/auth/sign-in", "", device("email", "nobody@example.test", "password", "longenough", "platform", "chromecast"), nil)
 }
 
 func TestAirPlayListsSubtitleRenditions(t *testing.T) {

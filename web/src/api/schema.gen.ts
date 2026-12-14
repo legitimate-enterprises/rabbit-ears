@@ -5026,7 +5026,12 @@ export interface components {
             url: string;
         };
         /** @enum {string} */
-        Platform: "web" | "macos" | "ios" | "tvos" | "roku" | "android" | "chromecast";
+        Platform: "web" | "macos" | "ios" | "tvos" | "roku" | "android";
+        /**
+         * @description A Platform, or `chromecast`, which a stream plays on but no device signs in as.
+         * @enum {string}
+         */
+        PlaybackPlatform: "web" | "macos" | "ios" | "tvos" | "roku" | "android" | "chromecast";
         SetupRequest: {
             serverName: string;
             name: string;
@@ -7126,7 +7131,7 @@ export interface components {
              */
             positionMs?: number;
             /** @description The platform the stream plays on when it is not the calling device: `chromecast` when a sender starts the session for a Cast receiver, whose capability snapshot it passes on. A chromecast player renders only WebVTT, so a bitmap subtitle is burned in whatever subtitleFormats says. Absent means the calling device. */
-            platform?: components["schemas"]["Platform"];
+            platform?: components["schemas"]["PlaybackPlatform"];
             /** @description The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played. */
             playlistId?: components["schemas"]["Id"];
             /** @description With playlistId, the row of its play order, as listPlaylistPlayOrder has it, this plays: progress through a movies or tv playlist moves to it, as putPlaylistProgress, and playing it to the end moves that progress on. Absent (as for shuffle) moves nothing. The item not in the play order answers 400 with the field itemId. */
@@ -8236,7 +8241,7 @@ export interface components {
             subtitleTrackId?: components["schemas"]["Id"];
             snapshot: components["schemas"]["CapabilitySnapshot"];
             /** @description As PlaybackRequest's. */
-            platform?: components["schemas"]["Platform"];
+            platform?: components["schemas"]["PlaybackPlatform"];
             /** @description The client plays a movies or tv station as one continuous stream. Absent means false. */
             live?: boolean;
         };

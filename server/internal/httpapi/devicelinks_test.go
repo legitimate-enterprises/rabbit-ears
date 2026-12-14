@@ -75,7 +75,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 
 	var pv api.DeviceLinkPreview
 	e.expect(200, "GET", "/link/"+c.Code, e.plain.token, nil, &pv)
-	if pv.DeviceName != "Living room TV" || pv.Platform != api.Roku || !pv.ExpiresAt.Equal(c.ExpiresAt) || !pv.FromHomeNetwork {
+	if pv.DeviceName != "Living room TV" || pv.Platform != api.PlatformRoku || !pv.ExpiresAt.Equal(c.ExpiresAt) || !pv.FromHomeNetwork {
 		t.Fatalf("%+v", pv)
 	}
 	var l api.DeviceLink
@@ -92,7 +92,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 	me := p.SignIn.Me
-	if me.Account.Id != e.plain.account.ID || me.Household == nil || me.Household.Id != e.plain.household.ID || me.Device.Name != "Living room TV" || me.Device.Platform != api.Roku {
+	if me.Account.Id != e.plain.account.ID || me.Household == nil || me.Household.Id != e.plain.household.ID || me.Device.Name != "Living room TV" || me.Device.Platform != api.PlatformRoku {
 		t.Fatalf("%+v", me)
 	}
 	token := p.SignIn.Token

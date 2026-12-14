@@ -79,8 +79,8 @@ func toSnapshot(ctx context.Context, s api.CapabilitySnapshot, home bool) playba
 
 // onPlatform narrows snap to what a player on platform renders, when that
 // is not the calling device: a Cast receiver renders only WebVTT.
-func onPlatform(snap playback.Snapshot, platform *api.Platform) playback.Snapshot {
-	if or(platform, "") == api.Chromecast {
+func onPlatform(snap playback.Snapshot, platform *api.PlaybackPlatform) playback.Snapshot {
+	if or(platform, "") == api.PlaybackPlatformChromecast {
 		snap.Subtitles = slices.DeleteFunc(slices.Clone(snap.Subtitles), func(f string) bool { return !strings.EqualFold(f, "webvtt") })
 	}
 	return snap

@@ -7704,7 +7704,14 @@ components:
 
     Platform:
       type: string
+      enum: [web, macos, ios, tvos, roku, android]
+
+    PlaybackPlatform:
+      type: string
       enum: [web, macos, ios, tvos, roku, android, chromecast]
+      description: >-
+        A Platform, or `chromecast`, which a stream plays on but no device
+        signs in as.
 
     SetupRequest:
       type: object
@@ -10461,7 +10468,7 @@ components:
         subtitleTrackId: { $ref: "#/components/schemas/Id" }
         positionMs: { type: integer, format: int64, minimum: 0, description: Absent resumes from watch state. }
         platform:
-          $ref: "#/components/schemas/Platform"
+          $ref: "#/components/schemas/PlaybackPlatform"
           description: >-
             The platform the stream plays on when it is not the calling
             device: `chromecast` when a sender starts the session for a Cast
@@ -11887,7 +11894,7 @@ components:
         subtitleTrackId: { $ref: "#/components/schemas/Id" }
         snapshot: { $ref: "#/components/schemas/CapabilitySnapshot" }
         platform:
-          $ref: "#/components/schemas/Platform"
+          $ref: "#/components/schemas/PlaybackPlatform"
           description: As PlaybackRequest's.
         live:
           type: boolean

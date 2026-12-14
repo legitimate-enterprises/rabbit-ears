@@ -33,7 +33,7 @@ func TestPlayingOnAnotherDeviceAndMoveHere(t *testing.T) {
 
 	got := e.playing(e.plain.token, m)
 	if len(got) != 1 || got[0].Id != st.SessionId || got[0].ItemId != m || got[0].DeviceId != tvID || got[0].DeviceName != "Living Room" ||
-		got[0].Platform != api.Roku || got[0].ThisDevice || got[0].PositionMs != 2_472_000 || got[0].EndedAt != nil || got[0].MovedToDeviceName != nil {
+		got[0].Platform != api.PlatformRoku || got[0].ThisDevice || got[0].PositionMs != 2_472_000 || got[0].EndedAt != nil || got[0].MovedToDeviceName != nil {
 		t.Fatalf("playing on the TV, asked from the laptop: %+v", got)
 	}
 	if got = e.playing(tv); len(got) != 1 || !got[0].ThisDevice {

@@ -54,7 +54,7 @@ func TestClientErrorsStoreOnceAsTheCaller(t *testing.T) {
 		t.Fatalf("a future at is now: %+v", newest)
 	}
 	c := newest.Client
-	if c == nil || c.Platform != api.Web || c.AppVersion != "1.4.7" || c.OsVersion != "iOS 27.1" || c.Context != "details" ||
+	if c == nil || c.Platform != api.PlatformWeb || c.AppVersion != "1.4.7" || c.OsVersion != "iOS 27.1" || c.Context != "details" ||
 		deref(c.Detail) != "TypeError: x is undefined\n  at render (details.ts:12)" || *c.DeviceId != e.plain.deviceID ||
 		deref(c.DeviceName) != "Laptop" || *c.ProfileId != e.plain.account.ID || deref(c.ProfileName) != e.plain.account.Name {
 		t.Fatalf("origin: %+v", c)
