@@ -145,13 +145,13 @@ function fakeSdk(o: { answers?: boolean } = {}) {
   };
 }
 
-function setup(o: { answers?: boolean; start?: number; loads?: boolean } = {}) {
+function setup(o: { answers?: boolean; start?: number; loads?: boolean; publicUrl?: string } = {}) {
   const f = fakeSdk(o);
   const load = vi.fn(async () => (o.loads === false ? undefined : f.sdk));
   const api = createApi({
     baseUrl: "http://x/api/v2",
     fetch: mockFetch({
-      "GET /health": { status: "ok" },
+      "GET /health": { status: "ok", publicUrl: o.publicUrl ?? "https://media.example.com" },
       "POST /playback/sessions": () =>
         o.start ? json({ message: "No way" }, o.start) : json(castStream(), 201),
     }),
@@ -159,7 +159,6 @@ function setup(o: { answers?: boolean; start?: number; loads?: boolean } = {}) {
   const endLocal = vi.fn(async () => {});
   const handover = (): Handover => ({
     api,
-    baseUrl: "http://10.0.0.2:8477",
     start: { kind: "item", profileId: uid(2), itemId: uid(5), positionMs: 42_000 },
     title: "Pilot",
     subtitle: "S1 E1",
@@ -186,8 +185,9 @@ beforeEach(() => void (calls.length = 0));
 afterEach(() => document.querySelectorAll(".toast").forEach((t) => t.remove()));
 
 describe("the Chromecast output", () => {
-  it("offers its button at once and loads Google's SDK only on a press, then opens the picker", async () => {
+  it("offers its button at an https public URL and loads Google's SDK only on a press, then opens the picker", async () => {
     const c = setup();
+    await until(() => c.hooks.available.mock.calls.length);
     expect(c.hooks.available).toHaveBeenCalledExactlyOnceWith(true);
     expect(c.load).not.toHaveBeenCalled();
     c.context.requestSession.mockRejectedValueOnce("cancel");
@@ -202,6 +202,14 @@ describe("the Chromecast output", () => {
     await until(() => document.querySelector(".toast"));
     expect(document.querySelector(".toast")?.textContent).toBe("Could not cast (session_error).");
     expect(c.load).toHaveBeenCalledOnce();
+  });
+
+  it("offers no button without an https public URL", async () => {
+    for (const publicUrl of ["", "http://media.example.com"]) {
+      const c = setup({ publicUrl });
+      await until(() => c.hooks.available.mock.calls.length);
+      expect(c.hooks.available).toHaveBeenCalledExactlyOnceWith(false);
+    }
   });
 
   it("says so when the browser cannot load the Cast SDK", async () => {
@@ -233,8 +241,8 @@ describe("the Chromecast output", () => {
       media: { contentId: string };
       customData: { server: string };
     };
-    expect(load.customData.server).toBe("http://10.0.0.2:8477");
-    expect(load.media.contentId).toBe("http://10.0.0.2:8477/api/v2/streams/k1/0/master.m3u8");
+    expect(load.customData.server).toBe("https://media.example.com");
+    expect(load.media.contentId).toBe("https://media.example.com/api/v2/streams/k1/0/master.m3u8");
     // The player's menus and session calls follow the cast session from here.
     expect(c.hooks.stream).toHaveBeenCalledWith(castStream());
 

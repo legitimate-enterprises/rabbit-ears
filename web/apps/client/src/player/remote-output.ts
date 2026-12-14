@@ -63,8 +63,6 @@ export interface Output {
 /** What the player hands a remote output, read when it is asked for. */
 export interface Handover {
   api: Api;
-  /** The server's origin as this page reaches it; stream URLs are relative to it. */
-  baseUrl: string;
   start: OutputStart;
   title: string;
   subtitle?: string;

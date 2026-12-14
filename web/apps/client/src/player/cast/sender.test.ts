@@ -107,14 +107,10 @@ describe("namespace", () => {
 });
 
 describe("serverBase", () => {
-  it("prefers an https publicUrl, else the sender's own base", () => {
-    expect(serverBase("https://media.example.com", "http://10.0.0.2:8477")).toBe(
-      "https://media.example.com",
-    );
-    expect(serverBase("http://media.example.com", "http://10.0.0.2:8477")).toBe(
-      "http://10.0.0.2:8477",
-    );
-    expect(serverBase(undefined, "http://10.0.0.2:8477/")).toBe("http://10.0.0.2:8477");
+  it("is only an https publicUrl, never the sender's own address", () => {
+    expect(serverBase("https://media.example.com/")).toBe("https://media.example.com");
+    expect(serverBase("http://media.example.com")).toBeUndefined();
+    expect(serverBase(undefined)).toBeUndefined();
   });
 });
 
@@ -166,7 +162,7 @@ describe("startCasting", () => {
         onAir: { status: "on_air" as const, upNext: [] },
       })),
     };
-    return { session, media, api, ownBase: "http://10.0.0.2:8477" };
+    return { session, media, api };
   };
 
   it("casts on a PlaybackPlatform, which no device Platform carries", () => {

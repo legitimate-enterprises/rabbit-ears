@@ -4,11 +4,11 @@
  * API client and the video element.
  *
  * Chromecast hooks, what the player provides and calls:
- * - Shows the Cast button, and only on its press loads the SDK and
- *   initializes cast.framework.CastContext with CAST_APP_ID (chromecast.ts);
- *   when a session connects, calls startCasting with the
- *   CastSession, `chrome.cast.media` as `media`, an API client, its own
- *   base URL, the item (or station) with the current position and track
+ * - Shows the Cast button while the server has an https public URL, and only
+ *   on its press loads the SDK and initializes cast.framework.CastContext with
+ *   CAST_APP_ID (chromecast.ts); when a session connects, calls startCasting
+ *   with the CastSession, `chrome.cast.media` as `media`, an API client, the
+ *   item (or station) with the current position and track
  *   choices, its network group (path and quality pick), title and subtitle,
  *   the file's MIME type for a file stream, and endLocal, which ends the
  *   local session (and stops its position reports) before the cast one starts.
@@ -100,9 +100,9 @@ export interface Casting {
   dispose(): void;
 }
 
-/** The base the receiver reaches the server at: an https page may not fetch plain http. */
-export function serverBase(publicUrl: string | undefined, own: string): string {
-  return (publicUrl?.startsWith("https://") ? publicUrl : own).replace(/\/+$/, "");
+/** The base the receiver reaches the server at: its https public URL, as an https page may not fetch plain http; undefined without one. */
+export function serverBase(publicUrl: string | undefined): string | undefined {
+  return publicUrl?.startsWith("https://") ? publicUrl.replace(/\/+$/, "") : undefined;
 }
 
 export function loadRequest(
@@ -152,7 +152,7 @@ function receiverCapabilities(session: CastSession, timeoutMs: number): Promise<
 }
 
 export async function startCasting(
-  deps: { session: CastSession; media: CastMedia; api: CastApi; ownBase: string },
+  deps: { session: CastSession; media: CastMedia; api: CastApi },
   start: CastStart,
   o: CastOptions,
 ): Promise<Casting> {
@@ -160,7 +160,8 @@ export async function startCasting(
   const receiver = await receiverCapabilities(session, o.timeoutMs ?? 10_000);
   const snapshot = { ...receiver, network: o.network };
   const [health] = await Promise.all([api.health(), o.endLocal()]);
-  const server = serverBase(health.publicUrl, deps.ownBase);
+  const server = serverBase(health.publicUrl);
+  if (!server) throw new Error("The server has no https public URL.");
   const station = start.kind === "station";
   const platform: Schemas["PlaybackPlatform"] = "chromecast";
   let stream =

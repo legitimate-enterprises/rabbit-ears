@@ -1003,7 +1003,6 @@ export function Player({
       const s = pb.stream;
       return {
         api,
-        baseUrl: window.location.origin,
         start: live
           ? {
               kind: "station",

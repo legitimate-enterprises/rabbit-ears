@@ -9,6 +9,7 @@ import {
   CAST_APP_ID,
   castSyncSeek,
   castTracks,
+  serverBase,
   startCasting,
   type CastApi,
   type CastMedia,
@@ -120,8 +121,14 @@ export function chromecast(sdk: () => Promise<CastSdk | undefined> = castSdk): R
     attach(_video, handover, hooks) {
       let disposed = false;
       let cast: ReturnType<typeof connect> | undefined;
-      // Without the SDK no receiver is known, so the button shows wherever Cast is possible.
-      hooks.available(true);
+      // Without the SDK no receiver is known, so the button shows wherever the receiver could
+      // reach the server: only at an https public URL, as an https page may not fetch plain http.
+      void castApi(handover().api)
+        .health()
+        .then(
+          (h) => !disposed && hooks.available(serverBase(h.publicUrl) !== undefined),
+          () => {},
+        );
       return {
         pick() {
           if (cast) return cast.pick();
@@ -209,7 +216,7 @@ function connect(s: CastSdk, handover: () => Handover, hooks: RemoteHooks) {
     let localEnded = false;
     try {
       const c = await startCasting(
-        { session, media: s.media, api: castApi(h.api), ownBase: h.baseUrl },
+        { session, media: s.media, api: castApi(h.api) },
         castStart(h.start),
         {
           title: h.title,

@@ -1,7 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
-import { calls, item, json, none, page, renderApp, shell, until } from "../test-support";
+import { calls, health, item, json, none, page, renderApp, shell, until } from "../test-support";
 import { chromecast } from "./cast/chromecast";
 import {
   localOutput,
@@ -113,7 +113,6 @@ describe("a remote output", () => {
     act(() => screen.getByRole("button", { name: "Cast" }).click());
     expect(pick).toHaveBeenCalledOnce();
     expect(handover()).toMatchObject({
-      baseUrl: window.location.origin,
       title: "T5",
       sessionId: uid(7),
       start: { kind: "item", profileId: uid(1), itemId: uid(5), positionMs: 0 },
@@ -168,6 +167,7 @@ describe("the Cast button", () => {
     renderApp(
       `/play/${uid(5)}`,
       shell({
+        "GET /health": { ...health, publicUrl: "https://media.example.com" },
         [`GET /items/${uid(5)}`]: item(5, "movie"),
         "GET /media-files": page([]),
         "GET /watch-together": page([]),
