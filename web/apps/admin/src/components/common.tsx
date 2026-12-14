@@ -146,12 +146,14 @@ export function Grid<T>({
   empty,
   rowKey,
   only,
+  rowClass,
 }: {
   cols: Col<T>[];
   items: T[];
   empty: string;
   rowKey: (r: T) => string;
   only?: (r: T) => boolean;
+  rowClass?: (r: T) => string | undefined;
 }) {
   const [order, setOrder] = useState({ by: -1, dir: 1 });
   if (!items.length) return <p className="sub">{empty}</p>;
@@ -191,7 +193,7 @@ export function Grid<T>({
         </thead>
         <tbody>
           {shown.map((r) => (
-            <tr key={rowKey(r)}>
+            <tr key={rowKey(r)} className={rowClass?.(r)}>
               {cols.map((c, i) => (
                 <td key={i} className={c.name ? undefined : "act"}>
                   {c.cell(r)}

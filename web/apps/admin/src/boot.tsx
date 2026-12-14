@@ -57,7 +57,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
   if (health.isError) return <p>Cannot reach the server: {messageOf(health.error)}</p>;
   if (!h) return null;
   const serverName = h.serverName ?? "Rabbit Ears";
-  if (h.setupRequired) return <FirstRunPage />;
+  if (h.setupRequired) return <FirstRunPage api={api} health={h} />;
   if (!token)
     return (
       <SignIn
