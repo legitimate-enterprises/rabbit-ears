@@ -4,6 +4,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -72,19 +74,83 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 	}
 }
 
-// Every page, asset and miss carries the one policy, whole: scripts from this
-// server and the Cast sender SDK's host only, images and media from this
-// server and blob URLs (data: images too), which hls.js and the subtitles
-// need. Any loosening fails here.
+// Every page, asset and miss carries its app's policy, whole: scripts from
+// this server, and in the client the Cast sender SDK's paths only; images and
+// media from this server and blob URLs (data: images too), which hls.js and
+// the subtitles need. The admin app casts nothing. Any loosening fails here.
 func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
-	const want = "default-src 'self'; script-src 'self' https://www.gstatic.com; img-src 'self' blob: data:; " +
-		"media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
-	for _, path := range []string{"/", "/join/abc", "/admin/", "/admin/households", "/assets/app.js", "/assets/missing.js"} {
+	const rest = "; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; " +
+		"style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+	const client = "default-src 'self'; script-src 'self' https://www.gstatic.com/cv/js/sender/ " +
+		"https://www.gstatic.com/cast/sdk/libs/sender/ https://www.gstatic.com/eureka/clank/" + rest
+	const admin = "default-src 'self'; script-src 'self'" + rest
+	for path, want := range map[string]string{
+		"/": client, "/join/abc": client, "/assets/app.js": client, "/assets/missing.js": client, "/administrator": client,
+		"/admin": admin, "/admin/": admin, "/admin/households": admin, "/admin/assets/admin.js": admin,
+	} {
 		res, _ := get(t, Handler(built), "GET", path)
 		if got := res.Header.Get("Content-Security-Policy"); got != want {
 			t.Errorf("GET %s policy\n got %q\nwant %q", path, got, want)
 		}
 	}
+}
+
+// castLoads are the scripts the Cast sender SDK loads in turn, as Google's
+// cast_sender.js names them: the framework, and on Android Chrome its sender
+// (the versioned path and the bare one). Desktop Chrome's comes from its
+// built-in extension, which page policies do not govern.
+var castLoads = []string{
+	"https://www.gstatic.com/cast/sdk/libs/sender/1.0/cast_framework.js",
+	"https://www.gstatic.com/eureka/clank/120/cast_sender.js",
+	"https://www.gstatic.com/eureka/clank/cast_sender.js",
+}
+
+// The client's policy admits the SDK URL the client injects and what that
+// script loads; the admin's admits none of them, nor the rest of the host.
+func TestTheCastSenderLoadsUnderThePolicy(t *testing.T) {
+	src, err := os.ReadFile("../../../web/apps/client/src/player/cast/chromecast.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`const SDK_URL = "([^"]+)"`).FindSubmatch(src)
+	if m == nil {
+		t.Fatal("chromecast.ts declares no SDK_URL")
+	}
+	client, _ := get(t, Handler(built), "GET", "/")
+	admin, _ := get(t, Handler(built), "GET", "/admin/")
+	for _, u := range append([]string{string(m[1])}, castLoads...) {
+		if !scriptAllowed(client.Header.Get("Content-Security-Policy"), u) {
+			t.Errorf("client policy refuses %s", u)
+		}
+		if scriptAllowed(admin.Header.Get("Content-Security-Policy"), u) {
+			t.Errorf("admin policy admits %s", u)
+		}
+	}
+	for _, u := range []string{"https://www.gstatic.com/other/bundle.js", "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/x.js"} {
+		if scriptAllowed(client.Header.Get("Content-Security-Policy"), u) {
+			t.Errorf("client policy admits %s", u)
+		}
+	}
+}
+
+// scriptAllowed reports whether policy's script-src names u by a source
+// that is u itself, its origin, or, ending in /, a prefix of its path, as CSP
+// matches a cross-origin URL; the query takes no part.
+func scriptAllowed(policy, u string) bool {
+	u, _, _ = strings.Cut(u, "?")
+	for d := range strings.SplitSeq(policy, ";") {
+		f := strings.Fields(d)
+		if len(f) == 0 || f[0] != "script-src" {
+			continue
+		}
+		for _, s := range f[1:] {
+			origin := strings.Count(s, "/") == 2 && strings.HasPrefix(u, s+"/")
+			if s == u || origin || strings.HasSuffix(s, "/") && strings.HasPrefix(u, s) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // A binary built without the web client embeds an empty site.

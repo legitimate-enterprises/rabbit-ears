@@ -43,13 +43,19 @@ func Handler(site fs.FS) http.Handler {
 		// Codes ride in page URLs, and Link a TV approves with one click.
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
-		// hls.js plays through blob URLs and a worker made from one; the
-		// pages set style attributes. The client injects the Cast sender SDK,
-		// over https, only when Cast is pressed (Cast needs a secure page).
-		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; "+
-			"worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 		admin := name == "admin" || strings.HasPrefix(name, "admin/")
+		// hls.js plays through blob URLs and a worker made from one; the
+		// pages set style attributes. The client injects the Cast sender SDK,
+		// over https, only when Cast is pressed (Cast needs a secure page);
+		// gstatic.com also hosts scripts that defeat a policy, so only the
+		// paths of the SDK and what it loads are named. The admin casts nothing.
+		scripts := "'self' https://www.gstatic.com/cv/js/sender/ https://www.gstatic.com/cast/sdk/libs/sender/ https://www.gstatic.com/eureka/clank/"
+		if admin {
+			scripts = "'self'"
+		}
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src "+scripts+"; img-src 'self' blob: data:; media-src 'self' blob:; "+
+			"worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		hashed := strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "admin/assets/")
 		if st, err := fs.Stat(site, name); err != nil || st.IsDir() || strings.HasPrefix(path.Base(name), ".") {
 			if hashed {
