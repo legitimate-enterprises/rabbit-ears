@@ -90,7 +90,7 @@ export async function seedMusic(request: APIRequestContext, headers: Headers) {
  * the fixture paths, and a second library scanning them would take them from it.
  */
 export async function seedTV(request: APIRequestContext, headers: Headers) {
-  const root = join(tmpdir(), "rabbit-ears-e2e-tv");
+  const root = join(tmpdir(), `rabbit-ears-e2e-tv${process.env.E2E_PORT_OFFSET ?? ""}`);
   const season = join(root, "Signal Hour", "Season 01");
   mkdirSync(season, { recursive: true });
   for (const n of ["S01E01", "S01E02"])
@@ -121,7 +121,7 @@ export async function seedTV(request: APIRequestContext, headers: Headers) {
  * its name sorts after the fixtures' library.
  */
 export async function seedEditions(request: APIRequestContext, headers: Headers) {
-  const root = join(tmpdir(), "rabbit-ears-e2e-editions");
+  const root = join(tmpdir(), `rabbit-ears-e2e-editions${process.env.E2E_PORT_OFFSET ?? ""}`);
   const folder = join(root, "Paper Lanterns (2011)");
   mkdirSync(folder, { recursive: true });
   for (const name of ["Paper Lanterns (2011)", "Paper Lanterns (2011) {edition-Extended}"])
