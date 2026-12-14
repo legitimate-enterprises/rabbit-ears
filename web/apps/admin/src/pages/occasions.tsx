@@ -30,6 +30,7 @@ export default function OccasionsPage() {
   const year = today.getFullYear();
   const { data: rows } = useSuspenseQuery({
     queryKey: ["occasions"],
+    staleTime: 0,
     queryFn: async () => {
       const all = await paged((offset) =>
         ok(api.GET("/occasions", { params: { query: { limit: 200, offset } } })),

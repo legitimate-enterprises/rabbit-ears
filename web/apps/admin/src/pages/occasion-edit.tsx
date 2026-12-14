@@ -79,10 +79,11 @@ function Saved({ id }: { id: string }) {
     queries: [
       {
         queryKey: ["occasion", id],
+        staleTime: 0,
         queryFn: () =>
           ok(api.GET("/occasions/{occasionId}", { params: { path: { occasionId: id } } })),
       },
-      { queryKey: ["occasion-members", id], queryFn: () => members(api, id) },
+      { queryKey: ["occasion-members", id], queryFn: () => members(api, id), staleTime: 0 },
     ],
   });
   return <Editor saved={saved} />;
@@ -551,6 +552,7 @@ function TitlesCard({ occasionId }: { occasionId: string }) {
   const qc = useQueryClient();
   const { data: list } = useSuspenseQuery({
     queryKey: ["occasion-members", occasionId],
+    staleTime: 0,
     queryFn: () => members(api, occasionId),
   });
   const [all, setAll] = useState(false);

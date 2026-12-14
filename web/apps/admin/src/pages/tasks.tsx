@@ -30,6 +30,7 @@ export default function TasksPage() {
   const qc = useQueryClient();
   const { data } = useSuspenseQuery({
     queryKey: ["tasks-page"],
+    staleTime: 0,
     queryFn: async () => {
       const [{ items: list }, settings] = await Promise.all([
         ok(api.GET("/tasks", { params: { query: { limit: 200 } } })),

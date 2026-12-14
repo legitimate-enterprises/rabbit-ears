@@ -137,6 +137,7 @@ export default function AttentionPage() {
   const qc = useQueryClient();
   const { data: d } = useSuspenseQuery({
     queryKey: ["attention-detail"],
+    staleTime: 0,
     queryFn: () => load(api),
   });
   const [err, setErr] = useState<string>();

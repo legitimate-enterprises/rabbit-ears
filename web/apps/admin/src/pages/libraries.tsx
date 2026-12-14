@@ -269,10 +269,12 @@ export default function LibrariesPage() {
   const { api } = useAdmin();
   const { data: libs } = useSuspenseQuery({
     queryKey: ["libraries"],
+    staleTime: 0,
     queryFn: () => ok(api.GET("/libraries")),
   });
   const { data: tasks } = useSuspenseQuery({
     queryKey: ["tasks"],
+    staleTime: 0,
     queryFn: () => ok(api.GET("/tasks", { params: { query: { limit: 200 } } })),
   });
   const [editing, setEditing] = useState<Library | "new">();

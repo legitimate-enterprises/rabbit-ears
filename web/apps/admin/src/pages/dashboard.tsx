@@ -142,26 +142,31 @@ export default function DashboardPage() {
   const k = knownFor(api);
   const { data: stats } = useSuspenseQuery({
     queryKey: ["stats"],
+    staleTime: 0,
     queryFn: () => ok(api.GET("/stats")),
     refetchInterval: POLL_MS,
   });
   const { data: libs } = useSuspenseQuery({
     queryKey: ["libraries"],
+    staleTime: 0,
     queryFn: () => ok(api.GET("/libraries")),
   });
   const { data: tasks } = useSuspenseQuery({
     queryKey: ["tasks"],
+    staleTime: 0,
     queryFn: () => ok(api.GET("/tasks", { params: { query: { limit: 200 } } })),
     refetchInterval: POLL_MS,
   });
   const { data: playing } = useSuspenseQuery({
     queryKey: ["sessions-active"],
+    staleTime: 0,
     queryFn: () => nowPlaying(api, k),
     refetchInterval: POLL_MS,
   });
   // The dashboard opens without the conversions when they fail to load; the poll asks again.
   const { data: converting = [] } = useQuery({
     queryKey: ["conversions-active"],
+    staleTime: 0,
     queryFn: () => conversionRows(api, k),
     refetchInterval: POLL_MS,
   });

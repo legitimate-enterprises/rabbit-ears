@@ -210,6 +210,7 @@ export default function LogsPage() {
   const shown = useDeferredValue(f);
   const logs = useSuspenseInfiniteQuery({
     queryKey: ["logs", shown],
+    staleTime: 0,
     queryFn: ({ pageParam }) =>
       ok(
         api.GET("/logs", {
