@@ -856,6 +856,9 @@ func (e *encoder) flush() error {
 			err = os.Rename(name, filepath.Join(e.dir, segmentName(e.seg, e.ts)))
 		}
 		e.part = nil
+		if err != nil {
+			logstore.Log("transcode").Error(fmt.Sprintf("Segment %d could not be published", e.seg), "err", err)
+		}
 	}
 	e.seg++
 	return err

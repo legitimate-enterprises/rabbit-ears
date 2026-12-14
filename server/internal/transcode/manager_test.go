@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"os"
 	"os/exec"
@@ -1064,6 +1065,26 @@ func TestKeyframeFileDecodingBeforeItsBoundStartsItsSegment(t *testing.T) {
 		if got := bytes.Count(b, []byte("moof")); got != gops {
 			t.Fatalf("segment %d holds %d keyframe files, want %d", n, got, gops)
 		}
+	}
+}
+
+// A clean exit that cannot publish the last segment leaves it missing, so
+// the failure is logged.
+func TestFailedLastSegmentIsLogged(t *testing.T) {
+	var logged bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	dir := t.TempDir()
+	// A non-empty folder under the segment's name makes the rename fail.
+	blocked := filepath.Join(dir, SegmentName(3))
+	must(t, os.MkdirAll(filepath.Join(blocked, "x"), 0o750))
+	part, err := os.CreateTemp(dir, ".seg-*")
+	must(t, err)
+	e := &encoder{dir: dir, start: 3, seg: 3, bounds: make([]Bound, 5), part: part}
+	e.finish(true)
+	if got := logged.String(); !strings.Contains(got, "Segment 3 could not be published") {
+		t.Fatalf("the lost segment is not logged: %q", got)
 	}
 }
 

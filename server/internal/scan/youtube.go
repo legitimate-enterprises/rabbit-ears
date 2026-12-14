@@ -51,12 +51,14 @@ func (n *nfo) youtubeID() string {
 	return ""
 }
 
-// readNFO is the .nfo at path, or an empty one when it is missing or
-// unreadable.
+// readNFO is the .nfo at path, or an empty one when it is missing,
+// unreadable or malformed; a malformed one is logged.
 func readNFO(path string) *nfo {
 	var n nfo
 	if b, err := os.ReadFile(path); err == nil { //nolint:gosec // a sidecar beside a library file
-		_ = xml.Unmarshal(b, &n)
+		if err := xml.Unmarshal(b, &n); err != nil {
+			logstore.Log("scan").Warn("Malformed .nfo ignored", "path", path, "err", err)
+		}
 	}
 	return &n
 }
@@ -80,10 +82,14 @@ type infoJSON struct {
 	Sponsor     []span  `json:"sponsorblock_chapters"`
 }
 
+// readInfo is the .info.json at path, or an empty one when it is missing,
+// unreadable or malformed; a malformed one is logged.
 func readInfo(path string) *infoJSON {
 	var in infoJSON
 	if b, err := os.ReadFile(path); err == nil { //nolint:gosec // a sidecar beside a library file
-		_ = json.Unmarshal(b, &in)
+		if err := json.Unmarshal(b, &in); err != nil {
+			logstore.Log("scan").Warn("Malformed .info.json ignored", "path", path, "err", err)
+		}
 	}
 	return &in
 }

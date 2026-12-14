@@ -3,10 +3,12 @@ package scan
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -299,4 +301,30 @@ func (e *env) copied(p, src string) bool {
 	a, err := os.ReadFile(p)    //nolint:gosec // the test's temp dir
 	b, err2 := os.ReadFile(src) //nolint:gosec // the test's fixtures
 	return err == nil && err2 == nil && filepath.Dir(p) == filepath.Join(e.s.ThumbDir, "local") && bytes.Equal(a, b)
+}
+
+func TestMalformedSidecarsAreLoggedAndIgnored(t *testing.T) {
+	var logged bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	dir := t.TempDir()
+	nfoPath, infoPath := filepath.Join(dir, "a.nfo"), filepath.Join(dir, "a.info.json")
+	if err := os.WriteFile(nfoPath, []byte("<episodedetails><title>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(infoPath, []byte(`{"id": "x`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := readNFO(nfoPath); n == nil || n.Title != "" {
+		t.Errorf("nfo = %+v, want empty", n)
+	}
+	if in := readInfo(infoPath); in == nil || in.ID != "" {
+		t.Errorf("info = %+v, want empty", in)
+	}
+	for _, want := range []string{"Malformed .nfo ignored", "Malformed .info.json ignored"} {
+		if !strings.Contains(logged.String(), want) {
+			t.Errorf("log lacks %q: %s", want, logged.String())
+		}
+	}
 }

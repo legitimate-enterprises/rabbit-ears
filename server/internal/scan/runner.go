@@ -283,7 +283,9 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 	report := func(p float64) {
 		p = base + (1-base)*p
 		r.Paces.Add(run.ID, r.S.Now().UTC(), p)
-		_ = r.Tasks.SetProgress(run.ID, p)
+		if err := r.Tasks.SetProgress(run.ID, p); err != nil {
+			logstore.Log("task").Warn("Could not save task progress", "task", t.Name, "err", err)
+		}
 	}
 	report(0)
 	summary, more, runErr := r.work(ctx, t, report)
@@ -291,7 +293,9 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 		report(1)
 	}
 	if summary != "" {
-		_ = r.Tasks.SetSummary(run.ID, summary)
+		if err := r.Tasks.SetSummary(run.ID, summary); err != nil {
+			logstore.Log("task").Warn("Could not save task summary", "task", t.Name, "err", err)
+		}
 	}
 	msg := ""
 	if runErr != nil {
