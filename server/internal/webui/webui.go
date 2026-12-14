@@ -45,8 +45,8 @@ func Handler(site fs.FS) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		// hls.js plays through blob URLs and a worker made from one; the
 		// pages set style attributes. The client injects the Cast sender SDK,
-		// from www.gstatic.com over the page's own scheme, only when Cast is pressed.
-		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' www.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; "+
+		// over https, only when Cast is pressed (Cast needs a secure page).
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; "+
 			"worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 		admin := name == "admin" || strings.HasPrefix(name, "admin/")

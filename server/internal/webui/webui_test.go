@@ -77,7 +77,7 @@ func TestCachingAndFramingHeaders(t *testing.T) {
 // server and blob URLs (data: images too), which hls.js and the subtitles
 // need. Any loosening fails here.
 func TestPagesCarryAContentSecurityPolicy(t *testing.T) {
-	const want = "default-src 'self'; script-src 'self' www.gstatic.com; img-src 'self' blob: data:; " +
+	const want = "default-src 'self'; script-src 'self' https://www.gstatic.com; img-src 'self' blob: data:; " +
 		"media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
 	for _, path := range []string{"/", "/join/abc", "/admin/", "/admin/households", "/assets/app.js", "/assets/missing.js"} {
 		res, _ := get(t, Handler(built), "GET", path)
