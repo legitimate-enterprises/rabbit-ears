@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -161,8 +162,8 @@ func integral(v any) any {
 
 // Answered is the result a device's action was answered with, and its code;
 // ok is false for an action not yet answered.
-func (s *Sync) Answered(ctx context.Context, device uid.ID, id string) (result string, code *string, ok bool, err error) {
-	err = s.d.QueryRowContext(ctx, `SELECT result, code FROM sync_action WHERE device_id = ? AND uuid = ?`, device, id).Scan(&result, &code)
+func (s *Sync) Answered(ctx context.Context, device uid.ID, id uuid.UUID) (result string, code *string, ok bool, err error) {
+	err = s.d.QueryRowContext(ctx, `SELECT result, code FROM sync_action WHERE device_id = ? AND uuid = ?`, device, id[:]).Scan(&result, &code)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, false, nil
 	}
@@ -177,7 +178,7 @@ type Row struct {
 
 // Answer records the result a device of household answered its action
 // with, and Touches every row the action touched, in one transaction.
-func (s *Sync) Answer(household, device uid.ID, id, result string, code *string, touched []Row) error {
+func (s *Sync) Answer(household, device uid.ID, id uuid.UUID, result string, code *string, touched []Row) error {
 	var tables []string
 	keys := map[string][][]any{}
 	for _, t := range touched {
@@ -200,7 +201,7 @@ func (s *Sync) Answer(household, device uid.ID, id, result string, code *string,
 			}
 		}
 		_, err := tx.Exec(`INSERT INTO sync_action (device_id, uuid, result, code, processed_at)
-			VALUES (?, ?, ?, ?, ?)`, device, id, result, code, db.Ms(time.Now()))
+			VALUES (?, ?, ?, ?, ?)`, device, id[:], result, code, db.Ms(time.Now()))
 		return err
 	})
 }

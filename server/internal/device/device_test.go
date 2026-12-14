@@ -82,8 +82,8 @@ func TestDevice(t *testing.T) {
 	if err := r.Revoke(uid.N(999), seen); !errors.Is(err, db.ErrNotFound) {
 		t.Fatal(err)
 	}
-	if _, err := d.Exec(`INSERT INTO sync_action (device_id, uuid, result, processed_at) VALUES (?, ?, 'accepted', 0)`, w.ID,
-		"00000000-0000-4000-8000-000000000001"); err != nil {
+	if _, err := d.Exec(`INSERT INTO sync_action (device_id, uuid, result, processed_at) VALUES (?, x'00000000000040008000000000000001', 'accepted', 0)`,
+		w.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Delete(w.ID); err != nil {

@@ -95,8 +95,7 @@ func refused(a api.SyncAction, code, msg string) api.SyncActionResult {
 // failed, and nothing is remembered. A crash between the operation's own
 // writes and the remembering runs it again when the client resends it.
 func (s *Server) answer(ctx context.Context, p principal, a api.SyncAction) (api.SyncActionResult, bool, error) {
-	id := a.Id.String()
-	result, code, ok, err := s.svc.Sync.Answered(ctx, p.device.ID, id)
+	result, code, ok, err := s.svc.Sync.Answered(ctx, p.device.ID, a.Id)
 	if err != nil || ok {
 		return api.SyncActionResult{Id: a.Id, Result: api.SyncActionResultResult(result), Code: code}, ok, err
 	}
@@ -108,7 +107,7 @@ func (s *Server) answer(ctx context.Context, p principal, a api.SyncAction) (api
 	for i, t := range a.Touched {
 		touched[i] = replica.Row{Table: t.Table, Key: t.Key}
 	}
-	err = s.svc.Sync.Answer(p.device.HouseholdID, p.device.ID, id, string(res.Result), res.Code, touched)
+	err = s.svc.Sync.Answer(p.device.HouseholdID, p.device.ID, a.Id, string(res.Result), res.Code, touched)
 	return res, err == nil, err
 }
 

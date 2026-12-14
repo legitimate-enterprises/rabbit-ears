@@ -138,13 +138,13 @@ var (
 		"playlist_progress", "collection_progress"}
 	// Id columns without a foreign key, and BLOB columns that are not ids.
 	unkeyedIDs = []string{"server_info.server_id", "log_entry.session_id", "log_entry.item_id", "log_part.ref_id", "station_loop.entry_id",
-		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id"}
+		"station_loop.item_id", "conversion.audio_track_id", "conversion.burn_track_id", "sync_action.uuid"}
 	notIDBlobs = []string{"cover.jpeg", "server_info.tls_key", "server_info.tls_certificate", "sync_tombstone.k1", "sync_tombstone.k2", "sync_tombstone.k3"}
 	// Columns named like ids that hold something else.
 	notIDs = map[string]string{"genre.tmdb_id": "INTEGER", "person.tmdb_id": "INTEGER",
 		"collection.tmdb_id": "INTEGER", "item_metadata.provider_id": "INTEGER",
 		"item_keyword.keyword_id": "INTEGER", "occasion_keyword.keyword_id": "INTEGER",
-		"sso_provider.client_id": "TEXT", "sync_action.uuid": "TEXT", "item_metadata.external_id": "TEXT",
+		"sso_provider.client_id": "TEXT", "item_metadata.external_id": "TEXT",
 		"identity_evidence.external_id": "TEXT", "song_release.release_id": "TEXT",
 		"song_release.release_group_id": "TEXT", "server_info.id": "INTEGER",
 		"sync_clock.id": "INTEGER"}
@@ -1012,5 +1012,46 @@ func TestMigrateSplitsEvidenceCountries(t *testing.T) {
 	exec(t, d, `DELETE FROM identity_review`)
 	if n := strings1(t, d, `SELECT COUNT(*) FROM identity_evidence_country`); n[0] != "0" {
 		t.Errorf("%s countries outlive their evidence", n[0])
+	}
+}
+
+// Action UUIDs of every version become their 16 bytes, which spell the
+// same UUID again.
+func TestMigrateStoresActionUUIDsAsBytes(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 36); err != nil {
+		t.Fatal(err)
+	}
+	id := func(n byte) []byte { return append(make([]byte, 15), n) }
+	exec(t, d, `INSERT INTO account (id, kind, email, name, created_at, modified_at) VALUES (?, 'adult', 'a@x', 'A', 1, 1)`, id(1))
+	exec(t, d, `INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (?, 'H', ?, 1, 1)`, id(2), id(1))
+	exec(t, d, `INSERT INTO device (id, token_hash, name, platform, account_id, household_id, created_at, modified_at)
+		VALUES (?, 't', 'D', 'web', ?, ?, 1, 1)`, id(3), id(1), id(2))
+	uuids := []string{"c232ab00-9414-11ec-b3c8-9f6bdeced846", "5f0b2c1e-8d3a-4b7e-9c2f-1a2b3c4d5e6f", "019b1f2e-7a4c-7d3e-8f1a-2b3c4d5e6f70"}
+	for i, u := range uuids {
+		exec(t, d, `INSERT INTO sync_action (device_id, uuid, result, code, processed_at) VALUES (?, ?, 'rejected', 'not_found', ?)`, id(3), u, i)
+	}
+	if err := db.MigrateTo(d, 37); err != nil {
+		t.Fatal(err)
+	}
+	got := strings1(t, d, `SELECT lower(substr(hex(uuid), 1, 8) || '-' || substr(hex(uuid), 9, 4) || '-' || substr(hex(uuid), 13, 4) || '-' ||
+		substr(hex(uuid), 17, 4) || '-' || substr(hex(uuid), 21)) || ' ' || typeof(uuid) || ' ' || result || ' ' || code
+		FROM sync_action WHERE device_id = ? ORDER BY processed_at`, id(3))
+	var want []string
+	for _, u := range uuids {
+		want = append(want, u+" blob rejected not_found")
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("actions %q, want %q", got, want)
+	}
+	if idx := strings1(t, d, `SELECT name FROM pragma_index_list('sync_action') WHERE origin = 'c'`); !slices.Equal(idx, []string{"sync_action_processed"}) {
+		t.Errorf("indexes: %v", idx)
+	}
+	if _, err := d.Exec(`INSERT INTO sync_action (device_id, uuid, result, processed_at) VALUES (?, ?, 'accepted', 0)`, id(3), uuids[0]); err == nil {
+		t.Error("a UUID's text is stored")
+	}
+	exec(t, d, `DELETE FROM device`)
+	if n := strings1(t, d, `SELECT COUNT(*) FROM sync_action`); n[0] != "0" {
+		t.Errorf("%s actions outlive their device", n[0])
 	}
 }

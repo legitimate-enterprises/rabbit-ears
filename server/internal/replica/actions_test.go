@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
@@ -48,7 +49,7 @@ func TestAnswerTouches(t *testing.T) {
 	d := twoHouseholds(t)
 	s := syncOf(t, d)
 	v, _ := clock(t, d)
-	err := s.Answer(uid.N(201), uid.N(1), "00000000-0000-4000-8000-000000000001", "rejected", nil, []replica.Row{
+	err := s.Answer(uid.N(201), uid.N(1), uuid.MustParse("00000000-0000-4000-8000-000000000001"), "rejected", nil, []replica.Row{
 		{Table: "watch_state", Key: []any{u(103), u(2)}},
 		{Table: "watch_state", Key: []any{u(103), u(9)}},
 		{Table: "watch_state", Key: []any{u(112), u(1)}},
@@ -78,10 +79,10 @@ func TestAnswerTouches(t *testing.T) {
 			t.Errorf("diff %v, want %v", got, want)
 		}
 	}
-	if result, _, ok, err := s.Answered(context.Background(), uid.N(1), "00000000-0000-4000-8000-000000000001"); err != nil || !ok || result != "rejected" {
+	if result, _, ok, err := s.Answered(context.Background(), uid.N(1), uuid.MustParse("00000000-0000-4000-8000-000000000001")); err != nil || !ok || result != "rejected" {
 		t.Errorf("answered %q, %v, %v", result, ok, err)
 	}
-	if err := s.Answer(uid.N(201), uid.N(1), "00000000-0000-4000-8000-000000000002", "accepted", nil,
+	if err := s.Answer(uid.N(201), uid.N(1), uuid.MustParse("00000000-0000-4000-8000-000000000002"), "accepted", nil,
 		[]replica.Row{{Table: "watch_state", Key: []any{float64(103), float64(2)}}}); err == nil {
 		t.Error("an untouchable key was answered")
 	}
