@@ -18,6 +18,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
@@ -78,7 +79,7 @@ func (s *Server) targetTitles(ctx context.Context, who *account.Account, targets
 	seen := map[uid.ID]bool{}
 	var rows []playlist.Row
 	for _, t := range targets {
-		got, err := s.downloadTarget(ctx, who, a, t)
+		got, err := s.downloadTarget(who, a, t)
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +98,7 @@ func (s *Server) targetTitles(ctx context.Context, who *account.Account, targets
 
 // downloadTarget is the rows a target stands for to the audience; a target
 // the audience may not see is not found.
-func (s *Server) downloadTarget(ctx context.Context, who *account.Account, a item.Audience, t api.DownloadTarget) ([]playlist.Row, error) {
+func (s *Server) downloadTarget(who *account.Account, a item.Audience, t api.DownloadTarget) ([]playlist.Row, error) {
 	n := 0
 	for _, id := range []*uid.ID{t.ItemId, t.CollectionId, t.PlaylistId} {
 		if id != nil {
@@ -459,7 +460,7 @@ func (s *Server) toConversion(c *download.Conversion) (api.Conversion, error) {
 	if c.SizeBytes != nil {
 		out.SizeBytes = *c.SizeBytes
 	}
-	if e.VideoAction == "convert" {
+	if e.VideoAction == session.ActionConvert {
 		out.Codec, out.Height = &e.VideoCodec, e.TopHeight
 	}
 	return out, nil

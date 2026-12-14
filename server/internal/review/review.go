@@ -36,9 +36,6 @@ const (
 // match made by hand answers them.
 var OfIdentity = []string{ConflictingIdentity, InvalidIdentity, TiedCandidates, ConflictingYears, NoMatch}
 
-// Reasons lists every reason.
-var Reasons = []string{ConflictingIdentity, InvalidIdentity, TiedCandidates, ConflictingYears, AmbiguousMove, NoMatch, Unrecognized}
-
 // Evidence roles.
 const (
 	Current   = "current"   // the match the title has

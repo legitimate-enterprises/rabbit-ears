@@ -552,12 +552,6 @@ func (r *Repo) EntriesTotals(playlistID uid.ID, a item.Audience) (map[uid.ID]Tot
 	return out, db.Wrap(rows.Err())
 }
 
-// InTx runs fn with a repository whose writes commit together, or not at
-// all when fn fails.
-func (r *Repo) InTx(fn func(*Repo) error) error {
-	return db.InTx(r.d, func(d db.DBTX) error { return fn(New(d)) })
-}
-
 // AddEntry inserts e, by its ID when set (an existing one is
 // db.ErrConflict), at its Rank, or with none at position at, nil or past the
 // end last, and fills it as read back.

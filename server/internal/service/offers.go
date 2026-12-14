@@ -37,9 +37,6 @@ func NewOfferService(d *sql.DB) *OfferService {
 	return &OfferService{repo: offer.New(d), d: d, Now: time.Now}
 }
 
-// Repo exposes the repository.
-func (s *OfferService) Repo() *offer.Repo { return s.repo }
-
 func (s *OfferService) now() time.Time { return s.Now().UTC().Truncate(time.Millisecond) }
 
 // Send offers a profile of householdID, from an adult on a device there, to
