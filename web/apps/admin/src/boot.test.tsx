@@ -70,7 +70,7 @@ describe("auth gate", () => {
 
   it("shows first run on a server not set up", async () => {
     renderAdmin("/", { "GET /health": { ...health, setupRequired: true } }, { token: null });
-    expect(await screen.findByText("This page is not yet ported.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Create the admin account" })).toBeTruthy();
   });
 });
 

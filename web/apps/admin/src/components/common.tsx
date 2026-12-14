@@ -160,6 +160,7 @@ export function Grid<T>({
   rowKey,
   rowClass,
   only,
+  rowClass,
 }: {
   cols: Col<T>[];
   items: T[];
@@ -167,6 +168,7 @@ export function Grid<T>({
   rowKey: (r: T) => string;
   rowClass?: (r: T) => string | undefined;
   only?: (r: T) => boolean;
+  rowClass?: (r: T) => string | undefined;
 }) {
   const [order, setOrder] = useState({ by: -1, dir: 1 });
   if (!items.length) return <p className="sub">{empty}</p>;
