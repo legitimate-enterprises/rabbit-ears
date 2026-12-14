@@ -156,6 +156,54 @@ test("a music station is on now and tunes in live, with no pause or seek", async
   await ended;
 });
 
+test("a music station's page lists its day from now, a page at a time", async ({
+  page,
+  request,
+}) => {
+  const headers = await seed(request);
+  await seedMusic(request, headers);
+  const albums = (await (await request.get(`${api}/music/albums`, { headers })).json()).items;
+  const album = albums.find((a: { title: string }) => a.title === "First Light");
+  await signIn(page);
+  // Two programs a page; the day of 3 s songs holds many more.
+  const asked: URL[] = [];
+  await page.route(/\/stations\/[^/]+\/schedule\?/, (route) => {
+    const u = new URL(route.request().url());
+    u.searchParams.set("limit", "2");
+    asked.push(u);
+    return route.continue({ url: u.toString() });
+  });
+  const opened = Date.now();
+  // Each schedule answer by its since and offset; one the page left behind has no body.
+  type Day = { items: { startsAt: string; endsAt: string }[] } | undefined;
+  const answers = new Map<string, Promise<Day>>();
+  const key = (u: URL) => `${u.searchParams.get("since")} ${u.searchParams.get("offset")}`;
+  page.on("response", (r) => {
+    if (/\/schedule\?/.test(r.url()))
+      answers.set(
+        key(new URL(r.url())),
+        r.json().catch(() => undefined),
+      );
+  });
+  await makeStation(page, request, headers, "music", album.id, "Porch Radio");
+
+  const today = page.getByRole("region", { name: "Today" });
+  const rows = today.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  const first = asked.at(-1)!;
+  const since = Date.parse(first.searchParams.get("since")!);
+  expect(since).toBeGreaterThanOrEqual(opened - 1000);
+  // From now: the song on then leads.
+  await expect.poll(() => answers.has(key(first))).toBe(true);
+  const lead = (await answers.get(key(first)))!.items[0];
+  expect(Date.parse(lead.startsAt)).toBeLessThanOrEqual(since);
+  expect(Date.parse(lead.endsAt)).toBeGreaterThan(since);
+  await today.getByRole("button", { name: "Show more" }).click();
+  await expect(rows).toHaveCount(4);
+  expect(asked.at(-1)!.searchParams.get("offset")).toBe("2");
+  expect(asked.at(-1)!.searchParams.get("since")).toBe(first.searchParams.get("since"));
+});
+
 test("a movie station plays as one live stream, its ident up to the next program", async ({
   page,
   request,

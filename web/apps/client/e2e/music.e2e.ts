@@ -99,6 +99,65 @@ test("the queue reorders, drops a song and clears, and Stop hides the player", a
   await expect(page).toHaveURL(/\/music$/);
 });
 
+test("Songs reads a page at a time, remembers how many it showed, and queues them all", async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(slow);
+  const headers = await seed(request);
+  await seedMusic(request, headers);
+  await signIn(page);
+  // Two songs a page, so the four fixture songs take two.
+  const offsets: string[] = [];
+  await page.route(/\/music\/songs\?/, (route) => {
+    const u = new URL(route.request().url());
+    u.searchParams.set("limit", "2");
+    offsets.push(u.searchParams.get("offset")!);
+    return route.continue({ url: u.toString() });
+  });
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+
+  await page.goto("/music?view=songs");
+  const list = page.getByRole("region", { name: "Songs" });
+  const rows = list.locator(".tracks .tr");
+  const more = list.getByRole("button", { name: "Show more" });
+  await expect(rows).toHaveCount(2);
+  // The Genre menu holds the genres songs are filed under: their albums'.
+  const genres = asked.find((u) => /\/genres\?/.test(u));
+  expect(new URL(genres!).searchParams.get("kind")).toBe("album");
+  expect(asked.some((u) => /\/music\/albums\?/.test(u))).toBe(false);
+  await page.getByRole("button", { name: "Genre" }).click();
+  await expect(page.getByRole("menu", { name: "Genre" }).getByRole("menuitemradio")).toHaveText([
+    "Any genre",
+    "Rock",
+  ]);
+  await page.keyboard.press("Escape");
+
+  await more.click();
+  await expect(rows).toHaveCount(4);
+  await expect(more).toBeHidden();
+  await expect(page).toHaveURL(/[?&]shown=4\b/);
+  offsets.length = 0;
+  await page.reload();
+  await expect(rows).toHaveCount(4);
+  expect(offsets).toEqual(["0", "2"]);
+
+  // A song played from the first page queues the whole list.
+  await page.goto("/music?view=songs");
+  await expect(rows).toHaveCount(2);
+  const first = await rows
+    .first()
+    .locator("b")
+    .evaluate((b) => b.firstChild!.textContent!);
+  await rows.first().click();
+  await expect(mini(page)).toContainText(first);
+  await mini(page).getByRole("button", { name: "Pause" }).click();
+  await mini(page).getByTitle("Now playing").click();
+  await expect(page.getByRole("region", { name: "Next up" }).getByRole("listitem")).toHaveCount(3);
+  await mini(page).getByRole("button", { name: "Stop" }).click();
+});
+
 test("a profile is given its built-in music playlists, which the Playlists view lists", async ({
   page,
   request,
