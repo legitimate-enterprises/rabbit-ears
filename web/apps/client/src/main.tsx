@@ -1,5 +1,7 @@
 import "@rabbit-ears/web-ui/viewer.css";
 import "@rabbit-ears/web-ui/artwork.css";
+import "@rabbit-ears/web-ui/music.css";
+import "@rabbit-ears/web-ui/youtube.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@rabbit-ears/web-ui";
