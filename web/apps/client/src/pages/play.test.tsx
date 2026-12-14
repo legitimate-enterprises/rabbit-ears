@@ -1,5 +1,5 @@
 // The player against a mocked API: the session's start and end, its controls and menus, Up next,
-// handoff from another device, and Watch together's chip, notes and questions.
+// handoff from another device, and Watch Together's chip, notes and questions.
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Together } from "@rabbit-ears/core/together";
@@ -468,7 +468,7 @@ describe("what comes next", () => {
     await until(() => screen.queryByRole("button", { name: "Next" }));
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     fire("ended");
-    expect(document.querySelector(".upnext")!.textContent).toContain("Up next: T22 in 10s");
+    expect(document.querySelector(".upnext")!.textContent).toContain("Next up: T22 in 10s");
     go("/");
     // The player's teardown runs a moment after it unmounts.
     await new Promise((r) => setTimeout(r, 0));
@@ -497,7 +497,7 @@ describe("what comes next", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     fire("ended");
     expect(document.querySelector(".upnext")!.textContent).toBe(
-      "Up next: T22 in 10s3 of 4 in BingePlay nowCancelAutoplay",
+      "Next up: T22 in 10s3 of 4 in BingePlay nowCancelAutoplay",
     );
     act(() => void vi.advanceTimersByTime(11_000));
     expect(location.pathname + location.search).toBe(`/play/${uid(22)}?playlist=${uid(9)}&n=2`);
@@ -515,7 +515,7 @@ describe("what comes next", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     fire("ended");
     const card = document.querySelector(".upnext")!;
-    expect(card.textContent).toContain("Up next: T22");
+    expect(card.textContent).toContain("Next up: T22");
     expect(card.textContent).not.toContain(" in 10s");
     act(() => void vi.advanceTimersByTime(11_000));
     expect(location.pathname).toBe(`/play/${uid(5)}`);
@@ -524,7 +524,7 @@ describe("what comes next", () => {
         .getByRole("checkbox")
         .click(),
     );
-    expect(card.textContent).toContain("Up next: T22 in 10s");
+    expect(card.textContent).toContain("Next up: T22 in 10s");
     act(() => void vi.advanceTimersByTime(11_000));
     expect(location.pathname).toBe(`/play/${uid(22)}`);
     vi.useRealTimers();
@@ -623,7 +623,7 @@ describe("handoff", () => {
     expect(prompt()!.querySelector("h1")!.textContent).toBe("Playing on Living Room at 41:12");
     expect([...prompt()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
       "Move here",
-      "Watch together",
+      "Watch Together",
       "Cancel",
     ]);
     expect(document.activeElement!.textContent).toBe("Move here");
@@ -636,7 +636,7 @@ describe("handoff", () => {
     expect(prompt()).toBeNull();
   });
 
-  it("Cancel plays nothing and leaves; Watch together opens one from the other session", async () => {
+  it("Cancel plays nothing and leaves; Watch Together opens one from the other session", async () => {
     play(`/play/${uid(5)}`, { "GET /playback/sessions": page([there]) });
     await until(prompt);
     press("Cancel");
@@ -649,7 +649,7 @@ describe("handoff", () => {
       "POST /watch-together": () => json({}, 201),
     });
     await until(prompt);
-    press("Watch together");
+    press("Watch Together");
     await until(() => count("POST /playback/sessions") === 1);
     expect(calls.find((c) => c.key === "POST /watch-together")!.body).toEqual({
       itemId: uid(5),
@@ -712,7 +712,7 @@ describe("live events", () => {
     expect(count(`GET /playback/sessions/${uid(99)}`)).toBe(0);
   });
 
-  it("joins the Watch together another device opened from its session, and starts over", async () => {
+  it("joins the Watch Together another device opened from its session, and starts over", async () => {
     const s = events();
     play(`/play/${uid(5)}`, {
       "GET /events": s.route,
@@ -733,7 +733,7 @@ describe("live events", () => {
   });
 });
 
-describe("Watch together", () => {
+describe("Watch Together", () => {
   const member = (id: number, name: string, extra = {}) => ({
     accountId: uid(id),
     name,
@@ -867,7 +867,7 @@ describe("Watch together", () => {
     expect(deletes()[0].query).toBe("?scope=self");
   });
 
-  it("plays alone when no Watch together is open", async () => {
+  it("plays alone when no Watch Together is open", async () => {
     play(`/play/${uid(5)}`);
     await started();
     expect(chip().hidden).toBe(true);

@@ -91,7 +91,7 @@ test("an adult hides and moves Home's rows from Preferences by keyboard", async 
     "Recently added",
     "New from your channels",
   ]);
-  await expect(rows).not.toContainText("Resume");
+  await expect(rows).not.toContainText("Continue watching");
   const up = rows.getByRole("button", { name: "Move Recently added up" });
   await up.focus();
   await page.keyboard.press("Enter");

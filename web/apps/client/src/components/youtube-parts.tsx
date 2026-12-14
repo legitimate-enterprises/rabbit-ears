@@ -9,6 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { MARK_UNWATCHED, MARK_WATCHED } from "@rabbit-ears/core/copy";
 import { ok, paged, type Api, type Schemas } from "@rabbit-ears/core";
 import { artOf } from "@rabbit-ears/core/artwork";
 import { resumeFraction } from "@rabbit-ears/core/data";
@@ -65,7 +66,7 @@ export function WatchToggle({
   onToggle: (watched: boolean) => Promise<unknown>;
 }) {
   const qc = useQueryClient();
-  const label = status === "watched" ? "Mark as unwatched" : "Mark as watched";
+  const label = status === "watched" ? MARK_UNWATCHED : MARK_WATCHED;
   return (
     <button
       type="button"

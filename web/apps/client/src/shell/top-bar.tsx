@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { SEARCH_DEBOUNCE_MS } from "@rabbit-ears/core/copy";
 import { Avatar, Brand, Icon, Menu, MenuItem } from "@rabbit-ears/web-ui";
 import { useSections } from "../hooks/use-sections";
 import { sectionOf } from "../routes";
@@ -96,7 +97,7 @@ function SearchForm() {
           const v = e.target.value;
           setValue(v);
           clearTimeout(typing.current);
-          typing.current = setTimeout(() => find(v), 300);
+          typing.current = setTimeout(() => find(v), SEARCH_DEBOUNCE_MS);
         }}
       />
     </form>

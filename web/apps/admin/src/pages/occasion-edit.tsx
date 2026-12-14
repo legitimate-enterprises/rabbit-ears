@@ -9,6 +9,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
+import { SEARCH_DEBOUNCE_MS } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { washBackground } from "@rabbit-ears/core/wash";
 import { far, longDate, range, season, startOfDay } from "@rabbit-ears/core/occasion-dates";
@@ -475,7 +476,7 @@ function Editor({ saved }: { saved?: Occasion }) {
                 </>
               ) : (
                 <>
-                  <Sub>None: the occasion&apos;s page keeps the plain background.</Sub>
+                  <Sub>None: the occasion's page keeps the plain background.</Sub>
                   <button type="button" className="ib" onClick={() => setColors([...NEW_COLORS])}>
                     Add colors
                   </button>
@@ -561,13 +562,13 @@ function TitlesCard({ occasionId }: { occasionId: string }) {
   const [searched, setSearched] = useState("");
   const path = (i: Item) => ({ params: { path: { occasionId, itemId: i.id } } });
 
-  // The search runs 200 ms after the last keystroke; results stay until the next answer.
+  // The search runs once typing pauses for SEARCH_DEBOUNCE_MS; results stay until the next answer.
   const [timer, setTimer] = useState<ReturnType<typeof setTimeout>>();
   const type = (v: string) => {
     clearTimeout(timer);
     setText(v);
     if (!v.trim()) return setSearched("");
-    setTimer(setTimeout(() => setSearched(v.trim()), 200));
+    setTimer(setTimeout(() => setSearched(v.trim()), SEARCH_DEBOUNCE_MS));
   };
   const search = useQuery({
     queryKey: ["occasion-search", searched],

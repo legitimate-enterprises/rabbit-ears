@@ -1,6 +1,7 @@
 // Background tasks: what runs now, what is scheduled and what ran, read again every few seconds
 // while in view, with Run now per task and one switch that pauses the schedule.
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { TRY_AGAIN } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { every, local, timeLeft } from "@rabbit-ears/core/admin-format";
 import { runNow } from "@rabbit-ears/core/scan";
@@ -131,7 +132,7 @@ export default function TasksPage() {
           disabled={t.lastRun?.status === "running"}
           onClick={() => void go(t)()}
         >
-          {t.lastRun?.status === "failed" ? "Retry" : "Run now"}
+          {t.lastRun?.status === "failed" ? TRY_AGAIN : "Run now"}
         </button>
       ),
     },

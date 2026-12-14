@@ -161,7 +161,7 @@ describe("caption", () => {
         },
         NOW,
       ),
-    ).toEqual(["Up next at 3:30 PM: Moon Pie · S1 E2"]);
+    ).toEqual(["Next up at 3:30 PM: Moon Pie · S1 E2"]);
   });
 
   it("gives a music station's next song no time", () => {

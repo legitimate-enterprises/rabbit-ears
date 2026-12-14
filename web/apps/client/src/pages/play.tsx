@@ -3,6 +3,7 @@
 // session.
 import { useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
+import { WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { ApiError, ok, type Schemas } from "@rabbit-ears/core";
 import { showOf, upNext, type Item } from "@rabbit-ears/core/data";
 import { clock } from "@rabbit-ears/core/format";
@@ -190,7 +191,7 @@ function PlayScreen({ itemId, query }: { itemId: string; query: URLSearchParams 
     >
       <div className="choices">
         {choice("Move here", "move")}
-        {choice("Watch together", "together")}
+        {choice(WATCH_TOGETHER, "together")}
         {choice("Cancel")}
       </div>
     </Dialog>

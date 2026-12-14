@@ -5,6 +5,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { MARK_UNWATCHED, MARK_WATCHED } from "@rabbit-ears/core/copy";
 import { ApiError, ok } from "@rabbit-ears/core";
 import { watchStates, type WatchState } from "@rabbit-ears/core/data";
 import { join, minutes } from "@rabbit-ears/core/format";
@@ -183,8 +184,8 @@ export default function PlaylistPage() {
     <button
       className="btn s mark"
       type="button"
-      aria-label={status === "watched" ? "Mark as unwatched" : "Mark as watched"}
-      title={status === "watched" ? "Mark as unwatched" : "Mark as watched"}
+      aria-label={status === "watched" ? MARK_UNWATCHED : MARK_WATCHED}
+      title={status === "watched" ? MARK_UNWATCHED : MARK_WATCHED}
       onClick={guarded(async () => {
         await markWatched(session, [pl.id], status !== "watched");
         await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["statuses"] })]);

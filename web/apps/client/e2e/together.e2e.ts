@@ -4,7 +4,7 @@ import { api, leavePlayer, quiet, seed, seedAdult, signIn } from "../../../playw
 test.describe.configure({ mode: "serial" });
 test.beforeEach(({ page }) => page.addInitScript(quiet));
 
-// Detail pages, whose More menu opens and joins a Watch together, are ported
+// Detail pages, whose More menu opens and joins a Watch Together, are ported
 // elsewhere; each device here opens, joins and plays it with its own token.
 const call = (p: Page, method: string, path: string, body?: object) =>
   p.evaluate(
@@ -216,7 +216,7 @@ test("a third viewer joins, and Back offers Leave Watch Together or End for all"
   }
 });
 
-test("one profile on two devices: Move here and Watch together", async ({
+test("one profile on two devices: Move here and Watch Together", async ({
   page,
   browser,
   request,
@@ -251,7 +251,7 @@ test("one profile on two devices: Move here and Watch together", async ({
 
     await open(page, `/play/${movie.id}`);
     const again = page.getByRole("dialog", { name: /^Playing on / });
-    await again.getByRole("button", { name: "Watch together" }).click();
+    await again.getByRole("button", { name: "Watch Together" }).click();
     await expect(page.getByText(/^In sync with /)).toBeVisible({ timeout: 20_000 });
     await expect(other.getByText(/^In sync with /)).toBeVisible({ timeout: 20_000 });
   } finally {

@@ -96,7 +96,7 @@ describe("Stations", () => {
     expect(tiles[1].querySelector(".art")!.getAttribute("data-art")).toBe(
       `/api/v2/artwork/w1280/${uid(32)}.jpg`,
     );
-    expect(text(tiles[1].querySelectorAll(".sub"))[0]).toMatch(/^Up next at .+: Moon Pie$/);
+    expect(text(tiles[1].querySelectorAll(".sub"))[0]).toMatch(/^Next up at .+: Moon Pie$/);
     // Nothing on or next: the station's own tile, carrying its name.
     expect(tiles[2].querySelector(".art")!.hasAttribute("data-art")).toBe(false);
     expect(tiles[2].querySelector(".art")!.textContent).toBe("Creature Double");

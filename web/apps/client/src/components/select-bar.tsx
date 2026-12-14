@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { MARK_UNWATCHED, MARK_WATCHED } from "@rabbit-ears/core/copy";
 import { ok } from "@rabbit-ears/core";
 import { markWatched } from "@rabbit-ears/core/watched";
 import { Icon, Menu, messageOf, toast } from "@rabbit-ears/web-ui";
@@ -229,7 +230,7 @@ export function SelectBar({
             onClick={() => void watched(true)}
           >
             <Icon name="ring" size={16} />
-            Mark watched
+            {MARK_WATCHED}
           </button>
           <button
             type="button"
@@ -238,7 +239,7 @@ export function SelectBar({
             onClick={() => void watched(false)}
           >
             <Icon name="ring" size={16} fill="currentColor" />
-            Mark unwatched
+            {MARK_UNWATCHED}
           </button>
         </>
       )}

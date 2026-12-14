@@ -143,7 +143,7 @@ describe("the frame", () => {
     expect(token()).toBeNull();
   });
 
-  it("shows a page's failure with Retry, which reads it again", async () => {
+  it("shows a page's failure with Try again, which reads it again", async () => {
     let fail = true;
     renderAdmin(
       "/sso",
@@ -154,7 +154,7 @@ describe("the frame", () => {
     );
     expect((await screen.findByRole("alert")).textContent).toBe("Boom");
     fail = false;
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Single sign-on" })).toBeTruthy();
   });
 });

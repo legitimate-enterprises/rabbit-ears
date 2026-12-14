@@ -4,6 +4,7 @@
 import { Component, Suspense, useEffect, type ReactNode } from "react";
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { useLocation } from "react-router";
+import { TRY_AGAIN } from "@rabbit-ears/core/copy";
 import { ApiError } from "@rabbit-ears/core";
 import { messageOf } from "@rabbit-ears/web-ui";
 import { toWho, useAdmin } from "../session";
@@ -46,7 +47,7 @@ function PageError({ error, retry }: { error: unknown; retry: () => void }) {
         {messageOf(error)}
       </p>
       <button type="button" className="ib" onClick={retry}>
-        Retry
+        {TRY_AGAIN}
       </button>
     </>
   );

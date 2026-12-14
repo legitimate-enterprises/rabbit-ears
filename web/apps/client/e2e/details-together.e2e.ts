@@ -32,7 +32,7 @@ async function movieOf(request: Parameters<typeof seed>[0]) {
   return { headers, movie };
 }
 
-test("an adult opens Watch together from a movie's details, a guest joins from the banner, and Play together takes both into the player", async ({
+test("an adult opens Watch Together from a movie's details, a guest joins from the banner, and Play together takes both into the player", async ({
   page,
   browser,
   request,
@@ -49,7 +49,7 @@ test("an adult opens Watch together from a movie's details, a guest joins from t
     await expect(guest.locator(".wtban")).toBeAttached();
 
     await page.goto(`/movie/${movie.id}`);
-    await pick(page, "Watch together");
+    await pick(page, "Watch Together");
     await expect(page.getByText("Watch Together · 1 here")).toBeVisible();
     await expect(
       page.getByText("The lobby will stay open until someone presses play."),
@@ -76,7 +76,7 @@ test("an adult opens Watch together from a movie's details, a guest joins from t
   }
 });
 
-test("a kid opens Watch together on a movie on their allow list, an adult joins, and Leave takes the kid out", async ({
+test("a kid opens Watch Together on a movie on their allow list, an adult joins, and Leave takes the kid out", async ({
   page,
   browser,
   request,
@@ -97,7 +97,7 @@ test("a kid opens Watch together on a movie on their allow list, an adult joins,
     await signIn(tablet, { email, profile: "Wren" });
     await page.goto(`/movie/${movie.id}`);
     await tablet.goto(`/movie/${movie.id}`);
-    await pick(tablet, "Watch together");
+    await pick(tablet, "Watch Together");
     await expect(tablet.getByText("Watch Together · 1 here")).toBeVisible();
 
     await pick(page, "Join Wren");

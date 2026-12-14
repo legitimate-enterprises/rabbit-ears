@@ -121,13 +121,13 @@ describe("tasks", () => {
     await screen.findByText(`Poll ${first + 1}`, { selector: "b" });
   });
 
-  it("a failed task offers Retry with its error", async () => {
+  it("a failed task offers Try again with its error", async () => {
     const lastRun = ran(1, "failed", { error: "TMDB 429" });
     const t = task(1, "Refresh metadata", { lastRun });
     list = [t];
     runs[uid(1)] = [lastRun];
     open({ [`POST /tasks/${uid(1)}/runs`]: json(t, 202) });
-    await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await until(() => count(`POST /tasks/${uid(1)}/runs`) === 1);
     expect(document.body.textContent).toContain("TMDB 429");
     // History says what ran, how it ended and why.

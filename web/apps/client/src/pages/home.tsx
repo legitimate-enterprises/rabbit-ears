@@ -1,6 +1,7 @@
 // Home as the server assembles it, one row after another in its order.
 import { Link } from "react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { CONTINUE_WATCHING, NEXT_UP } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { artKey, artOf, placeholderKind } from "@rabbit-ears/core/artwork";
 import {
@@ -193,7 +194,7 @@ function Hero({ cards }: { cards: (Card & { span?: string })[] }) {
           }}
         >
           <div className="copy">
-            <span className="kicker">Continue watching</span>
+            <span className="kicker">{CONTINUE_WATCHING}</span>
             <h1 className="big">{featured.head}</h1>
             <p className="line">{featured.line}</p>
             {featured.span ? <p className="line">{featured.span}</p> : null}
@@ -310,7 +311,7 @@ function HomeRow({ row: r }: { row: Row }) {
   switch (r.kind) {
     case "next_up":
       return (
-        <Strip name="Next up">
+        <Strip name={NEXT_UP}>
           {r.entries.map((e, n) => {
             const k = containerOf(e);
             return k ? (

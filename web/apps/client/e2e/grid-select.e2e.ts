@@ -111,9 +111,9 @@ test("the selection bar marks the picked movies watched and unwatched", async ({
       await bar.getByRole("button", { name: label }).click();
       await expect(bar).toBeHidden();
     };
-    await mark("Mark watched");
+    await mark("Mark as watched");
     for (const id of ids) await expect.poll(() => watchedOf(id)).toBe(true);
-    await mark("Mark unwatched");
+    await mark("Mark as unwatched");
     for (const id of ids) await expect.poll(() => watchedOf(id)).toBe(false);
   } finally {
     for (const m of movies)

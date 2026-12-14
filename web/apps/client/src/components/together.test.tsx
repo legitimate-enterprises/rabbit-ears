@@ -1,4 +1,4 @@
-// Watch together outside the player: the details row and lobby, the banner over every page, and
+// Watch Together outside the player: the details row and lobby, the banner over every page, and
 // the card while everyone is waited for.
 import { act, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
@@ -124,7 +124,7 @@ describe("details", () => {
       [`GET /watch-together/${uid(3)}`]: () => mine,
       [`DELETE /watch-together/${uid(3)}`]: none,
     });
-    const open = await screen.findByRole("menuitem", { name: "Watch together" });
+    const open = await screen.findByRole("menuitem", { name: "Watch Together" });
     act(() => open.click());
     await until(lobby);
     expect(calls.find((c) => c.key === "POST /watch-together")!.body).toEqual({ itemId: uid(10) });
@@ -141,7 +141,7 @@ describe("details", () => {
     expect(deletes()[0].query).toBe("?scope=self");
     await until(() => !lobby());
     expect(play().textContent).toBe("Play");
-    expect(screen.getByRole("menuitem", { name: "Watch together" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Watch Together" })).toBeTruthy();
   });
 
   it("offers Join with the first member's name, then shows each person once in the lobby", async () => {
@@ -231,12 +231,12 @@ describe("details", () => {
     expect(deletes()[0]).toMatchObject({ query: "?scope=self", keepalive: true });
   });
 
-  it("still offers Watch together when the server cannot list them", async () => {
+  it("still offers Watch Together when the server cannot list them", async () => {
     details({
       "GET /watch-together": () =>
         json({ code: "not_implemented", message: "not available in this server version" }, 501),
     });
-    expect(await screen.findByRole("menuitem", { name: "Watch together" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Watch Together" })).toBeTruthy();
   });
 
   it("says why an action failed in the note", async () => {
@@ -244,7 +244,7 @@ describe("details", () => {
       "GET /watch-together": page([]),
       "POST /watch-together": () => json({ code: "forbidden", message: "Not for you" }, 403),
     });
-    act(() => screen.getByRole("menuitem", { name: "Watch together" }).click());
+    act(() => screen.getByRole("menuitem", { name: "Watch Together" }).click());
     expect((await screen.findByRole("alert")).textContent).toBe("Not for you");
   });
 });

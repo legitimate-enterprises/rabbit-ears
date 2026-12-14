@@ -1,8 +1,16 @@
-// Watch together: the sync rule against a fake player, against a mocked API.
+// Watch Together: the sync rule against a fake player, against a mocked API.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApi } from "./api";
 import { color } from "./data";
-import { findTogether, HOLD_DETAILS, listed, others, Sync, type Port, type Together } from "./together";
+import {
+  findTogether,
+  HOLD_DETAILS,
+  listed,
+  others,
+  Sync,
+  type Port,
+  type Together,
+} from "./together";
 import { type Handler, calls, mockFetch } from "./test-support";
 import { uid } from "./uid";
 

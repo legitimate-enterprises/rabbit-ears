@@ -3,6 +3,7 @@
 // wrote and when, the same whoever holds the email.
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { ApiError, ok, paged, type Schemas } from "@rabbit-ears/core";
 import { Avatar, Field, Input, Menu, MenuItem, messageOf, toast } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
@@ -93,7 +94,8 @@ function AddFriend({ close, again }: { close: () => void; again: () => void }) {
         />
       </Field>
       <p className="sub">
-        Friends can share playlists and watch together with you. They don't join your household.
+        Friends can share playlists and use {WATCH_TOGETHER} with you. They don't join your
+        household.
       </p>
     </AskDialog>
   );
@@ -224,7 +226,8 @@ export default function Friends() {
             </ul>
           ) : (
             <p className="sub">
-              No friends yet. Add someone by their email to share playlists and watch together.
+              No friends yet. Add someone by their email to share playlists and use {WATCH_TOGETHER}
+              .
             </p>
           )}
         </section>

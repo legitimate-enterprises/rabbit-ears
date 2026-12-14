@@ -1,6 +1,7 @@
 // Now playing, opened from the mini player: the song and the Up next queue, or a station's.
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { NEXT_UP } from "@rabbit-ears/core/copy";
 import { audioDetails, join, minutes, plural } from "@rabbit-ears/core/format";
 import type { Schemas } from "@rabbit-ears/core";
 import type { Song } from "@rabbit-ears/core/queue";
@@ -131,9 +132,9 @@ function SongNow({ m }: { m: Music }) {
             </p>
           ) : null}
         </section>
-        <section aria-label="Up next">
+        <section aria-label={NEXT_UP}>
           <div className="qhead">
-            <h2>Up next</h2>
+            <h2>{NEXT_UP}</h2>
             <span className="sub">
               {join(`Playing from ${m.q.from}`, plural(up.length, "song"), minutes(m.q.upNextMs()))}
             </span>
@@ -210,9 +211,9 @@ function StationNow({ m }: { m: Music }) {
             <IconBtn label="Stop" icon="stop" onClick={() => m.end()} />
           </div>
         </section>
-        <section aria-label="Up next">
+        <section aria-label={NEXT_UP}>
           <div className="qhead">
-            <h2>Up next</h2>
+            <h2>{NEXT_UP}</h2>
             <span className="sub">On {st.name}</span>
           </div>
           {songs.length ? (

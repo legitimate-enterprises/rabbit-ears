@@ -2,6 +2,7 @@
 // schedule and what is on; nothing here computes any of it.
 import { ApiError, ok, type Api, type Schemas } from "./api";
 import { artKey, artOf } from "./artwork";
+import { NEXT_UP } from "./copy";
 import { epCode, title } from "./data";
 import { named } from "./editions";
 import { KIND } from "./format";
@@ -46,7 +47,7 @@ export function caption(s: Pick<Station, "kind" | "onAir">, now = Date.now()): s
   return [
     status === "off_schedule"
       ? `Back ${dayAt(next.startsAt, now)}`
-      : `Up next at ${clockAt(next.startsAt)}: ${programTitle(next)}`,
+      : `${NEXT_UP} at ${clockAt(next.startsAt)}: ${programTitle(next)}`,
   ];
 }
 

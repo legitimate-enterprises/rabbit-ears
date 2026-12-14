@@ -165,7 +165,7 @@ describe("movie page", () => {
     movie();
     const menu = await openMore(u);
     expect(labels(menu)).toEqual([
-      "Watch together",
+      "Watch Together",
       "Add to playlist",
       "Add to station",
       "Adults",
@@ -204,7 +204,7 @@ describe("movie page", () => {
     const u = userEvent.setup();
     movie(dune(), {}, me(2));
     const menu = await openMore(u);
-    expect(labels(menu)).toEqual(["Watch together"]);
+    expect(labels(menu)).toEqual(["Watch Together"]);
   });
 
   it("offers each kid on an allow list a row, checked while their list holds the movie", async () => {
@@ -334,7 +334,7 @@ describe("movie page", () => {
     ).toEqual([`/occasion/${uid(7)}`, `/movie/${uid(13)}`]);
   });
 
-  it("goes with Watch together in place: Play together, and no edition to choose", async () => {
+  it("goes with Watch Together in place: Play together, and no edition to choose", async () => {
     const u = userEvent.setup();
     const t = {
       id: uid(3),
@@ -456,20 +456,20 @@ describe("show page", () => {
     expect(here()).toMatch(new RegExp(`^/play/(${uid(31)}|${uid(32)})\\?pos=0&shuffle=0$`));
   });
 
-  it("holds Watch together for the episode Play starts, and the adult's other rows", async () => {
+  it("holds Watch Together for the episode Play starts, and the adult's other rows", async () => {
     const u = userEvent.setup();
     tv();
     const menu = await openMore(u);
     expect(labels(menu).slice(0, 3)).toEqual([
-      "Watch together",
+      "Watch Together",
       "Add to playlist",
       "Add to station",
     ]);
-    await u.click(within(menu).getByRole("menuitem", { name: "Watch together" }));
+    await u.click(within(menu).getByRole("menuitem", { name: "Watch Together" }));
     await waitFor(() => expect(sent("POST /watch-together")).toEqual([{ itemId: uid(31) }]));
   });
 
-  it("has no Play, Shuffle or Watch together where no episode can play", async () => {
+  it("has no Play, Shuffle or Watch Together where no episode can play", async () => {
     const u = userEvent.setup();
     tv([], {
       "GET /items": (_: unknown, url: URL) =>
@@ -479,7 +479,7 @@ describe("show page", () => {
     expect(screen.queryByRole("link", { name: "Play" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Shuffle" })).toBeNull();
     const menu = await openMore(u);
-    expect(within(menu).queryByRole("menuitem", { name: "Watch together" })).toBeNull();
+    expect(within(menu).queryByRole("menuitem", { name: "Watch Together" })).toBeNull();
   });
 });
 
@@ -569,7 +569,7 @@ describe("episode page", () => {
     open();
     const menu = await openMore(u);
     expect(labels(menu)).toEqual([
-      "Watch together",
+      "Watch Together",
       "Go to show",
       "Go to season",
       "Add to playlist",
@@ -648,7 +648,7 @@ describe("video page", () => {
     open();
     const menu = await openMore(u);
     expect(labels(menu)).toEqual([
-      "Watch together",
+      "Watch Together",
       "Go to channel",
       "Add to playlist",
       "Add to station",

@@ -6,6 +6,7 @@
 import "@rabbit-ears/web-ui/together.css";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { PLAY_TOGETHER, WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { ApiError, ok } from "@rabbit-ears/core";
 import {
   join,
@@ -177,7 +178,7 @@ export function useWatchTogether(itemId: string | undefined): WatchTogether {
     </div>
   );
   const row = !wt
-    ? button("s", "Watch together", () => {
+    ? button("s", WATCH_TOGETHER, () => {
         void act(() => ok(api.POST("/watch-together", { body: { itemId: itemId! } })));
       })
     : !member
@@ -196,7 +197,7 @@ export function useWatchTogether(itemId: string | undefined): WatchTogether {
     inside: member,
     play: member
       ? {
-          label: "Play together",
+          label: PLAY_TOGETHER,
           onClick: (e) => {
             e.preventDefault();
             // A play for every member at the shared position; its answer opens the player.
@@ -220,7 +221,7 @@ export function useWatchTogether(itemId: string | undefined): WatchTogether {
           <div className="lobby">
             <h3>
               <Icon name="users" size={16} />
-              {`Watch Together · ${who.length} here`}
+              {`${WATCH_TOGETHER} · ${who.length} here`}
             </h3>
             <div className="ppl">
               {who.map((m) => (

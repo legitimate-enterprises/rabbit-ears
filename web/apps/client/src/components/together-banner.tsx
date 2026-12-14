@@ -4,6 +4,7 @@
 import "@rabbit-ears/web-ui/together.css";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
+import { WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { ok } from "@rabbit-ears/core";
 import { join, listed, people, type Together } from "@rabbit-ears/core/together";
 import { toast } from "@rabbit-ears/web-ui";
@@ -62,7 +63,7 @@ export function TogetherBanner() {
           <p>
             {listed(who.map((m) => m.name))}
             {who.length > 1 ? " are" : " is"}
-            {" in a Watch Together for "}
+            {` in a ${WATCH_TOGETHER} for `}
             <b>{wt.title}</b>.
           </p>
           <button type="button" className="btn p" onClick={() => void accept(wt)}>

@@ -121,7 +121,7 @@ describe("Playback", () => {
     expect(pb.stream.streamUrl).toBe("/api/v2/streams/k2/0/master.m3u8");
   });
 
-  it("tells the server of a Watch together sync jump, rounded, and keeps the stream", async () => {
+  it("tells the server of a Watch Together sync jump, rounded, and keeps the stream", async () => {
     const { pb, calls } = setup({
       "POST /playback/sessions": json(stream(), 201),
       [`POST /playback/sessions/${uid(7)}/events`]: json({ action: "continue", stream: stream() }),

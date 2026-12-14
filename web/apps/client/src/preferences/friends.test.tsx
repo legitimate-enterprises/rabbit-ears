@@ -208,7 +208,7 @@ describe("friends", () => {
     const send = within(d).getByRole("button", { name: "Send Request" }) as HTMLButtonElement;
     expect(email.placeholder).toBe("name@example.com");
     expect(d.textContent).toContain(
-      "Friends can share playlists and watch together with you. They don't join your household.",
+      "Friends can share playlists and use Watch Together with you. They don't join your household.",
     );
     expect(send.disabled).toBe(true);
     await userEvent.type(email, "not an email");

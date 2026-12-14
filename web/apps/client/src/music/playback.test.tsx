@@ -58,7 +58,7 @@ const ended = (n: number) => calls.find((c) => c.key === `DELETE /playback/sessi
 const withTime = (seconds: number) =>
   Object.defineProperty(music()!.audio, "currentTime", { configurable: true, value: seconds });
 const up = () =>
-  [...document.querySelectorAll("section[aria-label='Up next'] .tr b")].map((b) => b.textContent);
+  [...document.querySelectorAll("section[aria-label='Next up'] .tr b")].map((b) => b.textContent);
 
 describe("the music engine, mini player and Now playing", () => {
   it("plays an album from a track; the mini player and Now playing follow it", async () => {
@@ -99,18 +99,18 @@ describe("the music engine, mini player and Now playing", () => {
     await u.click(screen.getByRole("button", { name: "Remove Reckoner" }));
     expect(up()).toEqual(["NudeRadiohead"]);
     await u.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByRole("region", { name: "Up next" }).textContent).toContain(
+    expect(screen.getByRole("region", { name: "Next up" }).textContent).toContain(
       "Nothing up next.",
     );
   });
 
-  it("moves a song in Up next by drag, and jumps to one by clicking it", async () => {
+  it("moves a song in Next up by drag, and jumps to one by clicking it", async () => {
     const u = await albumPage();
     await play(u);
     await u.click(screen.getByTitle("Now playing"));
     await waitFor(() => expect(up()).toHaveLength(3));
     const rows = () => [
-      ...document.querySelectorAll<HTMLElement>("section[aria-label='Up next'] .qrow"),
+      ...document.querySelectorAll<HTMLElement>("section[aria-label='Next up'] .qrow"),
     ];
     fireEvent.dragStart(rows()[0]);
     fireEvent.drop(rows()[2]);
@@ -360,7 +360,7 @@ describe("the music engine, mini player and Now playing", () => {
 
     const u = userEvent.setup();
     await u.click(screen.getByTitle("Now playing"));
-    await screen.findByRole("region", { name: "Up next" });
+    await screen.findByRole("region", { name: "Next up" });
     expect(document.querySelector(".back")!.getAttribute("href")).toBe("/music?view=stations");
     expect(up()).toEqual(["NudeRadiohead"]);
     expect(screen.getByText(/The station sets the order/)).toBeTruthy();

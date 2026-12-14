@@ -1,6 +1,7 @@
 // The panes that set one thing at a time: Browsing, Playback, This browser, What's new.
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CONTINUE_WATCHING, NEXT_UP } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { day } from "@rabbit-ears/core/changelog";
 import { Icon, webChangelog } from "@rabbit-ears/web-ui";
@@ -12,7 +13,7 @@ import { Heading, Row, Switch } from "./ui";
 type HomeRow = Schemas["HomeRowSetting"];
 
 const HOME_ROWS: Record<HomeRow["kind"], string> = {
-  next_up: "Next up",
+  next_up: NEXT_UP,
   on_now: "On now",
   occasion: "Occasions",
   recently_added: "Recently added",
@@ -123,7 +124,9 @@ export function Browsing() {
         />
       </Row>
       <h3 className="sec">Home</h3>
-      <p className="sub">Resume comes first. Choose which rows follow it, and in what order.</p>
+      <p className="sub">
+        {CONTINUE_WATCHING} comes first. Choose which rows follow it, and in what order.
+      </p>
       <HomeRows />
     </>
   );

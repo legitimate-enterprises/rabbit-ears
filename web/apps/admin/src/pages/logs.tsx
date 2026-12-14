@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { SEARCH_DEBOUNCE_MS } from "@rabbit-ears/core/copy";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { local, LOG_LEVELS, PLATFORMS, platformName } from "@rabbit-ears/core/admin-format";
 import { Input, messageOf, toast } from "@rabbit-ears/web-ui";
@@ -184,10 +185,13 @@ export default function LogsPage() {
     time: "today",
     q: "",
   });
-  // The text applies 300 ms after its last keystroke; the rest apply as chosen.
+  // The text applies once typing pauses for SEARCH_DEBOUNCE_MS; the rest apply as chosen.
   const [text, setText] = useState("");
   useEffect(() => {
-    const t = setTimeout(() => setF((x) => (x.q === text ? x : { ...x, q: text })), 300);
+    const t = setTimeout(
+      () => setF((x) => (x.q === text ? x : { ...x, q: text })),
+      SEARCH_DEBOUNCE_MS,
+    );
     return () => clearTimeout(t);
   }, [text]);
   // The old entries stay while a new filter's answer comes.

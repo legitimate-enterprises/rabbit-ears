@@ -468,7 +468,7 @@ describe("Add to playlist and Add to station from a channel", () => {
   it("is not offered to a kid", async () => {
     renderApp(`/channel/${uid(40)}`, adds({ "GET /me": me(2) }));
     await open();
-    expect(await screen.findByRole("menuitem", { name: "Watch together" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "Watch Together" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Add to/ })).toBeNull();
   });
 
@@ -605,7 +605,7 @@ describe("Channel", () => {
           e.getAttribute("role") === "separator" ? "---" : e.textContent,
         ),
       ).toEqual([
-        "Watch together",
+        "Watch Together",
         "---",
         "Allowed for kids on a list",
         "Ivy",
@@ -641,7 +641,7 @@ describe("Channel", () => {
       await screen.findByRole("link", { name: /The dishwasher video/ });
       await userEvent.setup().click(screen.getByRole("button", { name: "More" }));
       const menu = await screen.findByRole("menu", { name: "More" });
-      expect(menu.textContent).toBe("Watch together");
+      expect(menu.textContent).toBe("Watch Together");
     });
 
     it("keeps the choice and says why when the server refuses it", async () => {

@@ -82,7 +82,7 @@ test("the queue reorders, drops a song and clears, and Stop hides the player", a
   await expect(mini(page)).toContainText("Opening");
   await mini(page).getByRole("button", { name: "Pause" }).click();
   await mini(page).getByTitle("Now playing").click();
-  const next = page.getByRole("region", { name: "Up next" }).getByRole("listitem");
+  const next = page.getByRole("region", { name: "Next up" }).getByRole("listitem");
   await expect(next).toHaveCount(2);
   await expect(next.first()).toContainText("Second Wind");
   await next.first().locator(".tr").press("Alt+ArrowDown");
@@ -93,7 +93,7 @@ test("the queue reorders, drops a song and clears, and Stop hides the player", a
   await page.getByRole("button", { name: "Remove Last Call" }).click();
   await expect(next).toHaveCount(1);
   await page.getByRole("button", { name: "Clear" }).click();
-  await expect(page.getByRole("region", { name: "Up next" })).toContainText("Nothing up next.");
+  await expect(page.getByRole("region", { name: "Next up" })).toContainText("Nothing up next.");
   await mini(page).getByRole("button", { name: "Stop" }).click();
   await expect(mini(page)).toBeHidden();
   await expect(page).toHaveURL(/\/music$/);

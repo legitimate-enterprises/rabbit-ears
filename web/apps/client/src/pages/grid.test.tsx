@@ -584,7 +584,7 @@ describe("selection", () => {
     expect([60, 61, 62].map(selected)).toEqual(["true", "true", "true"]);
     expect(within(bar()).getByRole("status").textContent).toBe("3 selected");
 
-    await user.click(within(bar()).getByRole("button", { name: "Mark watched" }));
+    await user.click(within(bar()).getByRole("button", { name: "Mark as watched" }));
     await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Selection" })).toBeNull());
     const put = calls.filter((c) => c.key === `PUT /profiles/${uid(1)}/watch-state/batch`);
     expect(put).toHaveLength(1);
@@ -628,7 +628,8 @@ describe("selection", () => {
     await screen.findByRole("link", { name: /T60/ });
     await user.click(screen.getByRole("button", { name: "Select" }));
     expect(
-      (within(bar()).getByRole("button", { name: "Mark watched" }) as HTMLButtonElement).disabled,
+      (within(bar()).getByRole("button", { name: "Mark as watched" }) as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
     expect((within(bar()).getByRole("button", { name: "For" }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -659,7 +660,7 @@ describe("selection", () => {
       within(bar())
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Mark watched", "Mark unwatched", "Done"]);
+    ).toEqual(["Mark as watched", "Mark as unwatched", "Done"]);
   });
 
   it("keeps the selection and says why when a request fails", async () => {
@@ -676,7 +677,7 @@ describe("selection", () => {
     );
     await screen.findByRole("link", { name: /T60/ });
     await user.click(screen.getByRole("button", { name: "Select T60" }));
-    await user.click(within(bar()).getByRole("button", { name: "Mark unwatched" }));
+    await user.click(within(bar()).getByRole("button", { name: "Mark as unwatched" }));
     expect(await screen.findByText("Server said no")).toBeTruthy();
     expect(within(bar()).getByRole("status").textContent).toBe("1 selected");
   });

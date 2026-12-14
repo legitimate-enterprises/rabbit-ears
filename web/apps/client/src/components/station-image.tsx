@@ -80,7 +80,7 @@ function ImageDialog({
           onChange={(e) => e.target.files?.[0] && void set(e.target.files[0])}
         />
       </Field>
-      <h2 className="sec">Pick a title&apos;s artwork</h2>
+      <h2 className="sec">Pick a title's artwork</h2>
       {entries.data && !choices.length ? (
         <p className="sub">Nothing in it has artwork to pick.</p>
       ) : (

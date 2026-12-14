@@ -5,6 +5,7 @@
 import type Hls from "hls.js";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { NEXT_UP, WATCH_TOGETHER } from "@rabbit-ears/core/copy";
 import { API_BASE, ok, type Schemas } from "@rabbit-ears/core";
 import { epCode, epTitle, setAutoplay, title, type Item } from "@rabbit-ears/core/data";
 import { named } from "@rabbit-ears/core/editions";
@@ -641,13 +642,13 @@ export function Player({
       if (w.status === "ended") {
         setChip(undefined);
         goBack();
-        if (w.endedByName && w.endedById !== me) toast(`${w.endedByName} ended Watch Together`);
+        if (w.endedByName && w.endedById !== me) toast(`${w.endedByName} ended ${WATCH_TOGETHER}`);
         return;
       }
       const now = others(w, me);
       const gone = names.filter((n) => !now.includes(n));
       names = now;
-      chipFor = now.length ? `In sync with ${listed(now)}` : "Watch Together";
+      chipFor = now.length ? `In sync with ${listed(now)}` : WATCH_TOGETHER;
       setChip(chipFor);
       // The notes answer changes; an answer that repeats the version leaves them be.
       if (w.version === noted) return;
@@ -1453,7 +1454,7 @@ export function Player({
       <div className="upnext" hidden={!upnext}>
         {upnext && next ? (
           <>
-            <span>{`Up next: ${next.title}` + (upnext.auto ? ` in ${upnext.n}s` : "")}</span>
+            <span>{`${NEXT_UP}: ${next.title}` + (upnext.auto ? ` in ${upnext.n}s` : "")}</span>
             {next.line ? <span className="sub">{next.line}</span> : null}
             <button type="button" className="btn p" onClick={() => ctl.current?.playNow()}>
               Play now
@@ -1481,7 +1482,7 @@ export function Player({
               Keep watching
             </button>
             <button type="button" className="btn wide s" onClick={() => ask.done("self")}>
-              Leave Watch Together
+              {`Leave ${WATCH_TOGETHER}`}
             </button>
             <button
               type="button"

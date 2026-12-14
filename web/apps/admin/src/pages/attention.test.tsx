@@ -277,7 +277,7 @@ describe("needs attention page", () => {
     expect(failed.textContent).toContain("TMDB rate limit");
     expect(failed.textContent).toContain("Dune: Part Two · 1080p");
     expect(failed.textContent).toContain("ffmpeg exited with status 1");
-    expect(within(failed).queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(within(failed).queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("hides each card without rows and leaves its group out of the sum", async () => {

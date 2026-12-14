@@ -91,7 +91,7 @@ describe("Tune", () => {
     );
     expect(await screen.findByRole("heading", { level: 1, name: "The Big Screen" })).toBeTruthy();
     expect(document.querySelector(".player.offair .idbody p")!.textContent).toMatch(
-      /^Up next at .+: Moon Pie$/,
+      /^Next up at .+: Moon Pie$/,
     );
     expect(await screen.findByText("playing The Big Screen", {}, { timeout: 4000 })).toBeTruthy();
     expect(fake.start).toHaveBeenCalledTimes(2);

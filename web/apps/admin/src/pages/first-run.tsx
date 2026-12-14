@@ -45,8 +45,8 @@ export default function FirstRunPage({ api, health }: { api: Api; health: Schema
       <main className="solo">
         <Brand name="Rabbit Ears" to={false} />
         <p>
-          This server is not set up yet. First run must be opened from a device on the server&apos;s
-          own network.
+          This server is not set up yet. First run must be opened from a device on the server's own
+          network.
         </p>
       </main>
     );

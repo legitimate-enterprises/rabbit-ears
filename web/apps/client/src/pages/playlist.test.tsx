@@ -149,7 +149,7 @@ describe("a playlist with progress", () => {
       "Start over",
       "Skip to next",
       "Clear progress",
-      "Watch together",
+      "Watch Together",
       "Add to playlist",
       "Add to station",
       "Share",
@@ -551,7 +551,7 @@ describe("what is read-only", () => {
       "Start over",
       "Skip to next",
       "Clear progress",
-      "Watch together",
+      "Watch Together",
     ]);
   });
 
@@ -562,7 +562,7 @@ describe("what is read-only", () => {
     expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
     const u = userEvent.setup();
     await more(u);
-    expect(menuLabels()).toEqual(["Watch together", "Add to playlist", "Add to station"]);
+    expect(menuLabels()).toEqual(["Watch Together", "Add to playlist", "Add to station"]);
   });
 
   it("lets a profile with write access edit entries but leaves the playlist to its owner", async () => {
@@ -570,7 +570,7 @@ describe("what is read-only", () => {
     expect(await screen.findAllByRole("button", { name: /^Remove / })).toHaveLength(3);
     const u = userEvent.setup();
     await more(u);
-    expect(menuLabels()).toEqual(["Watch together", "Add to playlist", "Add to station"]);
+    expect(menuLabels()).toEqual(["Watch Together", "Add to playlist", "Add to station"]);
   });
 
   it("keeps a smart list's rows fixed whoever owns it", async () => {
@@ -706,7 +706,7 @@ describe("a music playlist", () => {
     );
   });
 
-  it("removes a song, renames and has no Watched button or Watch together", async () => {
+  it("removes a song, renames and has no Watched button or Watch Together", async () => {
     open(musicRoutes(), list);
     const u = userEvent.setup();
     await screen.findByRole("button", { name: "Remove 15 Step" });

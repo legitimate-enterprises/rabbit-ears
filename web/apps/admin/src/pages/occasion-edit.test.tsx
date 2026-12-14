@@ -654,11 +654,11 @@ describe("edit occasion", () => {
 });
 
 describe("a missing occasion", () => {
-  it("fails with the server's error and a Retry", async () => {
+  it("fails with the server's error and a Try again", async () => {
     server.reset();
     open(`/occasions/${uid(99)}`);
     expect((await screen.findByRole("alert")).textContent).toContain("no mock");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     await waitFor(() =>
       expect(calls.some((c) => c.key === `GET /occasions/${uid(99)}`)).toBe(true),
     );

@@ -186,7 +186,7 @@ test("a movie station plays as one live stream, its ident up to the next program
   // Off the hour the stream is the station's ident; on it, the movie. The line fades with the
   // controls, so the pointer brings it back.
   await page.mouse.move(400, 300);
-  await expect(page.getByText(/^(Up next at .+|On now): Toy Story/)).toBeVisible();
+  await expect(page.getByText(/^(Next up at .+|On now): Toy Story/)).toBeVisible();
   const video = page.locator("video");
   const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
   await expect
