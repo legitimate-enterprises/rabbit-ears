@@ -33,9 +33,20 @@ export function Header({
 
 /**
  * A titled section: its title on the page, above a card holding the rest. A card holding a
- * Table or Grid shows beside its title how many rows it lists, kept current.
+ * Table or Grid shows beside its title how many rows it lists, kept current. action sits on the
+ * title's line; className is added to the section, as "danger" for a danger zone.
  */
-export function Card({ title, children }: { title: string; children?: ReactNode }) {
+export function Card({
+  title,
+  action,
+  className,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  className?: string;
+  children?: ReactNode;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState("");
   useEffect(() => {
@@ -52,10 +63,11 @@ export function Card({ title, children }: { title: string; children?: ReactNode 
     return () => watch.disconnect();
   }, []);
   return (
-    <section className="group" aria-label={title}>
+    <section className={className ? `group ${className}` : "group"} aria-label={title}>
       <h2>
         {title}
         <span className="count">{count}</span>
+        {action}
       </h2>
       <div className="card" ref={body}>
         {children}
@@ -138,19 +150,22 @@ const textOf = (n: ReactNode): string =>
 
 /**
  * A table sorted by a click on a column's header, again to reverse. only narrows its rows; key
- * names each row. The sort chosen stays while the grid's data is read again.
+ * names each row; rowClass classes a row. The sort chosen stays while the grid's data is read
+ * again.
  */
 export function Grid<T>({
   cols,
   items,
   empty,
   rowKey,
+  rowClass,
   only,
 }: {
   cols: Col<T>[];
   items: T[];
   empty: string;
   rowKey: (r: T) => string;
+  rowClass?: (r: T) => string | undefined;
   only?: (r: T) => boolean;
 }) {
   const [order, setOrder] = useState({ by: -1, dir: 1 });
@@ -191,7 +206,7 @@ export function Grid<T>({
         </thead>
         <tbody>
           {shown.map((r) => (
-            <tr key={rowKey(r)}>
+            <tr key={rowKey(r)} className={rowClass?.(r)}>
               {cols.map((c, i) => (
                 <td key={i} className={c.name ? undefined : "act"}>
                   {c.cell(r)}
