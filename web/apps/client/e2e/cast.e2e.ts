@@ -27,6 +27,15 @@ test("the player loads Google's Cast SDK only when Cast is pressed, and only in 
   );
   await page.route("https://www.gstatic.com/**", (route) => route.abort());
 
+  // The receiver can reach the server only at an https public URL, which the e2e server lacks.
+  await page.route("**/api/v2/health", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({
+      response: res,
+      json: { ...(await res.json()), publicUrl: "https://media.example.com" },
+    });
+  });
+
   const headers = await seed(request);
   const items = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
   await signIn(page);
