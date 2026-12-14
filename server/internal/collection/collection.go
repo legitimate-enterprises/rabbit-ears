@@ -41,9 +41,9 @@ type View struct {
 // backdrop, ” for none: its own TMDB image, else its first movie's in
 // Order that visible, a WHERE fragment over item, lets the reader see.
 func ArtOf(c, visible string, backdrop bool) string {
-	col, size, movie := "poster_path", "w500", item.PosterOf("item", "0")
+	col, size, movie := "poster_path", item.PosterSize, item.PosterOf("item", "0")
 	if backdrop {
-		col, size, movie = "backdrop_path", "w1280", item.BackdropOf("item")
+		col, size, movie = "backdrop_path", item.BackdropSize, item.BackdropOf("item")
 	}
 	return `COALESCE('` + size + `' || NULLIF(` + c + `.` + col + `, ''), (SELECT ` + movie + ` FROM collection_movie cm JOIN item ON item.id = cm.item_id
 		WHERE cm.collection_id = ` + c + `.id AND ` + visible + ` ORDER BY ` + Order + ` LIMIT 1), '')`

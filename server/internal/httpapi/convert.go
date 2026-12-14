@@ -148,7 +148,7 @@ func shownPath(path string, admin bool) string {
 // artPath is an image's path as a client sees it: TMDB's whole, since it
 // names TMDB's image, and any other, a file on the server, as shownPath.
 func artPath(path, from string, admin bool) string {
-	if from == "tmdb" {
+	if from == item.TMDB {
 		return path
 	}
 	return shownPath(path, admin)
@@ -306,7 +306,7 @@ func headshot(path string) *string {
 	if path == "" {
 		return nil
 	}
-	return optStr(item.ArtURL + "w185" + path)
+	return optStr(item.ArtURL + item.HeadshotSize + path)
 }
 
 func toCredits(cs []*person.Credit) api.ItemCredits {

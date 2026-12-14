@@ -331,15 +331,22 @@ type Shared struct {
 	Hold *HoldState
 }
 
-// Status is ended, joined with two or more members, or waiting with one.
+// A Watch together's status, as Status reports it.
+const (
+	Waiting = "waiting"
+	Joined  = "joined"
+	Ended   = "ended"
+)
+
+// Status is Ended, Joined with two or more members, or Waiting with one.
 func (v Shared) Status() string {
 	switch {
 	case v.W.EndedAt != nil:
-		return "ended"
+		return Ended
 	case len(v.Members) > 1:
-		return "joined"
+		return Joined
 	}
-	return "waiting"
+	return Waiting
 }
 
 // accountIDs is each member's profile, a profile on two devices twice.
@@ -557,7 +564,7 @@ func (s *WatchTogetherService) List(accountID uid.ID, itemID *uid.ID, a item.Aud
 		if err != nil {
 			return nil, err
 		}
-		if v.Status() == "ended" {
+		if v.Status() == Ended {
 			continue
 		}
 		v.Hold = s.held(v)
@@ -633,7 +640,7 @@ func (s *WatchTogetherService) Join(id uid.ID, guest together.Member, a item.Aud
 	// shortcut: presence and who paused stay per profile, so such members share them; key them by device if that shows.
 	case slices.ContainsFunc(v.Members, func(m *together.Member) bool { return m.DeviceID == guest.DeviceID }):
 		return v, conflict("this device has already joined")
-	case v.Status() == "ended":
+	case v.Status() == Ended:
 		return v, conflict("it has ended")
 	}
 	list, err := s.repo.ForAccount(guest.AccountID)
@@ -675,7 +682,7 @@ func (s *WatchTogetherService) SetState(accountID, id uid.ID, playing bool, posi
 		return v, err
 	case v.Member(accountID) == nil:
 		return v, ErrNotMember
-	case v.Status() == "ended":
+	case v.Status() == Ended:
 		return v, conflict("it has ended")
 	}
 	v.Member(accountID).LastSeenAt = now
@@ -744,7 +751,7 @@ func (s *WatchTogetherService) Ready(accountID, deviceID, id, holdID uid.ID, sta
 		return v, err
 	case v.member(func(m *together.Member) bool { return m.DeviceID == deviceID && m.AccountID == accountID }) == nil:
 		return v, ErrNotMember
-	case v.Status() == "ended":
+	case v.Status() == Ended:
 		return v, conflict("it has ended")
 	}
 	s.checkIn(id, deviceID, true)

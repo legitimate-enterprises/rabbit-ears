@@ -648,7 +648,7 @@ func prefixed(a string) string {
 // SetMetadata inserts or replaces the remote row of an item.
 func (r *Repo) SetMetadata(m *Metadata) error {
 	if m.Provider == "" {
-		m.Provider = "tmdb"
+		m.Provider = TMDB
 	}
 	return r.put("remote", m)
 }

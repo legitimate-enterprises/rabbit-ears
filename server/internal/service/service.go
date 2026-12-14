@@ -258,10 +258,6 @@ type ItemService struct {
 	ImageDir string
 }
 
-// tmdbProvider names TMDB's images, which are paths to download rather
-// than files on disk.
-const tmdbProvider = "tmdb"
-
 // ImageCache downloads a provider image into dir unless it is already there.
 type ImageCache interface {
 	CacheImage(ctx context.Context, dir, size, path string) (string, error)
@@ -296,7 +292,7 @@ func (s *ItemService) Artwork(ctx context.Context, it *item.Item, a item.Audienc
 			}
 		}
 		switch {
-		case path != "" && from != tmdbProvider:
+		case path != "" && from != item.TMDB:
 			if _, err := os.Stat(path); err != nil {
 				return "", db.ErrNotFound
 			}
@@ -319,13 +315,13 @@ func (s *ItemService) Artwork(ctx context.Context, it *item.Item, a item.Audienc
 // otherwise.
 func (s *ItemService) Stored(ctx context.Context, store, name string) (string, error) {
 	var p string
-	tmdb := store == "w185" || store == "w500" || store == "w1280"
+	tmdb := store == item.HeadshotSize || store == item.PosterSize || store == item.BackdropSize
 	switch {
-	case (tmdb || store == "caa") && s.ImageDir != "":
+	case (tmdb || store == item.StoreCAA) && s.ImageDir != "":
 		p = filepath.Join(s.ImageDir, store, name)
-	case store == "local" || store == "music":
+	case store == item.StoreLocal || store == item.StoreMusic:
 		p = db.DataAbs(filepath.Join("thumbnails", store, name))
-	case store == "youtube":
+	case store == item.StoreYouTube:
 		p = db.DataAbs(filepath.Join("cache", "youtube", name))
 	default:
 		return "", db.ErrNotFound

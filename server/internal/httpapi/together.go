@@ -48,7 +48,7 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 	}
 	joinBy := w.OpenedAt.Add(joinWindow)
 	var left int64
-	if v.Status() == "waiting" {
+	if v.Status() == service.Waiting {
 		left = max(0, joinBy.Sub(v.At).Milliseconds())
 	}
 	out := api.WatchTogether{Id: w.ID, ItemId: w.ItemID, Kind: api.WatchTogetherKind(it.Kind), Title: title,

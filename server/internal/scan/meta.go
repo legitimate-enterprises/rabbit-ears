@@ -410,7 +410,7 @@ func (s *Scanner) cacheImages(ctx context.Context, poster, backdrop string) {
 	if s.ImageDir == "" {
 		return
 	}
-	for _, im := range []struct{ size, path string }{{"w500", poster}, {"w1280", backdrop}} {
+	for _, im := range []struct{ size, path string }{{item.PosterSize, poster}, {item.BackdropSize, backdrop}} {
 		if im.path == "" {
 			continue
 		}

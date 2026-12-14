@@ -189,7 +189,7 @@ func (s *Server) ListRecentlyPlayedMusic(ctx context.Context, r api.ListRecently
 	if kid && kind == "" {
 		kind = item.Album
 	}
-	if kid && kind == "playlist" {
+	if kid && kind == string(api.MusicRecentKindPlaylist) {
 		return out, nil
 	}
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
