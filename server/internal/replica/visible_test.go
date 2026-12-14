@@ -598,3 +598,43 @@ INSERT INTO occasion (id, name, month, day, days_before, days_after, active, cre
 		t.Errorf("with Sam a friend: %v, want %v", got, w)
 	}
 }
+
+// A profile that moves household takes its outgoing friend request and the
+// request and offer sent to it: its new household's diff brings them, and
+// its old household, which no longer relates to them, drops them.
+func TestAMovedProfileTakesItsRequestsAndOffers(t *testing.T) {
+	ctx := context.Background()
+	d := peopleDB(t)
+	mustExec(t, d, `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES
+  (uid(601), uid(102), 'sam@example.test', 99, 0, 0), (uid(602), uid(131), 'partner@example.test', 99, 0, 0);
+INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+  (uid(603), uid(112), uid(202), uid(111), 'partner@example.test', 99, 0, 0);`)
+	s := syncOf(t, d)
+	copies, since := map[int]copyOf{}, map[int]*int64{}
+	for _, h := range []int{201, 203} {
+		copies[h] = copyOf{}
+		v, err := pull(ctx, s, uid.N(h), copies[h], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		since[h] = v
+	}
+	held := func(h int) []bool {
+		c := copies[h]
+		return []bool{c["friend_request"][key(601)] != "", c["friend_request_in"][key(602)] != "", c["profile_offer_in"][key(603)] != ""}
+	}
+	if got := held(201); !slices.Equal(got, []bool{true, true, true}) {
+		t.Fatalf("Partner's household holds %v of the request, the request to her and the offer to her", got)
+	}
+	mustExec(t, d, `UPDATE account SET household_id = uid(203) WHERE id = uid(102)`)
+	for _, h := range []int{201, 203} {
+		since[h] = diffPull(t, s, uid.N(h), copies[h], since[h], fmt.Sprintf("%d after Partner moved", h))
+		converged(t, d, uid.N(h), copies[h], since[h], fmt.Sprintf("%d after Partner moved", h))
+	}
+	if got := held(203); !slices.Equal(got, []bool{true, true, true}) {
+		t.Errorf("her new household holds %v", got)
+	}
+	if got := held(201); !slices.Equal(got, []bool{false, false, false}) {
+		t.Errorf("her old household still holds %v", got)
+	}
+}

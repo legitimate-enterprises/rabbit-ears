@@ -137,6 +137,9 @@ func (s Schema) Triggers() map[string]string {
 		}
 		name := "sync_" + r.Source + "_" + r.Table + "_"
 		if len(r.Update) > 0 {
+			// Named by the columns too, as one source may reread a table on
+			// changes to different columns.
+			name := name + strings.Join(r.Update, "_") + "_"
 			out[name+"update"] = `CREATE TRIGGER ` + name + `update AFTER UPDATE OF ` + strings.Join(r.Update, ", ") + ` ON ` + r.Source +
 				` WHEN ` + changed(r.Update) + ` BEGIN ` + stamp(`(`+r.Where("OLD")+`) OR (`+r.Where("NEW")+`)`) + ` END`
 			if r.Leave {
