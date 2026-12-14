@@ -208,7 +208,11 @@ func caller(ctx context.Context) principal {
 // operation always, otherwise only when it is the active profile or one that
 // profile sees.
 func (s *Server) shows(ctx context.Context, id uid.ID) (bool, error) {
-	p := caller(ctx)
+	return s.showsTo(caller(ctx), id)
+}
+
+// showsTo is shows for p, a caller not yet in a request's context.
+func (s *Server) showsTo(p principal, id uid.ID) (bool, error) {
 	switch {
 	case p.adminOp:
 		return true, nil
@@ -223,11 +227,16 @@ func (s *Server) shows(ctx context.Context, id uid.ID) (bool, error) {
 // editors are the created_by and modified_by ids the caller may learn, as
 // shows answers.
 func (s *Server) editors(ctx context.Context, created, modified *uid.ID) (*uid.ID, *uid.ID, error) {
+	return s.editorsTo(caller(ctx), created, modified)
+}
+
+// editorsTo is editors for p, as showsTo is shows.
+func (s *Server) editorsTo(p principal, created, modified *uid.ID) (*uid.ID, *uid.ID, error) {
 	shown := func(id *uid.ID) (*uid.ID, error) {
 		if id == nil {
 			return nil, nil
 		}
-		if ok, err := s.shows(ctx, *id); !ok || err != nil {
+		if ok, err := s.showsTo(p, *id); !ok || err != nil {
 			return nil, err
 		}
 		return id, nil
@@ -238,6 +247,13 @@ func (s *Server) editors(ctx context.Context, created, modified *uid.ID) (*uid.I
 	}
 	m, err := shown(modified)
 	return c, m, err
+}
+
+// mask narrows *created and *modified to the ids p may learn, as editorsTo
+// answers.
+func (s *Server) mask(p principal, created, modified **uid.ID) (err error) {
+	*created, *modified, err = s.editorsTo(p, *created, *modified)
+	return err
 }
 
 // actor is the acting profile a write is attributed to, nil outside an

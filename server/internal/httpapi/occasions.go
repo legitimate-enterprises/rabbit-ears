@@ -16,7 +16,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-func toOccasion(o *occasion.Occasion) api.Occasion {
+func (s *Server) toOccasion(p principal, o *occasion.Occasion) (api.Occasion, error) {
 	v := api.Occasion{Id: o.ID, Name: o.Name, DaysBefore: o.DaysBefore, DaysAfter: o.DaysAfter, Active: o.Active,
 		KeywordIds: append([]int64{}, o.Keywords...), Phrases: append([]string{}, o.Phrases...), Colors: colorsOf(o), Wash: washOf(o),
 		CreatedAt: o.CreatedAt, ModifiedAt: o.ModifiedAt, CreatedBy: o.CreatedBy, ModifiedBy: o.ModifiedBy}
@@ -26,7 +26,7 @@ func toOccasion(o *occasion.Occasion) api.Occasion {
 	} else {
 		v.Month, v.Day = &o.Month, &o.Day
 	}
-	return v
+	return v, s.mask(p, &v.CreatedBy, &v.ModifiedBy)
 }
 
 func washOf(o *occasion.Occasion) api.OccasionWash {
@@ -102,7 +102,8 @@ func (s *Server) ListOccasions(ctx context.Context, r api.ListOccasionsRequestOb
 		return nil, err
 	}
 	rows, next := window(rows, limit, offset)
-	return api.ListOccasions200JSONResponse{Items: mapAll(rows, toOccasion), NextOffset: next}, nil
+	items, err := mapErr(rows, func(o *occasion.Occasion) (api.Occasion, error) { return s.toOccasion(caller(ctx), o) })
+	return api.ListOccasions200JSONResponse{Items: items, NextOffset: next}, err
 }
 
 // CreateOccasion adds an occasion, active unless the input says not.
@@ -114,7 +115,8 @@ func (s *Server) CreateOccasion(ctx context.Context, r api.CreateOccasionRequest
 	if err := s.svc.Occasions.Repo().Create(&o, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.CreateOccasion201JSONResponse(toOccasion(&o)), nil
+	v, err := s.toOccasion(caller(ctx), &o)
+	return api.CreateOccasion201JSONResponse(v), err
 }
 
 // GetOccasion returns an occasion; one not active only to an admin.
@@ -126,7 +128,8 @@ func (s *Server) GetOccasion(ctx context.Context, r api.GetOccasionRequestObject
 	if !o.Active && !caller(ctx).asAdmin() {
 		return nil, db.ErrNotFound
 	}
-	return api.GetOccasion200JSONResponse(toOccasion(o)), nil
+	v, err := s.toOccasion(caller(ctx), o)
+	return api.GetOccasion200JSONResponse(v), err
 }
 
 // ReplaceOccasion rewrites an occasion; its hand additions and removals
@@ -145,7 +148,8 @@ func (s *Server) ReplaceOccasion(ctx context.Context, r api.ReplaceOccasionReque
 	if err := s.svc.Occasions.Repo().Update(o, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.ReplaceOccasion200JSONResponse(toOccasion(o)), nil
+	v, err := s.toOccasion(caller(ctx), o)
+	return api.ReplaceOccasion200JSONResponse(v), err
 }
 
 // DeleteOccasion removes an occasion.

@@ -5230,9 +5230,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description One of the server's eight profile colors: #3C4170, #2E6B5B, #6B3A2E, #5B4A8A, #8A5A2B, #2E5B8A, #6B2E5A, #4A6B2E. Any other value is a bad_request. */
@@ -5355,9 +5355,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         HouseholdInput: {
@@ -5720,9 +5720,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Read-only summary of what a library holds; counts of kinds the library does not have are 0. */
@@ -5768,9 +5768,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         FolderPage: {
@@ -5988,9 +5988,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             modifiedAt: string;
-            /** @description The profile that created it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that created it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             createdBy?: components["schemas"]["Id"];
-            /** @description The profile that last changed it; absent when none did, as for what the server made, or when that profile is gone. */
+            /** @description The profile that last changed it; absent when none did, as for what the server made, when that profile is gone, or, outside an admin operation, when the active profile does not see it. */
             modifiedBy?: components["schemas"]["Id"];
         };
         /** @description Exactly one of dates, or month with day. February 29 anchors only leap years. dates holds at most one date a year. phrases are trimmed, and a phrase equal to an earlier one ignoring case is dropped; a phrase blank once trimmed is refused. colors are none or exactly three. On createOccasion, phrases or colors absent give none, and active absent gives true. On replaceOccasion, phrases, colors or active absent are left as stored, and an empty array clears phrases or colors. wash absent gives the server's defaults on createOccasion and is left as stored on replaceOccasion. */

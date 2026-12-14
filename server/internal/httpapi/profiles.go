@@ -207,7 +207,10 @@ func (s *Server) placed(householdID uid.ID, as ...*api.Account) error {
 
 // shown is toAccount for a device of the calling household.
 func (s *Server) shown(ctx context.Context, a *account.Account) (api.Account, error) {
-	out := toAccount(a)
+	out, err := s.toAccount(caller(ctx), a)
+	if err != nil {
+		return out, err
+	}
 	return out, s.placed(caller(ctx).device.HouseholdID, &out)
 }
 
@@ -321,7 +324,11 @@ func (s *Server) profileChanged(a *account.Account) error {
 
 func (s *Server) me(p principal) (api.Me, error) {
 	locked := p.device.LockedAt != nil
-	out := api.Me{Device: toDevice(p.device), Account: toAccount(p.account), ActiveProfileId: p.profile.ID, Locked: &locked}
+	out := api.Me{Device: toDevice(p.device), ActiveProfileId: p.profile.ID, Locked: &locked}
+	var err error
+	if out.Account, err = s.toAccount(p, p.account); err != nil {
+		return out, err
+	}
 	id, err := s.svc.Server.ID()
 	if err != nil {
 		return out, err
@@ -335,7 +342,10 @@ func (s *Server) me(p principal) (api.Me, error) {
 	if err != nil {
 		return out, err
 	}
-	hh := toHousehold(h)
+	hh, err := s.toHousehold(p, h)
+	if err != nil {
+		return out, err
+	}
 	out.Household = &hh
 	members, err := s.svc.Accounts.Repo().ByHousehold(h.ID)
 	out.Profiles = []api.Account{}
@@ -344,7 +354,11 @@ func (s *Server) me(p principal) (api.Me, error) {
 	}
 	for _, m := range members {
 		if !m.Pending() || h.AdultID == p.profile.ID {
-			out.Profiles = append(out.Profiles, toAccount(m))
+			v, err := s.toAccount(p, m)
+			if err != nil {
+				return out, err
+			}
+			out.Profiles = append(out.Profiles, v)
 		}
 	}
 	as := []*api.Account{&out.Account}
@@ -450,7 +464,10 @@ func (s *Server) ListProfiles(ctx context.Context, _ api.ListProfilesRequestObje
 	out := []api.Account{}
 	now := time.Now().UTC()
 	for _, m := range members {
-		v := toAccount(m)
+		v, err := s.toAccount(p, m)
+		if err != nil {
+			return nil, err
+		}
 		s.withAvatars(ctx, &v)
 		if err := s.placed(h.ID, &v); err != nil {
 			return nil, err
@@ -614,7 +631,8 @@ func (s *Server) ResendProfileJoinCode(ctx context.Context, r api.ResendProfileJ
 		return nil, err
 	}
 	audit(ctx, "Resent the join code of ", logstore.Profile.Of(a.ID, a.Name))
-	return api.ResendProfileJoinCode201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+	v, err := s.toAccount(caller(ctx), a)
+	return api.ResendProfileJoinCode201JSONResponse{Account: v, JoinCode: toJoinCode(j)}, err
 }
 
 // MakeProfileAdult turns a kid into a pending adult with a code to hand them.
@@ -629,7 +647,8 @@ func (s *Server) MakeProfileAdult(ctx context.Context, r api.MakeProfileAdultReq
 		return nil, err
 	}
 	audit(ctx, "Made ", logstore.Profile.Of(a.ID, a.Name), " an adult")
-	return api.MakeProfileAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+	v, err := s.toAccount(caller(ctx), a)
+	return api.MakeProfileAdult201JSONResponse{Account: v, JoinCode: toJoinCode(j)}, err
 }
 
 // AddHouseholdAdult is the owner adding a pending adult to their household,
@@ -645,7 +664,8 @@ func (s *Server) AddHouseholdAdult(ctx context.Context, r api.AddHouseholdAdultR
 		return nil, err
 	}
 	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
-	return api.AddHouseholdAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+	v, err := s.toAccount(caller(ctx), a)
+	return api.AddHouseholdAdult201JSONResponse{Account: v, JoinCode: toJoinCode(j)}, err
 }
 
 // ListAllowedItems returns a profile's manual allow list.

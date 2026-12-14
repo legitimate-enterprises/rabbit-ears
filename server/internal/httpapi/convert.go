@@ -54,6 +54,19 @@ func mapAll[T, U any](in []T, f func(T) U) []U {
 	return out
 }
 
+// mapErr is mapAll for an f that can fail.
+func mapErr[T, U any](in []T, f func(T) (U, error)) ([]U, error) {
+	out := make([]U, 0, len(in))
+	for _, v := range in {
+		u, err := f(v)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, nil
+}
+
 func or[T any](p *T, def T) T {
 	if p == nil {
 		return def
@@ -107,14 +120,20 @@ func fromDate(d *openapi_types.Date) *time.Time {
 	return &t
 }
 
-func toLibrary(l *library.Library, folders []*library.Folder, st api.LibraryStats) api.Library {
-	return api.Library{Id: l.ID, Name: l.Name, Kind: api.LibraryKind(l.Kind), ScanHour: l.ScanHour, WatchFiles: l.WatchFiles,
-		Folders: mapAll(folders, toFolder), Stats: st, LastScannedAt: l.LastScannedAt, CreatedAt: l.CreatedAt, ModifiedAt: l.ModifiedAt, CreatedBy: l.CreatedBy, ModifiedBy: l.ModifiedBy}
+func (s *Server) toLibrary(p principal, l *library.Library, folders []*library.Folder, st api.LibraryStats) (api.Library, error) {
+	out := api.Library{Id: l.ID, Name: l.Name, Kind: api.LibraryKind(l.Kind), ScanHour: l.ScanHour, WatchFiles: l.WatchFiles,
+		Stats: st, LastScannedAt: l.LastScannedAt, CreatedAt: l.CreatedAt, ModifiedAt: l.ModifiedAt, CreatedBy: l.CreatedBy, ModifiedBy: l.ModifiedBy}
+	var err error
+	if out.Folders, err = mapErr(folders, func(f *library.Folder) (api.Folder, error) { return s.toFolder(p, f) }); err != nil {
+		return out, err
+	}
+	return out, s.mask(p, &out.CreatedBy, &out.ModifiedBy)
 }
 
-func toFolder(f *library.Folder) api.Folder {
-	return api.Folder{Id: f.ID, LibraryId: f.LibraryID, Path: f.Path, CreatedAt: f.CreatedAt, ModifiedAt: f.ModifiedAt, CreatedBy: f.CreatedBy,
+func (s *Server) toFolder(p principal, f *library.Folder) (api.Folder, error) {
+	out := api.Folder{Id: f.ID, LibraryId: f.LibraryID, Path: f.Path, CreatedAt: f.CreatedAt, ModifiedAt: f.ModifiedAt, CreatedBy: f.CreatedBy,
 		ModifiedBy: f.ModifiedBy}
+	return out, s.mask(p, &out.CreatedBy, &out.ModifiedBy)
 }
 
 // shownPath is a server path as the caller sees it: whole for an admin, else
@@ -189,7 +208,7 @@ func toChapter(c *mediafile.Chapter) api.Chapter {
 	return api.Chapter{Id: c.ID, Position: c.Position, StartMs: c.StartMs, EndMs: c.EndMs, Title: optStr(c.Title)}
 }
 
-func toAccount(a *account.Account) api.Account {
+func (s *Server) toAccount(p principal, a *account.Account) (api.Account, error) {
 	locked := a.PINLockedUntil != nil && a.PINLockedUntil.After(time.Now())
 	out := api.Account{Id: a.ID, Kind: api.AccountKind(a.Kind), Email: optStr(a.Email), Name: a.Name, IsAdmin: a.IsAdmin,
 		HouseholdId: a.HouseholdID, Birthday: optDate(a.Birthday), HasPin: a.PINHash != "", PinLocked: locked, Pending: a.Pending(),
@@ -204,12 +223,13 @@ func toAccount(a *account.Account) api.Account {
 	if a.Kind == account.Adult {
 		out.HideKidsContent = &a.HideKidsContent
 	}
-	return out
+	return out, s.mask(p, &out.CreatedBy, &out.ModifiedBy)
 }
 
-func toHousehold(h *household.Household) api.Household {
-	return api.Household{Id: h.ID, Name: h.Name, AdultId: h.AdultID, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt,
+func (s *Server) toHousehold(p principal, h *household.Household) (api.Household, error) {
+	out := api.Household{Id: h.ID, Name: h.Name, AdultId: h.AdultID, CreatedAt: h.CreatedAt, ModifiedAt: h.ModifiedAt,
 		CreatedBy: h.CreatedBy, ModifiedBy: h.ModifiedBy}
+	return out, s.mask(p, &out.CreatedBy, &out.ModifiedBy)
 }
 
 func toDevice(d *device.Device) api.Device {

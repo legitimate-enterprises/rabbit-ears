@@ -59,7 +59,7 @@ func (s *Server) visibleTo(a item.Audience, id uid.ID) (*item.Item, error) {
 }
 
 // library is l with its stats, and its folders for an admin only.
-func (s *Server) library(l *library.Library, admin bool) (api.Library, error) {
+func (s *Server) library(p principal, l *library.Library, admin bool) (api.Library, error) {
 	var folders []*library.Folder
 	if admin {
 		var err error
@@ -88,7 +88,7 @@ func (s *Server) library(l *library.Library, admin bool) (api.Library, error) {
 	case library.YouTube:
 		st.Channels, st.Videos = count(item.Channel), count(item.Video)
 	}
-	return toLibrary(l, folders, st), nil
+	return s.toLibrary(p, l, folders, st)
 }
 
 func libraryFrom(in *api.LibraryInput, l *library.Library) {
@@ -105,7 +105,7 @@ func (s *Server) ListLibraries(ctx context.Context, r api.ListLibrariesRequestOb
 	rows, next := slicePage(all, limit, offset)
 	out := api.ListLibraries200JSONResponse{Items: []api.Library{}, NextOffset: next}
 	for _, l := range rows {
-		v, err := s.library(l, caller(ctx).asAdmin())
+		v, err := s.library(caller(ctx), l, caller(ctx).asAdmin())
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +121,7 @@ func (s *Server) CreateLibrary(ctx context.Context, r api.CreateLibraryRequestOb
 	if err := s.svc.Libraries.Repo().Create(&l, actor(ctx)); err != nil {
 		return nil, err
 	}
-	v, err := s.library(&l, true)
+	v, err := s.library(caller(ctx), &l, true)
 	return api.CreateLibrary201JSONResponse(v), err
 }
 
@@ -131,7 +131,7 @@ func (s *Server) GetLibrary(ctx context.Context, r api.GetLibraryRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.library(l, caller(ctx).asAdmin())
+	v, err := s.library(caller(ctx), l, caller(ctx).asAdmin())
 	return api.GetLibrary200JSONResponse(v), err
 }
 
@@ -141,7 +141,11 @@ func (s *Server) ListLibraryFolders(ctx context.Context, r api.ListLibraryFolder
 		return nil, err
 	}
 	fs, err := s.svc.Libraries.Repo().Folders(r.LibraryId)
-	return api.ListLibraryFolders200JSONResponse{Items: mapAll(fs, toFolder)}, err
+	if err != nil {
+		return nil, err
+	}
+	items, err := mapErr(fs, func(f *library.Folder) (api.Folder, error) { return s.toFolder(caller(ctx), f) })
+	return api.ListLibraryFolders200JSONResponse{Items: items}, err
 }
 
 // GetLibraryFolder returns one folder of the library.
@@ -155,7 +159,8 @@ func (s *Server) GetLibraryFolder(ctx context.Context, r api.GetLibraryFolderReq
 	}
 	for _, f := range fs {
 		if f.ID == r.FolderId {
-			return api.GetLibraryFolder200JSONResponse(toFolder(f)), nil
+			v, err := s.toFolder(caller(ctx), f)
+			return api.GetLibraryFolder200JSONResponse(v), err
 		}
 	}
 	return nil, errNotFound
@@ -174,7 +179,7 @@ func (s *Server) ReplaceLibrary(ctx context.Context, r api.ReplaceLibraryRequest
 	if err := s.svc.Libraries.Repo().Update(l, actor(ctx)); err != nil {
 		return nil, err
 	}
-	v, err := s.library(l, true)
+	v, err := s.library(caller(ctx), l, true)
 	return api.ReplaceLibrary200JSONResponse(v), err
 }
 
@@ -192,7 +197,8 @@ func (s *Server) AddLibraryFolder(ctx context.Context, r api.AddLibraryFolderReq
 	if err := s.svc.Libraries.AddFolder(f, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.AddLibraryFolder201JSONResponse(toFolder(f)), nil
+	v, err := s.toFolder(caller(ctx), f)
+	return api.AddLibraryFolder201JSONResponse(v), err
 }
 
 // ReplaceLibraryFolder gives a folder of this library a new path.
@@ -204,7 +210,8 @@ func (s *Server) ReplaceLibraryFolder(ctx context.Context, r api.ReplaceLibraryF
 	if err := s.svc.Libraries.UpdateFolder(f, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.ReplaceLibraryFolder200JSONResponse(toFolder(f)), nil
+	v, err := s.toFolder(caller(ctx), f)
+	return api.ReplaceLibraryFolder200JSONResponse(v), err
 }
 
 // RemoveLibraryFolder detaches a root path of this library.

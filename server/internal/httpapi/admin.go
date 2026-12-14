@@ -14,6 +14,7 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
@@ -69,8 +70,11 @@ func accountFrom(in *api.AccountInput, a *account.Account) error {
 }
 
 // withHouseholds is toAccount with every household a is in, for an admin.
-func (s *Server) withHouseholds(a *account.Account) (api.Account, error) {
-	out := toAccount(a)
+func (s *Server) withHouseholds(ctx context.Context, a *account.Account) (api.Account, error) {
+	out, err := s.toAccount(caller(ctx), a)
+	if err != nil {
+		return out, err
+	}
 	hs, err := s.svc.Accounts.Repo().Households(a)
 	if hs == nil {
 		hs = []uid.ID{}
@@ -89,7 +93,7 @@ func (s *Server) ListAccounts(ctx context.Context, r api.ListAccountsRequestObje
 	rows, next := window(rows, limit, offset)
 	out := api.ListAccounts200JSONResponse{Items: []api.Account{}, NextOffset: next}
 	for _, a := range rows {
-		v, err := s.withHouseholds(a)
+		v, err := s.withHouseholds(ctx, a)
 		if err != nil {
 			return nil, err
 		}
@@ -117,17 +121,17 @@ func (s *Server) CreateAccount(ctx context.Context, r api.CreateAccountRequestOb
 		return nil, err
 	}
 	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name))
-	out, err := s.withHouseholds(&a)
+	out, err := s.withHouseholds(ctx, &a)
 	return api.CreateAccount201JSONResponse(out), err
 }
 
 // GetAccount returns any account.
-func (s *Server) GetAccount(_ context.Context, r api.GetAccountRequestObject) (api.GetAccountResponseObject, error) {
+func (s *Server) GetAccount(ctx context.Context, r api.GetAccountRequestObject) (api.GetAccountResponseObject, error) {
 	a, err := s.svc.Accounts.Repo().Get(r.AccountId)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.withHouseholds(a)
+	out, err := s.withHouseholds(ctx, a)
 	return api.GetAccount200JSONResponse(out), err
 }
 
@@ -177,7 +181,7 @@ func (s *Server) ReplaceAccount(ctx context.Context, r api.ReplaceAccountRequest
 		what = "Revoked account "
 	}
 	audit(ctx, what, logstore.Profile.Of(a.ID, a.Name))
-	out, err := s.withHouseholds(a)
+	out, err := s.withHouseholds(ctx, a)
 	return api.ReplaceAccount200JSONResponse(out), err
 }
 
@@ -273,14 +277,15 @@ func (s *Server) lastAdmin(gone []*account.Account) (bool, error) {
 }
 
 // ListHouseholds pages households by name.
-func (s *Server) ListHouseholds(_ context.Context, r api.ListHouseholdsRequestObject) (api.ListHouseholdsResponseObject, error) {
+func (s *Server) ListHouseholds(ctx context.Context, r api.ListHouseholdsRequestObject) (api.ListHouseholdsResponseObject, error) {
 	all, err := s.svc.Households.Repo().List()
 	if err != nil {
 		return nil, err
 	}
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
 	rows, next := slicePage(all, limit, offset)
-	return api.ListHouseholds200JSONResponse{Items: mapAll(rows, toHousehold), NextOffset: next}, nil
+	items, err := mapErr(rows, func(h *household.Household) (api.Household, error) { return s.toHousehold(caller(ctx), h) })
+	return api.ListHouseholds200JSONResponse{Items: items, NextOffset: next}, err
 }
 
 // CreateHousehold gives an adult without one a household.
@@ -299,16 +304,18 @@ func (s *Server) CreateHousehold(ctx context.Context, r api.CreateHouseholdReque
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateHousehold201JSONResponse(toHousehold(h)), nil
+	v, err := s.toHousehold(caller(ctx), h)
+	return api.CreateHousehold201JSONResponse(v), err
 }
 
 // GetHousehold returns one household.
-func (s *Server) GetHousehold(_ context.Context, r api.GetHouseholdRequestObject) (api.GetHouseholdResponseObject, error) {
+func (s *Server) GetHousehold(ctx context.Context, r api.GetHouseholdRequestObject) (api.GetHouseholdResponseObject, error) {
 	h, err := s.svc.Households.Repo().Get(r.HouseholdId)
 	if err != nil {
 		return nil, err
 	}
-	return api.GetHousehold200JSONResponse(toHousehold(h)), nil
+	v, err := s.toHousehold(caller(ctx), h)
+	return api.GetHousehold200JSONResponse(v), err
 }
 
 // ReplaceHousehold renames a household.
@@ -327,7 +334,8 @@ func (s *Server) ReplaceHousehold(ctx context.Context, r api.ReplaceHouseholdReq
 	if err := s.svc.Households.Repo().Update(h, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.ReplaceHousehold200JSONResponse(toHousehold(h)), nil
+	v, err := s.toHousehold(caller(ctx), h)
+	return api.ReplaceHousehold200JSONResponse(v), err
 }
 
 // RenameHousehold renames the device household, as ReplaceHousehold does,
@@ -345,7 +353,8 @@ func (s *Server) RenameHousehold(ctx context.Context, r api.RenameHouseholdReque
 	if err := s.svc.Households.Repo().Update(h, actor(ctx)); err != nil {
 		return nil, err
 	}
-	return api.RenameHousehold200JSONResponse(toHousehold(h)), nil
+	v, err := s.toHousehold(p, h)
+	return api.RenameHousehold200JSONResponse(v), err
 }
 
 // DeleteHousehold removes a household with its devices and everyone whose
@@ -379,7 +388,8 @@ func (s *Server) CreateHouseholdAdult(ctx context.Context, r api.CreateHousehold
 		return nil, err
 	}
 	audit(ctx, "Added adult ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
-	return api.CreateHouseholdAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+	v, err := s.toAccount(caller(ctx), a)
+	return api.CreateHouseholdAdult201JSONResponse{Account: v, JoinCode: toJoinCode(j)}, err
 }
 
 // CreateHouseholdKid adds a kid to any household.
@@ -400,7 +410,8 @@ func (s *Server) CreateHouseholdKid(ctx context.Context, r api.CreateHouseholdKi
 	}
 	s.householdChanged(h.ID)
 	audit(ctx, "Added kid ", logstore.Profile.Of(a.ID, a.Name), " to household ", logstore.Household.Of(h.ID, h.Name))
-	return api.CreateHouseholdKid201JSONResponse(toAccount(&a)), nil
+	v, err := s.toAccount(caller(ctx), &a)
+	return api.CreateHouseholdKid201JSONResponse(v), err
 }
 
 // PutHouseholdMember puts a profile into a household besides its others.
@@ -471,7 +482,8 @@ func (s *Server) MakeAccountAdult(ctx context.Context, r api.MakeAccountAdultReq
 		s.householdChanged(h)
 	}
 	audit(ctx, "Made ", logstore.Profile.Of(a.ID, a.Name), " an adult")
-	return api.MakeAccountAdult201JSONResponse{Account: toAccount(a), JoinCode: toJoinCode(j)}, nil
+	v, err := s.toAccount(caller(ctx), a)
+	return api.MakeAccountAdult201JSONResponse{Account: v, JoinCode: toJoinCode(j)}, err
 }
 
 // ListDevices pages devices, optionally of one adult.

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/friend"
 )
 
@@ -37,7 +38,10 @@ func (s *Server) ListFriends(ctx context.Context, r api.ListFriendsRequestObject
 		return nil, err
 	}
 	rows, next := window(rows, limit, offset)
-	items := mapAll(rows, toAccount)
+	items, err := mapErr(rows, func(a *account.Account) (api.Account, error) { return s.toAccount(p, a) })
+	if err != nil {
+		return nil, err
+	}
 	for i := range items {
 		s.withAvatars(ctx, &items[i])
 		since, err := s.svc.Friends.Repo().Since(p.profile.ID, items[i].Id)
