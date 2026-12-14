@@ -42,7 +42,8 @@ test("an adult chooses who a channel is for, and finds it in the YouTube section
       "Stations",
     ]);
     await tabs.getByRole("link", { name: "Channels" }).click();
-    await page.getByRole("link", { name: /Workbench Weekly/ }).click();
+    // Video tiles name their channel too, and stay until the Channels view replaces them.
+    await page.locator(`a[href="/channel/${channelId}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/channel/${channelId}$`));
     await expect(page.getByRole("heading", { level: 1, name: "Workbench Weekly" })).toBeVisible();
 

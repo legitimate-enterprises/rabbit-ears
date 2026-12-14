@@ -44,13 +44,20 @@ test("a started movie's poster shows how much of it is watched", async ({ page, 
       .click();
     const poster = page.locator("a.poster").and(page.getByRole("link", { name: /Long Walk/ }));
     await expect(poster.getByRole("img", { name: "25 percent watched" })).toBeVisible();
-    // The In progress filter keeps only what is started.
+    // The In progress filter keeps only what is started. Other specs may have started more, so
+    // one movie is made unstarted to see it go.
+    const other = (
+      await (await request.get(`${api}/items?kind=movie`, { headers })).json()
+    ).items.find((i: { id: string }) => i.id !== movie!.id);
+    await request.delete(`${api}/profiles/${me.account.id}/watch-state/${other.id}`, { headers });
+    const shown = page.locator(".grid a.poster");
+    await expect(shown.and(page.locator(`[href="/movie/${other.id}"]`))).toHaveCount(1);
     await page
       .getByRole("group", { name: "Filter" })
       .getByRole("button", { name: "In progress" })
       .click();
-    await expect(page.locator(".grid a.poster")).toHaveCount(1);
-    await expect(page.locator(".grid a.poster")).toContainText("Long Walk");
+    await expect(shown.and(page.locator(`[href="/movie/${other.id}"]`))).toHaveCount(0);
+    await expect(shown.and(page.locator(`[href="/movie/${movie!.id}"]`))).toHaveCount(1);
   } finally {
     await request.delete(`${api}/libraries/${lib.id}`, { headers });
     rmSync(dir, { recursive: true, force: true });
