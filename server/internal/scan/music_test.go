@@ -16,8 +16,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-func intp(n int) *int { return &n }
-
 func TestReadSong(t *testing.T) {
 	root := "/music"
 	cases := []struct {
@@ -28,20 +26,20 @@ func TestReadSong(t *testing.T) {
 	}{
 		{"tags win", map[string]string{"title": "Opening", "artist": "Guest", "album_artist": "The Band", "album": "LP",
 			"track": "3/12", "disc": "2/2", "date": "2007-05-01", "genre": "Rock; Pop"}, "/music/x/y/01 z.flac",
-			songInfo{Artist: "Guest", AlbumArtist: "The Band", Album: "LP", Title: "Opening", Disc: intp(2), Track: intp(3), Year: intp(2007),
+			songInfo{Artist: "Guest", AlbumArtist: "The Band", Album: "LP", Title: "Opening", Disc: new(2), Track: new(3), Year: new(2007),
 				Genres: []string{"Rock", "Pop"}}},
 		{"vorbis names", map[string]string{"title": "T", "artist": "A", "albumartist": "AA", "album": "Al", "tracknumber": "7", "discnumber": "1", "year": "1999"},
-			"/music/f.flac", songInfo{Artist: "A", AlbumArtist: "AA", Album: "Al", Title: "T", Disc: intp(1), Track: intp(7), Year: intp(1999)}},
+			"/music/f.flac", songInfo{Artist: "A", AlbumArtist: "AA", Album: "Al", Title: "T", Disc: new(1), Track: new(7), Year: new(1999)}},
 		{"artist stands for the album artist", map[string]string{"title": "T", "artist": "Solo", "album": "Al"}, "/music/f.mp3",
 			songInfo{Artist: "Solo", AlbumArtist: "Solo", Album: "Al", Title: "T"}},
 		{"a compilation without an album artist", map[string]string{"title": "T", "artist": "One", "album": "Hits", "compilation": "1"}, "/music/f.mp3",
 			songInfo{Artist: "One", AlbumArtist: "Various Artists", Album: "Hits", Title: "T"}},
 		{"folders and the file name", nil, "/music/Folder Artist/Folder Album (2019)/01 - Untagged Song.flac",
-			songInfo{Artist: "Folder Artist", AlbumArtist: "Folder Artist", Album: "Folder Album", Title: "Untagged Song", Track: intp(1), Year: intp(2019)}},
+			songInfo{Artist: "Folder Artist", AlbumArtist: "Folder Artist", Album: "Folder Album", Title: "Untagged Song", Track: new(1), Year: new(2019)}},
 		{"a disc folder", nil, "/music/Band/Double/CD 2/1-04. Song.mp3",
-			songInfo{Artist: "Band", AlbumArtist: "Band", Album: "Double", Title: "Song", Disc: intp(1), Track: intp(4)}},
+			songInfo{Artist: "Band", AlbumArtist: "Band", Album: "Double", Title: "Song", Disc: new(1), Track: new(4)}},
 		{"a disc folder alone", nil, "/music/Band/Double/Disc 2/05 Song.mp3",
-			songInfo{Artist: "Band", AlbumArtist: "Band", Album: "Double", Title: "Song", Disc: intp(2), Track: intp(5)}},
+			songInfo{Artist: "Band", AlbumArtist: "Band", Album: "Double", Title: "Song", Disc: new(2), Track: new(5)}},
 		{"loose at the root", map[string]string{}, "/music/1984.mp3",
 			songInfo{Artist: "Unknown Artist", AlbumArtist: "Unknown Artist", Album: "Unknown Album", Title: "1984"}},
 	}

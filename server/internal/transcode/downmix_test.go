@@ -43,7 +43,7 @@ func downmixed(t *testing.T, input string, channels, out int) []float32 {
 func converted(t *testing.T, input string, channels, out, rate int) string {
 	t.Helper()
 	j := Job{Input: input, Entry: &session.PlanEntry{VideoAction: "copy", AudioAction: "convert", AudioChannels: out},
-		Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: ptr(channels), SampleRate: ptr(rate)}}
+		Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: new(channels), SampleRate: new(rate)}}
 	m4a := filepath.Join(t.TempDir(), "out.m4a")
 	if b, err := exec.Command("ffmpeg", FileArgs(j, m4a)...).CombinedOutput(); err != nil { //nolint:gosec // test temp path
 		t.Fatalf("%v %s", err, b)
@@ -116,11 +116,11 @@ func TestDownmixLeavesQuietMaterial(t *testing.T) {
 // anything at or below 48 kHz keeps its rate.
 func TestHiResAudioResamples(t *testing.T) {
 	for src, want := range map[int]int{192000: 48000, 176400: 44100, 96000: 48000, 88200: 44100, 48000: 48000, 44100: 44100, 22050: 22050} {
-		if got := AudioRate(&mediafile.Track{SampleRate: ptr(src)}); got != want {
+		if got := AudioRate(&mediafile.Track{SampleRate: new(src)}); got != want {
 			t.Errorf("AudioRate(%d) = %d, want %d", src, got, want)
 		}
 		j := Job{Entry: &session.PlanEntry{VideoAction: "copy", AudioAction: "convert", AudioChannels: 2}, OutDir: "/out",
-			Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: ptr(2), SampleRate: ptr(src)}}
+			Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: new(2), SampleRate: new(src)}}
 		args := strings.Join(Args(j), " ")
 		if resampled := strings.Contains(args, "osr="+strconv.Itoa(want)+":filter_size=64"); resampled != (src != want) {
 			t.Errorf("%d Hz: %s", src, args)

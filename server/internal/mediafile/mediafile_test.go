@@ -23,8 +23,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-func i(n int) *int { return &n }
-
 func setup(t *testing.T) (*mediafile.Repo, uid.ID, uid.ID) {
 	d := dbtest.Open(t)
 	l := seed.Library(t, d, library.Movies)
@@ -139,10 +137,10 @@ func TestTracksRoundTripAndReplace(t *testing.T) {
 	text := false
 	br := int64(38_000_000)
 	tracks := []*mediafile.Track{
-		{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Profile: "Main 10", Level: i(153), Width: i(3840), Height: i(2160),
-			FrameRate: &fps, BitDepth: i(10), PixelFormat: "yuv420p10le", ColorPrimaries: "bt2020", ColorTransfer: "smpte2084", HDRFormat: "hdr10", Bitrate: &br, IsDefault: true, DVProfile: i(8)},
-		{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Language: "eng", Channels: i(8), ChannelLayout: "7.1", SampleRate: i(48000), IsDefault: true},
-		{StreamIndex: 2, Kind: mediafile.Audio, Codec: "aac", Language: "eng", Channels: i(2)},
+		{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Profile: "Main 10", Level: new(153), Width: new(3840), Height: new(2160),
+			FrameRate: &fps, BitDepth: new(10), PixelFormat: "yuv420p10le", ColorPrimaries: "bt2020", ColorTransfer: "smpte2084", HDRFormat: "hdr10", Bitrate: &br, IsDefault: true, DVProfile: new(8)},
+		{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Language: "eng", Channels: new(8), ChannelLayout: "7.1", SampleRate: new(48000), IsDefault: true},
+		{StreamIndex: 2, Kind: mediafile.Audio, Codec: "aac", Language: "eng", Channels: new(2)},
 		{StreamIndex: 3, Kind: mediafile.Subtitle, Codec: "hdmv_pgs_subtitle", Language: "eng", IsForced: true, SubtitleIsText: &text},
 	}
 	if err := r.ReplaceTracks(f.ID, tracks); err != nil {
@@ -360,11 +358,11 @@ func TestDeleteItemRemovesWhatWasMadeFromItsFiles(t *testing.T) {
 	if err := items.Create(show); err != nil {
 		t.Fatal(err)
 	}
-	season := &item.Item{LibraryID: l.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "1", SeasonNumber: i(1)}
+	season := &item.Item{LibraryID: l.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "1", SeasonNumber: new(1)}
 	if err := items.Create(season); err != nil {
 		t.Fatal(err)
 	}
-	ep := &item.Item{LibraryID: l.ID, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "e", EpisodeNumber: i(1)}
+	ep := &item.Item{LibraryID: l.ID, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "e", EpisodeNumber: new(1)}
 	other := &item.Item{LibraryID: l.ID, Kind: item.Show, ParsedTitle: "o"}
 	for _, it := range []*item.Item{ep, other} {
 		if err := items.Create(it); err != nil {

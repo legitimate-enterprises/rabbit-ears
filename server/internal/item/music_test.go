@@ -29,9 +29,9 @@ func TestMusicAndYouTubeItems(t *testing.T) {
 	r := item.New(d)
 	band := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "The Band", SortTitle: "Band"})
 	guest := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "Guest"})
-	lp := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &band.ID, Kind: item.Album, ParsedTitle: "LP", ParsedYear: intp(2007)})
+	lp := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &band.ID, Kind: item.Album, ParsedTitle: "LP", ParsedYear: new(2007)})
 	song := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &lp.ID, Kind: item.Song, Path: "/music/LP/01.flac",
-		ParsedTitle: "One", DiscNumber: intp(1), TrackNumber: intp(4), ArtistID: &guest.ID})
+		ParsedTitle: "One", DiscNumber: new(1), TrackNumber: new(4), ArtistID: &guest.ID})
 
 	got, err := r.Get(song.ID)
 	if err != nil || *got.DiscNumber != 1 || *got.TrackNumber != 4 || *got.ArtistID != guest.ID || got.Path != "/music/LP/01.flac" {
@@ -40,7 +40,7 @@ func TestMusicAndYouTubeItems(t *testing.T) {
 	if a, _ := r.Get(band.ID); a.SortTitle != "Band" {
 		t.Fatalf("sort title %q", a.SortTitle)
 	}
-	got.TrackNumber, got.ArtistID, got.SortTitle = intp(5), nil, "One"
+	got.TrackNumber, got.ArtistID, got.SortTitle = new(5), nil, "One"
 	if err := r.Update(got); err != nil {
 		t.Fatal(err)
 	}
@@ -101,8 +101,8 @@ func TestCatalogScopeAndUHD(t *testing.T) {
 	uhd := mustCreate(t, r, &item.Item{LibraryID: mv.ID, Kind: item.Movie, ParsedTitle: "Scope", Path: "/m/a"})
 	hd := mustCreate(t, r, &item.Item{LibraryID: mv.ID, Kind: item.Movie, ParsedTitle: "HD", Path: "/m/b"})
 	show := mustCreate(t, r, &item.Item{LibraryID: tv.ID, Kind: item.Show, ParsedTitle: "Show", Path: "/tv/s"})
-	season := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "S1", SeasonNumber: intp(1)})
-	ep := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "E1", EpisodeNumber: intp(1)})
+	season := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "S1", SeasonNumber: new(1)})
+	ep := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "E1", EpisodeNumber: new(1)})
 	files := mediafile.New(d)
 	for _, f := range []struct {
 		id   uid.ID
@@ -112,7 +112,7 @@ func TestCatalogScopeAndUHD(t *testing.T) {
 		if err := files.CreateFile(mf); err != nil {
 			t.Fatal(err)
 		}
-		if err := files.ReplaceTracks(mf.ID, []*mediafile.Track{{StreamIndex: 0, Kind: "video", Codec: "hevc", Width: intp(f.w), Height: intp(f.h)}}); err != nil {
+		if err := files.ReplaceTracks(mf.ID, []*mediafile.Track{{StreamIndex: 0, Kind: "video", Codec: "hevc", Width: new(f.w), Height: new(f.h)}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -145,7 +145,7 @@ func TestCatalogScopeAndUHD(t *testing.T) {
 func song(t *testing.T, r *item.Repo, files *mediafile.Repo, album *item.Item, title string, disc, track int, codec string, ms int64) *item.Item {
 	t.Helper()
 	s := mustCreate(t, r, &item.Item{LibraryID: album.LibraryID, ParentID: &album.ID, Kind: item.Song, Path: "/m/" + title,
-		ParsedTitle: title, SortTitle: item.SortName(title), DiscNumber: intp(disc), TrackNumber: intp(track)})
+		ParsedTitle: title, SortTitle: item.SortName(title), DiscNumber: new(disc), TrackNumber: new(track)})
 	f := &mediafile.File{ItemID: &s.ID, Path: "/m/" + title, FileModifiedAt: time.Now(), DurationMs: &ms}
 	if err := files.CreateFile(f); err != nil {
 		t.Fatal(err)
@@ -176,8 +176,8 @@ func TestMusicViews(t *testing.T) {
 	abba := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "Abba", SortTitle: "Abba"})
 	num := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "10 Years", SortTitle: "10 Years"})
 	guest := mustCreate(t, r, &item.Item{LibraryID: music.ID, Kind: item.Artist, ParsedTitle: "Guest", SortTitle: "Guest"})
-	lp := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &band.ID, Kind: item.Album, ParsedTitle: "Zebra", SortTitle: "Zebra", ParsedYear: intp(2001)})
-	ep := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &abba.ID, Kind: item.Album, ParsedTitle: "The Arrival", SortTitle: item.SortName("The Arrival"), ParsedYear: intp(1976)})
+	lp := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &band.ID, Kind: item.Album, ParsedTitle: "Zebra", SortTitle: "Zebra", ParsedYear: new(2001)})
+	ep := mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &abba.ID, Kind: item.Album, ParsedTitle: "The Arrival", SortTitle: item.SortName("The Arrival"), ParsedYear: new(1976)})
 	mustCreate(t, r, &item.Item{LibraryID: music.ID, ParentID: &num.ID, Kind: item.Album, ParsedTitle: "Numbers", SortTitle: "Numbers"})
 	two := song(t, r, files, lp, "Two", 1, 2, "flac", 2000)
 	song(t, r, files, lp, "One", 1, 1, "alac", 1000)

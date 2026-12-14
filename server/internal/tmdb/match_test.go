@@ -31,12 +31,12 @@ func TestMatchTellsSameTitlesApart(t *testing.T) {
 		want int64
 		tied []int64
 	}{
-		{"premiere year", Query{Title: "The Office", Year: intp(2001), TV: true}, 2996, nil},
+		{"premiere year", Query{Title: "The Office", Year: new(2001), TV: true}, 2996, nil},
 		{"country", Query{Title: "The Office", Country: "US", TV: true}, 2316, nil},
-		{"year and country agree", Query{Title: "The Office", Year: intp(2001), Country: "GB", TV: true}, 2996, nil},
-		{"year and country disagree", Query{Title: "The Office", Year: intp(2001), Country: "US", TV: true}, 0, nil},
+		{"year and country agree", Query{Title: "The Office", Year: new(2001), Country: "GB", TV: true}, 2996, nil},
+		{"year and country disagree", Query{Title: "The Office", Year: new(2001), Country: "US", TV: true}, 0, nil},
 		{"neither", Query{Title: "The Office", TV: true}, 0, []int64{2316, 2996}},
-		{"a show's premiere year is exact", Query{Title: "The Office", Year: intp(2002), TV: true}, 0, nil},
+		{"a show's premiere year is exact", Query{Title: "The Office", Year: new(2002), TV: true}, 0, nil},
 	}
 	for _, c := range cases {
 		for _, rs := range [][]Result{offices, reversed} {
@@ -64,11 +64,11 @@ func TestMatchFoldsAccentsAndAmpersands(t *testing.T) {
 		}
 	}
 	rs := []Result{{ID: 1, Title: "Léon", ReleaseDate: "1994-09-14"}, {ID: 2, Title: "Leon", ReleaseDate: "1994-01-01"}}
-	if hit, _ := Match(rs, Query{Title: "Leon", Year: intp(1994)}); hit == nil || hit.ID != 2 {
+	if hit, _ := Match(rs, Query{Title: "Leon", Year: new(1994)}); hit == nil || hit.ID != 2 {
 		t.Errorf("exact title beside a folded one: %+v", hit)
 	}
 	rs = []Result{{ID: 1, Title: "Léon", ReleaseDate: "1994-09-14"}, {ID: 2, Title: "Leön", ReleaseDate: "1994-01-01"}}
-	if hit, tied := Match(rs, Query{Title: "Leon", Year: intp(1994)}); hit != nil || !slices.Equal(ids(tied), []int64{1, 2}) {
+	if hit, tied := Match(rs, Query{Title: "Leon", Year: new(1994)}); hit != nil || !slices.Equal(ids(tied), []int64{1, 2}) {
 		t.Errorf("equal folded fits: %+v %v", hit, ids(tied))
 	}
 }
@@ -78,16 +78,16 @@ func TestMatchFoldsAccentsAndAmpersands(t *testing.T) {
 func TestMatchMovieYear(t *testing.T) {
 	rs := []Result{{ID: 1, Title: "Crash", ReleaseDate: "2005-05-06"}, {ID: 2, Title: "Crash", ReleaseDate: "2004-09-10"},
 		{ID: 3, Title: "Crash", ReleaseDate: "1996-07-17"}, {ID: 4, Title: "Crash", ReleaseDate: "2005-11-01"}}
-	if hit, _ := Match(rs, Query{Title: "Crash", Year: intp(1997)}); hit == nil || hit.ID != 3 {
+	if hit, _ := Match(rs, Query{Title: "Crash", Year: new(1997)}); hit == nil || hit.ID != 3 {
 		t.Errorf("one year off: %+v", hit)
 	}
-	if hit, _ := Match(rs, Query{Title: "Crash", Year: intp(2004)}); hit == nil || hit.ID != 2 {
+	if hit, _ := Match(rs, Query{Title: "Crash", Year: new(2004)}); hit == nil || hit.ID != 2 {
 		t.Errorf("the nearer year: %+v", hit)
 	}
-	if hit, tied := Match(rs, Query{Title: "Crash", Year: intp(2005)}); hit != nil || !slices.Equal(ids(tied), []int64{1, 4}) {
+	if hit, tied := Match(rs, Query{Title: "Crash", Year: new(2005)}); hit != nil || !slices.Equal(ids(tied), []int64{1, 4}) {
 		t.Errorf("same title and year: %+v %v", hit, ids(tied))
 	}
-	if hit, tied := Match(rs, Query{Title: "Crash", Year: intp(1999)}); hit != nil || tied != nil {
+	if hit, tied := Match(rs, Query{Title: "Crash", Year: new(1999)}); hit != nil || tied != nil {
 		t.Errorf("no such year: %+v %v", hit, tied)
 	}
 }

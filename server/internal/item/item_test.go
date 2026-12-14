@@ -17,10 +17,6 @@ import (
 	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
 )
 
-func intp(n int) *int { return &n }
-
-func idp(id uid.ID) *uid.ID { return &id }
-
 func setup(t *testing.T) (*item.Repo, uid.ID, uid.ID) {
 	d := dbtest.OpenPreferLocal(t)
 	lr := library.New(d)
@@ -45,7 +41,7 @@ func mustCreate(t *testing.T, r *item.Repo, it *item.Item) *item.Item {
 
 func TestMovieCRUD(t *testing.T) {
 	r, _, mv := setup(t)
-	m := mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, Path: "/m/Heat (1995)", ParsedTitle: "Heat", ParsedYear: intp(1995)})
+	m := mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, Path: "/m/Heat (1995)", ParsedTitle: "Heat", ParsedYear: new(1995)})
 	got, err := r.Get(m.ID)
 	if err != nil || got.ParsedTitle != "Heat" || *got.ParsedYear != 1995 || got.ParentID != nil || got.SeasonNumber != nil {
 		t.Fatalf("%+v %v", got, err)
@@ -75,17 +71,17 @@ func TestMovieCRUD(t *testing.T) {
 func TestTreeConstraintsAndQueries(t *testing.T) {
 	r, tv, _ := setup(t)
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, Path: "/tv/Lost", ParsedTitle: "Lost"})
-	s0 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Specials", SeasonNumber: intp(0)})
-	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: intp(1)})
-	e2 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Two", EpisodeNumber: intp(2)})
-	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "One", EpisodeNumber: intp(1)})
-	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s0.ID, Kind: item.Episode, ParsedTitle: "Special", EpisodeNumber: intp(1)})
+	s0 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Specials", SeasonNumber: new(0)})
+	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: new(1)})
+	e2 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Two", EpisodeNumber: new(2)})
+	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "One", EpisodeNumber: new(1)})
+	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s0.ID, Kind: item.Episode, ParsedTitle: "Special", EpisodeNumber: new(1)})
 
-	dup := &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "dup", SeasonNumber: intp(1)}
+	dup := &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "dup", SeasonNumber: new(1)}
 	if err := r.Create(dup); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("duplicate season: %v", err)
 	}
-	if err := r.Create(&item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "x", EpisodeNumber: intp(2)}); !errors.Is(err, db.ErrConflict) {
+	if err := r.Create(&item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "x", EpisodeNumber: new(2)}); !errors.Is(err, db.ErrConflict) {
 		t.Fatalf("duplicate episode: %v", err)
 	}
 	if err := r.Create(&item.Item{LibraryID: tv, Kind: item.Episode, ParsedTitle: "orphan"}); err == nil {
@@ -140,7 +136,7 @@ func TestMetadata(t *testing.T) {
 	pid := int64(603)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	retry := now.Add(-time.Minute)
-	if err := r.SetMetadata(&item.Metadata{ItemID: a.ID, ProviderID: &pid, Status: item.Matched, Title: "The A", RuntimeMinutes: intp(136), FetchedAt: &now}); err != nil {
+	if err := r.SetMetadata(&item.Metadata{ItemID: a.ID, ProviderID: &pid, Status: item.Matched, Title: "The A", RuntimeMinutes: new(136), FetchedAt: &now}); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.SetMetadata(&item.Metadata{ItemID: b.ID, RetryAt: &retry}); err != nil {
@@ -192,9 +188,9 @@ func TestMetadata(t *testing.T) {
 func TestLibraryStatsQueries(t *testing.T) {
 	r, tv, mv := setup(t)
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, Path: "/tv/Lost", ParsedTitle: "Lost"})
-	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: intp(1)})
-	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "One", EpisodeNumber: intp(1)})
-	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Two", EpisodeNumber: intp(2)})
+	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: new(1)})
+	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "One", EpisodeNumber: new(1)})
+	mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Two", EpisodeNumber: new(2)})
 	a := mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, ParsedTitle: "A"})
 	b := mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, ParsedTitle: "B"})
 	mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, ParsedTitle: "C"}) // no metadata row
@@ -235,8 +231,8 @@ func TestSearchGenreAndPersonFilters(t *testing.T) {
 	matrix := meta(mustCreate(t, r, &item.Item{LibraryID: mv.ID, Kind: item.Movie, ParsedTitle: "Matrix"}), "The Matrix", "R")
 	heat := meta(mustCreate(t, r, &item.Item{LibraryID: mv.ID, Kind: item.Movie, ParsedTitle: "Heat"}), "Heat", "R")
 	bluey := meta(mustCreate(t, r, &item.Item{LibraryID: tv.ID, Kind: item.Show, ParsedTitle: "Bluey"}), "Bluey", "TV-Y")
-	s1 := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &bluey.ID, Kind: item.Season, ParsedTitle: "Bluey", SeasonNumber: intp(1)})
-	ep := meta(mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Bluey", EpisodeNumber: intp(1)}), "The Magic Xylophone", "")
+	s1 := mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &bluey.ID, Kind: item.Season, ParsedTitle: "Bluey", SeasonNumber: new(1)})
+	ep := meta(mustCreate(t, r, &item.Item{LibraryID: tv.ID, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "Bluey", EpisodeNumber: new(1)}), "The Magic Xylophone", "")
 
 	search := func(f item.Filter) []uid.ID {
 		t.Helper()
@@ -307,8 +303,8 @@ func TestMarkAllMetadataDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, ParsedTitle: "Show"})
-	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: intp(1)})
-	ep := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "S01E02", EpisodeNumber: intp(2)})
+	s1 := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "Season 1", SeasonNumber: new(1)})
+	ep := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &s1.ID, Kind: item.Episode, ParsedTitle: "S01E02", EpisodeNumber: new(2)})
 	if err := r.SetMetadata(&item.Metadata{ItemID: ep.ID, Status: item.Matched}); err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +323,7 @@ func TestNewestOfAKindWalksTheIndex(t *testing.T) {
 	d := dbtest.Open(t)
 	p := &dbtest.Planner{DBTX: d}
 	r := item.New(p)
-	for _, a := range []item.Audience{{}, {Kid: true, AccountID: idp(uid.N(1)), Movie: []string{"G"}}, {Kid: true, AccountID: idp(uid.N(1)), AllowList: true}, {HideKids: true}} {
+	for _, a := range []item.Audience{{}, {Kid: true, AccountID: new(uid.N(1)), Movie: []string{"G"}}, {Kid: true, AccountID: new(uid.N(1)), AllowList: true}, {HideKids: true}} {
 		p.Plans = nil
 		if _, err := r.List(item.Filter{Kind: item.Movie, Catalog: true, Newest: true, Audience: a, Limit: 14}); err != nil {
 			t.Fatal(err)

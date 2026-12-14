@@ -68,8 +68,6 @@ func fake(t *testing.T, busy int32) (*Client, *int32, *[]time.Duration) {
 	return c, &hits, &slept
 }
 
-func intp(n int) *int { return &n }
-
 func TestMatchIgnoresUnicodeNormalization(t *testing.T) {
 	rs := []Release{{ID: releaseID, Title: "Caf\u00e9", ArtistName: "Bj\u00f6rk"}}
 	if Match(rs, "Bjo\u0308rk", "Cafe\u0301", nil) == nil {
@@ -84,7 +82,7 @@ func TestReleaseFlow(t *testing.T) {
 	if err != nil || len(rs) != 2 || rs[1].ArtistID != artistID || rs[1].Date != "2024-03-01" {
 		t.Fatalf("%+v %v", rs, err)
 	}
-	pick := Match(rs, "the example band", "first light", intp(2024))
+	pick := Match(rs, "the example band", "first light", new(2024))
 	if pick == nil || pick.ID != releaseID {
 		t.Fatalf("an exact title beats a higher score: %+v", pick)
 	}
@@ -207,35 +205,35 @@ func TestMatchSeesThroughStoreNaming(t *testing.T) {
 		hits                []Release
 		want                string
 	}{
-		{"a Single suffix", "Alex Warren", "Ordinary - Single", intp(2025),
+		{"a Single suffix", "Alex Warren", "Ordinary - Single", new(2025),
 			[]Release{hit("a", "Ordinary", "2025-02-07", "g", 100, "Alex Warren")}, "a"},
 		{"an EP suffix", "Tag Team", "Whoomp! - EP", nil,
 			[]Release{hit("a", "Whoomp!", "1993", "g", 100, "Tag Team")}, "a"},
 		{"edition wording on either side", "Hans Zimmer & James Newton Howard",
-			"The Dark Knight (Collectors Edition) [Original Motion Picture Soundtrack]", intp(2008),
+			"The Dark Knight (Collectors Edition) [Original Motion Picture Soundtrack]", new(2008),
 			[]Release{hit("a", "The Dark Knight: Original Motion Picture Soundtrack", "2008-07-15", "g", 100, "Hans Zimmer", "James Newton Howard")}, "a"},
 		{"a remix is another album", "Kesha", "TiK-Tok (Remixes) - EP", nil,
 			[]Release{hit("a", "TiK ToK", "2009", "g", 100, "Kesha")}, ""},
 		{"the artist before the title", "Tavares", "Tavares: Anthology", nil,
 			[]Release{hit("a", "Anthology", "2004", "g", 100, "Tavares")}, "a"},
-		{"accents and an ampersand", "Joan Jett & The Blackhearts", "Electrodomesticos", intp(1988),
+		{"accents and an ampersand", "Joan Jett & The Blackhearts", "Electrodomesticos", new(1988),
 			[]Release{hit("a", "electrodomésticos", "1988", "g", 100, "Joan Jett and the Blackhearts")}, "a"},
-		{"more names credited", "Big Data", "Dangerous (feat. Joywave) - Single", intp(2013),
+		{"more names credited", "Big Data", "Dangerous (feat. Joywave) - Single", new(2013),
 			[]Release{{ID: "a", Title: "Dangerous", Date: "2014-07-23", GroupID: "g", ArtistName: "Big Data feat. Joywave", Artists: []string{"Big Data", "Joywave"}}}, "a"},
 		{"fewer names credited", "Louis Jordan & His Tympany Five", "The Best of Louis Jordan", nil,
 			[]Release{hit("a", "The Best of Louis Jordan", "1975", "g", 100, "Louis Jordan")}, "a"},
 		{"another artist", "Camille & Michael Giacchino", "Ratatouille", nil,
 			[]Release{hit("a", "Ratatouille", "2007", "g", 100, "Hans Zimmer")}, ""},
-		{"a far year while one album fits", "Chic", "Dance, Dance, Dance: The Best of Chic", intp(1978),
+		{"a far year while one album fits", "Chic", "Dance, Dance, Dance: The Best of Chic", new(1978),
 			[]Release{hit("a", "Dance, Dance, Dance: The Best of Chic", "1991", "g", 90, "Chic"),
 				hit("b", "Dance, Dance, Dance: The Best of Chic", "2014", "g", 100, "Chic")}, "b"},
-		{"a far year while two albums fit", "Various Artists", "'70s Greatest Hits", intp(1970),
+		{"a far year while two albums fit", "Various Artists", "'70s Greatest Hits", new(1970),
 			[]Release{hit("a", "70s Greatest Hits", "2002", "g1", 100, "Various Artists"),
 				hit("b", "’70s Greatest Hits", "2007", "g2", 100, "Various Artists")}, ""},
-		{"the year picks between two albums", "Elvis Presley", "Greatest Hits (Remastered)", intp(2001),
+		{"the year picks between two albums", "Elvis Presley", "Greatest Hits (Remastered)", new(2001),
 			[]Release{hit("a", "Greatest Hits", "1981", "g1", 100, "Elvis Presley"),
 				hit("b", "Greatest Hits", "2001-05", "g2", 90, "Elvis Presley")}, "b"},
-		{"the title as stored beats the plain edition", "AC/DC", "Live (Collector's Edition)", intp(1992),
+		{"the title as stored beats the plain edition", "AC/DC", "Live (Collector's Edition)", new(1992),
 			[]Release{hit("a", "Live", "1992", "g1", 100, "AC/DC"),
 				hit("b", "Live (collector’s edition)", "2003", "g2", 90, "AC/DC")}, "b"},
 	}
@@ -278,7 +276,7 @@ func TestFindWidensTheSearchOnlyOnAMiss(t *testing.T) {
 	c.sleep = func(context.Context, time.Duration) error { return nil }
 	ctx := context.Background()
 
-	r, err := Find(ctx, c.SearchRelease, "Alex Warren", "Ordinary - Single", intp(2025))
+	r, err := Find(ctx, c.SearchRelease, "Alex Warren", "Ordinary - Single", new(2025))
 	if err != nil || r == nil || r.ID != releaseID || r.GroupID != group || r.ArtistID != artistID ||
 		strings.Join(r.Artists, "|") != "Alex Warren|Someone" || r.ArtistName != "Alex Warren feat. Someone" {
 		t.Fatalf("%+v %v", r, err)

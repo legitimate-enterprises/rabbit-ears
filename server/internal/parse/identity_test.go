@@ -59,8 +59,8 @@ func TestEpisodeYear(t *testing.T) {
 		in   string
 		want *int
 	}{
-		{"The Office (2001) - S01E01 - Downsize [WEBDL-1080p]-GRP.mkv", ip(2001)},
-		{"The.Office.2005.S02E03.720p.mkv", ip(2005)},
+		{"The Office (2001) - S01E01 - Downsize [WEBDL-1080p]-GRP.mkv", new(2001)},
+		{"The.Office.2005.S02E03.720p.mkv", new(2005)},
 		{"The Office - S01E01 - Pilot.mkv", nil},
 		{"The Office - S01E01 - 2005-03-24 - Pilot.mkv", nil},
 		{"Lamp Street - 1x02 - Summer of 1999.mkv", nil},

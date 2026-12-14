@@ -42,14 +42,14 @@ func TestSettingsPickEachField(t *testing.T) {
 	mv, tv, mu, yt := lib(library.Movies), lib(library.TV), lib(library.Music), lib(library.YouTube)
 	movie := mustCreate(t, r, &item.Item{LibraryID: mv, Kind: item.Movie, ParsedTitle: "m"})
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, ParsedTitle: "s"})
-	season := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "s1", SeasonNumber: intp(1)})
-	episode := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "e", EpisodeNumber: intp(1)})
+	season := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "s1", SeasonNumber: new(1)})
+	episode := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "e", EpisodeNumber: new(1)})
 	artist := mustCreate(t, r, &item.Item{LibraryID: mu, Kind: item.Artist, ParsedTitle: "a"})
 	album := mustCreate(t, r, &item.Item{LibraryID: mu, ParentID: &artist.ID, Kind: item.Album, ParsedTitle: "al"})
 	channel := mustCreate(t, r, &item.Item{LibraryID: yt, Kind: item.Channel, ParsedTitle: "c"})
 	providers := map[uid.ID]string{movie.ID: "tmdb", episode.ID: "tmdb", album.ID: item.MusicBrainz, channel.ID: "youtube"}
 	for id, provider := range providers {
-		if err := r.SetLocal(&item.Metadata{ItemID: id, Title: "Local", RuntimeMinutes: intp(90), PosterPath: "/files/local.jpg"}); err != nil {
+		if err := r.SetLocal(&item.Metadata{ItemID: id, Title: "Local", RuntimeMinutes: new(90), PosterPath: "/files/local.jpg"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := r.SetMetadata(&item.Metadata{ItemID: id, Provider: provider, Status: item.Matched, Title: "Remote", Overview: "Told remotely",
@@ -84,11 +84,11 @@ func TestSettingsPickEachField(t *testing.T) {
 		credits      int
 	}{
 		{"local", "only", func(string) shownAs {
-			return shownAs{title: "Local", poster: "/files/local.jpg", posterFrom: item.Local, runtime: intp(90), genres: "Tagged"}
+			return shownAs{title: "Local", poster: "/files/local.jpg", posterFrom: item.Local, runtime: new(90), genres: "Tagged"}
 		}, "", 0},
 		{"local", "preferred", func(pr string) shownAs {
 			return shownAs{title: "Local", overview: "Told remotely", rating: "PG-13", poster: "/files/local.jpg", posterFrom: item.Local,
-				backdrop: "/backdrop.jpg", runtime: intp(90), genres: "Tagged"}
+				backdrop: "/backdrop.jpg", runtime: new(90), genres: "Tagged"}
 		}, "Fetched", 1},
 		{"remote", "only", func(pr string) shownAs {
 			return shownAs{title: "Remote", overview: "Told remotely", rating: "PG-13", poster: "/remote.jpg", posterFrom: pr, backdrop: "/backdrop.jpg",
@@ -96,10 +96,10 @@ func TestSettingsPickEachField(t *testing.T) {
 		}, "Fetched", 1},
 		{"remote", "preferred", func(pr string) shownAs {
 			return shownAs{title: "Remote", overview: "Told remotely", rating: "PG-13", poster: "/remote.jpg", posterFrom: pr, backdrop: "/backdrop.jpg",
-				runtime: intp(90), genres: "Fetched"}
+				runtime: new(90), genres: "Fetched"}
 		}, "Fetched", 1},
 		{"local", "only", func(string) shownAs {
-			return shownAs{title: "Local", poster: "/files/local.jpg", posterFrom: item.Local, runtime: intp(90), genres: "Tagged"}
+			return shownAs{title: "Local", poster: "/files/local.jpg", posterFrom: item.Local, runtime: new(90), genres: "Tagged"}
 		}, "", 0},
 	}
 	for _, c := range cases {

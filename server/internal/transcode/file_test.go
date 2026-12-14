@@ -20,8 +20,8 @@ import (
 )
 
 func TestFileArgs(t *testing.T) {
-	v := &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Width: ptr(3840), Height: ptr(2160), HDRFormat: "hdr10"}
-	a := &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Channels: ptr(8)}
+	v := &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Width: new(3840), Height: new(2160), HDRFormat: "hdr10"}
+	a := &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Channels: new(8)}
 	j := Job{Input: "/in.mkv", Entry: &session.PlanEntry{VideoAction: "convert", AudioAction: "convert", AudioChannels: 6, VideoCodec: "h264",
 		Encoder: session.EncoderHardware, ToneMap: true}, Video: v, Audio: a, Rung: playback.Rung{Width: 1280, Height: 720, Bitrate: 4e6}}
 	got := joined(FileArgs(j, "/out/7.mp4.part"))

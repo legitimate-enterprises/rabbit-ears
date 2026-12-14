@@ -76,8 +76,8 @@ func TestSortTitleFollowsTheShownTitle(t *testing.T) {
 func TestSortTitleLeavesMusicAndEpisodes(t *testing.T) {
 	r, tv, _ := setup(t)
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, ParsedTitle: "The Wire"})
-	season := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "The Season", SeasonNumber: intp(1)})
-	ep := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "A Pilot", EpisodeNumber: intp(1)})
+	season := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: "The Season", SeasonNumber: new(1)})
+	ep := mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &season.ID, Kind: item.Episode, ParsedTitle: "A Pilot", EpisodeNumber: new(1)})
 	artist := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Artist, ParsedTitle: "A Tribe Called Quest", SortTitle: "A Tribe Called Quest"})
 	for _, it := range []*item.Item{season, ep, artist} {
 		must(t, r.SetMetadata(&item.Metadata{ItemID: it.ID, Status: item.Matched, Title: "The Other"}))
@@ -106,7 +106,7 @@ func TestListOrdersBySortTitle(t *testing.T) {
 	}
 	show := mustCreate(t, r, &item.Item{LibraryID: tv, Kind: item.Show, ParsedTitle: "Show"})
 	for n, title := range []string{"The Alpha", "A Zulu"} {
-		mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: title, SeasonNumber: intp(n)})
+		mustCreate(t, r, &item.Item{LibraryID: tv, ParentID: &show.ID, Kind: item.Season, ParsedTitle: title, SeasonNumber: new(n)})
 	}
 	ss, err := r.List(item.Filter{ParentID: &show.ID})
 	must(t, err)

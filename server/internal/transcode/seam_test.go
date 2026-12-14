@@ -139,7 +139,7 @@ func TestAudioContinuesAcrossRuns(t *testing.T) {
 	const durMs, k = 39_000, 5
 	song := func(ts bool, rate int) Job {
 		return Job{Entry: &session.PlanEntry{VideoAction: "copy", AudioAction: "convert", AudioChannels: 2, TopBitrate: 256e3, TS: ts},
-			Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: ptr(2), SampleRate: ptr(rate)}}
+			Audio: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Audio, Codec: "flac", Channels: new(2), SampleRate: new(rate)}}
 	}
 	video := func(convert, ts bool) Job {
 		e := &session.PlanEntry{VideoAction: "copy", AudioAction: "convert", AudioChannels: 2, TS: ts}
@@ -148,8 +148,8 @@ func TestAudioContinuesAcrossRuns(t *testing.T) {
 			e.VideoAction, e.VideoCodec, e.Encoder = "convert", "h264", session.EncoderSoftware
 		}
 		return Job{Entry: e, Rung: playback.Rung{Width: 320, Height: 180, Bitrate: 300e3},
-			Video: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Width: ptr(320), Height: ptr(180), FrameRate: &fps},
-			Audio: &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "aac", Channels: ptr(6), SampleRate: ptr(48000)}}
+			Video: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Width: new(320), Height: new(180), FrameRate: &fps},
+			Audio: &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "aac", Channels: new(6), SampleRate: new(48000)}}
 	}
 	cases := []struct {
 		name string

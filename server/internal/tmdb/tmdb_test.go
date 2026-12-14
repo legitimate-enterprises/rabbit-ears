@@ -54,11 +54,11 @@ func replay(t *testing.T, routes map[string]string) (*Client, *int32, *[]time.Du
 
 func TestMovieFlow(t *testing.T) {
 	c, _, _ := replay(t, map[string]string{"/search/movie": "search_movie.json", "/movie/603": "movie_603.json"})
-	res, err := c.SearchMovie(context.Background(), "The Matrix", intp(1999))
+	res, err := c.SearchMovie(context.Background(), "The Matrix", new(1999))
 	if err != nil || len(res) != 2 {
 		t.Fatalf("%v %v", res, err)
 	}
-	pick, _ := Match(res, Query{Title: "the matrix", Year: intp(1999)})
+	pick, _ := Match(res, Query{Title: "the matrix", Year: new(1999)})
 	if pick == nil || pick.ID != 603 {
 		t.Fatalf("pick %+v", pick)
 	}
@@ -155,13 +155,13 @@ func TestTVFlow(t *testing.T) {
 
 func TestMatchIsStrict(t *testing.T) {
 	rs := []Result{{ID: 1, Title: "Heat", ReleaseDate: "1995-12-15"}, {ID: 2, Title: "Heat", ReleaseDate: "1986-01-01"}, {ID: 3, Title: "Heated Rivalry"}}
-	if m, _ := Match(rs, Query{Title: "Heat", Year: intp(1986)}); m == nil || m.ID != 2 {
+	if m, _ := Match(rs, Query{Title: "Heat", Year: new(1986)}); m == nil || m.ID != 2 {
 		t.Errorf("year: %+v", m)
 	}
 	if m, tied := Match(rs, Query{Title: "Heat"}); m != nil || len(tied) != 2 {
 		t.Errorf("no year picks neither: %+v %+v", m, tied)
 	}
-	if m, _ := Match(rs, Query{Title: "Heat", Year: intp(2020)}); m != nil {
+	if m, _ := Match(rs, Query{Title: "Heat", Year: new(2020)}); m != nil {
 		t.Errorf("wrong year matched: %+v", m)
 	}
 	if m, _ := Match(rs, Query{Title: "Unknown"}); m != nil {
@@ -171,7 +171,7 @@ func TestMatchIsStrict(t *testing.T) {
 
 func TestMatchIgnoresUnicodeNormalization(t *testing.T) {
 	rs := []Result{{ID: 194, Title: "Am\u00e9lie", ReleaseDate: "2001-04-25"}}
-	if m, _ := Match(rs, Query{Title: "Ame\u0301lie", Year: intp(2001)}); m == nil {
+	if m, _ := Match(rs, Query{Title: "Ame\u0301lie", Year: new(2001)}); m == nil {
 		t.Error("a decomposed accent did not match")
 	}
 }
@@ -414,13 +414,11 @@ func TestLive(t *testing.T) {
 		t.Skip("set RABBIT_EARS_TMDB_LIVE=1 and RABBIT_EARS_TMDB_KEY to run against api.themoviedb.org")
 	}
 	c := New(Config{Key: key, CacheDir: t.TempDir()})
-	res, err := c.SearchMovie(context.Background(), "The Matrix", intp(1999))
-	if hit, _ := Match(res, Query{Title: "The Matrix", Year: intp(1999)}); err != nil || hit == nil {
+	res, err := c.SearchMovie(context.Background(), "The Matrix", new(1999))
+	if hit, _ := Match(res, Query{Title: "The Matrix", Year: new(1999)}); err != nil || hit == nil {
 		t.Fatalf("%v %v", res, err)
 	}
 }
-
-func intp(n int) *int { return &n }
 
 func contains(s, sub string) bool { return strings.Contains(s, sub) }
 

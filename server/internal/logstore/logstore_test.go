@@ -29,7 +29,7 @@ func TestRepoFiltersAndOrder(t *testing.T) {
 		entry(t0.Add(3*time.Minute), "info", "playback", "Session 7 transcode"),
 	} {
 		if i == 3 {
-			e.SessionID, e.FFmpegCommand, e.TranscodeReason = ptr(uid.N(7)), cmd, "HEVC not supported"
+			e.SessionID, e.FFmpegCommand, e.TranscodeReason = new(uid.N(7)), cmd, "HEVC not supported"
 		}
 		if err := r.Insert(e); err != nil {
 			t.Fatal(err)
@@ -49,8 +49,8 @@ func TestRepoFiltersAndOrder(t *testing.T) {
 		"min warn":    {logstore.Filter{MinLevel: "warn"}, 2},
 		"min error":   {logstore.Filter{MinLevel: "error"}, 1},
 		"source":      {logstore.Filter{Source: "scan"}, 1},
-		"since":       {logstore.Filter{Since: ptr(t0.Add(time.Minute))}, 3},
-		"until":       {logstore.Filter{Until: ptr(t0.Add(time.Minute))}, 2},
+		"since":       {logstore.Filter{Since: new(t0.Add(time.Minute))}, 3},
+		"until":       {logstore.Filter{Until: new(t0.Add(time.Minute))}, 2},
 		"q any case":  {logstore.Filter{Q: "TMDB"}, 1},
 		"q literal %": {logstore.Filter{Q: "%"}, 0},
 		"limit":       {logstore.Filter{Limit: 2}, 2},
@@ -135,8 +135,6 @@ func TestWriterPersistsAndCloseFlushes(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 }
-
-func ptr[T any](v T) *T { return &v }
 
 // Text a client chose, such as a device name, cannot start a line of its
 // own in either log: control characters are escaped, never written.

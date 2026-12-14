@@ -43,7 +43,7 @@ func longClip(t *testing.T) string {
 
 func convertJob(input string) Job {
 	return Job{Input: input, Entry: &session.PlanEntry{VideoAction: "convert", AudioAction: "copy", VideoCodec: "h264", Encoder: session.EncoderSoftware},
-		Video: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Width: ptr(320), Height: ptr(180)},
+		Video: &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "h264", Width: new(320), Height: new(180)},
 		Audio: &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "aac"},
 		Rung:  playback.Rung{Width: 320, Height: 180, Bitrate: 300e3}}
 }
@@ -923,7 +923,7 @@ func TestRungSwitchOneTimeline(t *testing.T) {
 			for i, r := range rungs {
 				j := convertJob(clip)
 				j.Entry.TS, j.Rung = ts, r
-				j.Video.Width, j.Video.Height = ptr(640), ptr(360)
+				j.Video.Width, j.Video.Height = new(640), new(360)
 				streams = append(streams, Stream{SessionID: uid.N(1), Key: fmt.Sprintf("0-%d", i), Job: j})
 			}
 			playlist := Playlist(Durations(nil, 120_000), ts)

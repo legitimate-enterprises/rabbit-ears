@@ -48,8 +48,8 @@ func tracks(t *testing.T, path string) (video, audio, sub []*mediafile.Track) {
 func joined(args []string) string { return strings.Join(args, " ") }
 
 func TestArgsPerVerdict(t *testing.T) {
-	v := &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Width: ptr(3840), Height: ptr(2160), HDRFormat: "hdr10"}
-	a := &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Channels: ptr(8)}
+	v := &mediafile.Track{StreamIndex: 0, Kind: mediafile.Video, Codec: "hevc", Width: new(3840), Height: new(2160), HDRFormat: "hdr10"}
+	a := &mediafile.Track{StreamIndex: 1, Kind: mediafile.Audio, Codec: "truehd", Channels: new(8)}
 	s := &mediafile.Track{StreamIndex: 3, Kind: mediafile.Subtitle, Codec: "hdmv_pgs_subtitle"}
 	job := func(e *session.PlanEntry, sub *mediafile.Track) Job {
 		return Job{Input: "/in.mkv", Entry: e, Video: v, Audio: a, Subtitle: sub, Rung: playback.Rung{Width: 1280, Height: 720, Bitrate: 4e6}, Segment: 2, OutDir: "/out"}
@@ -107,8 +107,6 @@ func TestArgsPerVerdict(t *testing.T) {
 		t.Errorf("HDR kept: %s", hdr)
 	}
 }
-
-func ptr(n int) *int { return &n }
 
 // encode runs a job for real and probes init plus the first segment.
 func encode(t *testing.T, j Job) *probe.Result {

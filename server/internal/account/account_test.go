@@ -113,12 +113,10 @@ func TestPendingAdultAndKidRules(t *testing.T) {
 	if m, _ := ar.ByHousehold(h.ID); len(m) != 3 || m[0].Kind != account.Adult {
 		t.Fatalf("adult first: %+v", m)
 	}
-	if err := ar.Create(&account.Account{Kind: account.Kid, Name: "z", HouseholdID: ptr(uid.N(999))}, nil); !errors.Is(err, db.ErrReference) {
+	if err := ar.Create(&account.Account{Kind: account.Kid, Name: "z", HouseholdID: new(uid.N(999))}, nil); !errors.Is(err, db.ErrReference) {
 		t.Fatal(err)
 	}
 }
-
-func ptr(id uid.ID) *uid.ID { return &id }
 
 func TestByHouseholdOrdersByBirthThenName(t *testing.T) {
 	d := dbtest.Open(t)

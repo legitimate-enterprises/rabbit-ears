@@ -101,8 +101,7 @@ func exec(t *testing.T, d *sql.DB, q string, args ...any) {
 	}
 }
 
-func str(s string) *string { return &s }
-func num(n int64) *int64   { return &n }
+func num(n int64) *int64 { return &n }
 func ids(ns ...int) []uid.ID {
 	out := []uid.ID{}
 	for _, n := range ns {
@@ -153,28 +152,28 @@ func TestOperatorsByFieldType(t *testing.T) {
 		r      Rules
 		expect []uid.ID
 	}{
-		{"text is ignores ASCII case", "movies", one("title", "is", str("toy STORY"), nil), ids(101)},
-		{"text is keeps other letters' case", "movies", one("title", "is", str("AMÉLIE"), nil), ids()},
-		{"text is counts accents", "movies", one("title", "is", str("Amelie"), nil), ids()},
-		{"text is the shown title", "movies", one("title", "is", str("amélie"), nil), ids(100)},
-		{"text isNot, a missing value too", "movies", one("contentRating", "isNot", str("r"), nil), ids(101, 103)},
-		{"text contains", "movies", one("title", "contains", str("MATRIX"), nil), ids(102)},
-		{"text notContains", "movies", one("title", "notContains", str("a"), nil), ids(101, 103)},
-		{"text startsWith", "movies", one("title", "startsWith", str("the"), nil), ids(102)},
-		{"text startsWith only at the start", "movies", one("title", "startsWith", str("matrix"), nil), ids()},
-		{"text endsWith", "movies", one("title", "endsWith", str("STORY"), nil), ids(101)},
-		{"text endsWith longer than the title", "movies", one("title", "endsWith", str("a far longer value than Toy Story"), nil), ids()},
-		{"no wildcard", "movies", one("title", "contains", str("%"), nil), ids()},
-		{"no single wildcard", "movies", one("title", "contains", str("_"), nil), ids()},
-		{"list is any", "movies", one("genre", "is", str("comedy"), nil), ids(101)},
-		{"list isNot none, an empty list too", "movies", one("genre", "isNot", str("Comedy"), nil), ids(100, 102, 103)},
-		{"list notContains", "movies", one("genre", "notContains", str("ACT"), nil), ids(100, 101, 103)},
-		{"list startsWith", "movies", one("genre", "startsWith", str("anim"), nil), ids(101)},
-		{"list endsWith", "movies", one("genre", "endsWith", str("tion"), nil), ids(102, 101)},
-		{"cast contains", "movies", one("cast", "contains", str("hanks"), nil), ids(101)},
-		{"director is", "movies", one("director", "is", str("john lasseter"), nil), ids(101)},
-		{"director is not the cast", "movies", one("director", "is", str("Tom Hanks"), nil), ids()},
-		{"director isNot", "movies", one("director", "isNot", str("John Lasseter"), nil), ids(100, 102, 103)},
+		{"text is ignores ASCII case", "movies", one("title", "is", new("toy STORY"), nil), ids(101)},
+		{"text is keeps other letters' case", "movies", one("title", "is", new("AMÉLIE"), nil), ids()},
+		{"text is counts accents", "movies", one("title", "is", new("Amelie"), nil), ids()},
+		{"text is the shown title", "movies", one("title", "is", new("amélie"), nil), ids(100)},
+		{"text isNot, a missing value too", "movies", one("contentRating", "isNot", new("r"), nil), ids(101, 103)},
+		{"text contains", "movies", one("title", "contains", new("MATRIX"), nil), ids(102)},
+		{"text notContains", "movies", one("title", "notContains", new("a"), nil), ids(101, 103)},
+		{"text startsWith", "movies", one("title", "startsWith", new("the"), nil), ids(102)},
+		{"text startsWith only at the start", "movies", one("title", "startsWith", new("matrix"), nil), ids()},
+		{"text endsWith", "movies", one("title", "endsWith", new("STORY"), nil), ids(101)},
+		{"text endsWith longer than the title", "movies", one("title", "endsWith", new("a far longer value than Toy Story"), nil), ids()},
+		{"no wildcard", "movies", one("title", "contains", new("%"), nil), ids()},
+		{"no single wildcard", "movies", one("title", "contains", new("_"), nil), ids()},
+		{"list is any", "movies", one("genre", "is", new("comedy"), nil), ids(101)},
+		{"list isNot none, an empty list too", "movies", one("genre", "isNot", new("Comedy"), nil), ids(100, 102, 103)},
+		{"list notContains", "movies", one("genre", "notContains", new("ACT"), nil), ids(100, 101, 103)},
+		{"list startsWith", "movies", one("genre", "startsWith", new("anim"), nil), ids(101)},
+		{"list endsWith", "movies", one("genre", "endsWith", new("tion"), nil), ids(102, 101)},
+		{"cast contains", "movies", one("cast", "contains", new("hanks"), nil), ids(101)},
+		{"director is", "movies", one("director", "is", new("john lasseter"), nil), ids(101)},
+		{"director is not the cast", "movies", one("director", "is", new("Tom Hanks"), nil), ids()},
+		{"director isNot", "movies", one("director", "isNot", new("John Lasseter"), nil), ids(100, 102, 103)},
 		{"number is", "movies", one("year", "is", nil, num(1999)), ids(102)},
 		{"number is the release year over the parsed one", "movies", one("year", "is", nil, num(1998)), ids()},
 		{"number isNot, a missing value too", "movies", one("year", "isNot", nil, num(1999)), ids(100, 101, 103)},
@@ -190,19 +189,19 @@ func TestOperatorsByFieldType(t *testing.T) {
 		{"4K", "movies", one("uhd", "isTrue", nil, nil), ids(101)},
 		{"not 4K", "movies", one("uhd", "isFalse", nil, nil), ids(100, 102, 103)},
 		{"favorite movie", "movies", one("favorite", "isTrue", nil, nil), ids()},
-		{"episodes in play order, specials last", "tv", one("show", "is", str("BLUEY"), nil), ids(202, 203, 205)},
-		{"episode title", "tv", one("title", "startsWith", str("hosp"), nil), ids(203)},
+		{"episodes in play order, specials last", "tv", one("show", "is", new("BLUEY"), nil), ids(202, 203, 205)},
+		{"episode title", "tv", one("title", "startsWith", new("hosp"), nil), ids(203)},
 		{"season", "tv", one("season", "is", nil, num(1)), ids(202, 203)},
 		{"episode number", "tv", one("episode", "ge", nil, num(2)), ids(203)},
-		{"show's rating", "tv", one("contentRating", "is", str("tv-y"), nil), ids(202, 203, 205)},
-		{"show's genre", "tv", one("genre", "is", str("animation"), nil), ids(202, 203, 205)},
+		{"show's rating", "tv", one("contentRating", "is", new("tv-y"), nil), ids(202, 203, 205)},
+		{"show's genre", "tv", one("genre", "is", new("animation"), nil), ids(202, 203, 205)},
 		{"a starred show stars its episodes", "tv", one("favorite", "isTrue", nil, nil), ids(202, 203, 205)},
 		{"unwatched episodes", "tv", one("watched", "isFalse", nil, nil), ids(202, 203, 205)},
-		{"songs by track", "music", one("artist", "is", str("radiohead"), nil), ids(302, 303)},
-		{"album", "music", one("album", "contains", str("computer"), nil), ids(302, 303)},
-		{"song title", "music", one("title", "startsWith", str("PARA"), nil), ids(303)},
+		{"songs by track", "music", one("artist", "is", new("radiohead"), nil), ids(302, 303)},
+		{"album", "music", one("album", "contains", new("computer"), nil), ids(302, 303)},
+		{"song title", "music", one("title", "startsWith", new("PARA"), nil), ids(303)},
 		{"album's year", "music", one("year", "is", nil, num(1997)), ids(302, 303)},
-		{"album's genre", "music", one("genre", "is", str("rock"), nil), ids(302, 303)},
+		{"album's genre", "music", one("genre", "is", new("rock"), nil), ids(302, 303)},
 		{"duration", "music", one("duration", "gt", nil, num(300)), ids(303)},
 		{"explicit", "music", one("explicit", "isTrue", nil, nil), ids(303)},
 		{"not explicit", "music", one("explicit", "isFalse", nil, nil), ids(302)},
@@ -222,8 +221,8 @@ func TestOperatorsByFieldType(t *testing.T) {
 // Groups combine by the rules' match and conditions by their group's.
 func TestAllAndAny(t *testing.T) {
 	d := open(t)
-	comedyOrMatrix := Group{Match: Any, Conditions: []Condition{{Field: "genre", Operator: "is", Text: str("Comedy")},
-		{Field: "title", Operator: "contains", Text: str("matrix")}}}
+	comedyOrMatrix := Group{Match: Any, Conditions: []Condition{{Field: "genre", Operator: "is", Text: new("Comedy")},
+		{Field: "title", Operator: "contains", Text: new("matrix")}}}
 	unwatched := Group{Match: All, Conditions: []Condition{{Field: "watched", Operator: "isFalse"}}}
 	if got := matches(t, d, "movies", Rules{Match: All, Groups: []Group{comedyOrMatrix, unwatched}}); !slices.Equal(got, ids(102)) {
 		t.Errorf("all: %v", got)
@@ -241,23 +240,23 @@ func TestAllAndAny(t *testing.T) {
 func TestAValueIsNeverSQL(t *testing.T) {
 	d := open(t)
 	for _, v := range []string{`'); DROP TABLE item; --`, `" OR 1=1 --`, `x' OR '1'='1`} {
-		if got := matches(t, d, "movies", one("title", "contains", str(v), nil)); len(got) != 0 {
+		if got := matches(t, d, "movies", one("title", "contains", new(v), nil)); len(got) != 0 {
 			t.Errorf("%q matched %v", v, got)
 		}
-		if got := matches(t, d, "movies", one("title", "notContains", str(v), nil)); len(got) != 4 {
+		if got := matches(t, d, "movies", one("title", "notContains", new(v), nil)); len(got) != 4 {
 			t.Errorf("not %q matched %v", v, got)
 		}
 	}
 	exec(t, d, `INSERT INTO item (id, library_id, kind, parsed_title, added_at, created_at, modified_at)
 		VALUES (uid(104), uid(1), 'movie', 'x'' OR ''1''=''1', 0, 0, 0)`)
-	if got := matches(t, d, "movies", one("title", "is", str(`x' OR '1'='1`), nil)); !slices.Equal(got, ids(104)) {
+	if got := matches(t, d, "movies", one("title", "is", new(`x' OR '1'='1`), nil)); !slices.Equal(got, ids(104)) {
 		t.Errorf("a title of SQL: %v", got)
 	}
 }
 
 func TestValidateNamesTheFault(t *testing.T) {
 	cond := func(c Condition) Rules {
-		return Rules{Match: All, Groups: []Group{{Match: Any, Conditions: []Condition{{Field: "title", Operator: "is", Text: str("x")}, c}}}}
+		return Rules{Match: All, Groups: []Group{{Match: Any, Conditions: []Condition{{Field: "title", Operator: "is", Text: new("x")}, c}}}}
 	}
 	many := Rules{Match: All}
 	for range 3 {
@@ -276,18 +275,18 @@ func TestValidateNamesTheFault(t *testing.T) {
 		{"movies", "groups", many},
 		{"movies", "groups.0.match", Rules{Match: All, Groups: []Group{{Match: "", Conditions: []Condition{{Field: "hdr", Operator: "isTrue"}}}}}},
 		{"movies", "groups.0.conditions", Rules{Match: All, Groups: []Group{{Match: All}}}},
-		{"movies", "groups.0.conditions.1.field", cond(Condition{Field: "artist", Operator: "is", Text: str("x")})},
+		{"movies", "groups.0.conditions.1.field", cond(Condition{Field: "artist", Operator: "is", Text: new("x")})},
 		{"music", "groups.0.conditions.1.field", cond(Condition{Field: "watched", Operator: "isTrue"})},
-		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "year", Operator: "contains", Text: str("19")})},
+		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "year", Operator: "contains", Text: new("19")})},
 		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "title", Operator: "lt", Number: num(1)})},
 		{"movies", "groups.0.conditions.1.operator", cond(Condition{Field: "hdr", Operator: "is", Number: num(1)})},
-		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "title", Operator: "contains", Text: str("  ")})},
+		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "title", Operator: "contains", Text: new("  ")})},
 		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "title", Operator: "contains"})},
-		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "title", Operator: "is", Text: str(strings.Repeat("é", 201))})},
-		{"movies", "groups.0.conditions.1.number", cond(Condition{Field: "title", Operator: "is", Text: str("x"), Number: num(1)})},
+		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "title", Operator: "is", Text: new(strings.Repeat("é", 201))})},
+		{"movies", "groups.0.conditions.1.number", cond(Condition{Field: "title", Operator: "is", Text: new("x"), Number: num(1)})},
 		{"movies", "groups.0.conditions.1.number", cond(Condition{Field: "year", Operator: "is"})},
-		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "year", Operator: "is", Text: str("1999")})},
-		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "hdr", Operator: "isTrue", Text: str("yes")})},
+		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "year", Operator: "is", Text: new("1999")})},
+		{"movies", "groups.0.conditions.1.text", cond(Condition{Field: "hdr", Operator: "isTrue", Text: new("yes")})},
 		{"movies", "groups.0.conditions.1.number", cond(Condition{Field: "hdr", Operator: "isFalse", Number: num(1)})},
 		{"movies", "groups.0.conditions.1.field", cond(Condition{Field: "added", Operator: "lt", Number: num(1)})},
 		{"music", "order.field", ordered(Order{Field: "title"})},
@@ -304,11 +303,11 @@ func TestValidateNamesTheFault(t *testing.T) {
 			t.Errorf("%s %+v: %v, want a fault at %s", c.kind, c.r, err, c.field)
 		}
 	}
-	r := one("title", "is", str("  Toy Story \t"), nil)
+	r := one("title", "is", new("  Toy Story \t"), nil)
 	if err := Validate("movies", &r); err != nil || *r.Groups[0].Conditions[0].Text != "Toy Story" {
 		t.Errorf("trimmed %q, %v", *r.Groups[0].Conditions[0].Text, err)
 	}
-	r = one("title", "is", str(strings.Repeat("é", 200)), nil)
+	r = one("title", "is", new(strings.Repeat("é", 200)), nil)
 	if err := Validate("movies", &r); err != nil {
 		t.Errorf("200 characters: %v", err)
 	}
@@ -321,7 +320,7 @@ func TestValidateNamesTheFault(t *testing.T) {
 
 // ordered is rules matching every song, in o.
 func ordered(o Order) Rules {
-	r := one("title", "isNot", str("-"), nil)
+	r := one("title", "isNot", new("-"), nil)
 	r.Order = &o
 	return r
 }
@@ -368,7 +367,7 @@ func TestApplyingAgainKeepsEntries(t *testing.T) {
 	// A manual entry with a chosen edition stays; its duplicate goes.
 	exec(t, d, `INSERT INTO playlist_entry (id, playlist_id, item_id, edition_id, rank, added_at, created_at, modified_at) VALUES
 		(uid(600), uid(500), uid(101), uid(1), 'a0', 7, 0, 0), (uid(601), uid(500), uid(101), NULL, 'a1', 0, 0, 0)`)
-	all := one("genre", "isNot", str("Horror"), nil)
+	all := one("genre", "isNot", new("Horror"), nil)
 	if err := s.PutPlaylist(p, &all, &p.AccountID); err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +452,7 @@ func TestRulesReadBack(t *testing.T) {
 		t.Fatal("rules of a manual playlist")
 	}
 	in := Rules{Match: Any, Groups: []Group{
-		{Match: All, Conditions: []Condition{{Field: "artist", Operator: "is", Text: str("Radiohead")}, {Field: "explicit", Operator: "isTrue"}}},
+		{Match: All, Conditions: []Condition{{Field: "artist", Operator: "is", Text: new("Radiohead")}, {Field: "explicit", Operator: "isTrue"}}},
 		{Match: Any, Conditions: []Condition{{Field: "duration", Operator: "lt", Number: num(290)}}},
 	}}
 	if err := s.PutPlaylist(p, &in, nil); err != nil {
@@ -466,7 +465,7 @@ func TestRulesReadBack(t *testing.T) {
 	if err != nil || fmt.Sprintf("%+v", deref(*back)) != fmt.Sprintf("%+v", deref(in)) {
 		t.Errorf("read back %+v, %v", deref(*back), err)
 	}
-	again := one("title", "is", str("Airbag"), nil)
+	again := one("title", "is", new("Airbag"), nil)
 	if err := s.PutPlaylist(p, &again, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -482,7 +481,7 @@ func TestRulesReadBack(t *testing.T) {
 	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(303)) {
 		t.Errorf("ordered entries %v", got)
 	}
-	again = one("title", "contains", str("a"), nil)
+	again = one("title", "contains", new("a"), nil)
 	if err := s.PutPlaylist(p, &again, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +495,7 @@ func TestRulesReadBack(t *testing.T) {
 	if got, _ := entries(t, d, p.ID); !slices.Equal(got, ids(302, 303)) {
 		t.Errorf("cleared order entries %v", got)
 	}
-	again = one("title", "is", str("Airbag"), nil)
+	again = one("title", "is", new("Airbag"), nil)
 	if err := s.PutPlaylist(p, &again, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -683,8 +682,8 @@ func TestYouTubeListsHoldVideos(t *testing.T) {
 		r    Rules
 		want []uid.ID
 	}{
-		{"channel", one("channel", "is", str("alpha shop"), nil), ids(411)},
-		{"title", one("title", "contains", str("bench"), nil), ids(402, 401)},
+		{"channel", one("channel", "is", new("alpha shop"), nil), ids(411)},
+		{"title", one("title", "contains", new("bench"), nil), ids(402, 401)},
 		{"unwatched", one("watched", "isFalse", nil, nil), ids(411, 401)},
 		{"a favorite channel's videos", one("favorite", "isTrue", nil, nil), ids(402, 401)},
 		{"duration in seconds", one("duration", "ge", nil, num(90)), ids(411)},
@@ -695,7 +694,7 @@ func TestYouTubeListsHoldVideos(t *testing.T) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
-	r := one("movieTitle", "is", str("x"), nil)
+	r := one("movieTitle", "is", new("x"), nil)
 	if err := Validate("youtube", &r); err == nil {
 		t.Error("a field of no youtube list validates")
 	}

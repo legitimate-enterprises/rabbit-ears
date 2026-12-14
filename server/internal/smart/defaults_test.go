@@ -87,24 +87,22 @@ func played(t *testing.T, d *sql.DB, owner, song, count int, last int64, at ...i
 	}
 }
 
-func year(y int) *int { return &y }
-
 // Each default over a known library, at the edges of its 90 days.
 func TestTheDefaultsHoldWhatTheyName(t *testing.T) {
 	d := open(t)
 	exec(t, d, `INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (uid(20), 'Home', uid(10), 0, 0)`)
 	exec(t, d, `INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(12), 'kid', 'Kit', uid(20), 0, 0)`)
 	album(t, d, 310, "Fresh", nil, "")
-	song(t, d, 311, 310, 1, ago(90*day)+1, false)             // 89 days and a bit: in
-	song(t, d, 312, 310, 2, ago(90*day), false)               // 90 days: out
-	song(t, d, 313, 310, 3, ago(1), true)                     // just now, explicit
-	album(t, d, 320, "Late summer", year(2026), "2026-08-31") // 89 days before now's day: in
+	song(t, d, 311, 310, 1, ago(90*day)+1, false)            // 89 days and a bit: in
+	song(t, d, 312, 310, 2, ago(90*day), false)              // 90 days: out
+	song(t, d, 313, 310, 3, ago(1), true)                    // just now, explicit
+	album(t, d, 320, "Late summer", new(2026), "2026-08-31") // 89 days before now's day: in
 	song(t, d, 321, 320, 1, 0, false)
-	album(t, d, 330, "Ninety", year(2026), "2026-08-30") // 90: out
+	album(t, d, 330, "Ninety", new(2026), "2026-08-30") // 90: out
 	song(t, d, 331, 330, 1, 0, false)
-	album(t, d, 340, "This year", year(2026), "") // a year alone counts as its last day: in
+	album(t, d, 340, "This year", new(2026), "") // a year alone counts as its last day: in
 	song(t, d, 341, 340, 1, 0, false)
-	album(t, d, 350, "Last year", year(2025), "") // 332 days: out
+	album(t, d, 350, "Last year", new(2025), "") // 332 days: out
 	song(t, d, 351, 350, 1, 0, false)
 	album(t, d, 360, "This month", nil, "2026-11") // its last day, ahead: in
 	song(t, d, 361, 360, 1, 0, false)

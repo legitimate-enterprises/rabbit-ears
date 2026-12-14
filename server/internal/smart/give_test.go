@@ -91,7 +91,7 @@ func TestEveryProfileIsGivenTheDefaultsOnce(t *testing.T) {
 	exec(t, d, `DELETE FROM playlist WHERE id = ?`, playlistNamed(t, d, 10, "Favorites"))
 	exec(t, d, `UPDATE playlist SET name = 'Mine' WHERE id = ?`, playlistNamed(t, d, 10, "Most played"))
 	p := playlistNamed(t, d, 10, "Newly released")
-	edited := one("title", "is", str("Airbag"), nil)
+	edited := one("title", "is", new("Airbag"), nil)
 	pl := playlistOf(t, d, 501, "music")
 	exec(t, d, `DELETE FROM playlist WHERE id = uid(501)`)
 	pl.ID = p

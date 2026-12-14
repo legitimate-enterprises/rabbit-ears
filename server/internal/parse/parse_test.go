@@ -5,36 +5,34 @@ import (
 	"testing"
 )
 
-func ip(n int) *int { return &n }
-
 func TestTitle(t *testing.T) {
 	cases := []struct {
 		in    string
 		title string
 		year  *int
 	}{
-		{"The.Matrix.1999.1080p.BluRay.x264-GRP.mkv", "The Matrix", ip(1999)},
-		{"Blade Runner 2049 (2017).mkv", "Blade Runner 2049", ip(2017)},
-		{"2001 A Space Odyssey (1968)", "2001 A Space Odyssey", ip(1968)},
-		{"Amélie (2001) [2160p] {tmdb-194}", "Amélie", ip(2001)},
-		{"Mad_Max_Fury_Road_2015_720p_WEB-DL.mp4", "Mad Max Fury Road", ip(2015)},
+		{"The.Matrix.1999.1080p.BluRay.x264-GRP.mkv", "The Matrix", new(1999)},
+		{"Blade Runner 2049 (2017).mkv", "Blade Runner 2049", new(2017)},
+		{"2001 A Space Odyssey (1968)", "2001 A Space Odyssey", new(1968)},
+		{"Amélie (2001) [2160p] {tmdb-194}", "Amélie", new(2001)},
+		{"Mad_Max_Fury_Road_2015_720p_WEB-DL.mp4", "Mad Max Fury Road", new(2015)},
 		{"Heat", "Heat", nil},
 		{"Dune.Part.Two.2160p.UHD.BluRay.REMUX.HDR.HEVC", "Dune Part Two", nil},
-		{"Spider-Man.No.Way.Home.2021.mkv", "Spider-Man No Way Home", ip(2021)},
-		{"1917 (2019).mkv", "1917", ip(2019)},
-		{"Movie.Name.2010.1080p-GRP", "Movie Name", ip(2010)},
-		{"Mr. Robot (2015)", "Mr. Robot", ip(2015)},
-		{"Blade.Runner.2049.2017.1080p.BluRay.x264-GRP.mkv", "Blade Runner 2049", ip(2017)},
-		{"Blade Runner 2049 2017 1080p.mkv", "Blade Runner 2049", ip(2017)},
-		{"Wonder.Woman.1984.2020.2160p.WEB-DL.mkv", "Wonder Woman 1984", ip(2020)},
-		{"Wonder Woman 1984 2020 2160p.mkv", "Wonder Woman 1984", ip(2020)},
-		{"Death.Race.2000.1975.mkv", "Death Race 2000", ip(1975)},
-		{"Death Race 2000 1975.mkv", "Death Race 2000", ip(1975)},
-		{"1917.2019.1080p.mkv", "1917", ip(2019)},
-		{"1917 2019 1080p.mkv", "1917", ip(2019)},
-		{"(500) Days of Summer (2009).mkv", "(500) Days of Summer", ip(2009)},
-		{"[REC] (2007).mkv", "REC", ip(2007)},
-		{"[REC] (2007) [1080p].mkv", "REC", ip(2007)},
+		{"Spider-Man.No.Way.Home.2021.mkv", "Spider-Man No Way Home", new(2021)},
+		{"1917 (2019).mkv", "1917", new(2019)},
+		{"Movie.Name.2010.1080p-GRP", "Movie Name", new(2010)},
+		{"Mr. Robot (2015)", "Mr. Robot", new(2015)},
+		{"Blade.Runner.2049.2017.1080p.BluRay.x264-GRP.mkv", "Blade Runner 2049", new(2017)},
+		{"Blade Runner 2049 2017 1080p.mkv", "Blade Runner 2049", new(2017)},
+		{"Wonder.Woman.1984.2020.2160p.WEB-DL.mkv", "Wonder Woman 1984", new(2020)},
+		{"Wonder Woman 1984 2020 2160p.mkv", "Wonder Woman 1984", new(2020)},
+		{"Death.Race.2000.1975.mkv", "Death Race 2000", new(1975)},
+		{"Death Race 2000 1975.mkv", "Death Race 2000", new(1975)},
+		{"1917.2019.1080p.mkv", "1917", new(2019)},
+		{"1917 2019 1080p.mkv", "1917", new(2019)},
+		{"(500) Days of Summer (2009).mkv", "(500) Days of Summer", new(2009)},
+		{"[REC] (2007).mkv", "REC", new(2007)},
+		{"[REC] (2007) [1080p].mkv", "REC", new(2007)},
 		{"[SubsPlease] 2012 (1080p).mkv", "2012", nil},
 		{"Blade Runner 2049.mkv", "Blade Runner 2049", nil},
 		{"Blade.Runner.2049.1080p.BluRay.mkv", "Blade Runner 2049", nil},
