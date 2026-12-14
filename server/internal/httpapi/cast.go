@@ -1,0 +1,93 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+)
+
+// keyed is the open session a stream key authorizes, for a Cast receiver
+// that holds no device token; any other key is not found.
+func (s *Server) keyed(key string) (*session.Session, error) {
+	v, err := s.svc.Sessions.Repo().ByStreamKey(key)
+	if err != nil {
+		return nil, errNotFound
+	}
+	return v, nil
+}
+
+// EndStreamPlayback is EndPlayback by stream key.
+func (s *Server) EndStreamPlayback(_ context.Context, r api.EndStreamPlaybackRequestObject) (api.EndStreamPlaybackResponseObject, error) {
+	v, err := s.keyed(r.StreamKey)
+	if err != nil {
+		return nil, err
+	}
+	if r.Params.PositionMs != nil {
+		if err := s.recordPosition(v, *r.Params.PositionMs); err != nil {
+			return nil, err
+		}
+	}
+	return api.EndStreamPlayback204Response{}, s.svc.Playback.End(v.ID)
+}
+
+// ReportStreamPosition is ReportPlaybackPosition by stream key.
+func (s *Server) ReportStreamPosition(_ context.Context, r api.ReportStreamPositionRequestObject) (api.ReportStreamPositionResponseObject, error) {
+	v, err := s.keyed(r.StreamKey)
+	if err != nil {
+		return nil, err
+	}
+	return api.ReportStreamPosition204Response{}, s.reportPosition(v, *r.Body)
+}
+
+// reportPosition records a position report and any change of pause.
+func (s *Server) reportPosition(v *session.Session, b api.PositionReport) error {
+	if err := s.recordPosition(v, b.PositionMs); err != nil {
+		return err
+	}
+	paused := or(b.Paused, false)
+	changed, err := s.svc.Sessions.Repo().SetPaused(v.ID, paused, time.Now().UTC())
+	if changed {
+		s.svc.Playback.Signal(v.ID, map[bool]string{true: live.Paused, false: live.Resumed}[paused])
+	}
+	return err
+}
+
+// RetuneStreamStation is StartStationPlayback by stream key, as the
+// session's device and profile with the snapshot and track choice it
+// started with. The answer goes to whoever holds the key, so it is given
+// no admin's view.
+func (s *Server) RetuneStreamStation(ctx context.Context, r api.RetuneStreamStationRequestObject) (api.RetuneStreamStationResponseObject, error) {
+	v, err := s.keyed(r.StreamKey)
+	if err != nil {
+		return nil, err
+	}
+	snap, sel, ok := s.svc.Playback.Live(v.ID)
+	if !v.Station || v.StationID == nil || !ok {
+		return nil, errNotFound
+	}
+	d, err := s.svc.Devices.Repo().Get(v.DeviceID)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.svc.Accounts.Repo().Get(d.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	as, signedIn := *d, *a
+	as.ProfileID, signedIn.IsAdmin = &v.AccountID, false
+	p, err := acting(s.svc, &as, &signedIn)
+	if errors.Is(err, service.ErrUnauthenticated) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	live := r.Body != nil && or(r.Body.Live, false)
+	out, err := s.tuneStation(context.WithValue(ctx, principalKey{}, p), *v.StationID, snap, sel, live)
+	return api.RetuneStreamStation201JSONResponse(out), err
+}

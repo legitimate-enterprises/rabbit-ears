@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,7 +27,8 @@ import (
 // streams serves media bytes outside the spec: the session's stream key in
 // the path is the authorization, so players fetch without headers. A URL of
 // an entry the session has left answers 404. Under /streams/{key}/{entry}:
-// file, master.m3u8, subtitles/{name}, and per rung {rung}/index.m3u8,
+// file, master.m3u8, subtitles/{track}.vtt, and for an AirPlay session
+// subtitles/{track}.m3u8 and subtitles/{track}.webvtt, and per rung {rung}/index.m3u8,
 // {rung}/init.mp4 and {rung}/{n}.m4s, or {rung}/{n}.ts for a client that
 // plays only MPEG-TS; seek previews are previews/{n}.jpg and previews.bif.
 type streams struct{ svc *service.Services }
@@ -225,6 +228,7 @@ func (h *streams) master(w http.ResponseWriter, r *http.Request, s *streamReq) {
 	if s.entry.VideoAction == session.ActionCopy && video != nil && video.ColorTransfer == "arib-std-b67" {
 		rangeName = "HLG"
 	}
+	subs := h.renditions(&b, s)
 	for i, rg := range s.rungs() {
 		fmt.Fprintf(&b, "#EXT-X-STREAM-INF:BANDWIDTH=%d", max(rg.Bitrate, 1)+192000)
 		if rg.Width > 0 {
@@ -237,6 +241,9 @@ func (h *streams) master(w http.ResponseWriter, r *http.Request, s *streamReq) {
 		// no frame rate, so the range goes only with one.
 		if hdr && video != nil && video.FrameRate != nil {
 			fmt.Fprintf(&b, ",FRAME-RATE=%.3f,VIDEO-RANGE=%s", *video.FrameRate, rangeName)
+		}
+		if subs {
+			b.WriteString(`,SUBTITLES="subs"`)
 		}
 		fmt.Fprintf(&b, "\n%d/index.m3u8\n", i)
 	}
@@ -341,12 +348,62 @@ func (h *streams) rung(w http.ResponseWriter, r *http.Request, s *streamReq) {
 	http.ServeFile(w, r, path)
 }
 
-// subtitle serves a text track as a WebVTT sidecar.
+// airPlay reports a session whose picture goes to an AirPlay receiver.
+func (h *streams) airPlay(s *streamReq) bool {
+	snap, _, ok := h.svc.Playback.Live(s.sess.ID)
+	return ok && snap.Display.AirPlay
+}
+
+func textSubtitle(t *mediafile.Track) bool {
+	return t.Kind == mediafile.Subtitle && t.SubtitleIsText != nil && *t.SubtitleIsText
+}
+
+// renditions lists an AirPlay session's text subtitle tracks as WebVTT
+// renditions in the file's order, the selected one the default, and
+// reports whether it listed any. The receiver draws them; elsewhere the
+// client draws its sidecar, so nothing is listed.
+func (h *streams) renditions(b *strings.Builder, s *streamReq) bool {
+	if !h.airPlay(s) {
+		return false
+	}
+	names, listed := map[string]bool{}, false
+	for i, t := range s.media.Tracks {
+		if !textSubtitle(t) {
+			continue
+		}
+		name := cmp.Or(t.Title, t.Language, fmt.Sprintf("Subtitle %d", i+1))
+		if names[name] {
+			name = fmt.Sprintf("%s %d", name, i+1)
+		}
+		names[name], listed = true, true
+		fmt.Fprintf(b, `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME=%q`, name)
+		if t.Language != "" && t.Language != "und" {
+			fmt.Fprintf(b, ",LANGUAGE=%q", t.Language)
+		}
+		picked := s.entry.SubtitleAction == session.SubtitleSidecar && s.entry.SubtitleTrackID != nil && *s.entry.SubtitleTrackID == t.ID
+		yes := map[bool]string{true: "YES", false: "NO"}
+		fmt.Fprintf(b, ",DEFAULT=%s,AUTOSELECT=%s,FORCED=%s,URI=\"subtitles/%s.m3u8\"\n", yes[picked], yes[picked || t.IsForced], yes[t.IsForced], t.ID)
+	}
+	return listed
+}
+
+// subtitle serves a text track as a WebVTT sidecar, or as an HLS
+// rendition: its media playlist, of one segment, and that segment, the
+// sidecar timed to the stream's media timeline.
 func (h *streams) subtitle(w http.ResponseWriter, r *http.Request, s *streamReq) {
-	id, err := uid.Parse(strings.TrimSuffix(r.PathValue("name"), ".vtt"))
+	name := r.PathValue("name")
+	base, ext, _ := strings.Cut(name, ".")
+	id, err := uid.Parse(base)
 	t := trackByID(s.media.Tracks, &id)
-	if err != nil || t == nil || t.Kind != mediafile.Subtitle || t.SubtitleIsText == nil || !*t.SubtitleIsText {
+	if err != nil || t == nil || !textSubtitle(t) || ext != "vtt" && ext != "m3u8" && ext != "webvtt" {
 		http.NotFound(w, r)
+		return
+	}
+	if ext == "m3u8" {
+		secs := float64(or(s.file.DurationMs, 0)) / 1000
+		w.Header().Set("Content-Type", playlistType)
+		_, _ = fmt.Fprintf(w, "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:%d\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:%.3f,\n%s.webvtt\n#EXT-X-ENDLIST\n",
+			int(math.Ceil(secs)), secs, t.ID)
 		return
 	}
 	path, err := h.svc.Playback.Engine.Sidecar(r.Context(), s.file.ID, s.file.Path, t.StreamIndex, s.media.Tracks)
@@ -355,7 +412,19 @@ func (h *streams) subtitle(w http.ResponseWriter, r *http.Request, s *streamReq)
 		return
 	}
 	w.Header().Set("Content-Type", "text/vtt")
-	http.ServeFile(w, r, path)
+	if ext == "vtt" {
+		http.ServeFile(w, r, path)
+		return
+	}
+	vtt, err := os.ReadFile(path) //nolint:gosec // the engine's own sidecar
+	if err != nil {
+		http.Error(w, "subtitle unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	// Cue times are the source's; the stream's timestamps sit later.
+	head, rest, _ := strings.Cut(string(vtt), "\n")
+	_, _ = fmt.Fprintf(w, "%s\nX-TIMESTAMP-MAP=MPEGTS:%d,LOCAL:00:00:00.000\n%s", strings.TrimRight(head, "\r"),
+		int64(transcode.Shift(s.entry.TS)*90000), rest)
 }
 
 // preview serves one seek preview frame, or with no frame name the BIF of

@@ -34,6 +34,9 @@ type VideoDecoder struct {
 type Display struct {
 	Width, Height int
 	HDR           []string
+	// AirPlay is a picture going to an AirPlay receiver, which draws no
+	// client overlay: a text subtitle reaches it only as an HLS rendition.
+	AirPlay bool
 }
 
 // Route is group C.
@@ -188,7 +191,7 @@ func Decide(m Media, s Snapshot, sel Selection) []*session.PlanEntry {
 		directSub = session.SubtitleNone
 	}
 	if videoCopy && (!bitmap || has(s.Subtitles, bitmapNames[subtitle.Codec])) && has(s.Protocols, "http") &&
-		has(s.Containers, m.Container) && s.Network.Local {
+		has(s.Containers, m.Container) && s.Network.Local && (!s.Display.AirPlay || subAction != session.SubtitleSidecar) {
 		if a := d.audioOptions(audios, audio, nil); len(a) > 0 && a[0].action == session.ActionCopy {
 			d.add(session.DirectPlay, d.copyVideo(), a[0], subtitle, directSub)
 		}
@@ -631,6 +634,8 @@ func Reason(m Media, s Snapshot, sel Selection, e *session.PlanEntry) string {
 			why = append(why, "container "+m.Container+" is not supported for direct play")
 		case !s.Network.Local:
 			why = append(why, "the client is not on the local network")
+		case s.Display.AirPlay && e.SubtitleAction == session.SubtitleSidecar:
+			why = append(why, "a text subtitle reaches an AirPlay receiver only in HLS")
 		default:
 			why = append(why, "the client cannot take the file over HTTP as stored")
 		}

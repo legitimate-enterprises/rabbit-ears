@@ -427,16 +427,24 @@ func (s *Server) StartStationPlayback(ctx context.Context, r api.StartStationPla
 	if err := checkNetwork(in.Snapshot.Network); err != nil {
 		return nil, err
 	}
-	st, err := s.seenStation(ctx, r.StationId)
-	if err != nil {
-		return nil, err
-	}
 	// A listed station plays whatever is on air: Hide decides what is listed, not what plays.
-	snap := toSnapshot(ctx, in.Snapshot, s.home(ctx))
+	snap := onPlatform(toSnapshot(ctx, in.Snapshot, s.home(ctx)), in.Platform)
 	sel := languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, caller(ctx).profile)
+	out, err := s.tuneStation(ctx, r.StationId, snap, sel, or(in.Live, false))
+	return api.StartStationPlayback201JSONResponse(out), err
+}
+
+// tuneStation starts a session of the calling device and profile on what
+// station id plays now.
+func (s *Server) tuneStation(ctx context.Context, id uid.ID, snap playback.Snapshot, sel playback.Selection, live bool) (api.StationPlayback, error) {
+	out := api.StationPlayback{}
+	st, err := s.seenStation(ctx, id)
+	if err != nil {
+		return out, err
+	}
 	device := caller(ctx).device.ID
 	sess := &session.Session{DeviceID: device, AccountID: caller(ctx).profile.ID, Station: true, StationID: &st.ID, ClientIP: clientAddr(ctx)}
-	if st.Kind != playlist.Music && or(in.Live, false) {
+	if st.Kind != playlist.Music && live {
 		err = s.svc.Channels.Tune(ctx, st, viewerOf(ctx, audience(ctx)), sess, snap, sel)
 	} else {
 		err = s.tuneProgram(st, audience(ctx), sess, snap, sel)
@@ -444,28 +452,27 @@ func (s *Server) StartStationPlayback(ctx context.Context, r api.StartStationPla
 	var off *service.OffAirError
 	switch {
 	case errors.As(err, &off):
-		return nil, &apiError{http.StatusConflict, api.Error{Code: api.ErrorCodeOffAir, Message: off.Error(), ResumesAt: off.Resumes}}
+		return out, &apiError{http.StatusConflict, api.Error{Code: api.ErrorCodeOffAir, Message: off.Error(), ResumesAt: off.Resumes}}
 	case errors.Is(err, service.ErrProgramHidden):
-		return nil, fail(http.StatusForbidden, api.ErrorCodeForbidden, err.Error())
+		return out, fail(http.StatusForbidden, api.ErrorCodeForbidden, err.Error())
 	case errors.Is(err, service.ErrUnavailable):
-		return nil, fail(http.StatusConflict, api.ErrorCodeConflict, err.Error())
+		return out, fail(http.StatusConflict, api.ErrorCodeConflict, err.Error())
 	case err != nil:
-		return nil, err
+		return out, err
 	}
 	// A station is no Watch together, even on the same title; music plays
 	// on while its listener waits in one.
 	if st.Kind != playlist.Music {
 		if err := s.svc.Together.LeaveDevice(device, nil); err != nil {
-			return nil, err
+			return out, err
 		}
 	}
-	out := api.StartStationPlayback201JSONResponse{}
 	if out.Stream, err = s.stream(sess); err != nil {
-		return nil, err
+		return out, err
 	}
 	a, err := s.svc.Stations.OnAir(st, browse(ctx))
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	out.OnAir, err = s.onAir(ctx, a, caller(ctx).asAdmin())
 	return out, err

@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -51,7 +53,34 @@ func NewHandler(version string, svc *service.Services) (http.Handler, error) {
 	mux.Handle("/", gzipJSON(s.replay))
 	(&streams{svc}).register(mux)
 	(&downloadFiles{svc}).register(mux)
-	return mux, nil
+	return castCORS(mux), nil
+}
+
+// castOpen are the paths a Cast receiver's page, of another origin, calls:
+// media bytes and the operations a stream key authorizes.
+var castOpen = []string{BasePath + "/streams/", BasePath + "/channels/", BasePath + "/playback/streams/"}
+
+// castCORS opens castOpen to every origin. That is safe because the stream
+// key in the path is their only authorization: no cookie or token is read,
+// and with origin * a browser sends no credentials.
+func castCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !slices.ContainsFunc(castOpen, func(p string) bool { return strings.HasPrefix(r.URL.Path, p) }) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
+		if r.Method == http.MethodOptions {
+			h.Set("Access-Control-Allow-Methods", "GET, HEAD, PUT, POST, DELETE")
+			h.Set("Access-Control-Allow-Headers", "Range, Content-Type")
+			h.Set("Access-Control-Max-Age", "86400")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // GetHealth reports liveness, the server version, and whether first run is

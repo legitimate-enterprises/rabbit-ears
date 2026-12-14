@@ -84,6 +84,15 @@ const sdr = "color_matrix=bt709:color_primaries=bt709:color_transfer=bt709"
 // whole run later, off every other run's timeline.
 const lead = 1
 
+// Shift is the seconds a stream's media timeline sits after the source's:
+// lead, and for MPEG-TS the muxer's delay too.
+func Shift(ts bool) float64 {
+	if ts {
+		return lead + tsDelay
+	}
+	return lead
+}
+
 // Args builds the ffmpeg command line for j. Timestamps sit lead seconds
 // after the source's timeline, so segment n starts at lead+n*SegmentSeconds
 // whichever segment the encoder started from; the keyframe expression sees

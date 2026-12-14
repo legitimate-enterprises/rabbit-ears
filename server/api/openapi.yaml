@@ -3514,6 +3514,85 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  # A Cast receiver has no device token: the stream key, a secret of one
+  # open session, authorizes these, as it does the stream itself.
+  /playback/streams/{streamKey}:
+    parameters:
+      - $ref: "#/components/parameters/StreamKey"
+    delete:
+      operationId: endStreamPlayback
+      tags: [playback]
+      security: []
+      summary: endPlayback for a Cast receiver, by the session's stream key.
+      parameters:
+        - name: positionMs
+          in: query
+          description: The final position, recorded as a position report is before the session ends.
+          schema: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "204": { description: Ended; the server stops any encoder. }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /playback/streams/{streamKey}/position:
+    parameters:
+      - $ref: "#/components/parameters/StreamKey"
+    put:
+      operationId: reportStreamPosition
+      tags: [playback]
+      security: []
+      summary: reportPlaybackPosition for a Cast receiver, by the session's stream key.
+      description: >-
+        As reportPlaybackPosition, which it keeps the session live as: a
+        receiver reporting every 10 seconds keeps its session open while
+        the sender sleeps.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PositionReport" }
+      responses:
+        "204": { description: Recorded on the session and the profile's watch state. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /playback/streams/{streamKey}/retune:
+    parameters:
+      - $ref: "#/components/parameters/StreamKey"
+    post:
+      operationId: retuneStreamStation
+      tags: [stations]
+      security: []
+      summary: startStationPlayback again for a Cast receiver, by the stream key of its station session.
+      description: |
+        Tunes the session's station in again for the same device and
+        profile, with the capability snapshot and track choice the session
+        was started with, where a sender would call startStationPlayback:
+        when a program's stream ends, when a live stream ends, and at
+        resumesAt off the air. On success the session ends and a new one
+        answers, with a new streamKey. On any refusal the session stays
+        open, so the receiver may ask again with the same key, and keeps
+        it open by reporting its position. Refusals are
+        startStationPlayback's: 409 off_air with resumesAt, 403 when the
+        program on fails the kid filter, 409 conflict when it cannot play.
+
+        404 for a key of no open session, of a session not on a station,
+        of a device signed out, and of a session the server no longer holds
+        the snapshot of, since a restart.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationRetuneRequest" }
+      responses:
+        "201":
+          description: Tuned in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationPlayback" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /accounts:
     get:
       operationId: listAccounts
@@ -7181,6 +7260,12 @@ components:
       name: source
       in: query
       schema: { type: string }
+    StreamKey:
+      name: streamKey
+      in: path
+      required: true
+      description: PlaybackStream.streamKey.
+      schema: { type: string, minLength: 1, maxLength: 64 }
     LogPlatform:
       name: platform
       in: query
@@ -7579,7 +7664,7 @@ components:
 
     Platform:
       type: string
-      enum: [web, macos, ios, tvos, roku, android]
+      enum: [web, macos, ios, tvos, roku, android, chromecast]
 
     SetupRequest:
       type: object
@@ -10249,6 +10334,26 @@ components:
           type: array
           description: Empty for an SDR display.
           items: { $ref: "#/components/schemas/HdrFormat" }
+        target:
+          $ref: "#/components/schemas/DisplayTarget"
+          description: >-
+            Where the picture goes when it is not this device's own screen;
+            absent means its own screen. Sent on every play request and
+            re-sent with updatePlaybackDisplay on every route change, absent
+            once the picture is back.
+
+    DisplayTarget:
+      type: string
+      enum: [airplay]
+      description: >-
+        `airplay`: the player's video routes to an AirPlay receiver, which
+        fetches the stream itself and draws no client overlay. The HLS
+        master playlist then lists the file's text subtitle tracks as
+        WebVTT renditions (group `subs`), the selected one DEFAULT=YES, in
+        the order the file holds them; the player selects the rendition
+        itself. A file that would play directly while a text subtitle is
+        selected plays as HLS instead. Turning it on or off restarts an HLS
+        stream, whose master playlist changes.
 
     AudioRouteCapabilities:
       type: object
@@ -10315,6 +10420,14 @@ components:
         audioTrackId: { $ref: "#/components/schemas/Id" }
         subtitleTrackId: { $ref: "#/components/schemas/Id" }
         positionMs: { type: integer, format: int64, minimum: 0, description: Absent resumes from watch state. }
+        platform:
+          $ref: "#/components/schemas/Platform"
+          description: >-
+            The platform the stream plays on when it is not the calling
+            device: `chromecast` when a sender starts the session for a Cast
+            receiver, whose capability snapshot it passes on. A chromecast
+            player renders only WebVTT, so a bitmap subtitle is burned in
+            whatever subtitleFormats says. Absent means the calling device.
         playlistId:
           $ref: "#/components/schemas/Id"
           description: The playlist, the profile's own or shared with it, this item plays from, as a row of its play order; it stamps the playlist's lastPlayedAt for Recently played.
@@ -10498,6 +10611,13 @@ components:
         streamUrl:
           type: string
           description: Server-relative and opaque. It carries its own authorization; clients add no headers.
+        streamKey:
+          type: string
+          description: >-
+            Always present. The secret that authorizes streamUrl and the
+            /playback/streams/{streamKey} operations, for a Cast receiver
+            that has no device token. A restart answers a new one; the old
+            one then answers 404.
         streamKind: { type: string, enum: [file, hls] }
         positionMs: { type: integer, format: int64, description: Where the player starts. }
         negotiated: { $ref: "#/components/schemas/Negotiated" }
@@ -11726,11 +11846,21 @@ components:
         audioTrackId: { $ref: "#/components/schemas/Id" }
         subtitleTrackId: { $ref: "#/components/schemas/Id" }
         snapshot: { $ref: "#/components/schemas/CapabilitySnapshot" }
+        platform:
+          $ref: "#/components/schemas/Platform"
+          description: As PlaybackRequest's.
         live:
           type: boolean
           description: >-
             The client plays a movies or tv station as one continuous
             stream. Absent means false.
+
+    StationRetuneRequest:
+      type: object
+      properties:
+        live:
+          type: boolean
+          description: As StationPlaybackRequest's. Absent means false.
 
     StationPlayback:
       type: object

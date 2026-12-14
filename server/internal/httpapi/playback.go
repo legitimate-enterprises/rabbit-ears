@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/legitimate-enterprises/rabbit-ears/server/api"
@@ -33,7 +34,7 @@ func strs[T ~string](in []T) []string {
 }
 
 func toDisplay(d api.DisplayCapabilities) playback.Display {
-	return playback.Display{Width: d.Width, Height: d.Height, HDR: strs(d.HdrFormats)}
+	return playback.Display{Width: d.Width, Height: d.Height, HDR: strs(d.HdrFormats), AirPlay: or(d.Target, "") == api.Airplay}
 }
 
 func toRoute(a api.AudioRouteCapabilities) playback.Route {
@@ -76,6 +77,15 @@ func toSnapshot(ctx context.Context, s api.CapabilitySnapshot, home bool) playba
 	return out
 }
 
+// onPlatform narrows snap to what a player on platform renders, when that
+// is not the calling device: a Cast receiver renders only WebVTT.
+func onPlatform(snap playback.Snapshot, platform *api.Platform) playback.Snapshot {
+	if or(platform, "") == api.Chromecast {
+		snap.Subtitles = slices.DeleteFunc(slices.Clone(snap.Subtitles), func(f string) bool { return !strings.EqualFold(f, "webvtt") })
+	}
+	return snap
+}
+
 // StartPlayback opens a session for a profile of the calling device.
 func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestObject) (api.StartPlaybackResponseObject, error) {
 	in := r.Body
@@ -111,7 +121,7 @@ func (s *Server) StartPlayback(ctx context.Context, r api.StartPlaybackRequestOb
 			return nil, err
 		}
 	}
-	snap, sel := toSnapshot(ctx, in.Snapshot, s.home(ctx)), languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, who)
+	snap, sel := onPlatform(toSnapshot(ctx, in.Snapshot, s.home(ctx)), in.Platform), languages(playback.Selection{AudioTrackID: in.AudioTrackId, SubtitleTrackID: in.SubtitleTrackId}, who)
 	ed, file, err := s.playFile(it.ID, in.EditionId, snap, sel)
 	if err != nil {
 		return nil, err
@@ -332,7 +342,7 @@ func (s *Server) stream(v *session.Session) (api.PlaybackStream, error) {
 	n := negotiate(e, media)
 	base := streamBase(v)
 	st := api.PlaybackStream{SessionId: v.ID, MediaFileId: v.MediaFileID, Entry: toPlanEntry(e), PositionMs: v.PositionMs, Negotiated: n,
-		StreamUrl: base + "/master.m3u8", StreamKind: api.PlaybackStreamStreamKindHls, Sidecars: []api.Sidecar{}}
+		StreamUrl: base + "/master.m3u8", StreamKey: &v.StreamKey, StreamKind: api.PlaybackStreamStreamKindHls, Sidecars: []api.Sidecar{}}
 	if playback.Song(media) {
 		st.Audio = audioDetails(e, media)
 	}
@@ -509,15 +519,7 @@ func (s *Server) ReportPlaybackPosition(ctx context.Context, r api.ReportPlaybac
 	if err != nil {
 		return nil, err
 	}
-	if err := s.recordPosition(v, r.Body.PositionMs); err != nil {
-		return nil, err
-	}
-	paused := or(r.Body.Paused, false)
-	changed, err := s.svc.Sessions.Repo().SetPaused(v.ID, paused, time.Now().UTC())
-	if changed {
-		s.svc.Playback.Signal(v.ID, map[bool]string{true: live.Paused, false: live.Resumed}[paused])
-	}
-	return api.ReportPlaybackPosition204Response{}, err
+	return api.ReportPlaybackPosition204Response{}, s.reportPosition(v, *r.Body)
 }
 
 // recordPosition sets the session's position, which keeps it live, and

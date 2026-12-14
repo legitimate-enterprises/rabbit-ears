@@ -344,6 +344,7 @@ func (p *PlaybackService) Update(s *session.Session, change func(*playback.Snaps
 		p.mu.Unlock()
 		return false, nil
 	}
+	wasAirPlay := l.snap.Display.AirPlay
 	change(&l.snap, &l.sel)
 	snap, sel := l.snap, l.sel
 	p.mu.Unlock()
@@ -365,7 +366,10 @@ func (p *PlaybackService) Update(s *session.Session, change func(*playback.Snaps
 	plan = playback.Without(plan, slices.DeleteFunc(slices.Clone(cur), func(e *session.PlanEntry) bool {
 		return !e.Bad || strings.HasPrefix(e.BadReason, session.ServerFailure)
 	}))
-	if s.CurrentEntry < len(cur) && plan[0].Same(cur[s.CurrentEntry]) {
+	// An HLS master playlist lists subtitle renditions only for AirPlay, so
+	// its player reloads when the route crosses it.
+	if s.CurrentEntry < len(cur) && plan[0].Same(cur[s.CurrentEntry]) &&
+		(snap.Display.AirPlay == wasAirPlay || plan[0].Verdict == session.DirectPlay) {
 		return false, nil
 	}
 	if err := p.sessions.ReplacePlan(s.ID, plan); err != nil {
