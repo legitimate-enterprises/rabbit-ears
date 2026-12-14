@@ -185,7 +185,48 @@ func (s *Sync) schema(ctx context.Context) ([]string, error) {
 		}
 		out = append(out, unique.ReplaceAllString(q, "CREATE INDEX"))
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	keyed, err := constrained(ctx, s.d, cols)
+	return append(out, keyed...), err
+}
+
+// constrained indexes the replica as the server's UNIQUE constraints index
+// it, which have no SQL of their own to copy: clients join on them.
+func constrained(ctx context.Context, d *sql.DB, cols map[string][]string) ([]string, error) {
+	rows, err := d.QueryContext(ctx, `SELECT s.name, l.name, x.name
+		FROM sqlite_schema s, pragma_index_list(s.name) l, pragma_index_xinfo(l.name) x
+		WHERE s.type = 'table' AND l.origin = 'u' AND x.key ORDER BY l.name, x.seqno`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var order []string
+	keys, tables := map[string][]string{}, map[string]string{}
+	for rows.Next() {
+		var tbl, idx string
+		var col sql.NullString
+		if err := rows.Scan(&tbl, &idx, &col); err != nil {
+			return nil, err
+		}
+		if keys[idx] == nil {
+			order = append(order, idx)
+		}
+		keys[idx], tables[idx] = append(keys[idx], col.String), tbl
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, idx := range order {
+		tbl, k := tables[idx], keys[idx]
+		if cols[tbl] == nil || slices.ContainsFunc(k, func(c string) bool { return !slices.Contains(cols[tbl], c) }) {
+			continue
+		}
+		out = append(out, `CREATE INDEX `+tbl+`_`+strings.Join(k, "_")+` ON `+tbl+` (`+strings.Join(k, ", ")+`)`)
+	}
+	return out, nil
 }
 
 var unique = regexp.MustCompile(`(?i)^CREATE\s+UNIQUE\s+INDEX`)

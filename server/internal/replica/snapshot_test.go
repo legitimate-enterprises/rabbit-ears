@@ -269,6 +269,32 @@ func TestSnapshotSchema(t *testing.T) {
 	}
 }
 
+// A UNIQUE constraint's index has no SQL to copy, yet clients join on it:
+// a file's tracks come by an index search, not a scan of every track.
+func TestSnapshotFindsAFilesTracksByIndex(t *testing.T) {
+	d := twoHouseholds(t)
+	r, _ := snapshotOf(t, syncOf(t, d), uid.N(201))
+	rows, err := r.Query(`EXPLAIN QUERY PLAN SELECT t.id FROM media_file f JOIN track t ON t.media_file_id = f.id WHERE f.id = ?`, uid.N(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, detail)
+	}
+	if !slices.ContainsFunc(plan, func(s string) bool {
+		return strings.HasPrefix(s, "SEARCH t USING INDEX track_media_file_id_stream_index")
+	}) {
+		t.Errorf("plan %q", plan)
+	}
+}
+
 // Every view a snapshot ships compiles there and answers rows.
 func TestSnapshotViewsAnswer(t *testing.T) {
 	d := twoHouseholds(t)
