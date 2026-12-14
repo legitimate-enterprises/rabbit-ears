@@ -44,7 +44,11 @@ func (s *Server) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.S
 	if err := s.svc.Together.LeaveDevice(caller(ctx).device.ID, nil); err != nil {
 		return nil, err
 	}
-	return mediaCookies(ctx, ""), s.svc.Playback.EndDevice(caller(ctx).device.ID)
+	cs, err := mediaCookies(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	return cs, s.svc.Playback.EndDevice(caller(ctx).device.ID)
 }
 
 // Setup is first run, taken only from the server's own network: until it is

@@ -233,11 +233,13 @@ paths:
       description: >-
         One HttpOnly cookie for each path under which an operation takes
         the mediaCookie scheme, each SameSite=Strict, Secure when the page
-        was served over https, and named rabbit-ears-media followed by `-`
-        and the port of the address the page reached the server at, when it
-        names one. Each lasts an hour, so a page sets them again well
-        within that; they answer only as the device does at the time of
-        use, and stop working once it is signed out.
+        was served over https (by the address it reached the server at, its
+        Origin, or an X-Forwarded-Proto of https), and named
+        rabbit-ears-media followed by `-` and the port of the address the
+        page reached the server at, when it names one. Each counts only
+        under that name and on its own path. Each lasts an hour, so a page
+        sets them again well within that; they answer only as the device
+        does at the time of use, and stop working once it is signed out.
       x-while-locked: true
       responses:
         "204":
@@ -7301,9 +7303,11 @@ components:
         send the header: the device's id, an expiry and the server's
         signature over both. It is no token: only the operations that
         answer an image take it, and only as the device, while it is
-        signed in. The server tries the first four cookies whose name
-        starts with rabbit-ears-media. While the Authorization header is
-        sent, the cookie is ignored.
+        signed in. The server reads only the cookies under the name for the
+        port the request reached it at, and counts those signed for that
+        name and the operation's path; when they name two devices, it
+        answers 401. While the Authorization header is sent, the cookie is
+        ignored.
     deviceCookie:
       type: apiKey
       in: cookie

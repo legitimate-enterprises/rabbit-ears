@@ -36,10 +36,11 @@ const adminScope = "admin"
 const whileLocked = "x-while-locked"
 
 // mediaScheme is the security scheme of the operations that also take the
-// media cookie, a cookie whose name starts with mediaPrefix; cookieScheme is
+// media cookie, named mediaPrefix and the port (mediaName); cookieScheme is
 // that of the deprecated cookie holding the device token itself, whose name
-// starts with cookiePrefix. Only the first maxCookies of each are tried, so
-// one request asks for few lookups.
+// starts with cookiePrefix. Only the first maxCookies of those are tried, so
+// one request asks for few lookups; media cookies cost a lookup only once
+// one is signed.
 const (
 	mediaScheme  = "mediaCookie"
 	mediaPrefix  = "rabbit-ears-media"
@@ -300,6 +301,7 @@ func (g *guard) wrap(next http.Handler) http.Handler {
 				at = g.svc.PublicURL
 			}
 			ctx = context.WithValue(context.WithValue(ctx, remoteKey{}, g.sourceAddr(r)), originKey{}, at)
+			ctx = context.WithValue(ctx, secureKey{}, securePage(at, r))
 		}
 		if len(security) > 0 {
 			p, err := replay, error(nil)
@@ -409,20 +411,21 @@ func (g *guard) replayable(r *http.Request, id string) bool {
 
 // authenticate resolves the device token or API key to its principal. A
 // locked device is refused unless the operation is open while locked.
-// Without the header, an operation that takes a cookie tries each media
-// cookie, then each device cookie: a browser holds one per server of its
-// host. A wrong token that
+// Without the header, an operation that takes a cookie tries the media
+// cookie this server set for the request's port and path, then each device
+// cookie: a browser holds one per server of its host. A wrong token that
 // looks like a key counts as a failed sign-in; a device token may look like
 // one too, so a key is tried first and the device after.
 func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (principal, error) {
 	var tokens, media []string
+	name, path := mediaName(r.Context()), mediaPath(r.URL.Path)
 	if h := r.Header.Get("Authorization"); h != "" || !cookie {
 		if token, ok := strings.CutPrefix(h, "Bearer "); ok && token != "" {
 			tokens = append(tokens, token)
 		}
 	} else {
 		for _, c := range r.Cookies() {
-			if strings.HasPrefix(c.Name, mediaPrefix) && c.Value != "" && len(media) < maxCookies {
+			if c.Name == name && path != "" {
 				media = append(media, c.Value)
 			}
 			if strings.HasPrefix(c.Name, cookiePrefix) && c.Value != "" && len(tokens) < maxCookies {
@@ -435,10 +438,8 @@ func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (pri
 	var a *account.Account
 	var k *apikey.Key
 	err := service.ErrUnauthenticated
-	for _, v := range media {
-		if d, a, err = g.svc.MediaCookies.Authenticate(v); !errors.Is(err, service.ErrUnauthenticated) {
-			break
-		}
+	if len(media) > 0 {
+		d, a, err = g.svc.MediaCookies.Authenticate(media, name, path)
 	}
 	for _, token := range tokens {
 		if !errors.Is(err, service.ErrUnauthenticated) {

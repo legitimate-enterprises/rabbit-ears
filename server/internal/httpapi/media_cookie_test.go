@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"encoding/base64"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -255,11 +256,21 @@ func TestTheMediaCookieIsHonoredOnImagesOnly(t *testing.T) {
 	must(t, err)
 	locked, _, err := e.svc.Devices.Register(e.plain.account.ID, e.plain.household.ID, "Tablet", "web")
 	must(t, err)
-	lockedCookie := e.mediaCookies(locked)[0]
+	lockedCookies := e.mediaCookies(locked)
 	e.expect(204, "POST", "/me/lock", locked, nil, nil)
-	adminCookie := e.mediaCookies(e.admin.token)[0]
-	// Each path gets the cookie, as a browser holding it for every path would send it.
-	as := func(c *http.Cookie) string { return c.Name + "=" + c.Value }
+	adminCookies := e.mediaCookies(e.admin.token)
+	// Each path gets the cookie set for it, or every cookie where none is,
+	// as a browser holding them would send them.
+	as := func(cs []*http.Cookie, path string) string {
+		var out []string
+		for _, c := range cs {
+			out = append(out, c.Name+"="+c.Value)
+			if strings.HasPrefix(httpapi.BasePath+path, c.Path+"/") {
+				return out[len(out)-1]
+			}
+		}
+		return strings.Join(out, "; ")
+	}
 	n := 0
 	for path, item := range doc.Paths.Map() {
 		concrete := pathParam.ReplaceAllStringFunc(path, func(string) string { return uid.N(999).String() })
@@ -271,7 +282,7 @@ func TestTheMediaCookieIsHonoredOnImagesOnly(t *testing.T) {
 			if len(sec) == 0 {
 				continue
 			}
-			status, raw := e.cookie(method, concrete, as(adminCookie))
+			status, raw := e.cookie(method, concrete, as(adminCookies, concrete))
 			if !takesMedia(sec) {
 				if status != http.StatusUnauthorized {
 					t.Errorf("%s %s with only the media cookie = %d %s", method, path, status, raw)
@@ -283,7 +294,7 @@ func TestTheMediaCookieIsHonoredOnImagesOnly(t *testing.T) {
 				t.Errorf("%s %s refused the media cookie: %s", method, path, raw)
 			}
 			if op.Extensions["x-while-locked"] != true {
-				status, raw := e.cookie(method, concrete, as(lockedCookie))
+				status, raw := e.cookie(method, concrete, as(lockedCookies, concrete))
 				if status != http.StatusForbidden || errorCode(t, raw) != "device_locked" {
 					t.Errorf("%s %s while locked = %d %s", method, path, status, raw)
 				}
@@ -292,5 +303,141 @@ func TestTheMediaCookieIsHonoredOnImagesOnly(t *testing.T) {
 	}
 	if n != 5 {
 		t.Fatalf("%d operations take the media cookie, want the 5 images", n)
+	}
+}
+
+// mediaName is the media cookie's name at e's port.
+func (e *env) mediaName() string {
+	base := strings.TrimSuffix(e.url, httpapi.BasePath)
+	return "rabbit-ears-media-" + base[strings.LastIndex(base, ":")+1:]
+}
+
+// A cookie counts only under the name and for the path it was set with: not
+// under another port's name or none, nor on another path's operation.
+func TestTheMediaCookieIsBoundToItsNameAndPath(t *testing.T) {
+	e := newEnv(t)
+	avatar := "/profiles/" + itoa(e.plain.account.ID) + "/avatar"
+	const passed = http.StatusNotFound
+	at := func(cookies ...string) int {
+		s, _ := e.cookie("GET", avatar, cookies...)
+		return s
+	}
+	good := e.mediaCookie(e.plain.token, avatar)
+	if s := at(good); s != passed {
+		t.Fatalf("a good cookie = %d", s)
+	}
+	_, value, _ := strings.Cut(good, "=")
+	for _, name := range []string{"rabbit-ears-media-1", "rabbit-ears-media", e.mediaName() + "0", "rabbit-ears-device-x"} {
+		if s := at(name + "=" + value); s != http.StatusUnauthorized {
+			t.Errorf("under %s = %d", name, s)
+		}
+	}
+	for _, c := range e.mediaCookies(e.plain.token) {
+		if c.Path == "/api/v2/profiles" {
+			continue
+		}
+		if c.Value == value {
+			t.Errorf("the %s cookie has the profiles cookie's value", c.Path)
+		}
+		if s := at(e.mediaName() + "=" + c.Value); s != http.StatusUnauthorized {
+			t.Errorf("the %s cookie on a profile's avatar = %d", c.Path, s)
+		}
+	}
+}
+
+// Cookies planted beside the real one, under its name and sent first (a
+// longer path) or in any number, never stand in for it: junk is passed over,
+// and another device's good cookie makes the request answer as no one.
+func TestPlantedMediaCookiesNeitherDisplaceNorShadowTheRealOne(t *testing.T) {
+	e := newEnv(t)
+	avatar := "/profiles/" + itoa(e.plain.account.ID) + "/avatar"
+	const passed = http.StatusNotFound
+	at := func(cookies ...string) int {
+		s, _ := e.cookie("GET", avatar, cookies...)
+		return s
+	}
+	good := e.mediaCookie(e.plain.token, avatar)
+	name := e.mediaName()
+	_, value, _ := strings.Cut(good, "=")
+	var junk []string
+	for i := range 6 {
+		junk = append(junk, name+"="+value[:len(value)-2]+string(rune('A'+i))+"A", "rabbit-ears-media-"+itoa(uid.N(i))+"=x")
+	}
+	if s := at(append(junk, good)...); s != passed {
+		t.Errorf("after %d junk cookies = %d", len(junk), s)
+	}
+	if s := at(name+"=junk", good, name+"=more"); s != passed {
+		t.Errorf("between junk = %d", s)
+	}
+	if s := at(good, good); s != passed {
+		t.Errorf("twice = %d", s)
+	}
+	planted := e.mediaCookie(e.admin.token, avatar)
+	if s := at(planted, good); s != http.StatusUnauthorized {
+		t.Errorf("another device's sent first = %d", s)
+	}
+	if s := at(good, planted); s != http.StatusUnauthorized {
+		t.Errorf("another device's sent after = %d", s)
+	}
+}
+
+// The cookie is Secure whenever the page asking for it is https, even
+// through a proxy the server does not trust that says nothing it believes:
+// the browser's Origin or the proxy's X-Forwarded-Proto can only add Secure,
+// which costs a liar the cookie. A plain http page on the LAN gets it without.
+func TestTheMediaCookieIsSecureOnAnHttpsPage(t *testing.T) {
+	e := newEnv(t)
+	h, err := httpapi.NewHandler("1.2.3", e.svc)
+	must(t, err)
+	mint := func(header ...string) []*http.Cookie {
+		t.Helper()
+		req := httptest.NewRequest("POST", "http://media.example"+httpapi.BasePath+"/auth/media-cookie", nil)
+		req.RemoteAddr = "172.17.0.2:40000"
+		req.Header.Set("Authorization", "Bearer "+e.plain.token)
+		for i := 0; i < len(header); i += 2 {
+			req.Header.Set(header[i], header[i+1])
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusNoContent {
+			t.Fatalf("createMediaCookie = %d %s", w.Code, w.Body)
+		}
+		return w.Result().Cookies()
+	}
+	for what, header := range map[string][]string{
+		"the page's origin":       {"Origin", "https://media.example"},
+		"the proxy's word":        {"X-Forwarded-Proto", "https"},
+		"both":                    {"Origin", "https://media.example", "X-Forwarded-Proto", "https"},
+		"an https page, any case": {"Origin", "HTTPS://media.example"},
+	} {
+		for _, c := range mint(header...) {
+			if !c.Secure || c.Name != "rabbit-ears-media" {
+				t.Errorf("by %s: %s", what, c.String())
+			}
+		}
+	}
+	for what, header := range map[string][]string{
+		"nothing":          nil,
+		"an http page":     {"Origin", "http://192.168.1.5:8080"},
+		"an opaque origin": {"Origin", "null"},
+		"the proxy's http": {"X-Forwarded-Proto", "http"},
+	} {
+		for _, c := range mint(header...) {
+			if c.Secure {
+				t.Errorf("by %s: %s", what, c.String())
+			}
+		}
+	}
+}
+
+// A lookup that fails answers 500 and tries nothing further: the store, not
+// the cookie, failed, and another cookie could name another device.
+func TestAFailedMediaCookieLookupFailsClosed(t *testing.T) {
+	e := newEnv(t)
+	avatar := "/profiles/" + itoa(e.plain.account.ID) + "/avatar"
+	good := e.mediaCookie(e.plain.token, avatar)
+	must(t, e.db.Close())
+	if s, raw := e.cookie("GET", avatar, good, "rabbit-ears-device="+e.admin.token); s != http.StatusInternalServerError {
+		t.Errorf("with the store down = %d %s", s, raw)
 	}
 }

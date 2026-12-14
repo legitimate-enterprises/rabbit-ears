@@ -147,7 +147,7 @@ export interface paths {
         put?: never;
         /**
          * Sets the calling device's media cookie, which a browser's images are fetched with.
-         * @description One HttpOnly cookie for each path under which an operation takes the mediaCookie scheme, each SameSite=Strict, Secure when the page was served over https, and named rabbit-ears-media followed by `-` and the port of the address the page reached the server at, when it names one. Each lasts an hour, so a page sets them again well within that; they answer only as the device does at the time of use, and stop working once it is signed out.
+         * @description One HttpOnly cookie for each path under which an operation takes the mediaCookie scheme, each SameSite=Strict, Secure when the page was served over https (by the address it reached the server at, its Origin, or an X-Forwarded-Proto of https), and named rabbit-ears-media followed by `-` and the port of the address the page reached the server at, when it names one. Each counts only under that name and on its own path. Each lasts an hour, so a page sets them again well within that; they answer only as the device does at the time of use, and stop working once it is signed out.
          */
         post: operations["createMediaCookie"];
         delete?: never;

@@ -21,7 +21,7 @@ import (
 const MediaCookieLife = time.Hour
 
 // A media cookie is its device's id, its expiry in Unix seconds, and their
-// HMAC-SHA256, base64url without padding.
+// HMAC-SHA256 with the cookie's name and path, base64url without padding.
 const (
 	cookieExpiryAt = len(uid.ID{})
 	cookieMACAt    = cookieExpiryAt + 8
@@ -71,44 +71,63 @@ func deriveMediaCookieKey(tlsKey []byte) ([]byte, error) {
 	return hkdf.Key(sha256.New, tlsKey, nil, mediaCookieKeyInfo, sha256.Size)
 }
 
-func (s *MediaCookieService) mac(b []byte) ([]byte, error) {
+// mac signs a cookie's id and expiry b for the name and path it is set
+// with, so it counts under no other name (another port's) and on no other
+// path. Neither holds a NUL.
+func (s *MediaCookieService) mac(b []byte, name, path string) ([]byte, error) {
 	key, err := s.macKey()
 	if err != nil {
 		return nil, err
 	}
 	m := hmac.New(sha256.New, key)
 	m.Write(b)
+	m.Write([]byte(name + "\x00" + path))
 	return m.Sum(nil), nil
 }
 
-// Issue returns the cookie value for device d, good for MediaCookieLife.
-func (s *MediaCookieService) Issue(d uid.ID) (string, error) {
+// Issue returns the value of device d's cookie set as name for path, good
+// for MediaCookieLife.
+func (s *MediaCookieService) Issue(d uid.ID, name, path string) (string, error) {
 	b := make([]byte, cookieMACAt, cookieSize)
 	copy(b, d[:])
 	binary.BigEndian.PutUint64(b[cookieExpiryAt:], uint64(s.Now().Add(MediaCookieLife).Unix())) //nolint:gosec // a time after 1970
-	sum, err := s.mac(b)
+	sum, err := s.mac(b, name, path)
 	if err != nil {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(append(b, sum...)), nil
 }
 
-// Authenticate resolves a cookie value to its device and adult, refusing a
-// forged or expired one and one whose device or adult is signed out.
-func (s *MediaCookieService) Authenticate(value string) (*device.Device, *account.Account, error) {
-	b, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil || len(b) != cookieSize {
+// Authenticate resolves the values a request sent as cookie name to path
+// to their device and adult. A value signed for another name or path,
+// forged or expired counts for nothing, so planted junk cannot displace the
+// real cookie; values naming more than one device are refused, so a planted
+// good cookie cannot shadow it. So is a device or adult signed out.
+func (s *MediaCookieService) Authenticate(values []string, name, path string) (*device.Device, *account.Account, error) {
+	var id *uid.ID
+	for _, v := range values {
+		b, err := base64.RawURLEncoding.DecodeString(v)
+		if err != nil || len(b) != cookieSize {
+			continue
+		}
+		sum, err := s.mac(b[:cookieMACAt], name, path)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !hmac.Equal(sum, b[cookieMACAt:]) ||
+			s.Now().Unix() >= int64(binary.BigEndian.Uint64(b[cookieExpiryAt:cookieMACAt])) { //nolint:gosec // signed by Issue
+			continue
+		}
+		d := uid.ID(b[:cookieExpiryAt])
+		if id != nil && *id != d {
+			return nil, nil, ErrUnauthenticated
+		}
+		id = &d
+	}
+	if id == nil {
 		return nil, nil, ErrUnauthenticated
 	}
-	sum, err := s.mac(b[:cookieMACAt])
-	if err != nil {
-		return nil, nil, err
-	}
-	if !hmac.Equal(sum, b[cookieMACAt:]) ||
-		s.Now().Unix() >= int64(binary.BigEndian.Uint64(b[cookieExpiryAt:cookieMACAt])) { //nolint:gosec // signed by Issue
-		return nil, nil, ErrUnauthenticated
-	}
-	d, err := s.devices.Get(uid.ID(b[:cookieExpiryAt]))
+	d, err := s.devices.Get(*id)
 	if errors.Is(err, db.ErrNotFound) || (err == nil && d.RevokedAt != nil) {
 		return nil, nil, ErrUnauthenticated
 	}
