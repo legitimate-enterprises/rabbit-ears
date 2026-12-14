@@ -134,13 +134,20 @@ export const since = (date: string, now = Date.now()) => {
   return y2 === 1 ? "last year" : `${y2} years ago`;
 };
 
-const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+// Made on first use: Hermes (React Native) has no Intl.DisplayNames, and there the code stands in.
+let names: Intl.DisplayNames | null | undefined;
+const namer = () =>
+  names === undefined
+    ? (names = Intl.DisplayNames
+        ? new Intl.DisplayNames(["en"], { type: "language", fallback: "none" })
+        : null)
+    : names;
 /** English name of a probed language code, any region dropped; "Unknown" when missing or und. */
 export const language = (code?: string) => {
   const base = code?.split(/[-_]/)[0];
   if (!base || base.toLowerCase() === "und") return "Unknown";
   try {
-    return names.of(base) ?? base.toUpperCase();
+    return namer()?.of(base) ?? base.toUpperCase();
   } catch {
     return base.toUpperCase();
   }

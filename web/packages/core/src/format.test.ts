@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Schemas } from "./api";
 import {
   ago,
@@ -304,5 +304,21 @@ describe("videoSub", () => {
   it("drops what is missing", () => {
     expect(videoSub({ channelTitle: "C" }, true, now)).toBe("C");
     expect(videoSub({ durationMs: 0, channelTitle: "C" }, false, now)).toBe("");
+  });
+});
+
+describe("without Intl.DisplayNames, as on Hermes", () => {
+  it("loads, and names a language by its code", async () => {
+    const real = Object.getOwnPropertyDescriptor(Intl, "DisplayNames")!;
+    Reflect.deleteProperty(Intl, "DisplayNames");
+    try {
+      vi.resetModules();
+      const { language } = await import("./format");
+      expect(language("eng")).toBe("ENG");
+      expect(language("fr-CA")).toBe("FR");
+      expect(language("und")).toBe("Unknown");
+    } finally {
+      Object.defineProperty(Intl, "DisplayNames", real);
+    }
   });
 });
