@@ -386,7 +386,8 @@ func (s *Server) DeleteStation(ctx context.Context, r api.DeleteStationRequestOb
 	return api.DeleteStation204Response{}, s.svc.Stations.Delete(st)
 }
 
-// ListStationSchedule pages the programs overlapping one local day.
+// ListStationSchedule pages the programs overlapping one local day, those
+// ending after since when it is given.
 func (s *Server) ListStationSchedule(ctx context.Context, r api.ListStationScheduleRequestObject) (api.ListStationScheduleResponseObject, error) {
 	st, err := s.seenStation(ctx, r.StationId)
 	if err != nil {
@@ -397,9 +398,12 @@ func (s *Server) ListStationSchedule(ctx context.Context, r api.ListStationSched
 	if r.Params.Date != nil {
 		y, m, d = r.Params.Date.Date()
 	}
+	from := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	if r.Params.Since != nil && r.Params.Since.After(from) {
+		from = *r.Params.Since
+	}
 	limit, offset := paging(r.Params.Limit, r.Params.Offset)
-	rows, err := s.svc.Stations.Repo().Between(st.ID, time.Date(y, m, d, 0, 0, 0, 0, now.Location()), time.Date(y, m, d+1, 0, 0, 0, 0, now.Location()),
-		browse(ctx), limit+1, offset)
+	rows, err := s.svc.Stations.Repo().Between(st.ID, from, time.Date(y, m, d+1, 0, 0, 0, 0, now.Location()), browse(ctx), limit+1, offset)
 	if err != nil {
 		return nil, err
 	}

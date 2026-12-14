@@ -6367,6 +6367,10 @@ paths:
           in: query
           description: The day, in the server's local time; absent is today.
           schema: { type: string, format: date }
+        - name: since
+          in: query
+          description: Only programs that end after this instant, so the one on then comes first; absent is the whole day.
+          schema: { type: string, format: date-time }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:

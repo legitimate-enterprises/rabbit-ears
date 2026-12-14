@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -145,6 +146,29 @@ func TestStationLifecycle(t *testing.T) {
 	if len(day.Items) < 2 || !day.Items[0].StartsAt.Equal(at(16, 0)) || day.Items[0].EditionId.IsZero() || day.Items[0].Kind != api.PlaylistEntryKindMovie {
 		t.Fatalf("%+v", day)
 	}
+	// Since keeps the programs that end after it, the one on then first; one
+	// that ends at it is over.
+	since := func(t time.Time) string { return url.QueryEscape(t.Format(time.RFC3339)) }
+	first := day.Items[0]
+	end := first.EndsAt
+	var from api.StationProgramPage
+	e.expect(200, "GET", one+"/schedule?since="+since(first.StartsAt.Add(time.Minute)), e.plain.token, nil, &from)
+	if len(from.Items) != len(day.Items) || !from.Items[0].StartsAt.Equal(first.StartsAt) {
+		t.Fatalf("since, the program on then first: %+v", from)
+	}
+	e.expect(200, "GET", one+"/schedule?since="+since(end), e.plain.token, nil, &from)
+	if len(from.Items) != len(day.Items)-1 || !from.Items[0].StartsAt.Equal(day.Items[1].StartsAt) {
+		t.Fatalf("since, a program that ended then is over: %+v", from)
+	}
+	e.expect(200, "GET", one+"/schedule?limit=1&offset=1&since="+since(end), e.plain.token, nil, &from)
+	if len(from.Items) != 1 || !from.Items[0].StartsAt.Equal(day.Items[2].StartsAt) {
+		t.Fatalf("since pages: %+v", from)
+	}
+	e.expect(200, "GET", one+"/schedule?since="+since(first.StartsAt.Add(-24*time.Hour)), e.plain.token, nil, &from)
+	if len(from.Items) != len(day.Items) {
+		t.Fatalf("since before the day leaves the whole day: %+v", from)
+	}
+	e.expect(400, "GET", one+"/schedule?since=yesterday", e.plain.token, nil, nil)
 	e.expect(200, "GET", one+"/schedule?date=2026-11-20", e.plain.token, nil, &day)
 	if len(day.Items) != 0 {
 		t.Fatalf("written a day ahead only: %+v", day)

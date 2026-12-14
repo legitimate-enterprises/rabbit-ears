@@ -16289,6 +16289,8 @@ export interface operations {
             query?: {
                 /** @description The day, in the server's local time; absent is today. */
                 date?: string;
+                /** @description Only programs that end after this instant, so the one on then comes first; absent is the whole day. */
+                since?: string;
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
             };

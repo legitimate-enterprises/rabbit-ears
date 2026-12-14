@@ -6,7 +6,8 @@
       "Videos and stations can be cast to a Chromecast through the Rabbit Ears Cast receiver, which plays, reports progress, retunes and shows the poster by the session's stream key.",
       "Stream routes allow cross-origin requests so a Cast receiver can play them.",
       "HLS playlists keep quotes and line breaks out of track names and other attributes.",
-      "Genres can be listed for one kind of item, such as the albums songs are filed under."
+      "Genres can be listed for one kind of item, such as the albums songs are filed under.",
+      "A station's schedule can start from a given time, such as now."
     ]
   },
   {
