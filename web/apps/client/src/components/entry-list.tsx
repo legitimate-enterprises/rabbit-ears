@@ -43,19 +43,6 @@ export function usePlaylistEntries(playlistId: string) {
   }).data;
 }
 
-/** Row n of the play order, the row playing. */
-export const playRows = (
-  api: ReturnType<typeof useSession>["api"],
-  profileId: string,
-  playlistId: string,
-  n: number,
-) =>
-  ok(
-    api.GET("/profiles/{profileId}/playlists/{playlistId}/play-order", {
-      params: { path: { profileId, playlistId }, query: { limit: 1, offset: n } },
-    }),
-  ).then((p) => p.items);
-
 export interface EntryEdits {
   /** The last write's failure, for the page to show. */
   error?: string;

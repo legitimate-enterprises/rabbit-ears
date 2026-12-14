@@ -93,8 +93,5 @@ export const ROUTES: RouteDef[] = [
 
 const byKey = new Map(ROUTES.map((r) => [r.key, r]));
 
-/** The route a path's first segment names. */
-export const routeOf = (key: string) => byKey.get(key);
-
 /** The top bar's section a route belongs to: its own, or the one it names. */
 export const sectionOf = (key: string): string | undefined => byKey.get(key)?.section;
