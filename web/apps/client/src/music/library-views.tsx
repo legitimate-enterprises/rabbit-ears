@@ -1,14 +1,26 @@
 // The views of the Music page: Albums, Artists, Songs, Playlists and Stations.
-import { type ReactNode } from "react";
-import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { ok, type Schemas } from "@rabbit-ears/core";
+import { type ReactNode, useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
+import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
-import { Controls, useControls, type Spec, type State } from "../components/controls";
+import {
+  Controls,
+  keepInAddress,
+  useControls,
+  type Spec,
+  type State,
+} from "../components/controls";
 import { useStarred } from "../components/favorite-star";
 import { usePlay } from "./play";
 import { useMusic } from "./engine";
-import { albumsOf, artistsOf, songsOf } from "./queries";
+import { albumsOf, artistsOf } from "./queries";
 import { SongRow } from "./rows";
 import { SelectBar } from "../components/select-bar";
 import { Pickable, SelectButton, useSelection } from "./selection";
@@ -214,27 +226,44 @@ export function ArtistsView() {
   );
 }
 
+const PAGE = 200;
+
+/**
+ * Songs a page at a time; Show more reads the next. Favorites are kept on the client, so with
+ * them on every page is read; a page that was showing `shown` songs reads on until they are back.
+ */
 export function SongsView() {
   const { api, profile } = useSession();
   const play = usePlay();
   const current = useMusic()?.q.current?.id;
-  // Albums carry the genres songs are filed under, which the Genre menu offers.
-  // shortcut: every song loads at once, as albums do; page it when libraries outgrow that.
-  const albums = useSuspenseQuery({
-    queryKey: ["music", "albums", "all"],
-    queryFn: () => albumsOf(api),
+  const wasShown = Number(useSearchParams()[0].get("shown"));
+  // Songs are filed under their albums' genres.
+  const genres = useSuspenseQuery({
+    queryKey: ["genres", "album"],
+    queryFn: () =>
+      paged((offset) =>
+        ok(api.GET("/genres", { params: { query: { kind: "album", limit: 200, offset } } })),
+      ),
     meta: { live: ["library"] },
   }).data;
   const spec: Spec = {
     list: "songs",
     toggles: FAVORITES,
-    pick: genre(genresOf(albums)),
+    pick: genre(genres.map((g) => [g.id, g.name])),
     sorts: SONG_SORTS,
   };
   const { state, applied: s, change } = useControls(spec, profile.id);
-  const songs = useQuery({
-    queryKey: ["music", "songs", s.sort, s.pick],
-    queryFn: () => songsOf(api, { sort: s.sort as Schemas["MusicSongSort"], genreId: s.pick }),
+  const query = { sort: s.sort as Schemas["MusicSongSort"], genreId: s.pick };
+  const songs = useInfiniteQuery({
+    queryKey: ["music", "songs", query],
+    queryFn: ({ pageParam }) =>
+      ok(
+        api.GET("/music/songs", {
+          params: { query: { ...query, limit: PAGE, offset: pageParam } },
+        }),
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (p) => p.nextOffset,
     placeholderData: keepPreviousData,
     meta: { live: ["library"] },
   });
@@ -247,10 +276,20 @@ export function SongsView() {
     meta: { live: ["library"] },
   }).data;
   const fav = useFavoritesFilter("song", s);
-  const all = songs.data;
+  const all = songs.data?.pages.flatMap((p) => p.items);
+  const { hasNextPage, isFetching, fetchNextPage } = songs;
+  // Only the first list read restores the rows a redraw was showing.
+  const [first] = useState(() => JSON.stringify(query));
+  const restoring = wasShown > 0 && JSON.stringify(query) === first;
+  const everything = s.on.has("favorites");
+  const loaded = all?.length ?? 0;
+  useEffect(() => {
+    if ((everything || (restoring && loaded < wasShown)) && hasNextPage && !isFetching)
+      void fetchNextPage();
+  }, [everything, restoring, loaded, wasShown, hasNextPage, isFetching, fetchNextPage]);
   const shown = all?.filter((x) => fav.keeps(x.id)) ?? [];
   const sel = useSelection(shown.map((x) => x.id));
-  const empty = !s.pick ? !all?.length : total === 0;
+  const empty = !s.pick ? songs.data?.pages[0].total === 0 : total === 0;
   return (
     <Frame
       label="Songs"
@@ -261,25 +300,43 @@ export function SongsView() {
         <p className="err" role="alert">
           {songs.error.message}
         </p>
-      ) : !all || fav.loading || (s.pick && total === undefined) ? (
+      ) : !all || fav.loading || (everything && hasNextPage) || (s.pick && total === undefined) ? (
         <p className="sub">Loading</p>
       ) : empty ? (
         <Empty />
       ) : shown.length ? (
-        <ol className="tracks" {...sel.listProps}>
-          {shown.map((x, i) => (
-            <SongRow
-              key={x.id}
-              id={x.id}
-              title={x.title}
-              sub={`${x.artistName} · ${x.albumTitle}`}
-              ms={x.durationMs}
-              playing={x.id === current}
-              onPlay={() => play(shown, i, "Songs", "/music?view=songs")}
-              selection={sel.itemProps(x.id)}
-            />
-          ))}
-        </ol>
+        <>
+          <ol className="tracks" {...sel.listProps}>
+            {shown.map((x, i) => (
+              <SongRow
+                key={x.id}
+                id={x.id}
+                title={x.title}
+                sub={`${x.artistName} · ${x.albumTitle}`}
+                ms={x.durationMs}
+                playing={x.id === current}
+                onPlay={() => play(shown, i, "Songs", "/music?view=songs")}
+                selection={sel.itemProps(x.id)}
+              />
+            ))}
+          </ol>
+          <button
+            type="button"
+            className="btn s more"
+            hidden={!hasNextPage}
+            // Disabled while a page is read, so a second click cannot ask for the same offset.
+            disabled={isFetching}
+            onClick={() =>
+              void fetchNextPage().then((r) => {
+                // The count rides in the address without a history entry, so Back leaves as it would have.
+                const n = r.data?.pages.flatMap((p) => p.items).length ?? 0;
+                keepInAddress((p) => p.set("shown", String(n)));
+              })
+            }
+          >
+            Show more
+          </button>
+        </>
       ) : (
         <p className="sub">No songs match.</p>
       )}

@@ -105,6 +105,16 @@ describe("music section", () => {
       calls.filter((c) => c.key === "GET /music/songs" && c.query.includes("offset"));
     open("/music?view=songs&favorites=1", {
       ...favs([2, "song"], [4, "song"], [100, "album"]),
+      // The genres albums carry, which songs are filed under; not the artists'.
+      "GET /genres": (_: unknown, u: URL) =>
+        page(
+          u.searchParams.get("kind") === "album"
+            ? [
+                { id: uid(2), name: "Jazz" },
+                { id: uid(1), name: "Rock" },
+              ]
+            : [{ id: uid(3), name: "Bebop" }],
+        ),
       "GET /music/songs": (_: unknown, u: URL) =>
         u.searchParams.get("limit") === "1"
           ? { items: [SONGS[0]], total: 4 }
@@ -118,15 +128,57 @@ describe("music section", () => {
     await choose(u, ".sortb", "Popular");
     await until(() => songs().some((c) => c.query.includes("sort=popular")));
     expect(localStorage.getItem(`rabbit-ears.sort.${uid(1)}.songs`)).toBe("popular");
-    await choose(u, ".pk", "Rock");
+    await u.click(document.querySelector<HTMLElement>(".ctl .pk")!);
+    expect(
+      within(screen.getByRole("menu", { name: "Genre" }))
+        .getAllByRole("menuitemradio")
+        .map((r) => r.textContent),
+    ).toEqual(["Any genre", "Jazz", "Rock"]);
+    await u.click(screen.getByRole("menuitemradio", { name: "Rock" }));
     await waitFor(() => expect(rows()).toEqual(["Reckoner"]));
     expect(new URLSearchParams(songs().at(-1)!.query).get("genreId")).toBe(uid(1));
+    expect(calls.filter((c) => c.key === "GET /music/albums")).toEqual([]);
     expect(Object.fromEntries(new URLSearchParams(location.search))).toEqual({
       view: "songs",
       favorites: "1",
       sort: "popular",
       genre: uid(1),
     });
+  });
+
+  it("reads songs a page at a time, and reads them back to as many as were shown", async () => {
+    const songs = () => calls.filter((c) => c.key === "GET /music/songs");
+    const paged = {
+      "GET /music/songs": (_: unknown, u: URL) =>
+        Number(u.searchParams.get("offset")) === 0
+          ? { items: SONGS.slice(0, 2), nextOffset: 2, total: 4 }
+          : { items: SONGS.slice(2), total: 4 },
+    };
+    const rows = () => document.querySelectorAll(".tracks .tr").length;
+    // A hidden button has no accessible name to find it by.
+    const more = () => document.querySelector<HTMLButtonElement>("button.more")!;
+    const view = open("/music?view=songs", paged);
+    const u = userEvent.setup();
+    await waitFor(() => expect(rows()).toBe(2));
+    expect(songs().map((c) => new URLSearchParams(c.query).get("offset"))).toEqual(["0"]);
+    expect(more().hidden).toBe(false);
+    expect(more().textContent).toBe("Show more");
+    await u.click(more());
+    await waitFor(() => expect(rows()).toBe(4));
+    expect(more().hidden).toBe(true);
+    expect(new URLSearchParams(location.search).get("shown")).toBe("4");
+    view.unmount();
+
+    calls.length = 0;
+    open("/music?view=songs&shown=4", paged);
+    await waitFor(() => expect(rows()).toBe(4));
+    expect(songs().map((c) => new URLSearchParams(c.query).get("offset"))).toEqual(["0", "2"]);
+  });
+
+  it("says the library has no songs from the first page, and asks only under a genre", async () => {
+    open("/music?view=songs", { "GET /music/songs": { items: [], total: 0 } });
+    expect(await screen.findByText(/^Nothing here yet/)).toBeTruthy();
+    expect(calls.filter((c) => c.key === "GET /music/songs")).toHaveLength(1);
   });
 
   it("filters artists by genre on the server and by Favorites", async () => {
