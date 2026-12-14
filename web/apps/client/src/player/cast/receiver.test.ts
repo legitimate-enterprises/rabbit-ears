@@ -8,7 +8,7 @@ import {
   positionReport,
   snapshot,
   stationMetadata,
-} from "../../../docs/site/cast/logic.js";
+} from "../../../../../../docs/site/cast/logic.js";
 
 const env = (o: {
   maxW?: number;

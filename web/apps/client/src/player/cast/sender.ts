@@ -27,7 +27,7 @@
  *   button while `available(true)`, calls pick() from it, and reloads the
  *   stream at positionMs when reload is called. dispose() on teardown.
  */
-import type { Schemas } from "../api/client";
+import type { Schemas } from "@rabbit-ears/core";
 
 type Stream = Schemas["PlaybackStream"];
 type Snapshot = Schemas["CapabilitySnapshot"];

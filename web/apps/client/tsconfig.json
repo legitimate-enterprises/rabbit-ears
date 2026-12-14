@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    // For src/player/cast/receiver.test.ts, which tests the Cast receiver's plain JS in ../../../docs/site/cast/.
+    "allowJs": true
   },
   "include": ["src", "e2e", "vite.config.ts"]
 }

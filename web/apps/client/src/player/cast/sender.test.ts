@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { NS as RECEIVER_NS } from "../../../docs/site/cast/logic.js";
-import type { Schemas } from "../api/client";
+import { NS as RECEIVER_NS } from "../../../../../../docs/site/cast/logic.js";
+import type { Schemas } from "@rabbit-ears/core";
 import {
   CAST_DRIFT_MS,
   NS,
