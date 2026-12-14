@@ -2,7 +2,7 @@
 export const SECTIONS = {
   browsing: "Browsing",
   playback: "Playback",
-  "this-browser": "This browser",
+  "this-browser": "This device",
   friends: "Friends",
   household: "Household",
   account: "Account",

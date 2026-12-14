@@ -62,7 +62,7 @@ describe("preferences sections", () => {
     expect(n.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Browsing",
       "Playback",
-      "This browser",
+      "This device",
       "Friends",
       "Household",
       "Account",

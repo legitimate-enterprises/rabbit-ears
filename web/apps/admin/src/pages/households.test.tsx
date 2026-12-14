@@ -437,7 +437,7 @@ describe("households: devices", () => {
   it("Revoke on a device asks in the page, then revokes it", async () => {
     const confirm = vi.spyOn(window, "confirm");
     await open({ [`PUT /devices/${uid(10)}`]: device });
-    expect(card("Devices").getByText("This browser")).toBeTruthy();
+    expect(card("Devices").getByText("This device")).toBeTruthy();
     await press(rowOf("Devices", "Living room"), "Revoke");
     expect(calls.find((c) => c.key === `PUT /devices/${uid(10)}`)).toBeUndefined();
     expect(asked().getByText("Revoke Living room? It must sign in again.")).toBeTruthy();
@@ -473,7 +473,7 @@ describe("households: devices", () => {
         .map((c) => c.textContent),
     ).toEqual(["Name", "Model", "Client", "Household", "Profile", "Last seen", "Added", ""]);
     expect(cellsOf(rowOf("Devices", "Admin web")).slice(0, 3)).toEqual([
-      "Admin webThis browser",
+      "Admin webThis device",
       "-",
       "Web",
     ]);

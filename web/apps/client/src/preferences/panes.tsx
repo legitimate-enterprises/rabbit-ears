@@ -1,4 +1,4 @@
-// The panes that set one thing at a time: Browsing, Playback, This browser, What's new.
+// The panes that set one thing at a time: Browsing, Playback, This device, What's new.
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CONTINUE_WATCHING, NEXT_UP } from "@rabbit-ears/core/copy";
@@ -257,7 +257,7 @@ export function ThisBrowser() {
   };
   return (
     <>
-      <Heading>This browser</Heading>
+      <Heading>This device</Heading>
       <p className="sub">On this browser, for {me.account.name}’s sign-in.</p>
       <Row
         title="Remember profile"

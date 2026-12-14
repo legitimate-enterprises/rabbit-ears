@@ -222,7 +222,7 @@ export default function HouseholdsPage() {
       cell: (d) => (
         <span>
           <b>{d.name}</b>
-          {d.id === me.device.id ? <Tag kind="ok">This browser</Tag> : null}
+          {d.id === me.device.id ? <Tag kind="ok">This device</Tag> : null}
         </span>
       ),
     },

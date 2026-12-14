@@ -287,7 +287,7 @@ test("an admin sees this browser among the devices and revokes another", async (
   const token = (await second.json()).token;
   await open(page, "households", "Households");
   const devices = region(page, "Devices");
-  await expect(devices.getByText("This browser")).toBeVisible();
+  await expect(devices.getByText("This device")).toBeVisible();
   const row = devices.getByRole("row", { name: new RegExp(name) });
   await expect(row).toContainText("Roku");
   await row.getByRole("button", { name: "Revoke" }).click();
@@ -299,6 +299,6 @@ test("an admin sees this browser among the devices and revokes another", async (
   expect(
     (await request.get(`${api}/me`, { headers: { Authorization: `Bearer ${token}` } })).status(),
   ).toBe(401);
-  // This browser stays signed in.
-  await expect(devices.getByText("This browser")).toBeVisible();
+  // This device stays signed in.
+  await expect(devices.getByText("This device")).toBeVisible();
 });
