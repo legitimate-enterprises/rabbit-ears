@@ -1,5 +1,12 @@
+import type { Schemas } from "@rabbit-ears/core";
+
 /** The library kinds that have a section of their own in the top navigation. */
-export const SECTION_KINDS = ["movies", "tv", "music", "youtube"];
+export const SECTION_KINDS: readonly string[] = [
+  "movies",
+  "tv",
+  "music",
+  "youtube",
+] satisfies Schemas["LibraryKind"][];
 
 /** The top navigation's sections, in order: path segment and label. */
 export const SECTIONS = [

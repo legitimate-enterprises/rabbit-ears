@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, type Schemas } from "@rabbit-ears/core";
-import { ago, hour12, libraryStats } from "@rabbit-ears/core/admin-format";
+import { agoShort, hour12, libraryStats } from "@rabbit-ears/core/admin-format";
 import { runNow } from "@rabbit-ears/core/scan";
 import { Dialog, ErrorLine, Field, Input, messageOf } from "@rabbit-ears/web-ui";
 import { Card, Confirming, FormEnd, Header, Sub, Tag } from "../components/common";
@@ -12,13 +12,13 @@ import { useAdmin } from "../session";
 
 type Library = Schemas["Library"];
 
-const KIND: Record<string, string> = {
+const KIND: Record<Schemas["LibraryKind"], string> = {
   movies: "Movies",
   tv: "Shows",
   music: "Music",
   youtube: "Channels",
 };
-const RATINGS: Record<string, string> = {
+const RATINGS: Partial<Record<Schemas["LibraryKind"], string>> = {
   movies: "MPAA ratings",
   tv: "TV Parental Guidelines ratings",
 };
@@ -200,7 +200,7 @@ function LibraryCard({ l, scan, edit }: { l: Library; scan?: Schemas["Task"]; ed
       <h2>
         {l.name}
         <Tag>{KIND[l.kind] ?? l.kind}</Tag>
-        <Sub>{`scanned ${ago(l.lastScannedAt)}`}</Sub>
+        <Sub>{`scanned ${agoShort(l.lastScannedAt)}`}</Sub>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
           <ErrorLine message={err} />
           <button
