@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { NS as RECEIVER_NS } from "../../../docs/site/cast/logic.js";
 import type { Schemas } from "../api/client";
 import {
   CAST_DRIFT_MS,
@@ -97,6 +98,12 @@ function fakeSession(answer = true) {
   } satisfies CastSession;
   return { session, emit, listeners };
 }
+
+describe("namespace", () => {
+  it("is the receiver's, which deploys apart from the sender", () => {
+    expect(NS).toBe(RECEIVER_NS);
+  });
+});
 
 describe("serverBase", () => {
   it("prefers an https publicUrl, else the sender's own base", () => {
