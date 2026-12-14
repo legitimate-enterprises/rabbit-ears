@@ -527,6 +527,33 @@ func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut, by *uid.ID) error {
 	})
 }
 
+// LastAdmin reports that the accounts in gone hold every active admin, so
+// ending them leaves the server none. It answers a confirmation before a
+// write; keepingAnAdmin enforces the rule within the write itself.
+func (s *AccountService) LastAdmin(gone []*account.Account) (bool, error) {
+	lost := 0
+	for _, a := range gone {
+		if a.IsAdmin && a.RevokedAt == nil && !a.Pending() {
+			lost++
+		}
+	}
+	if lost == 0 {
+		return false, nil
+	}
+	n, err := s.repo.AdminCount()
+	return n <= lost, err
+}
+
+// NotLastAdmin is ErrLastAdmin when LastAdmin reports gone hold every
+// active admin.
+func (s *AccountService) NotLastAdmin(gone ...*account.Account) error {
+	last, err := s.LastAdmin(gone)
+	if err == nil && last {
+		return ErrLastAdmin
+	}
+	return err
+}
+
 // keepingAnAdmin runs write within d's transaction and fails it with
 // ErrLastAdmin when it took away the last active admin, which would reopen
 // first run to anyone who can reach the server.

@@ -20,7 +20,7 @@ func (s *Server) ownDeletion(ctx context.Context) (*service.Deletion, bool, erro
 	if err != nil {
 		return nil, false, err
 	}
-	refused, err := s.lastAdmin(plan.Gone)
+	refused, err := s.svc.Accounts.LastAdmin(plan.Gone)
 	return plan, refused, err
 }
 

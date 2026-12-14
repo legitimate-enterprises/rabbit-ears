@@ -151,7 +151,7 @@ func (s *Server) ReplaceAccount(ctx context.Context, r api.ReplaceAccountRequest
 	}
 	revoke := or(r.Body.Revoked, a.RevokedAt != nil)
 	if !a.IsAdmin || revoke {
-		if err := s.notLastAdmin(&was); err != nil {
+		if err := s.svc.Accounts.NotLastAdmin(&was); err != nil {
 			return nil, err
 		}
 	}
@@ -205,7 +205,7 @@ func (s *Server) deleteAccount(a *account.Account, by *uid.ID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.notLastAdmin(gone...); err != nil {
+	if err := s.svc.Accounts.NotLastAdmin(gone...); err != nil {
 		return err
 	}
 	return s.removed(gone, func() (*service.SignedOut, error) { return s.svc.Accounts.Delete(a.ID, by) })
@@ -248,32 +248,6 @@ func (s *Server) removed(gone []*account.Account, del func() (*service.SignedOut
 	// out answer 401 at once.
 	s.svc.Events.Publish(live.Event{Kind: live.Station})
 	return nil
-}
-
-// notLastAdmin refuses an action that ends the accounts in gone as active
-// admins when no other is left, which would reopen first run to anyone who
-// can reach the server.
-func (s *Server) notLastAdmin(gone ...*account.Account) error {
-	last, err := s.lastAdmin(gone)
-	if err == nil && last {
-		return service.ErrLastAdmin
-	}
-	return err
-}
-
-// lastAdmin reports that the accounts in gone hold every active admin.
-func (s *Server) lastAdmin(gone []*account.Account) (bool, error) {
-	lost := 0
-	for _, a := range gone {
-		if a.IsAdmin && a.RevokedAt == nil && !a.Pending() {
-			lost++
-		}
-	}
-	if lost == 0 {
-		return false, nil
-	}
-	n, err := s.svc.Accounts.Repo().AdminCount()
-	return n <= lost, err
 }
 
 // ListHouseholds pages households by name.
@@ -368,7 +342,7 @@ func (s *Server) DeleteHousehold(ctx context.Context, r api.DeleteHouseholdReque
 	if err != nil {
 		return nil, err
 	}
-	if err := s.notLastAdmin(gone...); err != nil {
+	if err := s.svc.Accounts.NotLastAdmin(gone...); err != nil {
 		return nil, err
 	}
 	return api.DeleteHousehold204Response{}, s.removed(gone, func() (*service.SignedOut, error) {
