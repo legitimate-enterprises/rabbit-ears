@@ -1,7 +1,7 @@
 // Shared by the client's component tests: the real app and generated client against a mocked
 // API, at a path, as a profile. Each test file gets its own copy of this module's state.
 import { render } from "@testing-library/react";
-import { mockFetch, type Handler } from "@rabbit-ears/core/test-support";
+import { mockFetch, none, type Handler } from "@rabbit-ears/core/test-support";
 import { uid } from "@rabbit-ears/core/uid";
 import { newQueryClient, TOKEN_KEY } from "@rabbit-ears/web-ui";
 import { App } from "./app";
@@ -54,6 +54,7 @@ export const shell = (extra: Record<string, Handler | unknown> = {}) => ({
   "GET /me": me(),
   "GET /libraries": page([{ id: uid(1), name: "Movies", kind: "movies" }]),
   "POST /me/lock": {},
+  "POST /auth/media-cookie": none,
   ...extra,
 });
 

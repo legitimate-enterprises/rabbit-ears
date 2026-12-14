@@ -79,6 +79,7 @@ describe("the frame", () => {
     renderAdmin("/", shell());
     const nav = await screen.findByRole("navigation", { name: "Admin" });
     await until(() => location.pathname === "/admin/dashboard");
+    expect(calls.map((c) => c.key)).toContain("POST /auth/media-cookie");
     expect(
       within(nav)
         .getAllByRole("link")

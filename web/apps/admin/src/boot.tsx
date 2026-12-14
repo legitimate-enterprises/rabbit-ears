@@ -4,7 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { ApiError, ok } from "@rabbit-ears/core";
-import { Brand, browserApi, knowVersion, messageOf, SignIn, tokens } from "@rabbit-ears/web-ui";
+import {
+  Brand,
+  browserApi,
+  knowVersion,
+  mediaCookie,
+  messageOf,
+  SignIn,
+  tokens,
+} from "@rabbit-ears/web-ui";
 import FirstRunPage from "./pages/first-run";
 import { ROUTES } from "./routes";
 import { leave, SessionContext, toClient, toWho, type AdminSession } from "./session";
@@ -25,6 +33,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
     queryFn: () => ok(api.GET("/me")),
     enabled: !!token && !!h && !h.setupRequired,
   });
+  const cookie = useQuery(mediaCookie(api, token));
   useEffect(() => void (h && knowVersion(h.version)), [h]);
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
   useEffect(() => {
@@ -77,7 +86,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
       />
     );
   if (me.isError && !signedOut) return <p>Cannot reach the server: {messageOf(me.error)}</p>;
-  if (!session || m!.locked || !allowed) return null;
+  if (!session || m!.locked || !allowed || cookie.isPending) return null;
   return (
     <SessionContext.Provider value={session}>
       <Routes>

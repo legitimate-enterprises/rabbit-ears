@@ -1,6 +1,6 @@
 // Artwork: an image the data carries, drawn under a tile's other content and over its color,
 // with its kind's placeholder icon until the image has loaded, and for good when it has none.
-// Images go by the device cookie, and the browser's HTTP cache keeps them.
+// Images go by the media cookie, and the browser's HTTP cache keeps them.
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { serverUrl, type Schemas } from "@rabbit-ears/core";
 import { color } from "@rabbit-ears/core/data";
@@ -15,7 +15,7 @@ const reducedMotion = () =>
 
 /** The image and placeholder state of one piece of artwork at path, a server path. */
 function useArt(path: string | undefined) {
-  // The device cookie goes with every image request, so only the server's own paths load.
+  // The media cookie goes with every image request, so only the server's own paths load.
   const src = serverUrl(location.origin, path);
   const [loaded, setLoaded] = useState(() => !!src && shown.has(src));
   const [failed, setFailed] = useState(false);

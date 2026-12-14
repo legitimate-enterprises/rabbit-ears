@@ -43,6 +43,23 @@ describe("sign in", () => {
     expect(location.pathname).toBe("/who");
     const sent = calls.find((c) => c.key === "POST /auth/sign-in")!.body as { platform: string };
     expect(sent.platform).toBe("web");
+    const keys = calls.map((c) => c.key);
+    expect(keys.indexOf("POST /auth/media-cookie")).toBeGreaterThan(
+      keys.lastIndexOf("POST /auth/sign-in"),
+    );
+  });
+
+  it("has the server set the media cookie before drawing a signed-in page", async () => {
+    let set!: (r: Response) => void;
+    renderApp(
+      "/",
+      shell({ "POST /auth/media-cookie": () => new Promise<Response>((r) => (set = r)) }),
+    );
+    await until(() => calls.some((c) => c.key === "POST /auth/media-cookie"));
+    await until(() => calls.some((c) => c.key === "GET /me"));
+    expect(screen.queryByRole("button", { name: /Helga/ })).toBeNull();
+    act(() => set(new Response(null, { status: 204 })));
+    expect(await screen.findByRole("button", { name: /Helga/ })).toBeTruthy();
   });
 
   it("names the server on sign in and in the window's title", async () => {

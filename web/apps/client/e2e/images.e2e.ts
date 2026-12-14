@@ -40,7 +40,7 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
     await expect(dlg).toBeHidden();
     const image = await shown;
     expect(image.headers()["content-type"]).toBe("image/jpeg");
-    // A native <img>, which sends no header: the device cookie carried the token.
+    // A native <img>, which sends no header: the media cookie stood in for the token.
     expect(image.request().headers()["authorization"]).toBeUndefined();
     const img = page.locator(".detail img.artimg");
     await expect(img).toHaveAttribute("src", image.url());
@@ -61,25 +61,27 @@ test("a playlist's owner uploads its image, sees it, and removes it", async ({ p
   }
 });
 
-test("signing in sets the device cookie for the API's images, signing out clears it", async ({
+test("signing in has the server set the media cookie for the API's images, signing out clears it", async ({
   page,
   request,
 }) => {
   await seed(request);
   await signIn(page);
   await expect(page.locator("button.profile")).toBeVisible();
-  const device = async () =>
-    (await page.context().cookies()).filter((c) => c.name.startsWith("rabbit-ears-device"));
-  const set = await device();
+  const cookies = async (prefix: string) =>
+    (await page.context().cookies()).filter((c) => c.name.startsWith(prefix));
+  const set = await cookies("rabbit-ears-media");
   expect(set.map((c) => c.path).sort()).toEqual([
     "/api/v2/accounts",
     "/api/v2/artwork",
     "/api/v2/profiles",
     "/api/v2/stations",
   ]);
-  for (const c of set) expect([c.sameSite, c.httpOnly, c.secure]).toEqual(["Strict", false, false]);
+  for (const c of set) expect([c.sameSite, c.httpOnly, c.secure]).toEqual(["Strict", true, false]);
+  // No cookie holds the device token.
+  expect(await cookies("rabbit-ears-device")).toEqual([]);
   await page.locator("button.profile").click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByLabel("Email")).toBeVisible();
-  expect(await device()).toEqual([]);
+  expect(await cookies("rabbit-ears-media")).toEqual([]);
 });

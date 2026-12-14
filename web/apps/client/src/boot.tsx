@@ -10,6 +10,7 @@ import {
   Brand,
   browserApi,
   knowVersion,
+  mediaCookie,
   messageOf,
   Reset,
   SignIn,
@@ -52,6 +53,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
     retry: false,
     meta: { live: ["household"] },
   });
+  const cookie = useQuery(mediaCookie(api, token));
   useEffect(() => {
     if (!h) return;
     knowVersion(h.version);
@@ -113,7 +115,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
       />
     );
   if (me.isError && !signedOut) return <p>Cannot reach the server: {messageOf(me.error)}</p>;
-  if (!me.data) return null;
+  if (!me.data || cookie.isPending) return null;
   return <SignedIn api={api} health={h} me={me.data} again={again} />;
 }
 

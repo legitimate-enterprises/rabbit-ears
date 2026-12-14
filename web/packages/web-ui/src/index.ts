@@ -10,6 +10,8 @@ export {
   documentVisibility,
   knowVersion,
   listen,
+  MEDIA_COOKIE_EVERY,
+  mediaCookie,
   report,
   reporter,
   titleFor,

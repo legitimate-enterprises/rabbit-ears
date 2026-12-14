@@ -1,46 +1,39 @@
 // The browser's side of what core takes injected: where the token lives, what each request says
 // of the app and device, and the error reporter's view of the page.
-import { API_BASE, browserModel, createApi, type Api, type TokenStore } from "@rabbit-ears/core";
+import {
+  API_BASE,
+  browserModel,
+  createApi,
+  ok,
+  type Api,
+  type TokenStore,
+} from "@rabbit-ears/core";
 import { Reporter } from "@rabbit-ears/core/report";
 
 /** The localStorage key of the device token, shared by the client and admin apps. */
 export const TOKEN_KEY = "rabbit-ears.admin.token";
 
-// The paths of the image routes, the only ones that take the device cookie (openapi.yaml's
-// deviceCookie scheme).
-const IMAGE_PATHS = ["artwork", "profiles", "accounts", "stations"].map((p) => `${API_BASE}/${p}`);
-
 /**
- * The cookies that copy t for <img>, which cannot send it in a header, or that clear the copy
- * without t. Named after the page's port, as cookies are shared by every port of a host. The
- * whole API's cookie, which earlier versions set, is always cleared.
+ * The cookies earlier versions copied the device token into for <img>, each cleared: the server
+ * sets the media cookie in their place.
  */
-export function deviceCookies(t: string | undefined, page: Pick<Location, "port" | "protocol">) {
-  const name = `rabbit-ears-device${page.port ? `-${page.port}` : ""}`;
-  const secure = page.protocol === "https:" ? "; Secure" : "";
-  const cookie = (path: string, v?: string) =>
-    `${name}=${v ?? ""}; Path=${path}; SameSite=Strict${secure}${v ? "" : "; Max-Age=0"}`;
-  return [...IMAGE_PATHS.map((p) => cookie(p, t)), cookie(API_BASE)];
-}
-
-const mirror = (t?: string) => {
-  for (const c of deviceCookies(t, location)) document.cookie = c;
-};
+export const oldDeviceCookies = (page: Pick<Location, "port">) =>
+  ["", "/artwork", "/profiles", "/accounts", "/stations"].map(
+    (p) =>
+      `rabbit-ears-device${page.port ? `-${page.port}` : ""}=; Path=${API_BASE}${p}; Max-Age=0`,
+  );
+for (const c of oldDeviceCookies(location)) document.cookie = c;
 
 /** The device token in localStorage, shared by the client and admin apps of one origin. */
 export const tokens: TokenStore = {
-  // Reading it restores its cookie, which a browser may drop on its own.
   get() {
     try {
-      const t = localStorage.getItem(TOKEN_KEY) ?? undefined;
-      if (t) mirror(t);
-      return t;
+      return localStorage.getItem(TOKEN_KEY) ?? undefined;
     } catch {
       return undefined;
     }
   },
   set(t) {
-    mirror(t);
     try {
       if (t) localStorage.setItem(TOKEN_KEY, t);
       else localStorage.removeItem(TOKEN_KEY);
@@ -91,6 +84,24 @@ export const browserApi = (fetch?: (req: Request) => Promise<Response>): Api =>
       deviceModel: browserModel(navigator.userAgent, fullVersions),
     }),
   });
+
+/** How often the media cookie, good for an hour, is set anew. */
+export const MEDIA_COOKIE_EVERY = 30 * 60_000;
+
+/**
+ * The query that has the server set the media cookie <img> requests carry, as they cannot send
+ * the token: once signed in, and anew every MEDIA_COOKIE_EVERY, hidden or not. A signed-in page
+ * waits for it, so its first images carry the cookie.
+ */
+export const mediaCookie = (api: Api, token: string | undefined) => ({
+  queryKey: ["media-cookie", token],
+  queryFn: async () => (await ok(api.POST("/auth/media-cookie")), null),
+  enabled: !!token,
+  staleTime: MEDIA_COOKIE_EVERY,
+  refetchInterval: MEDIA_COOKIE_EVERY,
+  refetchIntervalInBackground: true,
+  retry: false,
+});
 
 /** What this browser calls itself to the server when it signs in. */
 export const deviceName = () =>
