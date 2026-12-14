@@ -12011,7 +12011,8 @@ components:
           type: string
           description: >-
             What happened. On a playback event: started, moved or ended. On
-            a watch_together event: opened, joined, left or ended.
+            a watch_together event: opened, joined, left or ended. Not a
+            closed set: a client ignores a change it does not know.
         itemId: { $ref: "#/components/schemas/Id" }
         sessionId:
           $ref: "#/components/schemas/Id"

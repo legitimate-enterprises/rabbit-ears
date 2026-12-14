@@ -8355,7 +8355,7 @@ export interface components {
         EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household" | "progress";
         Event: {
             kind: components["schemas"]["EventKind"];
-            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. */
+            /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. Not a closed set: a client ignores a change it does not know. */
             change?: string;
             itemId?: components["schemas"]["Id"];
             /** @description The playback session of a playback event. On a watch_together `opened`, the session it was opened from: the device playing that session joins at once and plays, as Watch together in "Playing on" asks. */
