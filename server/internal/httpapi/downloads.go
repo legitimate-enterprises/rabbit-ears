@@ -469,7 +469,7 @@ func (s *Server) toConversion(c *download.Conversion) (api.Conversion, error) {
 // that claimed them with its token, as Download.url describes.
 type downloadFiles struct{ svc *service.Services }
 
-func (h *downloadFiles) register(mux *http.ServeMux) {
+func (h *downloadFiles) register(mux api.ServeMux) {
 	p := BasePath + "/downloads/{id}"
 	mux.HandleFunc("GET "+p+"/file", h.with(h.file))
 	mux.HandleFunc("GET "+p+"/subtitles/{name}", h.with(h.subtitle))

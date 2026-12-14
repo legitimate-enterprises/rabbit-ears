@@ -20,11 +20,12 @@ func SetBoundsWait(t testing.TB, d time.Duration) {
 // keyframes.
 func BoundsWait() time.Duration { return boundsWait }
 
-// Routes are the patterns NewHandler serves from the spec and for streams.
+// Routes are the patterns NewHandler serves, in the spec and outside it.
 func Routes() []string {
 	r := &routes{}
 	api.HandlerWithOptions(nil, api.StdHTTPServerOptions{BaseURL: BasePath, BaseRouter: r})
 	(&streams{}).register(r)
+	(&downloadFiles{}).register(r)
 	return r.patterns
 }
 
