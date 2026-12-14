@@ -23,7 +23,9 @@
       "Malformed .nfo and .info.json sidecars, and task progress that cannot be saved, are logged.",
       "An unreadable or corrupt TMDB or MusicBrainz cache file is fetched again.",
       "Offline copies are indexed on the keys the server holds unique.",
-      "The admin pages are served at /admin/ as a page of their own, no longer a redirect into the client."
+      "The admin pages are served at /admin/ as a page of their own, no longer a redirect into the client.",
+      "An identity review keeps each candidate's countries in order, one to a row; the API still sends them comma separated.",
+      "Answered offline actions are kept by their 16-byte id, like every other id."
     ]
   },
   {

@@ -8,7 +8,10 @@
       "A music station’s schedule lists from now, a page at a time.",
       "Watch Together and its actions are worded alike everywhere: Play together, Mark as watched, Mark as unwatched.",
       "A station between programs, or whose program has nothing to play, shows what is next and tunes in when it starts, asking the server at most once a second.",
-      "Images load with a cookie that holds no device token, and only from the server’s own address."
+      "Images load with a cookie that holds no device token, and only from the server’s own address.",
+      "An audio track that names no language shows only its sound type, never Unknown.",
+      "The Cast button shows only when the server has an https public address.",
+      "Preferences and the admin Devices list call the device you are using This device."
     ]
   },
   {
