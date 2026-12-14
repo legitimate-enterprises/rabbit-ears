@@ -45,7 +45,11 @@ func TestGenresCRUDAndKidAudience(t *testing.T) {
 	if got := genreNames(page); !slices.Equal(got, []string{"Jazz"}) {
 		t.Fatalf("kind and library: %v", got)
 	}
-	e.expect(400, "GET", "/genres?kind=book", e.plain.token, nil, nil)
+	for _, bad := range []string{"book", "Album", ""} {
+		if raw := e.expect(400, "GET", "/genres?kind="+bad, e.plain.token, nil, nil); fieldOf(t, raw) != "kind" {
+			t.Fatalf("kind %q: %s", bad, raw)
+		}
+	}
 	var item api.Item
 	e.expect(200, "GET", "/items/"+itoa(c.r), e.plain.token, nil, &item)
 	if item.Genres == nil || len(*item.Genres) != 1 || (*item.Genres)[0].Name != "Crime" {

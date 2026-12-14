@@ -168,7 +168,9 @@ func TestStationLifecycle(t *testing.T) {
 	if len(from.Items) != len(day.Items) {
 		t.Fatalf("since before the day leaves the whole day: %+v", from)
 	}
-	e.expect(400, "GET", one+"/schedule?since=yesterday", e.plain.token, nil, nil)
+	if raw := e.expect(400, "GET", one+"/schedule?since=yesterday", e.plain.token, nil, nil); fieldOf(t, raw) != "since" {
+		t.Fatalf("since: %s", raw)
+	}
 	e.expect(200, "GET", one+"/schedule?date=2026-11-20", e.plain.token, nil, &day)
 	if len(day.Items) != 0 {
 		t.Fatalf("written a day ahead only: %+v", day)
