@@ -1,20 +1,39 @@
-// Tuning in to a station, with fake seams in place of the player and the music engine.
+// Tuning in to a station, with fakes in place of the live session, the player and the music engine.
 import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@rabbit-ears/core";
-import type { OnAir } from "@rabbit-ears/core/stations";
+import { tuneIn, type OnAir } from "@rabbit-ears/core/stations";
 import { uid } from "@rabbit-ears/core/uid";
-import { seams, type LiveSession } from "../stations/seams";
+import type { Playback } from "../player/playback";
 import { later, onNow, program, songProgram, station } from "../stations/test-fixtures";
 import { calls, json, renderApp, shell } from "../test-support";
 
-const live = (end = vi.fn(async () => {})): LiveSession => ({ onAir: onNow() as OnAir, end });
+const fake = vi.hoisted(() => ({
+  start: undefined as unknown as () => Promise<unknown>,
+  tune: (() => {}) as (s: unknown) => void,
+}));
+vi.mock("../player/playback", async (real) => ({
+  ...(await real<typeof import("../player/playback")>()),
+  tuneStation: (api: Parameters<typeof tuneIn>[0], stationId: string) =>
+    tuneIn(api, stationId, () => fake.start() as Promise<Playback>),
+}));
+vi.mock("../player/player", async (real) => ({
+  ...(await real<typeof import("../player/player")>()),
+  Player: ({ p }: { p: { live: { station: { name: string } } } }) => (
+    <p>playing {p.live.station.name}</p>
+  ),
+}));
+vi.mock("../music/engine", async (real) => ({
+  ...(await real<typeof import("../music/engine")>()),
+  musicFor: () => ({ tune: (s: unknown) => fake.tune(s) }),
+}));
+
+const live = (end = vi.fn(async () => {})) => ({ onAir: onNow() as OnAir, end });
 
 beforeEach(() => {
   calls.length = 0;
   localStorage.clear();
-  for (const k of Object.keys(seams)) delete seams[k as keyof typeof seams];
-  seams.LivePlayer = ({ station: s }) => <p>playing {s.name}</p>;
+  fake.start = vi.fn(async () => live());
 });
 
 const routes = (s = station(4, "The Big Screen"), extra: Record<string, unknown> = {}) =>
@@ -22,16 +41,15 @@ const routes = (s = station(4, "The Big Screen"), extra: Record<string, unknown>
 
 describe("Tune", () => {
   it("plays a video station's live stream in the player", async () => {
-    seams.startLive = vi.fn(async () => live());
     renderApp(`/tune/${uid(4)}`, routes());
     expect(await screen.findByText("playing The Big Screen")).toBeTruthy();
-    expect(seams.startLive).toHaveBeenCalledOnce();
+    expect(fake.start).toHaveBeenCalledOnce();
   });
 
   it("ends a session it started if the page was left meanwhile", async () => {
     const end = vi.fn(async () => {});
-    let release!: (s: LiveSession) => void;
-    seams.startLive = () => new Promise((r) => (release = r));
+    let release!: (s: unknown) => void;
+    fake.start = () => new Promise((r) => (release = r));
     const view = renderApp(`/tune/${uid(4)}`, routes());
     await waitFor(() => expect(release).toBeTypeOf("function"));
     view.unmount();
@@ -41,7 +59,7 @@ describe("Tune", () => {
 
   it("tunes a music station in the engine and moves to Now playing", async () => {
     const tuned = vi.fn();
-    seams.tuneMusic = tuned;
+    fake.tune = tuned;
     renderApp(
       `/tune/${uid(5)}`,
       shell({
@@ -59,7 +77,7 @@ describe("Tune", () => {
     const soon = new Date(Date.now() + 1500).toISOString();
     const next = program(32, "Moon Pie", soon);
     let tries = 0;
-    seams.startLive = vi.fn(async () => {
+    fake.start = vi.fn(async () => {
       if (tries++ === 0) throw new ApiError("off air", 409, [], "off_air", undefined, soon);
       return live();
     });
@@ -76,11 +94,11 @@ describe("Tune", () => {
       /^Up next at .+: Moon Pie$/,
     );
     expect(await screen.findByText("playing The Big Screen", {}, { timeout: 4000 })).toBeTruthy();
-    expect(seams.startLive).toHaveBeenCalledTimes(2);
+    expect(fake.start).toHaveBeenCalledTimes(2);
   });
 
   it("says when the station is off its schedule", async () => {
-    seams.startLive = async () => {
+    fake.start = async () => {
       throw new ApiError("off air", 409, [], "off_air");
     };
     renderApp(
@@ -91,7 +109,7 @@ describe("Tune", () => {
   });
 
   it("says why it cannot play, and offers Home", async () => {
-    seams.startLive = async () => {
+    fake.start = async () => {
       throw new ApiError("no", 409, [], "unplayable");
     };
     renderApp(`/tune/${uid(4)}`, routes());
@@ -99,12 +117,6 @@ describe("Tune", () => {
       "No way to play this on this device.",
     );
     expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
-  });
-
-  it("says so when no player is wired in", async () => {
-    delete seams.LivePlayer;
-    renderApp(`/tune/${uid(4)}`, routes());
-    expect((await screen.findByRole("alert")).textContent).toBe("Live playback is not available.");
   });
 
   it("shows the server's error when the station cannot be read", async () => {

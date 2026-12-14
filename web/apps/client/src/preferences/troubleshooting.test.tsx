@@ -37,8 +37,8 @@ const snap = {
   audioRoute: { channels: 6, passthroughCodecs: [] },
   network: { discoveredLocally: true, metered: false, lowData: false, vpn: false, auto: true },
 };
-vi.mock("./capabilities", async (real) => ({
-  ...(await real<typeof import("./capabilities")>()),
+vi.mock("../player/device", async (real) => ({
+  ...(await real<typeof import("../player/device")>()),
   deviceSnapshot: async () => snap,
 }));
 

@@ -5,21 +5,8 @@ import { uid } from "@rabbit-ears/core/uid";
 import { calls, renderApp } from "../test-support";
 import { resetMusic } from "./engine";
 import { album, base, page, stubBrowser } from "./test-fixtures";
-import { clickPick } from "./selection";
 
 vi.mock("hls.js", () => ({ default: class {} }));
-// Records what the bar would add, as the playlists batch's components do.
-vi.mock("./seams", () => ({
-  AddToPlaylist: () => null,
-  AddToStation: () => null,
-  NewPlaylist: () => null,
-  AddAllToPlaylist: ({ ids, disabled }: { ids: string[]; disabled?: boolean }) => (
-    <button disabled={disabled} data-ids={ids.join()}>
-      Add to playlist
-    </button>
-  ),
-  AddAllToStation: () => null,
-}));
 
 beforeEach(() => {
   resetMusic();
@@ -28,27 +15,12 @@ beforeEach(() => {
   stubBrowser();
 });
 
-describe("clickPick", () => {
-  const order = ["a", "b", "c", "d"];
-  it("toggles one and anchors there", () => {
-    const one = clickPick(order, new Set(), undefined, "b", false);
-    expect([...one.picked]).toEqual(["b"]);
-    expect(one.anchor).toBe("b");
-    expect([...clickPick(order, one.picked, one.anchor, "b", false).picked]).toEqual([]);
-  });
-  it("adds the run from the anchor through the click on Shift, keeping the anchor", () => {
-    const r = clickPick(order, new Set(["d"]), "d", "b", true);
-    expect([...r.picked].sort()).toEqual(["b", "c", "d"]);
-    expect(r.anchor).toBe("d");
-  });
-  it("treats a Shift-click without a listed anchor as a plain click", () => {
-    expect([...clickPick(order, new Set(), "gone", "c", true).picked]).toEqual(["c"]);
-  });
-});
-
 describe("selecting albums", () => {
+  const lists = `/profiles/${uid(1)}/playlists`;
   const albums = {
     "GET /music/albums": page([album(100, "Aurora"), album(101, "Borealis"), album(102, "Cirrus")]),
+    [`GET ${lists}`]: page([{ id: uid(9), name: "Mix", kind: "music", access: "owner" }]),
+    [`POST ${lists}/${uid(9)}/entries/batch`]: { entries: [] },
   };
   const names = () => [...document.querySelectorAll(".grid b")].map((b) => b.textContent);
   const selected = () =>
@@ -76,9 +48,13 @@ describe("selecting albums", () => {
     expect(selected()).toEqual(["Aurora", "Borealis"]);
     fireEvent.click(screen.getByRole("link", { name: /Cirrus/ }), { shiftKey: true });
     expect(selected()).toEqual(["Aurora", "Borealis", "Cirrus"]);
-    expect(
-      within(bar).getByRole("button", { name: "Add to playlist" }).getAttribute("data-ids"),
-    ).toBe([100, 101, 102].map(uid).join());
+    await u.click(within(bar).getByRole("button", { name: "Add to playlist" }));
+    await u.click(await screen.findByRole("button", { name: "Mix" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === `POST ${lists}/${uid(9)}/entries/batch`)?.body).toEqual({
+        entries: [100, 101, 102].map((n) => ({ itemId: uid(n) })),
+      }),
+    );
 
     await u.keyboard("{Escape}");
     expect(bar.hidden).toBe(true);

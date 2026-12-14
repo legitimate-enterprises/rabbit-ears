@@ -15,9 +15,9 @@ let run: Pick[] = [];
 const href = (n: number) => `/play/${run[n].id}?pos=0&shuffle=${n}`;
 
 /** Draws a run of picks and answers the path that plays its first; undefined for none. */
-export function startRun(picks: Pick[]): string | undefined {
+export function startRun(picks: Pick[], random = Math.random): string | undefined {
   if (!picks.length) return undefined;
-  run = permute(picks);
+  run = permute(picks, random);
   return href(0);
 }
 

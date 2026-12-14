@@ -33,7 +33,7 @@ export function PlayRow({
             icon="shuffle"
             onClick={async () => {
               const all = await songs();
-              play(all, Math.floor(Math.random() * all.length), from, href, true);
+              play(all, Math.floor(Math.random() * all.length), from, href, { shuffle: true });
             }}
           />
           {children}

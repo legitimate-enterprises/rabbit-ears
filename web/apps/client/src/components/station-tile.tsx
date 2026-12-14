@@ -13,6 +13,8 @@ import {
 } from "@rabbit-ears/core/stations";
 import { Art, Icon, Logo } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
+import { PlayMark } from "./browse-tiles";
+import { StatusMarks } from "./status-marks";
 
 type Kind = Schemas["PlaylistKind"];
 
@@ -27,33 +29,6 @@ export function useStations(kind?: Kind) {
       ),
     meta: { live: ["station", "playlist"] },
   }).data;
-}
-
-const BADGES = { shared: "Shared", smart: "Smart Playlist" } as const;
-const BADGE_ICONS = { shared: "users", smart: "sparkle" } as const;
-
-/** The marks over a tile's art, Shared then Smart, then extra; none when there are none. */
-export function StatusMarks({
-  shared,
-  smart,
-  children,
-}: {
-  shared?: boolean;
-  smart?: boolean;
-  children?: ReactNode;
-}) {
-  const on = (["shared", "smart"] as const).filter((k) => ({ shared, smart })[k]);
-  if (!on.length && !children) return null;
-  return (
-    <div className="marks">
-      {on.map((k) => (
-        <span key={k} role="img" aria-label={BADGES[k]} title={BADGES[k]}>
-          <Icon name={BADGE_ICONS[k]} size={14} />
-        </span>
-      ))}
-      {children}
-    </div>
-  );
 }
 
 /**
@@ -94,12 +69,8 @@ export function StationTile({ s, home = false }: { s: Station; home?: boolean })
       aria-label={home ? `${music ? "Listen to" : "Watch"} ${onNowName(s)}` : undefined}
     >
       <StationArt s={s} cls={music ? "sq" : "st"}>
-        <StatusMarks smart={s.smart} />
-        {home ? (
-          <span className="playmark">
-            <Icon name="play" size={20} />
-          </span>
-        ) : null}
+        <StatusMarks e={{ smart: s.smart }} />
+        {home ? <PlayMark /> : null}
         {done === undefined ? null : (
           <div className="bar">
             <div style={{ width: `${Math.min(100, Math.max(0, done * 100))}%` }} />

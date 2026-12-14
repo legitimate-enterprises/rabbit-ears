@@ -54,8 +54,8 @@ export interface WatchTogether {
   note: ReactNode;
 }
 
-/** Watch together on the details page of itemId: the title Play plays. */
-export function useWatchTogether(itemId: string): WatchTogether {
+/** Watch together on the details page of itemId: the title Play plays; undefined offers nothing. */
+export function useWatchTogether(itemId: string | undefined): WatchTogether {
   const { api, profile } = useSession();
   const me = profile.id;
   const navigate = useNavigate();
@@ -143,6 +143,7 @@ export function useWatchTogether(itemId: string): WatchTogether {
   };
 
   useEffect(() => {
+    if (!itemId) return;
     const st = s.current;
     st.gone = false;
     void poll();
@@ -160,7 +161,7 @@ export function useWatchTogether(itemId: string): WatchTogether {
   // A change on the server, or a resync, is read again; a member's held read already follows it.
   useLiveEvents((events) => {
     const w = s.current.wt;
-    if (w && isMember(w, me)) return;
+    if (!itemId || (w && isMember(w, me))) return;
     if (!events.length || events.some((e) => e.kind === "watch_together")) void poll();
   });
 
@@ -177,7 +178,7 @@ export function useWatchTogether(itemId: string): WatchTogether {
   );
   const row = !wt
     ? button("s", "Watch together", () => {
-        void act(() => ok(api.POST("/watch-together", { body: { itemId } })));
+        void act(() => ok(api.POST("/watch-together", { body: { itemId: itemId! } })));
       })
     : !member
       ? button("join", `Join ${wt.members[0]?.name ?? ""}`, () => {
@@ -190,6 +191,7 @@ export function useWatchTogether(itemId: string): WatchTogether {
           false,
         );
   const who = wt ? people(wt, me) : [];
+  if (!itemId) return { inside: false, row: null, note: null };
   return {
     inside: member,
     play: member

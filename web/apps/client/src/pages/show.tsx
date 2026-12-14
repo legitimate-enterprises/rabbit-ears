@@ -19,8 +19,7 @@ import { join, left, plural, runtime, seasonSub } from "@rabbit-ears/core/format
 import { countsOf, watchStatus } from "@rabbit-ears/core/watched";
 import { Art } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink, PlaySpan, ShuffleButton } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import { Headline, Meta, seasonName, Synopsis } from "../components/detail-parts";
 import { FavoriteStar } from "../components/favorite-star";
 import { AllowedRows, allowedFor, ForRows, MoreMenu, WithTogether } from "../components/more-menu";
@@ -101,7 +100,7 @@ export default function ShowPage() {
                 rows={{
                   together: tg?.row,
                   addPlaylist: <AddToPlaylist kind="tv" what={s.id} as="menu" />,
-                  addStation: <AddToStation kind="tv" what={s.id} as="menuitem" />,
+                  addStation: <AddToStation kind="tv" what={s.id} as="menu" />,
                   for: <ForRows itemId={s.id} current={s.audience} clearable />,
                 }}
                 between={allowed && <AllowedRows itemId={s.id} allowed={allowed} />}

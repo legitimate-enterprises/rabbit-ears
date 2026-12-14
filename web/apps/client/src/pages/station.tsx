@@ -1,25 +1,51 @@
 // A station: what it is and what is on, today's schedule, and for its owner the playlist it
 // plays. The server decides the order and what is on; this shows onAir as given.
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { KIND, minutes, VIS } from "@rabbit-ears/core/format";
 import { caption, clockAt, localDate, programTitle } from "@rabbit-ears/core/stations";
-import { Dialog, Icon, messageOf, toast } from "@rabbit-ears/web-ui";
+import { Dialog, ErrorLine, Icon, messageOf, toast } from "@rabbit-ears/web-ui";
+import { EntryList, useEntryEdits } from "../components/entry-list";
+import { RuleEditor } from "../components/rule-editor";
 import { StationArt } from "../components/station-tile";
 import { useReschedule } from "../components/station-dialogs";
 import { ImageButtons } from "../components/station-image";
 import { BackLink, Section } from "../components/tile";
 import { useSession } from "../session";
-import { seams as wired, type StationSeams } from "../stations/seams";
 
 type Playlist = Schemas["Playlist"];
 
 /** Whether the profile adds, removes and reorders the playlist's entries; a smart one's follow its rules. */
 const editable = (adult: boolean, p: Playlist) => adult && p.access !== "read" && !p.smart;
 
-export default function StationPage({ seams = wired }: { seams?: StationSeams }) {
+/** The station's playlist, as a playlist's entries are listed; each edit runs changed. */
+function Contents({
+  playlistId,
+  editable,
+  changed,
+}: {
+  playlistId: string;
+  editable: boolean;
+  changed: () => void;
+}) {
+  const navigate = useNavigate();
+  const edits = useEntryEdits(playlistId, changed);
+  return (
+    <>
+      <ErrorLine message={edits.error} />
+      <EntryList
+        playlistId={playlistId}
+        canEdit={editable}
+        edits={edits}
+        on={(_e, href) => href && void navigate(href)}
+      />
+    </>
+  );
+}
+
+export default function StationPage() {
   const stationId = useParams().id!;
   const { api, profile } = useSession();
   const qc = useQueryClient();
@@ -61,8 +87,6 @@ export default function StationPage({ seams = wired }: { seams?: StationSeams })
   const own = { params: { path: { profileId: profile.id, playlistId: s.playlistId } } };
   const music = s.kind === "music";
   const on = s.onAir.now;
-  const Contents = seams.Contents;
-  const Rules = seams.RulesDialog;
   const changed = () => ask(s.id, () => void refresh());
 
   const editRules = async () => {
@@ -97,7 +121,7 @@ export default function StationPage({ seams = wired }: { seams?: StationSeams })
                 Edit station
               </Link>
             ) : null}
-            {Rules && pl?.access === "owner" ? (
+            {pl?.access === "owner" ? (
               s.smart ? (
                 <button className="btn s" type="button" onClick={() => void editRules()}>
                   Edit rules…
@@ -142,13 +166,13 @@ export default function StationPage({ seams = wired }: { seams?: StationSeams })
           )}
         </Section>
       )}
-      {Contents && pl ? (
+      {pl ? (
         <Section label="Contents">
           <h2 className="sec">Contents</h2>
           <Contents
             playlistId={s.playlistId}
             editable={editable(profile.kind === "adult", pl)}
-            onChange={changed}
+            changed={changed}
           />
         </Section>
       ) : null}
@@ -169,12 +193,12 @@ export default function StationPage({ seams = wired }: { seams?: StationSeams })
           </div>
         </Dialog>
       ) : null}
-      {Rules && rules ? (
-        <Rules
+      {rules ? (
+        <RuleEditor
           heading="Station rules"
           kind={s.kind}
           rules={rules.current}
-          close={() => setRules(undefined)}
+          onClose={() => setRules(undefined)}
           save={async (d) => {
             await ok(
               api.PUT("/profiles/{profileId}/playlists/{playlistId}/rules", {

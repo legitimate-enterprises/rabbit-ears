@@ -12,8 +12,7 @@ import { left, runtime, subtitles } from "@rabbit-ears/core/format";
 import { statusesOf, watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import {
   FormatLine,
   Headline,
@@ -32,7 +31,7 @@ import { CastRow, CrewRow } from "../components/people-row";
 import { useWatchTogether } from "../components/together-row";
 import { BackLink, captionOf, Tile, WatchDot } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
-import { WatchedBar } from "../components/watched-bar";
+import { WatchedBar } from "../components/tile";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 
@@ -144,12 +143,7 @@ export default function MoviePage() {
                     <AddToPlaylist kind="movies" what={m.id} edition={() => editionId} as="menu" />
                   ),
                   addStation: (
-                    <AddToStation
-                      kind="movies"
-                      what={m.id}
-                      edition={() => editionId}
-                      as="menuitem"
-                    />
+                    <AddToStation kind="movies" what={m.id} edition={() => editionId} as="menu" />
                   ),
                   for: <ForRows itemId={m.id} current={m.audience} clearable />,
                 }}

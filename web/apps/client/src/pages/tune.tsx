@@ -1,40 +1,28 @@
 // Tuned in. A video station plays its live stream in the player; off the air it shows its own
 // screen and asks again when the next program starts. A music station plays in the music engine,
 // and the page gives way to Now playing.
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
-import { ApiError, ok } from "@rabbit-ears/core";
-import { caption, tuneIn, untilMs, type OnAir, type Station } from "@rabbit-ears/core/stations";
-import { Icon, Logo, messageOf, report } from "@rabbit-ears/web-ui";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { ok } from "@rabbit-ears/core";
+import { caption, untilMs, type OnAir, type Station } from "@rabbit-ears/core/stations";
+import { Icon, Logo } from "@rabbit-ears/web-ui";
+import { musicFor } from "../music/engine";
+import { useLifetime } from "../player/lifetime";
+import { tuneStation } from "../player/playback";
+import {
+  CannotPlay,
+  cannotPlayMessage,
+  Player,
+  stationPlay,
+  type Prepared,
+} from "../player/player";
 import { useSession } from "../session";
-import { seams as wired, type LiveSession, type StationSeams } from "../stations/seams";
 
 type Phase =
   | { at: "loading" }
-  | { at: "failed"; error: unknown }
-  | { at: "live"; station: Station; session: LiveSession }
+  | { at: "failed"; message: string }
+  | { at: "live"; p: Prepared }
   | { at: "off"; station: Station; onAir: OnAir; resumesAt?: string };
-
-/** The player's screen when its session could not start: why, and a way Home. */
-function CannotPlay({ error }: { error: unknown }) {
-  useEffect(() => report("player", error), [error]);
-  const msg =
-    error instanceof ApiError && error.status === 409
-      ? "No way to play this on this device."
-      : messageOf(error);
-  return (
-    <div className="player">
-      <div className="fail">
-        <p className="err" role="alert">
-          {msg}
-        </p>
-        <Link className="btn s" to="/">
-          Home
-        </Link>
-      </div>
-    </div>
-  );
-}
 
 /** The station's own screen between programs and off schedule. */
 function OffAir({ s, onAir }: { s: Station; onAir: OnAir }) {
@@ -66,66 +54,74 @@ function OffAir({ s, onAir }: { s: Station; onAir: OnAir }) {
   );
 }
 
-export default function TunePage({ seams = wired }: { seams?: StationSeams }) {
+export default function TunePage() {
   const stationId = useParams().id!;
-  const { api } = useSession();
-  const navigate = useNavigate();
-  const [phase, setPhase] = useState<Phase>({ at: "loading" });
-  // Asks again: bumped when the next program's start has come.
+  // Tunes in again: bumped when the next program's start has come, or the live stream ends.
   const [attempt, setAttempt] = useState(0);
+  return (
+    <TuneScreen
+      key={`${stationId}/${attempt}`}
+      stationId={stationId}
+      retune={() => setAttempt((n) => n + 1)}
+    />
+  );
+}
 
-  useEffect(() => {
+function TuneScreen({ stationId, retune }: { stationId: string; retune: () => void }) {
+  const { api, profile } = useSession();
+  const navigate = useNavigate();
+  const video = useRef<HTMLVideoElement>(null);
+  const [phase, setPhase] = useState<Phase>({ at: "loading" });
+
+  useLifetime(() => {
     // Set on leaving: whatever finishes after that is dropped, and a session it started ended.
     let left = false;
-    const fail = (error: unknown) => !left && setPhase({ at: "failed", error });
+    let prepared: Prepared | undefined;
     void (async () => {
       const station = await ok(
         api.GET("/stations/{stationId}", { params: { path: { stationId } } }),
       );
       if (left) return;
       if (station.kind === "music") {
-        seams.tuneMusic?.(station);
+        void musicFor(api, profile.id).tune(station);
         // In place of this entry: Back from Now playing must not land here and tune in again.
         void navigate("/now-playing", { replace: true });
         return;
       }
-      const start = seams.startLive;
-      if (!start || !seams.LivePlayer) throw new Error("Live playback is not available.");
-      const t = await tuneIn(api, stationId, () => start(api, stationId));
+      const t = await tuneStation(api, stationId);
       // Left while tuning in: the session would play unseen.
       if (left) {
         if (t.state === "on_air") void t.session.end().catch(() => {});
         return;
       }
-      setPhase(
-        t.state === "on_air"
-          ? { at: "live", station, session: t.session }
-          : { at: "off", station, onAir: t.onAir, resumesAt: t.resumesAt },
-      );
-    })().catch(fail);
-    return () => void (left = true);
-  }, [api, stationId, attempt, seams, navigate]);
+      if (t.state !== "on_air")
+        return setPhase({ at: "off", station, onAir: t.onAir, resumesAt: t.resumesAt });
+      prepared = stationPlay({ station, pb: t.session, retune });
+      setPhase({ at: "live", p: prepared });
+    })().catch((e: unknown) => !left && setPhase({ at: "failed", message: cannotPlayMessage(e) }));
+    return () => {
+      left = true;
+      // A player that never opened leaves its session to this.
+      if (prepared && !prepared.claimed) void prepared.pb.end().catch(() => {});
+    };
+  });
 
   // Off the air, asks again when the next program starts.
   const resumesAt = phase.at === "off" ? phase.resumesAt : undefined;
   useEffect(() => {
     const wait = untilMs(resumesAt);
     if (wait === undefined) return;
-    const again = () => setAttempt((n) => n + 1);
-    const timer = setTimeout(again, wait);
+    const timer = setTimeout(retune, wait);
     // A hidden tab's timer fires late, and a sleeping device's not at all: back in view, a
     // start already passed asks at once.
     const seen = () =>
-      document.visibilityState === "visible" && untilMs(resumesAt)! <= 1000 && again();
+      document.visibilityState === "visible" && untilMs(resumesAt)! <= 1000 && retune();
     document.addEventListener("visibilitychange", seen);
     return () => (clearTimeout(timer), document.removeEventListener("visibilitychange", seen));
-  }, [resumesAt]);
+  }, [resumesAt, retune]);
 
-  if (phase.at === "failed") return <CannotPlay error={phase.error} />;
+  if (phase.at === "failed") return <CannotPlay message={phase.message} />;
   if (phase.at === "off") return <OffAir s={phase.station} onAir={phase.onAir} />;
-  if (phase.at === "live") {
-    const Player = seams.LivePlayer!;
-    return <Player station={phase.station} session={phase.session} />;
-  }
+  if (phase.at === "live") return <Player p={phase.p} video={video} />;
   return <p className="sub">Loading</p>;
 }

@@ -17,7 +17,9 @@ import { episodeSubOut, join, left, movieSub, showSub } from "@rabbit-ears/core/
 import { placeIn, startHref, type Container, type Progress } from "@rabbit-ears/core/progress";
 import { showStatus, watchStatus, type WatchStatus } from "@rabbit-ears/core/watched";
 import { Art } from "@rabbit-ears/web-ui";
-import { PlayMark, StationTile, VideoTile } from "../components/browse-tiles";
+import { PlayMark } from "../components/browse-tiles";
+import { StationTile } from "../components/station-tile";
+import { VideoTile } from "../components/youtube-parts";
 import { Section, Tile, WatchDot, WatchedBar } from "../components/tile";
 import { PROGRESSED, useLiveEvents } from "../live";
 import { useSession } from "../session";

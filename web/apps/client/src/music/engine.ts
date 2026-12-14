@@ -6,10 +6,10 @@ import type Hls from "hls.js";
 import { ApiError, type Api } from "@rabbit-ears/core";
 import { Queue, type Song } from "@rabbit-ears/core/queue";
 import { untilMs, type OnAir, type Station } from "@rabbit-ears/core/stations";
-import { AUTO, browserEnv, browserTarget, HLS_MIME, watchGroups } from "../playback/capabilities";
-import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../playback/device";
-import { Playback, type Stream } from "../playback/playback";
-import { tuneIn, type Tuned } from "../playback/tune-in";
+import { AUTO, type Stream } from "@rabbit-ears/core/quality";
+import { browserEnv, browserTarget, HLS_MIME, watchGroups } from "../player/capabilities";
+import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../player/device";
+import { Playback, tuneStation } from "../player/playback";
 
 export class Music {
   readonly q = new Queue();
@@ -164,24 +164,24 @@ export class Music {
     this.pb = undefined;
     this.detach();
     this.error = "";
-    let t: Tuned;
+    let t: Awaited<ReturnType<typeof tuneStation>>;
     try {
-      t = await tuneIn(this.api, st.s.id, () => deviceSnapshot());
+      t = await tuneStation(this.api, st.s.id);
     } catch (e) {
       if (mine !== this.gen) return;
       this.error = (e as Error).message;
       return this.changed();
     }
     if (mine !== this.gen) {
-      if (t.state === "on_air") void t.pb.end().catch(() => {});
+      if (t.state === "on_air") void t.session.end().catch(() => {});
       return;
     }
     st.onAir = t.onAir;
     const again = untilMs(t.state === "on_air" ? t.onAir.now?.endsAt : t.resumesAt);
     if (again !== undefined) this.wait = setTimeout(() => void this.retune(), again);
     if (t.state === "on_air") {
-      this.pb = t.pb;
-      if (await this.watch(mine)) await this.attach(t.pb.stream);
+      this.pb = t.session;
+      if (await this.watch(mine)) await this.attach(t.session.stream);
     }
     this.changed();
   }

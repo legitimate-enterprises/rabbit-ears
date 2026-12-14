@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Together } from "@rabbit-ears/core/together";
 import { uid } from "@rabbit-ears/core/uid";
-import { startRun } from "../player/shuffle-run";
+import { startRun } from "@rabbit-ears/core/shuffle-run";
 import {
   acct,
   calls,
@@ -554,7 +554,7 @@ describe("what comes next", () => {
     const href = startRun([
       { id: uid(5), title: "T5" },
       { id: uid(6), title: "T6" },
-    ]);
+    ])!;
     const first = href.includes(uid(5)) ? uid(5) : uid(6);
     play(href, { [`GET /items/${uid(6)}`]: item(6, "movie") });
     await until(() => screen.queryByRole("button", { name: "Next" }));

@@ -40,9 +40,9 @@ import { RuleEditor } from "../components/rule-editor";
 import { ShareDialog } from "../components/share-dialog";
 import { SmartBadge } from "../components/status-marks";
 import { BackLink, WatchDot } from "../components/tile";
-import { useWatchTogether } from "../hooks/use-watch-together";
+import { useWatchTogether } from "../components/together-row";
 import { PROGRESSED } from "../live";
-import { useMusicPlayer } from "../music-player";
+import { usePlay } from "../music/play";
 import { useSession } from "../session";
 
 const RING = "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z";
@@ -76,7 +76,7 @@ export default function PlaylistPage() {
   const { api, profile } = session;
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const player = useMusicPlayer();
+  const playSongs = usePlay();
   const path = { profileId: profile.id, playlistId };
   const p = { params: { path } };
   const container = { kind: "playlist", id: playlistId } as const;
@@ -120,7 +120,7 @@ export default function PlaylistPage() {
     ]);
   const songs = () => order.flatMap((r) => (r.song ? [r.song] : []));
   const start = (i: number, shuffle = false) =>
-    player?.play(songs(), i, pl.name, href, { shuffle, playlistId: pl.id });
+    playSongs(songs(), i, pl.name, href, { shuffle, playlistId: pl.id });
   const guarded = (run: () => unknown) => async () => {
     try {
       await run();
@@ -136,17 +136,9 @@ export default function PlaylistPage() {
       Play
     </button>
   ) : to ? (
-    <Link
-      className="btn p"
-      to={startHref(container, to.itemId, target)}
-      onClick={(ev) => {
-        if (!tg.member) return;
-        ev.preventDefault();
-        tg.playTogether();
-      }}
-    >
+    <Link className="btn p" to={startHref(container, to.itemId, target)} onClick={tg.play?.onClick}>
       <Icon name="play" size={16} />
-      {tg.member ? "Play together" : playLabel}
+      {tg.play?.label ?? playLabel}
     </Link>
   ) : null;
 
@@ -245,7 +237,7 @@ export default function PlaylistPage() {
         </MenuItem>
       </>,
     );
-  if (!music && to) sections.push(tg.rows);
+  if (!music && to) sections.push(tg.row);
   if (adult)
     sections.push(
       <>
@@ -313,7 +305,7 @@ export default function PlaylistPage() {
             {pl.durationMs ? <span>{minutes(pl.durationMs)}</span> : null}
             {pl.ownerName ? <span>{sharedBy(pl)}</span> : null}
           </div>
-          <div className="tgnote">{tg.note}</div>
+          {tg.note}
           <div className="actions crow">
             <div className="lead">
               {play}

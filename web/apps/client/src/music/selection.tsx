@@ -4,29 +4,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Icon } from "@rabbit-ears/web-ui";
 import { InBar } from "../shell/in-bar";
-import { AddAllToPlaylist, AddAllToStation } from "./seams";
-
-/**
- * A click's effect in the displayed order: Shift adds the run from a listed anchor through id and
- * keeps the anchor; any other click toggles id and anchors there.
- */
-export function clickPick(
-  order: string[],
-  picked: ReadonlySet<string>,
-  anchor: string | undefined,
-  id: string,
-  shift: boolean,
-) {
-  const next = new Set(picked);
-  const a = anchor === undefined ? -1 : order.indexOf(anchor);
-  if (shift && a >= 0) {
-    const b = order.indexOf(id);
-    for (const x of order.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(x);
-    return { picked: next, anchor };
-  }
-  if (!next.delete(id)) next.add(id);
-  return { picked: next, anchor: id };
-}
+import { clickPick } from "../components/select-bar";
 
 /** Selection over the items of order, the ids as the page lists them. */
 export function useSelection(order: string[]) {
@@ -134,23 +112,6 @@ export function Pickable({
         onClick={() => sel.enter(id)}
       >
         <span aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-/** What the picked items are added to. */
-export function SelectBar({ sel }: { sel: Selection }) {
-  const none = !sel.picked.size;
-  return (
-    <div className="selbar" role="toolbar" aria-label="Selection" hidden={!sel.on}>
-      <span className="grow" role="status">
-        {sel.picked.size} selected
-      </span>
-      <AddAllToPlaylist ids={sel.ids} kind="music" className="act" disabled={none} />
-      <AddAllToStation ids={sel.ids} kind="music" className="act" disabled={none} />
-      <button type="button" className="btn p" onClick={sel.leave}>
-        Done
       </button>
     </div>
   );

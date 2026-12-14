@@ -3,17 +3,13 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
-import { clock } from "@rabbit-ears/core/format";
-import { toast } from "@rabbit-ears/web-ui";
-import {
-  AlbumTile,
-  ArtistTile,
-  ChannelTile,
-  PersonTile,
-  VideoTile,
-} from "../components/browse-tiles";
+import { PersonTile } from "../components/browse-tiles";
+import { ChannelTile, VideoTile } from "../components/youtube-parts";
+import { AlbumTile, ArtistTile } from "../music/tiles";
 import { captionOf, Section, Tile, WatchDot } from "../components/tile";
 import { useStatuses } from "../hooks/use-statuses";
+import { SongRow } from "../music/rows";
+import { usePlay } from "../music/play";
 import { useSession } from "../session";
 
 type Results = Schemas["SearchResult"];
@@ -103,13 +99,13 @@ function Found({ q }: { q: string }) {
       {music ? (
         <Section label="Music">
           <h2 className="sec">Music</h2>
-          {r.songs.length ? <Songs songs={r.songs} /> : null}
+          {r.songs.length ? <Songs songs={r.songs} q={q} /> : null}
           <div className="grid sq">
             {r.albums.map((a) => (
-              <AlbumTile key={a.id} a={a} caption={a.artistName} />
+              <AlbumTile key={a.id} album={a} caption={a.artistName} />
             ))}
             {r.artists.map((a) => (
-              <ArtistTile key={a.id} a={a} />
+              <ArtistTile key={a.id} artist={a} />
             ))}
           </div>
         </Section>
@@ -135,24 +131,20 @@ function Found({ q }: { q: string }) {
   );
 }
 
-function Songs({ songs }: { songs: Schemas["MusicSong"][] }) {
+function Songs({ songs, q }: { songs: Schemas["MusicSong"][]; q: string }) {
+  const play = usePlay();
+  const href = `/search?q=${encodeURIComponent(q)}`;
   return (
     <ol className="tracks">
-      {songs.map((s) => (
-        <li key={s.id} className="qrow" data-id={s.id}>
-          <button
-            type="button"
-            className="tr"
-            // shortcut: the music engine is ported with the music batch; wire its play(songs, index, "Search", href) here.
-            onClick={() => toast("Music playback is not ported yet.")}
-          >
-            <b>
-              {s.title}
-              <span className="sub">{`${s.artistName} · ${s.albumTitle}`}</span>
-            </b>
-            <span className="t">{s.durationMs ? clock(s.durationMs / 1000) : ""}</span>
-          </button>
-        </li>
+      {songs.map((s, i) => (
+        <SongRow
+          key={s.id}
+          id={s.id}
+          title={s.title}
+          sub={`${s.artistName} · ${s.albumTitle}`}
+          ms={s.durationMs}
+          onPlay={() => play(songs, i, "Search", href)}
+        />
       ))}
     </ol>
   );

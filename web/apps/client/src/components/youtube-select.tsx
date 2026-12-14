@@ -11,38 +11,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ok } from "@rabbit-ears/core";
-import { markWatched } from "@rabbit-ears/core/watched";
-import { Icon, Menu, messageOf, toast } from "@rabbit-ears/web-ui";
-import { useSession } from "../session";
+import { Icon } from "@rabbit-ears/web-ui";
 import { InBar } from "../shell/in-bar";
-import { AudienceRows } from "./menu-rows";
-import { WatchIcon } from "./youtube-parts";
-
-export type SelectKind = "video" | "channel";
-
-/**
- * A click's effect in the displayed order: Shift adds the run from a listed anchor through id and
- * keeps the anchor; any other click toggles id and anchors there.
- */
-export function clickPick(
-  order: string[],
-  picked: ReadonlySet<string>,
-  anchor: string | undefined,
-  id: string,
-  shift: boolean,
-) {
-  const next = new Set(picked);
-  const a = anchor === undefined ? -1 : order.indexOf(anchor);
-  if (shift && a >= 0) {
-    const b = order.indexOf(id);
-    for (const x of order.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(x);
-    return { picked: next, anchor };
-  }
-  if (!next.delete(id)) next.add(id);
-  return { picked: next, anchor: id };
-}
+import { clickPick, SelectBar } from "./select-bar";
 
 interface Selecting {
   on: boolean;
@@ -122,15 +93,17 @@ export function SelectList({ className, children }: { className: string; childre
  * Selection over the SelectTiles drawn in children, in the order they are shown: the Select
  * button rides in the top bar, and the action bar follows.
  */
-export function SelectionScope({ kind, children }: { kind: SelectKind; children: ReactNode }) {
-  const session = useSession();
-  const { api, profile } = session;
-  const qc = useQueryClient();
+export function SelectionScope({
+  kind,
+  children,
+}: {
+  kind: "video" | "channel";
+  children: ReactNode;
+}) {
   const [on, setOn] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const anchor = useRef<string | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
-  const done = useRef<HTMLButtonElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const first = useRef<string | undefined>(undefined);
   const order = () =>
@@ -145,7 +118,7 @@ export function SelectionScope({ kind, children }: { kind: SelectKind; children:
     setOn(true);
   };
   const leave = () => {
-    const fromBar = !!done.current?.closest(".selbar")?.contains(document.activeElement);
+    const fromBar = !!document.activeElement?.closest(".selbar");
     setOn(false);
     setPicked(new Set());
     anchor.current = undefined;
@@ -161,7 +134,11 @@ export function SelectionScope({ kind, children }: { kind: SelectKind; children:
   useEffect(() => {
     if (!on) return;
     const tiles = [...(root.current?.querySelectorAll<HTMLElement>("[data-id]") ?? [])];
-    (tiles.find((t) => t.dataset.id === first.current) ?? tiles[0] ?? done.current)?.focus();
+    (
+      tiles.find((t) => t.dataset.id === first.current) ??
+      tiles[0] ??
+      document.querySelector<HTMLElement>(".selbar .btn.p")
+    )?.focus();
   }, [on]);
 
   useEffect(() => {
@@ -181,16 +158,6 @@ export function SelectionScope({ kind, children }: { kind: SelectKind; children:
     return () => document.removeEventListener("keydown", key);
   }, [on]);
 
-  const act = (run: (itemIds: string[]) => Promise<unknown>) => async () => {
-    try {
-      await run(order().filter((id) => picked.has(id)));
-      leave();
-      await qc.invalidateQueries();
-    } catch (x) {
-      toast(messageOf(x));
-    }
-  };
-  const none = !picked.size;
   return (
     <Ctx.Provider value={{ on, picked, enter, click }}>
       <div ref={root} className={on ? "selecting" : undefined}>
@@ -209,49 +176,11 @@ export function SelectionScope({ kind, children }: { kind: SelectKind; children:
           <Icon name="select" size={22} />
         </button>
       </InBar>
-      <div className="selbar" role="toolbar" aria-label="Selection" hidden={!on}>
-        <span className="grow" role="status">{`${picked.size} selected`}</span>
-        <button
-          className="btn s act"
-          type="button"
-          disabled={none}
-          onClick={act((i) => markWatched(session, i, true))}
-        >
-          <WatchIcon status="watched" />
-          Mark watched
-        </button>
-        <button
-          className="btn s act"
-          type="button"
-          disabled={none}
-          onClick={act((i) => markWatched(session, i, false))}
-        >
-          <WatchIcon status="unwatched" />
-          Mark unwatched
-        </button>
-        {profile.kind === "adult" && kind === "channel" ? (
-          <Menu
-            label="For"
-            trigger={(p) => (
-              <button className="btn s act" type="button" disabled={none} {...p}>
-                For
-                <Icon name="down" size={14} />
-              </button>
-            )}
-          >
-            <AudienceRows
-              onPick={(audience) =>
-                act((itemIds) =>
-                  ok(api.PUT("/items/audience/batch", { body: { itemIds, audience } })),
-                )()
-              }
-            />
-          </Menu>
-        ) : null}
-        <button ref={done} className="btn p" type="button" onClick={leave}>
-          Done
-        </button>
-      </div>
+      <SelectBar
+        sel={{ on, picked, leave }}
+        ids={() => order().filter((id) => picked.has(id))}
+        kind={kind}
+      />
     </Ctx.Provider>
   );
 }

@@ -5,7 +5,8 @@ import { ok } from "@rabbit-ears/core";
 import { Dialog, ErrorLine, messageOf, reporter } from "@rabbit-ears/web-ui";
 import { SECTIONS_KEY } from "../device";
 import { useSession, type Session } from "../session";
-import { deviceSnapshot, type Snapshot } from "./capabilities";
+import type { Snapshot } from "../player/capabilities";
+import { deviceSnapshot } from "../player/device";
 import { Heading } from "./ui";
 
 /** The server keeps this much of a report's detail. */

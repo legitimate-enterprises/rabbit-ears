@@ -1,20 +1,20 @@
 // The views of the Music page: Albums, Artists, Songs, Playlists and Stations.
 import { type ReactNode } from "react";
-import { Link } from "react-router";
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { ok, paged, type Schemas } from "@rabbit-ears/core";
+import { ok, type Schemas } from "@rabbit-ears/core";
 import { WATCHED } from "../live";
-import { Icon } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
 import { FilterLine, useFilters, type Spec, type State } from "./filter-line";
-import { useStarred } from "./favorite";
+import { useStarred } from "../components/favorite-star";
 import { usePlay } from "./play";
 import { useMusic } from "./engine";
 import { albumsOf, artistsOf, songsOf } from "./queries";
 import { SongRow } from "./rows";
-import { NewPlaylist } from "./seams";
-import { Pickable, SelectBar, SelectButton, useSelection } from "./selection";
-import { AlbumTile, ArtistTile, PlaylistTile, StationTile } from "./tiles";
+import { SelectBar } from "../components/select-bar";
+import { Pickable, SelectButton, useSelection } from "./selection";
+import { PlaylistTile } from "../components/playlist-tiles";
+import { StationTiles } from "../components/station-tile";
+import { AlbumTile, ArtistTile } from "./tiles";
 
 type Album = Schemas["MusicAlbum"];
 type Kind = "album" | "artist" | "song";
@@ -84,7 +84,7 @@ function Frame({
       <section aria-label={label}>{children}</section>
       {sel ? (
         <>
-          <SelectBar sel={sel} />
+          <SelectBar sel={sel} kind="song" />
           <SelectButton sel={sel} />
         </>
       ) : null}
@@ -143,7 +143,7 @@ export function AlbumsView() {
                 ) : x.artist ? (
                   <ArtistTile key={x.artist.id} artist={x.artist} />
                 ) : x.playlist ? (
-                  <PlaylistTile key={x.playlist.id} playlist={x.playlist} />
+                  <PlaylistTile key={x.playlist.id} p={x.playlist} />
                 ) : null,
               )}
             </div>
@@ -290,99 +290,4 @@ export function SongsView() {
   );
 }
 
-/** Whether the profile gets a Playlists view: an adult always, a kid once a playlist is shared with them. */
-export function usePlaylistsShown() {
-  const { api, profile } = useSession();
-  return useSuspenseQuery({
-    queryKey: ["music", "has-playlists", profile.id],
-    queryFn: async () =>
-      profile.kind === "adult" ||
-      (await ok(
-        api.GET("/profiles/{profileId}/playlists", {
-          params: { path: { profileId: profile.id }, query: { kind: "music", limit: 1 } },
-        }),
-      ).then(
-        (p) => p.items.length > 0,
-        () => false,
-      )),
-    meta: { live: ["playlist"] },
-  }).data;
-}
-
-export function PlaylistsView() {
-  const { api, profile } = useSession();
-  const lists = useSuspenseQuery({
-    queryKey: ["music", "playlists", profile.id],
-    queryFn: () =>
-      paged((offset) =>
-        ok(
-          api.GET("/profiles/{profileId}/playlists", {
-            params: {
-              path: { profileId: profile.id },
-              query: { kind: "music", limit: 200, offset },
-            },
-          }),
-        ),
-      ),
-    meta: { live: ["playlist"] },
-  }).data;
-  return (
-    <Frame
-      label="Playlists"
-      line={
-        <div className="filters">
-          <span className="grow" />
-          {profile.kind === "adult" ? <NewPlaylist kind="music" /> : null}
-        </div>
-      }
-    >
-      {lists.length ? (
-        <div className="grid sq">
-          {lists.map((p) => (
-            <PlaylistTile key={p.id} playlist={p} />
-          ))}
-        </div>
-      ) : (
-        <p className="sub">No playlists yet.</p>
-      )}
-    </Frame>
-  );
-}
-
-export function StationsView() {
-  const { api, profile } = useSession();
-  const all = useSuspenseQuery({
-    queryKey: ["music", "stations"],
-    queryFn: () =>
-      paged((offset) =>
-        ok(api.GET("/stations", { params: { query: { kind: "music", limit: 200, offset } } })),
-      ),
-    meta: { live: ["station"] },
-  }).data;
-  return (
-    <Frame
-      label="Stations"
-      line={
-        <div className="filters">
-          <span className="grow" />
-          {profile.kind === "adult" ? (
-            <Link className="btn s" to="/station-new?kind=music">
-              <Icon name="plus" size={16} />
-              New station
-            </Link>
-          ) : null}
-        </div>
-      }
-    >
-      {all.length ? (
-        <div className="grid sq">
-          {all.map((st) => (
-            <StationTile key={st.id} station={st} />
-          ))}
-        </div>
-      ) : (
-        <p className="sub">No stations yet.</p>
-      )}
-    </Frame>
-  );
-}
+export const StationsView = () => <StationTiles kind="music" />;

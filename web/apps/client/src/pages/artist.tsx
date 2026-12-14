@@ -6,8 +6,8 @@ import { artOf } from "@rabbit-ears/core/artwork";
 import { plural } from "@rabbit-ears/core/format";
 import { Art } from "@rabbit-ears/web-ui";
 import { BackLink } from "../components/tile";
-import { FavoriteStar } from "../music/favorite";
-import { MoreMenu } from "../music/more";
+import { FavoriteStar } from "../components/favorite-star";
+import { MusicMore } from "../music/more";
 import { Meta } from "../music/parts";
 import { PlayRow } from "../music/play-row";
 import { usePlay } from "../music/play";
@@ -58,7 +58,7 @@ export default function ArtistPage() {
             href={href}
           >
             <FavoriteStar kind="artist" id={a.id} />
-            <MoreMenu what={a.id} />
+            <MusicMore what={a.id} />
           </PlayRow>
           {a.overview ? <p className="synopsis">{a.overview}</p> : null}
         </div>
@@ -79,7 +79,7 @@ export default function ArtistPage() {
                 end={
                   <>
                     <FavoriteStar kind="song" id={s.id} open />
-                    <MoreMenu what={s.id} goAlbum={s.albumId} />
+                    <MusicMore what={s.id} goAlbum={s.albumId} />
                   </>
                 }
               />

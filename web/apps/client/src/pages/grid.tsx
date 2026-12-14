@@ -1,24 +1,20 @@
 // TV and Movies share one grid: view tabs, filters, sort, and unwatched markers drawn from the
 // profile's watch state, a Playlists view, a Collections view for Movies, and Stations.
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { items, playFraction, showProgress, title, watchStates } from "@rabbit-ears/core/data";
-import { favoriteIds } from "@rabbit-ears/core/favorites";
 import { movieSub, showSub } from "@rabbit-ears/core/format";
 import { showStatus, watchStatus } from "@rabbit-ears/core/watched";
-import { Icon } from "@rabbit-ears/web-ui";
 import { arrange, statsOf } from "../browse";
-import { CollectionTile, PlaylistTile, StationTile, ViewTabs } from "../components/browse-tiles";
+import { CollectionTile, ViewTabs } from "../components/browse-tiles";
+import { PlaylistsView, usePlaylistsShown } from "../components/playlist-tiles";
+import { StationTiles } from "../components/station-tile";
 import { Controls, useControls, type Spec } from "../components/controls";
-import {
-  AUDIENCES,
-  PickBox,
-  SelectBar,
-  SelectToggle,
-  useSelection,
-} from "../components/select-bar";
+import { starredQuery } from "../components/favorite-star";
+import { AUDIENCES } from "../components/menu-rows";
+import { PickBox, SelectBar, SelectToggle, useSelection } from "../components/select-bar";
 import { Section, Tile, WatchDot } from "../components/tile";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
@@ -34,24 +30,8 @@ const upgrade = (query: URLSearchParams) => {
 };
 
 export default function GridPage({ kind }: { kind: Kind }) {
-  const { api, profile } = useSession();
   const view = useSearchParams()[0].get("view");
-  // A kid has a Playlists view once a playlist of this kind is shared with them; a failed check shows none.
-  const { data: shown } = useSuspenseQuery({
-    queryKey: ["has-playlists", kind, profile.id],
-    queryFn: () =>
-      profile.kind === "adult"
-        ? true
-        : ok(
-            api.GET("/profiles/{profileId}/playlists", {
-              params: { path: { profileId: profile.id }, query: { kind, limit: 1 } },
-            }),
-          ).then(
-            (p) => p.items.length > 0,
-            () => false,
-          ),
-    meta: { live: ["playlist"] },
-  });
+  const shown = usePlaylistsShown(kind);
   const playlists = shown && view === "playlists";
   const collections = kind === "movies" && view === "collections";
   const stations = view === "stations";
@@ -71,7 +51,7 @@ export default function GridPage({ kind }: { kind: Kind }) {
         />
       </div>
       {stations ? (
-        <StationsView kind={kind} />
+        <StationTiles kind={kind} />
       ) : collections ? (
         <CollectionsView />
       ) : playlists ? (
@@ -79,42 +59,6 @@ export default function GridPage({ kind }: { kind: Kind }) {
       ) : (
         <Library key={kind} kind={kind} />
       )}
-    </>
-  );
-}
-
-function StationsView({ kind }: { kind: Kind }) {
-  const { api, profile } = useSession();
-  const { data: all } = useSuspenseQuery({
-    queryKey: ["stations", kind],
-    queryFn: () =>
-      paged((offset) =>
-        ok(api.GET("/stations", { params: { query: { kind, limit: 200, offset } } })),
-      ),
-    meta: { live: ["station"] },
-  });
-  return (
-    <>
-      <div className="filters">
-        <span className="grow" />
-        {profile.kind === "adult" ? (
-          <Link className="btn s" to={`/station-new?kind=${kind}`}>
-            <Icon name="plus" size={16} />
-            New station
-          </Link>
-        ) : null}
-      </div>
-      <Section label="Stations">
-        {all.length ? (
-          <div className="grid st">
-            {all.map((s) => (
-              <StationTile key={s.id} s={s} />
-            ))}
-          </div>
-        ) : (
-          <p className="sub">No stations yet.</p>
-        )}
-      </Section>
     </>
   );
 }
@@ -139,41 +83,6 @@ function CollectionsView() {
         <p className="sub">No collections yet.</p>
       )}
     </Section>
-  );
-}
-
-function PlaylistsView({ kind }: { kind: Kind }) {
-  const { api, profile } = useSession();
-  const { data: all } = useSuspenseQuery({
-    queryKey: ["playlists", kind, profile.id],
-    queryFn: () =>
-      paged((offset) =>
-        ok(
-          api.GET("/profiles/{profileId}/playlists", {
-            params: { path: { profileId: profile.id }, query: { kind, limit: 200, offset } },
-          }),
-        ),
-      ),
-    meta: { live: ["playlist"] },
-  });
-  return (
-    <>
-      <div className="filters">
-        <span className="grow" />
-        {/* shortcut: an adult's New playlist button (name dialog, Smart switch) comes with the playlist batch's dialog; wire it here. */}
-      </div>
-      <Section label="Playlists">
-        {all.length ? (
-          <div className="grid sq">
-            {all.map((p) => (
-              <PlaylistTile key={p.id} p={p} />
-            ))}
-          </div>
-        ) : (
-          <p className="sub">No playlists yet.</p>
-        )}
-      </Section>
-    </>
   );
 }
 
@@ -238,8 +147,7 @@ function Library({ kind }: { kind: Kind }) {
   const wanted = [
     favorites && {
       key: "starred",
-      queryKey: ["favorite-ids", itemKind, profile.id],
-      queryFn: () => favoriteIds(session, itemKind),
+      ...starredQuery(session, itemKind),
       // No live event says a favorite changed, so each visit reads them again.
       staleTime: 0,
     },

@@ -9,7 +9,17 @@ import { useWatchTogether, type WatchTogether } from "./together-row";
 import { AudienceRows, MenuRow } from "./menu-rows";
 import { useSession, type Session } from "../session";
 
-export type MoreKind = "movie" | "episode" | "video" | "show" | "season" | "collection";
+export type MoreKind =
+  | "movie"
+  | "episode"
+  | "video"
+  | "song"
+  | "show"
+  | "season"
+  | "album"
+  | "artist"
+  | "collection"
+  | "channel";
 
 export type MoreRow =
   | "startOver"
@@ -20,6 +30,8 @@ export type MoreRow =
   | "together"
   | "goShow"
   | "goSeason"
+  | "goArtist"
+  | "goAlbum"
   | "goChannel"
   | "addPlaylist"
   | "addStation"
@@ -34,10 +46,20 @@ export interface MoreFlags {
 const GO: Partial<Record<MoreKind, MoreRow[]>> = {
   episode: ["goShow", "goSeason"],
   season: ["goShow"],
+  song: ["goArtist", "goAlbum"],
+  album: ["goArtist"],
   video: ["goChannel"],
 };
-const TOGETHER: MoreKind[] = ["movie", "episode", "video", "show", "season", "collection"];
-const FOR: MoreKind[] = ["movie", "show", "season", "episode", "video"];
+const TOGETHER: MoreKind[] = [
+  "movie",
+  "episode",
+  "video",
+  "show",
+  "season",
+  "channel",
+  "collection",
+];
+const FOR: MoreKind[] = ["movie", "show", "season", "episode", "video", "channel"];
 const ITEM: MoreKind[] = ["movie", "episode", "video"];
 
 /**

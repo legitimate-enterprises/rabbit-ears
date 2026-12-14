@@ -7,7 +7,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged } from "@rabbit-ears/core";
 import { clock } from "@rabbit-ears/core/format";
-import { favoriteIds } from "@rabbit-ears/core/favorites";
 import { describe, type PlayRow, type PlaylistEntry } from "@rabbit-ears/core/playlists";
 import type { Song } from "@rabbit-ears/core/queue";
 import { Art, Icon, Menu, MenuItem, messageOf } from "@rabbit-ears/web-ui";
@@ -15,10 +14,9 @@ import { useSession } from "../session";
 import { AddToPlaylist, AddToStation } from "./add-to-playlist";
 import { FavoriteStar } from "./favorite-star";
 
-/** Every entry of the playlist, its play order, and which songs the profile starred. */
+/** Every entry of the playlist, and its play order. */
 export function usePlaylistEntries(playlistId: string) {
-  const session = useSession();
-  const { api, profile } = session;
+  const { api, profile } = useSession();
   const path = { profileId: profile.id, playlistId };
   return useSuspenseQuery({
     queryKey: ["playlist", playlistId, "entries"],
@@ -39,11 +37,7 @@ export function usePlaylistEntries(playlistId: string) {
           ),
         ),
       ]);
-      // The ids of the songs the profile favorited, read once for the page; none on a failed read.
-      const starred = entries.some((e) => e.song)
-        ? await favoriteIds(session, "song").catch(() => new Set<string>())
-        : new Set<string>();
-      return { entries, order, starred };
+      return { entries, order };
     },
     meta: { live: ["playlist"] },
   }).data;
@@ -130,11 +124,11 @@ export interface RowMarks {
 const time = (ms?: number) => (ms ? clock(ms / 1000) : "");
 
 /** A song row's star, after its length, and its More menu. */
-function SongEnd({ song, starred }: { song: Song; starred: Set<string> }) {
+function SongEnd({ song }: { song: Song }) {
   const { profile } = useSession();
   return (
     <>
-      <FavoriteStar kind="song" id={song.id} initial={starred.has(song.id)} />
+      <FavoriteStar kind="song" id={song.id} open />
       <Menu
         label="More"
         trigger={(p) => (
@@ -170,7 +164,7 @@ export function EntryList({
   on: (e: PlaylistEntry, href: string, order: PlayRow[]) => void;
   marks?: (e: PlaylistEntry, order: PlayRow[], at: number, all: PlaylistEntry[]) => RowMarks;
 }) {
-  const { entries, order, starred } = usePlaylistEntries(playlistId);
+  const { entries, order } = usePlaylistEntries(playlistId);
   const list = useRef<HTMLOListElement>(null);
   const [over, setOver] = useState(-1);
   const from = useRef(-1);
@@ -246,7 +240,7 @@ export function EntryList({
                     <Icon name="x" size={16} />
                   </button>
                 ) : null}
-                {e.song ? <SongEnd song={e.song} starred={starred} /> : null}
+                {e.song ? <SongEnd song={e.song} /> : null}
               </li>
             );
           })}

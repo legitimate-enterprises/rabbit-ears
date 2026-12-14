@@ -17,8 +17,7 @@ import { airDate, left, runtime, subtitles } from "@rabbit-ears/core/format";
 import { watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import {
   Crumb,
   EpisodeRow,
@@ -38,7 +37,7 @@ import { CastRow, CrewRow } from "../components/people-row";
 import { useWatchTogether } from "../components/together-row";
 import { BackLink } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
-import { WatchedBar } from "../components/watched-bar";
+import { WatchedBar } from "../components/tile";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 
@@ -131,7 +130,7 @@ export default function EpisodePage() {
                   goShow: <MenuItem to={`/show/${sh.id}`}>Go to show</MenuItem>,
                   goSeason: <MenuItem to={`/season/${se.id}`}>Go to season</MenuItem>,
                   addPlaylist: <AddToPlaylist kind="tv" what={e.id} as="menu" />,
-                  addStation: <AddToStation kind="tv" what={e.id} as="menuitem" />,
+                  addStation: <AddToStation kind="tv" what={e.id} as="menu" />,
                   for: <ForRows itemId={sh.id} current={sh.audience} clearable />,
                 }}
               />

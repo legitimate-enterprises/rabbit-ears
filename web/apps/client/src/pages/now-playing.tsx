@@ -8,10 +8,10 @@ import { caption, programTitle } from "@rabbit-ears/core/stations";
 import { Icon, Logo } from "@rabbit-ears/web-ui";
 import { BackLink } from "../components/tile";
 import { useMusic, type Music } from "../music/engine";
-import { FavoriteStar } from "../music/favorite";
+import { FavoriteStar } from "../components/favorite-star";
 import { IconBtn } from "../music/parts";
 import { SongRow, time, useReorder } from "../music/rows";
-import { AddToPlaylist, AddToStation } from "../music/seams";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import { AlbumArt } from "../music/tiles";
 import { useSession } from "../session";
 

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { join } from "@rabbit-ears/core/format";
 import { Icon, messageOf, toast } from "@rabbit-ears/web-ui";
-import { startRun, type Pick } from "../player/shuffle-run";
+import { startRun, type Pick } from "@rabbit-ears/core/shuffle-run";
 import type { WatchTogether } from "./together-row";
 
 export function ActionRow({
@@ -81,7 +81,7 @@ export function ShuffleButton({ picks }: { picks: Pick[] }) {
       title="Shuffle"
       onClick={() => {
         try {
-          void navigate(startRun(picks));
+          void navigate(startRun(picks)!);
         } catch (x) {
           toast(messageOf(x));
         }

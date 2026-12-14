@@ -4,12 +4,13 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ok, type Schemas } from "@rabbit-ears/core";
+import { ok } from "@rabbit-ears/core";
 import { markWatched } from "@rabbit-ears/core/watched";
 import { Icon, Menu, messageOf, toast } from "@rabbit-ears/web-ui";
 import { InBar } from "../shell/in-bar";
 import { useSession } from "../session";
-import { Row } from "./controls";
+import { AddToPlaylist, AddToStation } from "./add-to-playlist";
+import { AudienceRows } from "./menu-rows";
 
 export type SelectKind = "movie" | "show" | "channel" | "video" | "album" | "artist" | "song";
 type List = "movies" | "tv" | "music";
@@ -23,12 +24,6 @@ const LIST: Partial<Record<SelectKind, List>> = {
   artist: "music",
   song: "music",
 };
-
-export const AUDIENCES = [
-  ["adults", "Adults"],
-  ["everyone", "Everyone"],
-  ["kids", "Kids"],
-] as const satisfies [Schemas["Audience"], string][];
 
 /**
  * A click's effect in the displayed order: Shift adds the run from a listed anchor through id and
@@ -193,29 +188,23 @@ export function PickBox({
 
 /**
  * The bar of what applies to the picks: mark watched or unwatched, a For audience (an adult's,
- * of kinds that have one), and adds — the seam where adding the picks to a playlist or a
- * station is wired in.
+ * of kinds that have one), and Add to playlist and Add to station for kinds a playlist holds.
  */
 export function SelectBar({
   sel,
   kind,
-  adds,
+  ids = () => sel.ids ?? [],
 }: {
-  sel: Selection;
+  sel: Pick<Selection, "on" | "picked" | "leave"> & { ids?: string[] };
   kind: SelectKind;
-  /**
-   * shortcut: the Add to playlist and Add to station buttons come from
-   * components/add-to-playlist.tsx and components/add-to-station.tsx, which another batch ports;
-   * until they are given here, the bar offers neither.
-   */
-  adds?: (list: List, ids: string[]) => ReactNode;
+  /** The picks in the order listed, when sel does not hold them. */
+  ids?: () => string[];
 }) {
   const session = useSession();
   const qc = useQueryClient();
-  if (!sel.on) return null;
   const adult = session.profile.kind === "adult";
   const list = LIST[kind];
-  const none = sel.ids.length === 0;
+  const none = sel.picked.size === 0;
   const done = async (run: () => Promise<unknown>) => {
     try {
       await run();
@@ -225,9 +214,9 @@ export function SelectBar({
       toast(messageOf(x));
     }
   };
-  const watched = (value: boolean) => done(() => markWatched(session, sel.ids, value));
+  const watched = (value: boolean) => done(() => markWatched(session, ids(), value));
   return (
-    <div className="selbar" role="toolbar" aria-label="Selection">
+    <div className="selbar" role="toolbar" aria-label="Selection" hidden={!sel.on}>
       <span className="grow" role="status">
         {sel.picked.size} selected
       </span>
@@ -271,28 +260,23 @@ export function SelectBar({
             </button>
           )}
         >
-          {AUDIENCES.map(([audience, label]) => (
-            <Row
-              key={audience}
-              k={audience}
-              radio
-              checked={false}
-              onSelect={() =>
-                done(() =>
-                  ok(
-                    session.api.PUT("/items/audience/batch", {
-                      body: { itemIds: sel.ids, audience },
-                    }),
-                  ),
-                )
-              }
-            >
-              {label}
-            </Row>
-          ))}
+          <AudienceRows
+            onPick={(audience) =>
+              done(() =>
+                ok(
+                  session.api.PUT("/items/audience/batch", { body: { itemIds: ids(), audience } }),
+                ),
+              )
+            }
+          />
         </Menu>
       )}
-      {list && adds ? adds(list, sel.ids) : null}
+      {list ? (
+        <>
+          <AddToPlaylist kind={list} ids={ids} className="act" disabled={none} />
+          <AddToStation kind={list} ids={ids} className="act" disabled={none} />
+        </>
+      ) : null}
       <button type="button" className="btn p" onClick={() => sel.leave()}>
         Done
       </button>

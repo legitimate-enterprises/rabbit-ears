@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApi } from "@rabbit-ears/core";
 import { mbps, resolutionLabel } from "@rabbit-ears/core/quality";
-import { Playback, srtToVtt } from "./playback";
+import { Playback, srtToVtt, tuneStation } from "./playback";
 import type { Snapshot } from "./capabilities";
 import { uid } from "@rabbit-ears/core/uid";
 
@@ -46,6 +46,8 @@ function setup(answers: Record<string, () => Response>) {
     pb: new Playback(api, { profileId: uid(2), itemId: uid(5), snapshot: async () => snap }),
   };
 }
+vi.mock("./device", () => ({ deviceSnapshot: async () => snap }));
+
 const json =
   (b: unknown, status = 200) =>
   () =>
@@ -251,5 +253,25 @@ describe("helpers", () => {
       resolutionLabel(1600, 600),
       resolutionLabel(1200, 500),
     ]).toEqual(["4K", "1080p", "720p", "480p", "1080p", "720p"]);
+  });
+});
+
+describe("tuneStation", () => {
+  it("starts a session on the station's live stream", async () => {
+    const calls: { key: string; body: unknown }[] = [];
+    const api = createApi({
+      baseUrl: "http://x/api/v2",
+      fetch: async (req) => {
+        calls.push({ key: `${req.method} ${new URL(req.url).pathname}`, body: await req.json() });
+        return json({ stream: stream(), onAir: { status: "on_air", upNext: [] } }, 201)();
+      },
+    });
+    const t = await tuneStation(api, uid(4));
+    expect(t.state).toBe("on_air");
+    if (t.state !== "on_air") return;
+    expect(t.session.stream.sessionId).toBe(uid(7));
+    expect(calls).toEqual([
+      { key: `POST /api/v2/stations/${uid(4)}/playback`, body: { snapshot: snap, live: true } },
+    ]);
   });
 });

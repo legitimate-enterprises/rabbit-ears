@@ -10,8 +10,7 @@ import { continues, getProgress, startHref, type Container } from "@rabbit-ears/
 import { watchStatus } from "@rabbit-ears/core/watched";
 import { Art, Icon } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink, PlaySpan, ShuffleButton } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import { Synopsis } from "../components/detail-parts";
 import { FavoriteStar } from "../components/favorite-star";
 import { MoreMenu, WithTogether } from "../components/more-menu";
@@ -122,7 +121,7 @@ export default function CollectionPage() {
                     <AddToPlaylist kind="movies" what={{ collectionId: c.id }} as="menu" />
                   ),
                   addStation: (
-                    <AddToStation kind="movies" what={{ collectionId: c.id }} as="menuitem" />
+                    <AddToStation kind="movies" what={{ collectionId: c.id }} as="menu" />
                   ),
                 }}
               />

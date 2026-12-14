@@ -19,7 +19,7 @@ import { Art, Icon } from "@rabbit-ears/web-ui";
 import { deviceSnapshot } from "../player/device";
 import { useSession } from "../session";
 import { WatchDot } from "./tile";
-import { WatchedBar } from "./watched-bar";
+import { WatchedBar } from "./tile";
 
 export const seasonName = (se: Item) =>
   se.seasonNumber === 0 ? "Specials" : `Season ${se.seasonNumber}`;

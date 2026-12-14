@@ -12,15 +12,15 @@ import {
 import { ok, paged, type Api, type Schemas } from "@rabbit-ears/core";
 import { artOf } from "@rabbit-ears/core/artwork";
 import { resumeFraction } from "@rabbit-ears/core/data";
-import { favoriteIds, favorites, setFavorite } from "@rabbit-ears/core/favorites";
+import { favoriteIds } from "@rabbit-ears/core/favorites";
 import { plural, videoSub } from "@rabbit-ears/core/format";
 import { watchStatus, type WatchStatus } from "@rabbit-ears/core/watched";
-import { Art, Icon, messageOf, toast } from "@rabbit-ears/web-ui";
+import { Art, messageOf, toast } from "@rabbit-ears/web-ui";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
 import { SelectList, SelectTile } from "./youtube-select";
 import { keepInAddress } from "./youtube-controls";
-import { WatchDot } from "./tile";
+import { WatchDot, WatchedBar } from "./tile";
 
 export type Video = Schemas["YouTubeVideo"];
 export type Channel = Schemas["YouTubeChannel"];
@@ -86,34 +86,6 @@ export function WatchToggle({
   );
 }
 
-/** The Favorite toggle for item id: disabled until the profile's favorites say which it is. */
-export function FavoriteStar({ kind, id }: { kind: Schemas["FavoriteKind"]; id: string }) {
-  const session = useSession();
-  const qc = useQueryClient();
-  const all = useQuery({ queryKey: ["favorites", kind], queryFn: () => favorites(session, kind) });
-  const on = !!all.data?.some((f) => f.itemId === id);
-  return (
-    <button
-      type="button"
-      className="btn s star"
-      aria-label="Favorite"
-      title="Favorite"
-      aria-pressed={on}
-      disabled={!all.data}
-      onClick={async () => {
-        try {
-          await setFavorite(session, id, !on);
-          await qc.invalidateQueries({ queryKey: ["favorites"] });
-        } catch (x) {
-          toast(messageOf(x));
-        }
-      }}
-    >
-      <Icon name="star" size={16} fill={on ? "currentColor" : "none"} />
-    </button>
-  );
-}
-
 /** A video's thumbnail with the unwatched dot and the progress of one in progress. */
 export function VideoTile({ v, withChannel }: { v: Video; withChannel: boolean }) {
   const f = resumeFraction(v, v.durationMs);
@@ -123,11 +95,7 @@ export function VideoTile({ v, withChannel }: { v: Video; withChannel: boolean }
         <Link className="poster vid" to={`/video/${v.id}`} {...select}>
           <Art id={v.id} src={artOf(v.posterUrl)} kind="video" cls="v" exposed={f !== undefined}>
             <WatchDot status={watchStatus(v)} />
-            {f === undefined ? null : (
-              <div className="bar" role="img" aria-label={`${Math.round(f * 100)} percent watched`}>
-                <div style={{ width: `${Math.min(100, Math.max(0, f * 100))}%` }} />
-              </div>
-            )}
+            {f === undefined ? null : <WatchedBar fraction={f} />}
           </Art>
           <b>{v.title}</b>
           <span className="sub">{videoSub(v, withChannel)}</span>

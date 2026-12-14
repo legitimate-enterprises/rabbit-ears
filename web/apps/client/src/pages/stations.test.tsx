@@ -1,10 +1,9 @@
 // The Stations page, a station's page and its editor, against a mocked API.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { localDate } from "@rabbit-ears/core/stations";
 import { uid } from "@rabbit-ears/core/uid";
-import { seams } from "../stations/seams";
 import {
   later,
   onNow,
@@ -19,10 +18,41 @@ import { calls, json, me, none, page, renderApp, shell } from "../test-support";
 const PL = `/profiles/${uid(1)}/playlists/${uid(9)}`;
 const text = (els: Iterable<Element>) => [...els].map((e) => e.textContent);
 
+// The playlist's own list and rules editor, which their own tests cover, as what the page hands them.
+vi.mock("../components/entry-list", () => ({
+  useEntryEdits: (_id: string, changed: () => void) => ({ remove: async () => changed() }),
+  EntryList: (p: { playlistId: string; canEdit: boolean; edits: { remove(): Promise<void> } }) => (
+    <>
+      <p>contents of {p.playlistId}</p>
+      <p>{p.canEdit ? "editable" : "read only"}</p>
+      <button type="button" onClick={() => void p.edits.remove()}>
+        edit
+      </button>
+    </>
+  ),
+}));
+vi.mock("../components/rule-editor", () => ({
+  RuleEditor: (p: {
+    heading: string;
+    rules?: unknown;
+    save: (d: unknown) => Promise<unknown>;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label={p.heading}>
+      <span>{p.rules ? "has rules" : "no rules"}</span>
+      <button
+        type="button"
+        onClick={() => void p.save({ rules: { match: "all", groups: [] } }).then(p.onClose)}
+      >
+        save rules
+      </button>
+    </div>
+  ),
+}));
+
 beforeEach(() => {
   calls.length = 0;
   localStorage.clear();
-  for (const k of Object.keys(seams)) delete seams[k as keyof typeof seams];
 });
 
 describe("Stations", () => {
@@ -188,7 +218,6 @@ describe("Station page", () => {
   });
 
   it("shows the rating and offers no Edit, contents or rules to another adult of the household", async () => {
-    seams.Contents = () => <p>contents</p>;
     renderApp(`/station/${uid(4)}`, routes({ rating: "PG-13", mine: false }));
     expect(await screen.findByRole("heading", { level: 1, name: "The Big Screen" })).toBeTruthy();
     expect(text(document.querySelectorAll(".info .meta > *"))).toEqual([
@@ -203,31 +232,21 @@ describe("Station page", () => {
   });
 
   it("hands its owner the playlist's contents, editable as the playlist allows", async () => {
-    let got: object | undefined;
-    seams.Contents = (p) => ((got = p), (<p>contents of {p.playlistId}</p>));
     renderApp(`/station/${uid(4)}`, routes());
     expect(await screen.findByText(`contents of ${uid(9)}`)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Contents" })).toBeTruthy();
-    expect(got).toMatchObject({ editable: true });
+    expect(screen.getByText("editable")).toBeTruthy();
   });
 
   it("shows a smart station's contents as read only", async () => {
-    let got: object | undefined;
-    seams.Contents = (p) => ((got = p), (<p>contents</p>));
     renderApp(
       `/station/${uid(4)}`,
       routes({ smart: true }, { [`GET ${PL}`]: playlist(9, "Rules", "movies", { smart: true }) }),
     );
-    await screen.findByText("contents");
-    expect(got).toMatchObject({ editable: false });
+    expect(await screen.findByText("read only")).toBeTruthy();
   });
 
   it("asks to reschedule after the owner edits the contents, and reads the station again on an answer", async () => {
-    seams.Contents = ({ onChange }) => (
-      <button type="button" onClick={onChange}>
-        edit
-      </button>
-    );
     renderApp(`/station/${uid(4)}`, routes({}, { [`POST /stations/${uid(4)}/reschedule`]: none }));
     const u = userEvent.setup();
     await u.click(await screen.findByRole("button", { name: "edit" }));
@@ -244,20 +263,7 @@ describe("Station page", () => {
       match: "all",
       groups: [{ match: "all", conditions: [{ field: "genre", operator: "is", text: "Horror" }] }],
     };
-    const Rules: NonNullable<typeof seams.RulesDialog> = ({ heading, rules, save, close }) => (
-      <div role="dialog" aria-label={heading}>
-        <span>{rules ? "has rules" : "no rules"}</span>
-        <button
-          type="button"
-          onClick={() => void save({ rules: { match: "all", groups: [] } }).then(close)}
-        >
-          save rules
-        </button>
-      </div>
-    );
-
     it("lets its owner hand what it plays to rules, after saying what that replaces", async () => {
-      seams.RulesDialog = Rules;
       renderApp(
         `/station/${uid(4)}`,
         routes({}, { [`PUT ${PL}/rules`]: rules, [`POST /stations/${uid(4)}/reschedule`]: none }),
@@ -284,7 +290,6 @@ describe("Station page", () => {
     });
 
     it("offers a smart station's owner Edit rules…, with the rules it has", async () => {
-      seams.RulesDialog = Rules;
       renderApp(
         `/station/${uid(4)}`,
         routes(
@@ -303,7 +308,6 @@ describe("Station page", () => {
     });
 
     it("offers none to an owner who only edits a playlist shared with them", async () => {
-      seams.RulesDialog = Rules;
       renderApp(
         `/station/${uid(4)}`,
         routes({}, { [`GET ${PL}`]: playlist(9, "Shared", "movies", { access: "write" }) }),

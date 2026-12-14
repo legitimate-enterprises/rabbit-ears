@@ -14,6 +14,7 @@ import type { PlaylistKind } from "@rabbit-ears/core/playlists";
 import { Dialog, ErrorLine, Field, Input, MenuItem, messageOf } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
 import { FormEnd } from "./dialogs";
+import { useReschedule } from "./station-dialogs";
 import { NameBadges } from "./status-marks";
 
 export type AddWhat = string | { collectionId: string };
@@ -28,6 +29,9 @@ export interface AddToProps {
   edition?: () => string | undefined;
   /** A secondary button (the default), or a row of a More menu. */
   as?: "button" | "menu";
+  /** Added to the button's classes, as "act" in a selection bar. */
+  className?: string;
+  disabled?: boolean;
 }
 
 type Target = { id: string; name: string; shared?: boolean; smart?: boolean };
@@ -116,6 +120,8 @@ function AddButton<T extends Target>({
   make,
   put,
   as,
+  className,
+  disabled,
   after,
 }: {
   label: string;
@@ -126,6 +132,8 @@ function AddButton<T extends Target>({
   make: (name: string) => Promise<T>;
   put: (target: T) => Promise<unknown>;
   as: "button" | "menu";
+  className?: string;
+  disabled?: boolean;
   after?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -159,7 +167,12 @@ function AddButton<T extends Target>({
       {as === "menu" ? (
         <MenuItem onSelect={() => setOpen(true)}>{text}</MenuItem>
       ) : (
-        <button className="btn s" type="button" onClick={() => setOpen(true)}>
+        <button
+          className={["btn s", className].filter(Boolean).join(" ")}
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(true)}
+        >
           {text}
         </button>
       )}
@@ -215,7 +228,7 @@ const writable = (api: Api, profileId: string, kind: PlaylistKind) =>
   ).then((all) => all.filter((p) => p.access !== "read" && !p.smart));
 
 /** Add to playlist: pick one of the playlists of kind the profile edits, or name a new one. */
-export function AddToPlaylist({ kind, what, ids, edition, as = "button" }: AddToProps) {
+export function AddToPlaylist({ kind, what, ids, edition, as = "button", ...button }: AddToProps) {
   const { api, profile } = useSession();
   const qc = useQueryClient();
   const [ask, asking] = useAskEdition();
@@ -226,6 +239,7 @@ export function AddToPlaylist({ kind, what, ids, edition, as = "button" }: AddTo
       scope={kind}
       noun="New playlist"
       as={as}
+      {...button}
       after={asking}
       list={() => writable(api, profile.id, kind)}
       make={(name) =>
@@ -256,59 +270,13 @@ const ownStations = async (api: Api, kind: PlaylistKind) =>
     )
   ).filter((s) => s.mine && !s.smart);
 
-/**
- * Reschedule now? once the owner has saved a station or changed what it plays: Now ends the
- * schedule after what is on, Later keeps it. Either answer runs onDone, then closes.
- */
-export function AskReschedule({
-  stationId,
-  onDone,
-  onClose,
-}: {
-  stationId: string;
-  onDone?: () => void;
-  onClose: () => void;
-}) {
-  const { api } = useSession();
-  const [error, setError] = useState<string>();
-  const later = () => {
-    onClose();
-    onDone?.();
-  };
-  return (
-    <Dialog title="Reschedule now?" onClose={later}>
-      <p className="sub">
-        Now: what is on finishes, then the new schedule starts. Later: what is scheduled plays out,
-        and the change follows as the schedule is extended.
-      </p>
-      <ErrorLine message={error} />
-      <div className="end">
-        <button className="btn s" type="button" onClick={later}>
-          Later
-        </button>
-        <button
-          className="btn p"
-          type="button"
-          onClick={() =>
-            ok(
-              api.POST("/stations/{stationId}/reschedule", { params: { path: { stationId } } }),
-            ).then(later, (x: unknown) => setError(messageOf(x)))
-          }
-        >
-          Now
-        </button>
-      </div>
-    </Dialog>
-  );
-}
-
 /** Add to station: pick one of the adult's own stations of kind, or name a new one; the pick's playlist gets the entry. */
-export function AddToStation({ kind, what, ids, edition, as = "button" }: AddToProps) {
+export function AddToStation({ kind, what, ids, edition, as = "button", ...button }: AddToProps) {
   const { api, profile } = useSession();
   const [ask, asking] = useAskEdition();
   // A station just made has nothing scheduled to keep.
   const made = useRef(new Set<string>());
-  const [reschedule, setReschedule] = useState<string>();
+  const reschedule = useReschedule();
   if (profile.kind !== "adult") return null;
   return (
     <AddButton<Station>
@@ -316,12 +284,11 @@ export function AddToStation({ kind, what, ids, edition, as = "button" }: AddToP
       scope={kind}
       noun="New station"
       as={as}
+      {...button}
       after={
         <>
           {asking}
-          {reschedule ? (
-            <AskReschedule stationId={reschedule} onClose={() => setReschedule(undefined)} />
-          ) : null}
+          {reschedule.dialog}
         </>
       }
       list={() => ownStations(api, kind)}
@@ -334,7 +301,7 @@ export function AddToStation({ kind, what, ids, edition, as = "button" }: AddToP
         await (ids
           ? addAll(api, profile.id, st.playlistId, ids())
           : addEntry(api, profile.id, st.playlistId, what!, edition, ask));
-        if (!made.current.has(st.id)) setReschedule(st.id);
+        if (!made.current.has(st.id)) reschedule.ask(st.id);
       }}
     />
   );

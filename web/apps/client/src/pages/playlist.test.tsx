@@ -7,10 +7,7 @@ import { uid } from "@rabbit-ears/core/uid";
 import { calls, item, json, me, none, page, renderApp, shell, ts } from "../test-support";
 
 const player = { play: vi.fn() };
-vi.mock("../music-player", async (orig) => ({
-  ...(await orig<typeof import("../music-player")>()),
-  useMusicPlayer: () => player,
-}));
+vi.mock("../music/play", () => ({ usePlay: () => player.play }));
 
 const P = `/profiles/${uid(1)}`;
 const L = uid(5);

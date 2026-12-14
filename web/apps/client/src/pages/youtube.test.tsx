@@ -3,7 +3,6 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
-import { seams } from "../stations/seams";
 import {
   channel,
   later,
@@ -35,7 +34,6 @@ const base = (extra: Record<string, unknown> = {}) =>
 beforeEach(() => {
   calls.length = 0;
   localStorage.clear();
-  for (const k of Object.keys(seams)) delete seams[k as keyof typeof seams];
 });
 
 describe("YouTube section", () => {
@@ -247,19 +245,23 @@ describe("YouTube playlists and stations", () => {
       "kind=youtube",
     );
     first.unmount();
-    seams.PlaylistsView = ({ kind }) => <p>playlists of {kind}</p>;
     renderApp(
       "/youtube?view=playlists",
       kid([pl(5, "Shop tours", { profileId: uid(1), access: "read", ownerName: "Helga" })]),
     );
-    expect(await screen.findByText("playlists of youtube")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Shop tours/ })).toBeTruthy();
     expect(tabs()).toEqual(["Videos", "Channels", "Playlists", "Stations"]);
   });
 
-  it("hands the Playlists view to its seam with the kind", async () => {
-    seams.PlaylistsView = ({ kind }) => <p>playlists of {kind}</p>;
-    renderApp("/youtube?view=playlists", base());
-    expect(await screen.findByText("playlists of youtube")).toBeTruthy();
+  it("shows the YouTube playlists in the Playlists view", async () => {
+    renderApp(
+      "/youtube?view=playlists",
+      base({ [`GET ${P}`]: page([pl(5, "Shop tours", { profileId: uid(1) })]) }),
+    );
+    expect(await screen.findByRole("link", { name: /Shop tours/ })).toBeTruthy();
+    expect(
+      calls.find((c) => c.key === `GET ${P}` && c.query.includes("limit=200"))!.query,
+    ).toContain("kind=youtube");
     expect(document.querySelector(".vt [aria-current=page]")!.textContent).toBe("Playlists");
   });
 
@@ -307,6 +309,8 @@ describe("YouTube playlists and stations", () => {
           clip(61, "Soldering basics", later(50)),
         ]),
         [`GET ${P}/${uid(9)}`]: pl(9, "Shop TV"),
+        [`GET ${P}/${uid(9)}/entries`]: page([]),
+        [`GET ${P}/${uid(9)}/play-order`]: page([]),
       }),
     );
     const u = userEvent.setup();
@@ -463,24 +467,16 @@ describe("Add to playlist and Add to station from a channel", () => {
 
   it("is not offered to a kid", async () => {
     renderApp(`/channel/${uid(40)}`, adds({ "GET /me": me(2) }));
-    await screen.findByRole("heading", { level: 1, name: "Workbench Weekly" });
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+    await open();
+    expect(await screen.findByRole("menuitem", { name: "Watch together" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Add to/ })).toBeNull();
   });
 
-  it("hands Add to playlist to its seam, with the channel", async () => {
-    let got: object | undefined;
-    seams.AddToPlaylist = (p) => (
-      (got = p),
-      (
-        <button role="menuitem" type="button">
-          Add to playlist
-        </button>
-      )
-    );
+  it("adds the channel to a playlist", async () => {
     renderApp(`/channel/${uid(40)}`, adds());
-    await open();
-    expect(await screen.findByRole("menuitem", { name: "Add to playlist" })).toBeTruthy();
-    expect(got).toMatchObject({ kind: "youtube", as: "menuitem" });
+    const u = await open();
+    await u.click(await screen.findByRole("menuitem", { name: "Add to playlist" }));
+    expect(await screen.findByRole("dialog", { name: "Add to playlist" })).toBeTruthy();
   });
 });
 
@@ -521,7 +517,6 @@ describe("Channel", () => {
   });
 
   it("holds Shuffle, Mark as watched, Favorite and More in the controls row beside Play", async () => {
-    seams.shuffle = () => {};
     renderApp(`/channel/${uid(40)}`, routes());
     await screen.findByRole("link", { name: /The dishwasher video/ });
     const row = [
@@ -572,12 +567,11 @@ describe("Channel", () => {
     expect(await screen.findByRole("button", { name: "Mark as unwatched" })).toBeTruthy();
   });
 
-  it("shuffles through the seam with the channel's videos", async () => {
-    let got: unknown;
-    seams.shuffle = (picks) => void (got = picks);
+  it("shuffles the channel's videos, from the start of the first", async () => {
     renderApp(`/channel/${uid(40)}`, routes());
     await userEvent.setup().click(await screen.findByRole("button", { name: "Shuffle" }));
-    expect(got).toBeTruthy();
+    await waitFor(() => expect(location.pathname).toBe(`/play/${uid(60)}`));
+    expect(location.search).toBe("?pos=0&shuffle=0");
   });
 
   describe("More", () => {
@@ -611,9 +605,12 @@ describe("Channel", () => {
           e.getAttribute("role") === "separator" ? "---" : e.textContent,
         ),
       ).toEqual([
+        "Watch together",
+        "---",
         "Allowed for kids on a list",
         "Ivy",
         "---",
+        "Add to playlist",
         "Add to station",
         "---",
         "For",
@@ -642,7 +639,9 @@ describe("Channel", () => {
     it("gives a kid neither For nor the allow list", async () => {
       renderApp(`/channel/${uid(40)}`, routes({ "GET /me": me(2) }));
       await screen.findByRole("link", { name: /The dishwasher video/ });
-      expect(screen.queryByRole("button", { name: "More" })).toBeNull();
+      await userEvent.setup().click(screen.getByRole("button", { name: "More" }));
+      const menu = await screen.findByRole("menu", { name: "More" });
+      expect(menu.textContent).toBe("Watch together");
     });
 
     it("keeps the choice and says why when the server refuses it", async () => {

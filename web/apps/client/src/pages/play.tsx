@@ -19,7 +19,7 @@ import {
   playerSnapshot,
   type Prepared,
 } from "../player/player";
-import { runNext } from "../player/shuffle-run";
+import { runNext } from "@rabbit-ears/core/shuffle-run";
 import { useSession } from "../session";
 
 export default function PlayPage() {

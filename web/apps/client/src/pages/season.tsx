@@ -16,8 +16,7 @@ import { join, plural, runtime } from "@rabbit-ears/core/format";
 import { countsOf, watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink, PlaySpan, ShuffleButton } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import {
   Crumb,
   EpisodeRow,
@@ -95,7 +94,7 @@ export default function SeasonPage() {
                   together: tg?.row,
                   goShow: <MenuItem to={`/show/${sh.id}`}>Go to show</MenuItem>,
                   addPlaylist: <AddToPlaylist kind="tv" what={se.id} as="menu" />,
-                  addStation: <AddToStation kind="tv" what={se.id} as="menuitem" />,
+                  addStation: <AddToStation kind="tv" what={se.id} as="menu" />,
                   for: <ForRows itemId={sh.id} current={sh.audience} clearable />,
                 }}
               />

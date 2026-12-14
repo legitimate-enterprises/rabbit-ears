@@ -9,8 +9,7 @@ import { hms, left, since, subtitles } from "@rabbit-ears/core/format";
 import { watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
-import { AddToPlaylist } from "../components/add-to-playlist";
-import { AddToStation } from "../components/add-to-station";
+import { AddToPlaylist, AddToStation } from "../components/add-to-playlist";
 import {
   FormatLine,
   Headline,
@@ -25,7 +24,7 @@ import { DismissRow, ForRows, MoreMenu } from "../components/more-menu";
 import { useWatchTogether } from "../components/together-row";
 import { BackLink } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
-import { WatchedBar } from "../components/watched-bar";
+import { WatchedBar } from "../components/tile";
 import { VideoTile } from "../components/youtube-parts";
 import { WATCHED } from "../live";
 import { useSession } from "../session";
@@ -109,7 +108,7 @@ export default function VideoPage() {
                   together: tg.row,
                   goChannel: <MenuItem to={`/channel/${v.channelId}`}>Go to channel</MenuItem>,
                   addPlaylist: <AddToPlaylist kind="youtube" what={v.id} as="menu" />,
-                  addStation: <AddToStation kind="youtube" what={v.id} as="menuitem" />,
+                  addStation: <AddToStation kind="youtube" what={v.id} as="menu" />,
                   for: channel && <ForRows itemId={v.channelId} current={channel.shownAudience} />,
                 }}
               />

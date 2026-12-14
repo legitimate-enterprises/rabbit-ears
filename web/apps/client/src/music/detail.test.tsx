@@ -8,16 +8,6 @@ import { music, resetMusic } from "./engine";
 import { base, json, none, page, resetSessions, stubBrowser, ts } from "./test-fixtures";
 
 vi.mock("hls.js", () => ({ default: class {} }));
-// What the playlists batch fills in: a row or a button that says what it adds.
-vi.mock("./seams", () => ({
-  AddToPlaylist: ({ row }: { row?: boolean }) =>
-    row ? <button role="menuitem">Add to playlist</button> : <button>Add to playlist</button>,
-  AddToStation: ({ row }: { row?: boolean }) =>
-    row ? <button role="menuitem">Add to station</button> : <button>Add to station</button>,
-  AddAllToPlaylist: () => null,
-  AddAllToStation: () => null,
-  NewPlaylist: () => null,
-}));
 
 const favs = `/profiles/${uid(1)}/favorites`;
 const routes = (active = 1) => ({

@@ -5,8 +5,8 @@ import { ok } from "@rabbit-ears/core";
 import { minutes, plural } from "@rabbit-ears/core/format";
 import { BackLink } from "../components/tile";
 import { useMusic } from "../music/engine";
-import { FavoriteStar } from "../music/favorite";
-import { MoreMenu } from "../music/more";
+import { FavoriteStar } from "../components/favorite-star";
+import { MusicMore } from "../music/more";
 import { Meta } from "../music/parts";
 import { usePlay } from "../music/play";
 import { PlayRow } from "../music/play-row";
@@ -53,7 +53,7 @@ export default function AlbumPage() {
           </Meta>
           <PlayRow songs={async () => songs} from={al.title} href={href}>
             <FavoriteStar kind="album" id={al.id} />
-            <MoreMenu what={al.id} goArtist={al.artistId} />
+            <MusicMore what={al.id} goArtist={al.artistId} />
           </PlayRow>
           {al.overview ? <p className="synopsis">{al.overview}</p> : null}
         </div>
@@ -74,7 +74,7 @@ export default function AlbumPage() {
               end={
                 <>
                   <FavoriteStar kind="song" id={s.id} open />
-                  <MoreMenu what={s.id} goArtist={s.artistId} />
+                  <MusicMore what={s.id} goArtist={s.artistId} />
                 </>
               }
             />

@@ -4,7 +4,9 @@
 import type { Api, Schemas } from "@rabbit-ears/core";
 import { ok, ApiError } from "@rabbit-ears/core";
 import { AUTO, type Quality, type Stream } from "@rabbit-ears/core/quality";
+import { tuneIn } from "@rabbit-ears/core/stations";
 import type { Groups, Snapshot } from "./capabilities";
+import { deviceSnapshot } from "./device";
 import { movedTo } from "./handoff";
 
 type Update = Schemas["PlaybackUpdate"];
@@ -224,3 +226,11 @@ export class Playback {
 /** SRT to WebVTT, since <track> reads only the latter. */
 export const srtToVtt = (srt: string) =>
   "WEBVTT\n\n" + srt.replace(/\r/g, "").replace(/(\d\d:\d\d:\d\d),(\d{3})/g, "$1.$2");
+
+/** Tunes in to a station: a session on its live stream, or what it shows while off the air. */
+export const tuneStation = (api: Api, stationId: string) =>
+  tuneIn(api, stationId, async () => {
+    const pb = new Playback(api, { stationId, snapshot: () => deviceSnapshot(), live: true });
+    await pb.start();
+    return pb;
+  });
