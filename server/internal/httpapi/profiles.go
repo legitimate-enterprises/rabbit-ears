@@ -590,7 +590,7 @@ func (s *Server) DeleteProfile(ctx context.Context, r api.DeleteProfileRequestOb
 		s.householdChanged(hh)
 		return api.DeleteProfile204Response{}, nil
 	}
-	return api.DeleteProfile204Response{}, s.deleteAccount(a, actor(ctx))
+	return api.DeleteProfile204Response{}, s.deleteAccount(a)
 }
 
 // owner returns the device household when its owner is the active profile.

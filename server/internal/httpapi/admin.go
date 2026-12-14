@@ -191,7 +191,7 @@ func (s *Server) DeleteAccount(ctx context.Context, r api.DeleteAccountRequestOb
 	if err != nil {
 		return nil, err
 	}
-	if err := s.deleteAccount(a, actor(ctx)); err != nil {
+	if err := s.deleteAccount(a); err != nil {
 		return nil, err
 	}
 	audit(ctx, "Deleted account ", logstore.Profile.Of(a.ID, a.Name))
@@ -200,7 +200,7 @@ func (s *Server) DeleteAccount(ctx context.Context, r api.DeleteAccountRequestOb
 
 // deleteAccount deletes a and every account that cascades from it, unless
 // the last active admin is among them.
-func (s *Server) deleteAccount(a *account.Account, by *uid.ID) error {
+func (s *Server) deleteAccount(a *account.Account) error {
 	gone, err := s.svc.Accounts.Repo().DeletedWith(a.ID)
 	if err != nil {
 		return err
@@ -208,7 +208,7 @@ func (s *Server) deleteAccount(a *account.Account, by *uid.ID) error {
 	if err := s.svc.Accounts.NotLastAdmin(gone...); err != nil {
 		return err
 	}
-	return s.removed(gone, func() (*service.SignedOut, error) { return s.svc.Accounts.Delete(a.ID, by) })
+	return s.removed(gone, func() (*service.SignedOut, error) { return s.svc.Accounts.Delete(a.ID) })
 }
 
 // removed runs del, which deletes the accounts in gone, and finishes what

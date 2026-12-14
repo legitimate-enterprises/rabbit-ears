@@ -58,7 +58,7 @@ func (s *AccountService) DeleteOwn(a *account.Account, by *uid.ID) (*SignedOut, 
 				return err
 			}
 		}
-		return deleteAccount(d, a.ID, out, by)
+		return deleteAccount(d, a.ID, out)
 	})
 }
 

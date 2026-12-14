@@ -488,13 +488,13 @@ func (s *AccountService) SignOutDevice(id uid.ID) (*SignedOut, error) {
 }
 
 // Delete removes an account and every account that cascades from it, signing
-// out the devices of any of them; by is who moves out those who stay.
-func (s *AccountService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
+// out the devices of any of them.
+func (s *AccountService) Delete(id uid.ID) (*SignedOut, error) {
 	out := &SignedOut{}
-	return out, db.InTx(s.d, func(d db.DBTX) error { return deleteAccount(d, id, out, by) })
+	return out, db.InTx(s.d, func(d db.DBTX) error { return deleteAccount(d, id, out) })
 }
 
-func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut, by *uid.ID) error {
+func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut) error {
 	accounts := account.New(d)
 	gone, err := accounts.DeletedWith(id)
 	if err != nil {

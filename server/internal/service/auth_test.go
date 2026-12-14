@@ -135,19 +135,19 @@ func TestDeletesRevokeDevicesActingAsAProfileTheyRemove(t *testing.T) {
 	}{
 		"the kid": {
 			func(s *service.Services, p profiles) (*service.SignedOut, error) {
-				return s.Accounts.Delete(p.kid.ID, nil)
+				return s.Accounts.Delete(p.kid.ID)
 			},
 			func(d devices) []uid.ID { return []uid.ID{d.tablet} },
 		},
 		"another adult of their household": {
 			func(s *service.Services, p profiles) (*service.SignedOut, error) {
-				return s.Accounts.Delete(p.member.ID, nil)
+				return s.Accounts.Delete(p.member.ID)
 			},
 			func(d devices) []uid.ID { return []uid.ID{d.phone} },
 		},
 		"their household's owner": {
 			func(s *service.Services, p profiles) (*service.SignedOut, error) {
-				return s.Accounts.Delete(p.adult.ID, nil)
+				return s.Accounts.Delete(p.adult.ID)
 			},
 			func(d devices) []uid.ID { return []uid.ID{d.tablet, d.phone, d.laptop} },
 		},
@@ -203,7 +203,7 @@ func TestDeletesRevokeDevicesActingAsAProfileTheyRemove(t *testing.T) {
 func TestWritesKeepTheLastAdmin(t *testing.T) {
 	for name, remove := range map[string]func(*service.Services, *account.Account) error{
 		"delete": func(s *service.Services, a *account.Account) error {
-			_, err := s.Accounts.Delete(a.ID, nil)
+			_, err := s.Accounts.Delete(a.ID)
 			return err
 		},
 		"delete own": func(s *service.Services, a *account.Account) error {
