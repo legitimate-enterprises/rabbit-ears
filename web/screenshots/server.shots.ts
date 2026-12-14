@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, requireEnv, session, shoot } from "./support";
+import { api, go, requireEnv, session, shoot } from "./support";
 
 const env = requireEnv(["SCREENSHOTS_ADMIN_EMAIL", "SCREENSHOTS_ADMIN_PASSWORD"]);
 const HOUSEHOLD = "The Riveras";
@@ -20,7 +20,7 @@ test("the admin pages' screenshots", async ({ page, request }) => {
     env.SCREENSHOTS_ADMIN_PASSWORD,
   );
   await page.addInitScript((t) => localStorage.setItem("rabbit-ears.admin.token", t), token);
-  await page.goto("/#/admin/dashboard");
+  await page.goto("/admin/dashboard");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 
   const list = async (path: string): Promise<Named[]> => {
@@ -33,8 +33,8 @@ test("the admin pages' screenshots", async ({ page, request }) => {
   expect(riveras, `${HOUSEHOLD} on the demo`).toBeTruthy();
 
   const open = async (slug: string, heading: string) => {
-    await page.evaluate((h) => (location.hash = h), `#/admin/${slug}`);
-    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await go(page, `/admin/${slug}`);
+    await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
   };
   const shot = async (name: string) => {
     // A picked household redraws the page once its answer is in.

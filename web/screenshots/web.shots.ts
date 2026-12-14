@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { api, requireEnv, session, shoot } from "./support";
+import { api, go, requireEnv, session, shoot } from "./support";
 
 const env = requireEnv([
   "SCREENSHOTS_EMAIL",
@@ -58,9 +58,10 @@ test("the web client's store screenshots", async ({ page, request }) => {
   const headers = maya.headers;
   const guest = await session(request, env.SCREENSHOTS_GUEST_EMAIL, env.SCREENSHOTS_GUEST_PASSWORD);
   await page.addInitScript((t) => localStorage.setItem("rabbit-ears.admin.token", t), maya.token);
-  // The kept device may be acting as a profile; locking it shows Who's watching.
+  // The kept device may be acting as a profile; locked, it opens on Who's watching. Opened at /,
+  // a device that remembers its profile would pick that profile at once.
   expect((await request.post(`${api}/me/lock`, { headers })).status(), "lock").toBe(204);
-  await page.goto("/");
+  await page.goto("/who");
   await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeVisible();
   for (const name of ["Maya", "Theo", "Ivy", "Leo"])
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
@@ -75,22 +76,21 @@ test("the web client's store screenshots", async ({ page, request }) => {
 
   // Other clients play Sprite Fright as Maya too, so its position is set right before each shot.
   await setPosition(request, headers, mayaId, movie);
-  await page.evaluate(() => (location.hash = "#/home"));
-  await page.reload();
+  await page.goto("/");
   const hero = page.getByRole("region", { name: "Pick up where you left off" });
   await expect(hero).toContainText("Sprite Fright");
   // Each in-progress entry names its title and the time left, not only its art.
   for (const entry of await hero.getByRole("link").filter({ hasText: /left/ }).all())
     await expect(entry).toHaveAccessibleName(/\S+ .*\d+m left/);
   // The occasion row's heading is one of its phrases, drawn at random on each load.
-  await expect(page.locator('a[href^="#/occasion/"]')).toBeVisible();
+  await expect(page.locator('a[href^="/occasion/"]')).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Stop", exact: true }),
     "no miniplayer",
   ).toHaveCount(0);
   await shoot(page, "web", "01-home");
 
-  await page.evaluate((id) => (location.hash = `#/movie/${id}`), movie.id);
+  await go(page, `/movie/${movie.id}`);
   await expect(page.getByRole("heading", { name: "Sprite Fright" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Resume" })).toBeVisible();
   // 1920×804 is 1080p by the server's bands, in the header as in Details.
@@ -117,7 +117,7 @@ test("the web client's store screenshots", async ({ page, request }) => {
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await setPosition(request, headers, mayaId, movie);
 
-  await page.evaluate(() => (location.hash = "#/stations"));
+  await go(page, "/stations");
   // Every movie station is on air, with its art.
   const tiles = page.getByRole("region", { name: "Movies" }).getByRole("link");
   await expect(tiles.nth(1)).toBeVisible();
@@ -127,7 +127,7 @@ test("the web client's store screenshots", async ({ page, request }) => {
   }
   await shoot(page, "web", "06-stations");
 
-  await page.evaluate((id) => (location.hash = `#/movie/${id}`), movie.id);
+  await go(page, `/movie/${movie.id}`);
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Watch together" }).click();
   await expect(page.getByText("Watch Together · 1 here")).toBeVisible();
@@ -156,9 +156,9 @@ test("the web client's store screenshots", async ({ page, request }) => {
   const { albums } = await json(request, "/search?q=Best%20of%202014", headers);
   const album = albums.find((a: { title: string }) => a.title === "Best of 2014");
   expect(album, "Best of 2014 on the demo").toBeTruthy();
-  await page.evaluate((id) => (location.hash = `#/album/${id}`), album.id);
+  await go(page, `/album/${album.id}`);
   await page.getByText("Monkeys Spinning Monkeys", { exact: true }).click();
-  await page.evaluate(() => (location.hash = "#/now-playing"));
+  await go(page, "/now-playing");
   await expect(page.getByRole("region", { name: "Now playing" })).toContainText(
     "Monkeys Spinning Monkeys",
   );
@@ -169,6 +169,8 @@ test("the web client's store screenshots", async ({ page, request }) => {
   });
   await expect(page.getByText(/^0:0[2-9]$/)).toBeVisible({ timeout: 15_000 });
   await expect(playing).toContainText("Kevin MacLeod");
+  // The music styles apply: the miniplayer is the bar along the foot of the window.
+  await expect(page.getByRole("region", { name: "Music player" })).toHaveCSS("position", "fixed");
   // Shuffle, Repeat and Stop are icons alone.
   for (const name of ["Shuffle", "Repeat", "Stop"])
     for (const b of await page.getByRole("button", { name, exact: true }).all())

@@ -34,8 +34,8 @@ test-e2e: ## Playwright against a real server over fixtures/; browsers and fixtu
 	../scripts/fetch-fixtures.sh
 	npx playwright test
 
-# The checkout's client in Google Chrome over the demo server's data; see
-# playwright.screenshots.config.ts.
+# The checkout's client and admin apps in Google Chrome over the demo server's
+# data; see playwright.screenshots.config.ts.
 SHOTS := npx playwright test -c playwright.screenshots.config.ts
 
 screenshots: node_modules ## Web client and admin store screenshots into ../screenshots/

@@ -1,11 +1,15 @@
 import { defineConfig } from "@playwright/test";
 import { requireEnv, SCALE, VIEWPORT } from "./screenshots/checks";
 
-// The web client built from this checkout, in Google Chrome, behind the Vite dev
-// server, which proxies /api to the demo server: the screenshots show this
-// checkout's client over the demo's data.
+// The client and admin apps built from this checkout, in Google Chrome, behind their Vite dev
+// servers, which proxy /api to the demo server (the client's forwards /admin to the admin's): the
+// screenshots show this checkout's apps over the demo's data. E2E_PORT_OFFSET lets parallel
+// checkouts run side by side.
 const { SCREENSHOTS_SERVER } = requireEnv(["SCREENSHOTS_SERVER"]);
-const WEB = 15174;
+const offset = Number(process.env.E2E_PORT_OFFSET ?? 0);
+const WEB = 15174 + offset;
+const ADMIN = 15176 + offset;
+const env = `RABBIT_EARS_API=${SCREENSHOTS_SERVER} RABBIT_EARS_ADMIN_PORT=${ADMIN}`;
 
 export default defineConfig({
   testDir: "screenshots",
@@ -24,8 +28,14 @@ export default defineConfig({
     { name: "web", testMatch: "web.shots.ts" },
     { name: "server", testMatch: "server.shots.ts" },
   ],
-  webServer: {
-    command: `RABBIT_EARS_API=${SCREENSHOTS_SERVER} npx vite --config legacy.vite.config.ts --port ${WEB} --strictPort`,
-    url: `http://localhost:${WEB}/`,
-  },
+  webServer: [
+    {
+      command: `${env} npm run dev -w @rabbit-ears/admin`,
+      url: `http://localhost:${ADMIN}/admin/`,
+    },
+    {
+      command: `${env} npm run dev -w @rabbit-ears/client -- --port ${WEB} --strictPort`,
+      url: `http://localhost:${WEB}/`,
+    },
+  ],
 });

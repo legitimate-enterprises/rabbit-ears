@@ -33,12 +33,6 @@ export default tseslint.config(
       "test-results",
       "playwright-report",
       "packages/core/src/schema.gen.ts",
-      // The legacy app, which the store screenshots still serve until they move to the apps.
-      "src",
-      "screenshots",
-      "index.html",
-      "legacy.*.ts",
-      "playwright.screenshots.config.ts",
     ],
   },
   js.configs.recommended,

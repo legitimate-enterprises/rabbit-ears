@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { API_BASE } from "../src/api/client";
+import { API_BASE } from "../packages/core/src/api.ts";
 import { pngSize, SCALE, VIEWPORT } from "./checks";
 
 export { requireEnv } from "./checks";
@@ -9,13 +9,22 @@ export { requireEnv } from "./checks";
 export const api = API_BASE;
 const ROOT = resolve(import.meta.dirname, "../../screenshots");
 
-// Text that must never be in a shot: the app's error banners and empty states.
-const BROKEN = /Something went wrong|Cannot reach the server|Nothing is playing|Try again/;
+// Text that must never be in a shot: the apps' error banners and empty states.
+const BROKEN = /Cannot reach the server|Nothing is playing|Try again/;
+
+/** Opens path in the app already loaded, as a link would, so what plays keeps playing. */
+export const go = (page: Page, path: string) =>
+  page.evaluate((p) => {
+    history.pushState(null, "", p);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
 
 /** Writes screenshots/<dir>/<name>.png after checking the page shows no error, and its size. */
 export async function shoot(page: Page, dir: string, name: string) {
   await expect(page.locator("body")).not.toContainText(BROKEN);
-  await expect(page.locator(".spinner, [aria-busy=true]")).toHaveCount(0);
+  // A page's error, or its Loading placeholder while its first data is read.
+  await expect(page.locator("[role=alert]").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByText("Loading", { exact: true })).toHaveCount(0);
   // Every image in view loaded, none broken.
   await expect
     .poll(

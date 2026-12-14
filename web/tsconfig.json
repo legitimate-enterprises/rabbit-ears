@@ -8,8 +8,10 @@
     "vitest.config.ts",
     "vite.shared.ts",
     "playwright.config.ts",
+    "playwright.screenshots.config.ts",
     "eslint.config.js",
     "scripts",
-    "playwright"
+    "playwright",
+    "screenshots"
   ]
 }

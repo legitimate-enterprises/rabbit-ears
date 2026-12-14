@@ -3,6 +3,5 @@ build
 node_modules
 package-lock.json
 packages/core/src/schema.gen.ts
-src/api/schema.gen.ts
 test-results/
 playwright-report/
