@@ -35,10 +35,14 @@ const adminScope = "admin"
 // Who's watching may still call.
 const whileLocked = "x-while-locked"
 
-// cookieScheme is the security scheme of the operations that also take the
-// device token from a cookie whose name starts with cookiePrefix. Only the
-// first maxCookies such are tried, so one request asks for few lookups.
+// mediaScheme is the security scheme of the operations that also take the
+// media cookie, a cookie whose name starts with mediaPrefix; cookieScheme is
+// that of the deprecated cookie holding the device token itself, whose name
+// starts with cookiePrefix. Only the first maxCookies of each are tried, so
+// one request asks for few lookups.
 const (
+	mediaScheme  = "mediaCookie"
+	mediaPrefix  = "rabbit-ears-media"
 	cookieScheme = "deviceCookie"
 	cookiePrefix = "rabbit-ears-device"
 	maxCookies   = 4
@@ -405,18 +409,22 @@ func (g *guard) replayable(r *http.Request, id string) bool {
 
 // authenticate resolves the device token or API key to its principal. A
 // locked device is refused unless the operation is open while locked.
-// Without the header, an operation that takes the cookie tries each device
-// cookie: a browser holds one per server of its host. A wrong token that
+// Without the header, an operation that takes a cookie tries each media
+// cookie, then each device cookie: a browser holds one per server of its
+// host. A wrong token that
 // looks like a key counts as a failed sign-in; a device token may look like
 // one too, so a key is tried first and the device after.
 func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (principal, error) {
-	var tokens []string
+	var tokens, media []string
 	if h := r.Header.Get("Authorization"); h != "" || !cookie {
 		if token, ok := strings.CutPrefix(h, "Bearer "); ok && token != "" {
 			tokens = append(tokens, token)
 		}
 	} else {
 		for _, c := range r.Cookies() {
+			if strings.HasPrefix(c.Name, mediaPrefix) && c.Value != "" && len(media) < maxCookies {
+				media = append(media, c.Value)
+			}
 			if strings.HasPrefix(c.Name, cookiePrefix) && c.Value != "" && len(tokens) < maxCookies {
 				tokens = append(tokens, c.Value)
 			}
@@ -427,7 +435,15 @@ func (g *guard) authenticate(r *http.Request, openWhileLocked, cookie bool) (pri
 	var a *account.Account
 	var k *apikey.Key
 	err := service.ErrUnauthenticated
+	for _, v := range media {
+		if d, a, err = g.svc.MediaCookies.Authenticate(v); !errors.Is(err, service.ErrUnauthenticated) {
+			break
+		}
+	}
 	for _, token := range tokens {
+		if !errors.Is(err, service.ErrUnauthenticated) {
+			break
+		}
 		isKey := strings.HasPrefix(token, apikey.Prefix)
 		if isKey {
 			if k, a, err = g.svc.APIKeys.Authenticate(token); !errors.Is(err, service.ErrUnauthenticated) {
@@ -479,8 +495,9 @@ func bounded(s string, limit int) string {
 
 func takesCookie(security openapi3.SecurityRequirements) bool {
 	return slices.ContainsFunc(security, func(req openapi3.SecurityRequirement) bool {
-		_, ok := req[cookieScheme]
-		return ok
+		_, media := req[mediaScheme]
+		_, device := req[cookieScheme]
+		return media || device
 	})
 }
 

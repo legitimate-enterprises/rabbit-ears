@@ -32,6 +32,9 @@ type env struct {
 	plain user
 	// viaCookie sends tokens to operations that take the device cookie in it.
 	viaCookie bool
+	// viaMedia sends each token to an operation that takes the media cookie
+	// as the media cookie createMediaCookie sets for it.
+	viaMedia bool
 }
 
 type user struct {
@@ -55,6 +58,7 @@ func newEnv(t *testing.T) *env {
 	t.Cleanup(srv.Close)
 	e := &env{t: t, url: srv.URL + httpapi.BasePath, svc: svc, db: d}
 	_, e.viaCookie = cookieRuns.Load(t)
+	_, e.viaMedia = mediaRuns.Load(t)
 	e.admin = e.adult("admin@example.test", true)
 	e.plain = e.adult("plain@example.test", false)
 	return e

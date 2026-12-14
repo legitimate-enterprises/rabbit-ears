@@ -52,23 +52,25 @@ import (
 
 // Services wires every domain service over one database.
 type Services struct {
-	Libraries   *LibraryService
-	Items       *ItemService
-	Genres      *GenreService
-	Occasions   *OccasionService
-	People      *PersonService
-	MediaFiles  *MediaFileService
-	Editions    *EditionService
-	Previews    *SeekPreviewService
-	Reviews     *ReviewService
-	Accounts    *AccountService
-	Households  *HouseholdService
-	Devices     *DeviceService
-	JoinCodes   *JoinCodeService
-	APIKeys     *APIKeyService
-	DeviceLinks *DeviceLinkService
-	Offers      *OfferService
-	Friends     *FriendService
+	Libraries  *LibraryService
+	Items      *ItemService
+	Genres     *GenreService
+	Occasions  *OccasionService
+	People     *PersonService
+	MediaFiles *MediaFileService
+	Editions   *EditionService
+	Previews   *SeekPreviewService
+	Reviews    *ReviewService
+	Accounts   *AccountService
+	Households *HouseholdService
+	Devices    *DeviceService
+	// MediaCookies signs the cookie a browser fetches images with.
+	MediaCookies *MediaCookieService
+	JoinCodes    *JoinCodeService
+	APIKeys      *APIKeyService
+	DeviceLinks  *DeviceLinkService
+	Offers       *OfferService
+	Friends      *FriendService
 	// ClientErrors stores what client apps report into Logs.
 	ClientErrors *ClientErrorService
 	Sessions     *SessionService
@@ -171,6 +173,7 @@ func New(d *sql.DB) *Services {
 		Related:      NewRelatedService(item.New(d), collection.New(d)),
 		Smart:        smarts,
 		Server:       serverinfo.New(d),
+		MediaCookies: NewMediaCookieService(device.New(d), account.New(d), serverinfo.New(d)),
 		Logs:         logstore.New(d),
 		ClientErrors: NewClientErrorService(logstore.New(d)),
 		Sampler:      sysinfo.New(),

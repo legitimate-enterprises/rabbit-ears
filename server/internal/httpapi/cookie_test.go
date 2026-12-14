@@ -48,6 +48,9 @@ func (e *env) authorize(req *http.Request, token string) {
 	if token == "" {
 		return
 	}
+	if e.viaMedia && e.mediaAuthorize(req, token) {
+		return
+	}
 	if e.viaCookie {
 		r, err := specRouter()
 		must(e.t, err)

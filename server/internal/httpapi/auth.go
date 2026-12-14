@@ -35,7 +35,8 @@ func (s *Server) signedIn(sg *service.Signed) (api.SignInResult, error) {
 	return out, nil
 }
 
-// SignOut revokes the calling device.
+// SignOut revokes the calling device and clears its media cookies, which
+// its revocation has already made worthless.
 func (s *Server) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.SignOutResponseObject, error) {
 	if err := s.svc.Devices.Repo().Revoke(caller(ctx).device.ID, time.Now().UTC()); err != nil {
 		return nil, err
@@ -43,7 +44,7 @@ func (s *Server) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.S
 	if err := s.svc.Together.LeaveDevice(caller(ctx).device.ID, nil); err != nil {
 		return nil, err
 	}
-	return api.SignOut204Response{}, s.svc.Playback.EndDevice(caller(ctx).device.ID)
+	return mediaCookies(ctx, ""), s.svc.Playback.EndDevice(caller(ctx).device.ID)
 }
 
 // Setup is first run, taken only from the server's own network: until it is

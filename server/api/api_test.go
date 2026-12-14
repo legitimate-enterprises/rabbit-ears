@@ -154,7 +154,7 @@ func TestNoAPIKeyOperations(t *testing.T) {
 		"changePassword", "setAccountPassword", "setProfilePin", "clearProfilePin",
 		"approveDeviceLink", "denyDeviceLink", "deleteAccount", "deleteOwnAccount",
 		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "makeAccountAdult", "addHouseholdAdult",
-		"getMe", "moveDevice", "lockDevice", "signOut", "unlockProfile", "startLocalCheck",
+		"getMe", "moveDevice", "lockDevice", "signOut", "createMediaCookie", "unlockProfile", "startLocalCheck",
 		"startPlayback", "movePlaybackSession", "startStationPlayback", "openWatchTogether", "joinWatchTogether",
 		"createDownload", "createDownloads", "listDownloads", "getDownload", "deleteDownload",
 		"reportClientErrors", "listEvents", "waitSyncVersion", "replaySyncActions",
@@ -337,6 +337,14 @@ func TestEveryDeprecationIsListed(t *testing.T) {
 				want(name + "." + field)
 				reason(name+"."+field, p.Value.Extensions)
 			}
+		}
+	}
+	// OpenAPI gives a security scheme no deprecated field.
+	for name, s := range doc.Components.SecuritySchemes {
+		if s.Value.Extensions["x-deprecated"] == true {
+			n++
+			want(name)
+			reason(name, s.Value.Extensions)
 		}
 	}
 	if n == 0 {

@@ -125,8 +125,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revokes the calling device's token. */
+        /**
+         * Revokes the calling device's token.
+         * @description Its media cookies stop working with it, and the answer clears them in this browser.
+         */
         post: operations["signOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/media-cookie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets the calling device's media cookie, which a browser's images are fetched with.
+         * @description One HttpOnly cookie for each path under which an operation takes the mediaCookie scheme, each SameSite=Strict, Secure when the page was served over https, and named rabbit-ears-media followed by `-` and the port of the address the page reached the server at, when it names one. Each lasts an hour, so a page sets them again well within that; they answer only as the device does at the time of use, and stop working once it is signed out.
+         */
+        post: operations["createMediaCookie"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9068,6 +9091,29 @@ export interface operations {
             /** @description Signed out. */
             204: {
                 headers: {
+                    /** @description One per path createMediaCookie sets, each expired. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMediaCookie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Set. */
+            204: {
+                headers: {
+                    /** @description One per path, as described. */
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;

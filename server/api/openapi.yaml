@@ -210,9 +210,42 @@ paths:
       x-no-api-key: true
       tags: [auth]
       summary: Revokes the calling device's token.
+      description: >-
+        Its media cookies stop working with it, and the answer clears them
+        in this browser.
       x-while-locked: true
       responses:
-        "204": { description: Signed out. }
+        "204":
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: One per path createMediaCookie sets, each expired.
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/media-cookie:
+    post:
+      operationId: createMediaCookie
+      x-no-api-key: true
+      tags: [auth]
+      security: [{ device: [] }]
+      summary: Sets the calling device's media cookie, which a browser's images are fetched with.
+      description: >-
+        One HttpOnly cookie for each path under which an operation takes
+        the mediaCookie scheme, each SameSite=Strict, Secure when the page
+        was served over https, and named rabbit-ears-media followed by `-`
+        and the port of the address the page reached the server at, when it
+        names one. Each lasts an hour, so a page sets them again well
+        within that; they answer only as the device does at the time of
+        use, and stop working once it is signed out.
+      x-while-locked: true
+      responses:
+        "204":
+          description: Set.
+          headers:
+            Set-Cookie:
+              description: One per path, as described.
+              schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /auth/sso-providers:
@@ -1282,7 +1315,7 @@ paths:
     get:
       operationId: getProfileAvatar
       tags: [profiles]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: An adult's Gravatar picture, which Account.avatarUrl points at.
       description: >-
         The server keeps a copy and refreshes it daily. Not found for a
@@ -2336,7 +2369,7 @@ paths:
     get:
       operationId: getArtwork
       tags: [items]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The image a posterUrl, backdropUrl or headshotUrl names.
       description: >-
         An address names one image and never another, so the answer is
@@ -3769,7 +3802,7 @@ paths:
     get:
       operationId: getAccountAvatar
       tags: [admin]
-      security: [{ device: [admin] }, { deviceCookie: [admin] }]
+      security: [{ device: [admin] }, { mediaCookie: [admin] }, { deviceCookie: [admin] }]
       summary: Any adult's Gravatar picture, which listAccounts' avatarUrl points at.
       description: >-
         As getProfileAvatar serves it, for an admin: not found for a kid,
@@ -5723,7 +5756,7 @@ paths:
     get:
       operationId: getPlaylistImage
       tags: [playlists]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The playlist's custom image, which Playlist.imageUrl points at.
       description: >-
         Anyone the playlist is shown to. Not found while it has none, and,
@@ -5786,7 +5819,7 @@ paths:
     get:
       operationId: getStationImage
       tags: [stations]
-      security: [{ device: [] }, { deviceCookie: [] }]
+      security: [{ device: [] }, { mediaCookie: [] }, { deviceCookie: [] }]
       summary: The station's custom image, which Station.imageUrl points at.
       description: >-
         Anyone who sees the station. Not found while it has none, and, for
@@ -7259,10 +7292,26 @@ components:
         records them with last seen, cleaned and cut to 64 and 100
         characters, and keeps the last one reported while a client sends
         none.
+    mediaCookie:
+      type: apiKey
+      in: cookie
+      name: rabbit-ears-media
+      description: >-
+        What createMediaCookie sets, for a browser page whose <img> cannot
+        send the header: the device's id, an expiry and the server's
+        signature over both. It is no token: only the operations that
+        answer an image take it, and only as the device, while it is
+        signed in. The server tries the first four cookies whose name
+        starts with rabbit-ears-media. While the Authorization header is
+        sent, the cookie is ignored.
     deviceCookie:
       type: apiKey
       in: cookie
       name: rabbit-ears-device
+      x-deprecated: true
+      x-deprecated-reason: >-
+        Use mediaCookie, which the server sets with HttpOnly and which
+        carries no device token.
       description: >-
         The device token in a cookie, for a browser page whose <img> cannot
         send the header; only the operations that answer an image take it.

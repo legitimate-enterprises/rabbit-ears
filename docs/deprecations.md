@@ -4,7 +4,8 @@ clients for backwards compatibility.
 
 ------------------------------------------------------------------------
 ## Rules
-- The spec marks each entry `deprecated: true` and names its replacement in
+- The spec marks each entry `deprecated: true` (a security scheme, which has
+  no such field, `x-deprecated: true`) and names its replacement in
   `x-deprecated-reason`. A test fails when the spec deprecates something this
   document does not list.
 - A deprecated field or operation keeps working, derived from its replacement. A
@@ -64,6 +65,14 @@ is a bad_request.
 | `getSyncChanges.cursor`  | 0.53.0 | `after`        | As `after`        |
 | `waitSyncVersion.after`  | 0.53.0 | `afterVersion` | As `afterVersion` |
 | `getWatchTogether.after` | 0.53.0 | `afterVersion` | As `afterVersion` |
+
+------------------------------------------------------------------------
+## API security schemes
+Each is still taken where the spec lists it.
+
+| Scheme         | Since  | Replacement   | Effect now                                                                                   |
+|----------------|--------|---------------|----------------------------------------------------------------------------------------------|
+| `deviceCookie` | 0.53.0 | `mediaCookie` | The device token in a cookie, taken by the image operations after any `mediaCookie` they get |
 
 ------------------------------------------------------------------------
 ## Replica columns
