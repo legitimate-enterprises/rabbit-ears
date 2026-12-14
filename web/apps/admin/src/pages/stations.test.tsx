@@ -24,7 +24,7 @@ const station = (id: number, name: string, extra = {}) => ({
 const ada = { id: uid(1), name: "Ada" };
 const home = (id: number, name: string) => ({ id: uid(id), name, adultId: uid(1), createdAt: "" });
 
-const open = (stations: unknown[], households = [home(1, "Ada's household")], extra = {}) =>
+const open = (stations: unknown[], households = [home(1, "Ada’s household")], extra = {}) =>
   renderAdmin(
     "/stations",
     shell({
@@ -67,7 +67,7 @@ describe("stations", () => {
       "The Big Screen",
       "Movies",
       "Ada",
-      "Ada's household",
+      "Ada’s household",
       "PG-13",
       "Household",
     ]);
@@ -106,7 +106,7 @@ describe("stations", () => {
         station(5, "Alpha", { rating: "G", householdId: uid(2) }),
         station(6, "Gamma", { rating: "PG", visibility: "server" }),
       ],
-      [home(1, "Ada's household"), home(2, "Mark's household")],
+      [home(1, "Ada’s household"), home(2, "Mark’s household")],
     );
     await screen.findByRole("heading", { name: "Stations" });
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
@@ -126,7 +126,7 @@ describe("stations", () => {
     await sort("Server wide");
     expect(names()).toEqual(["Beta", "Alpha", "Gamma"]);
     const pick = screen.getByRole("combobox", { name: "Household" });
-    await userEvent.selectOptions(pick, "Mark's household");
+    await userEvent.selectOptions(pick, "Mark’s household");
     expect(names()).toEqual(["Alpha"]);
     await userEvent.selectOptions(pick, "All households");
     expect(names()).toHaveLength(3);

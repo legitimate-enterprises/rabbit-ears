@@ -201,7 +201,7 @@ export function RuleEditor({
   };
 
   let note: ReactNode = null;
-  if (usesPersonal(s)) note = "Watched, plays and favorites are yours, the owner's.";
+  if (usesPersonal(s)) note = "Watched, plays and favorites are yours, the owner’s.";
 
   return (
     <Dialog title={heading} onClose={onClose}>

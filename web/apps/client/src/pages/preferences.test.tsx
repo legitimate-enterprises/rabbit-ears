@@ -66,7 +66,7 @@ describe("preferences sections", () => {
       "Friends",
       "Household",
       "Account",
-      "What's new",
+      "What’s new",
       "Troubleshooting",
     ]);
     expect(n.getByRole("link", { name: "Browsing" }).getAttribute("aria-current")).toBe("page");
@@ -149,9 +149,9 @@ describe("preferences sections", () => {
 });
 
 describe("browsing", () => {
-  it("saves Hide kids' content at once, then reads /me again", async () => {
+  it("saves Hide kids’ content at once, then reads /me again", async () => {
     open("/preferences/browsing", { [`PUT /profiles/${uid(1)}/preferences`]: {} });
-    await userEvent.click(await screen.findByRole("switch", { name: "Hide kids' content" }));
+    await userEvent.click(await screen.findByRole("switch", { name: "Hide kids’ content" }));
     await waitFor(() =>
       expect(saved(`PUT /profiles/${uid(1)}/preferences`)).toEqual([{ hideKidsContent: true }]),
     );
@@ -166,7 +166,7 @@ describe("browsing", () => {
           headers: { "content-type": "application/json" },
         }),
     });
-    await userEvent.click(await screen.findByRole("switch", { name: "Hide kids' content" }));
+    await userEvent.click(await screen.findByRole("switch", { name: "Hide kids’ content" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Nope.");
   });
 
@@ -304,7 +304,7 @@ describe("playback", () => {
     const audio = (await screen.findByLabelText("Audio language")) as HTMLSelectElement;
     await waitFor(() =>
       expect([...audio.options].map((o) => o.textContent)).toEqual([
-        "File's default",
+        "File’s default",
         "English",
         "Japanese",
       ]),
@@ -342,7 +342,7 @@ describe("this browser", () => {
     })) as HTMLInputElement;
     const skip = screen.getByRole("switch", { name: "Skip PIN" }) as HTMLInputElement;
     expect(keep.checked && skip.checked).toBe(true);
-    expect(screen.getByText("On this browser, for Helga's sign-in.")).toBeTruthy();
+    expect(screen.getByText("On this browser, for Helga’s sign-in.")).toBeTruthy();
     await userEvent.click(skip);
     expect(JSON.parse(localStorage.getItem(`rabbit-ears.remember.${uid(1)}`)!)).toEqual({
       profile: true,
@@ -361,7 +361,7 @@ describe("this browser", () => {
 describe("what's new", () => {
   it("lists the web app's changes by day", async () => {
     open("/preferences/whats-new");
-    expect(await screen.findByRole("heading", { level: 2, name: "What's new" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "What’s new" })).toBeTruthy();
     expect(document.querySelectorAll(".log").length).toBeGreaterThan(0);
   });
 });
@@ -505,7 +505,7 @@ describe("delete account", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const d = await screen.findByRole("dialog", { name: "Delete your account?" });
     expect(d.textContent).toContain(
-      "You are the household's only adult, so the household goes too, with Jason and everything of theirs.",
+      "You are the household’s only adult, so the household goes too, with Jason and everything of theirs.",
     );
     await userEvent.type(within(d).getByLabelText("Password"), "hunter2 hunter2");
     await userEvent.click(within(d).getByRole("button", { name: "Delete account" }));
@@ -539,11 +539,11 @@ describe("delete account", () => {
     );
   });
 
-  it("tells the server's only admin why their account stays, with nothing to submit", async () => {
+  it("tells the server’s only admin why their account stays, with nothing to submit", async () => {
     open("/preferences/account", plan({ outcome: "refused", kidNames: [] }));
     await userEvent.click(await screen.findByRole("button", { name: "Delete account…" }));
     const d = await screen.findByRole("dialog", { name: "Delete your account?" });
-    expect(d.textContent).toContain("You are the server's only admin");
+    expect(d.textContent).toContain("You are the server’s only admin");
     expect(within(d).queryByLabelText("Password")).toBeNull();
     await userEvent.click(within(d).getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("dialog")).toBeNull();

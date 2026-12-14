@@ -14,7 +14,7 @@ type Run = () => Promise<unknown> | null;
 const PENDING = "Fill in the mail server and From to start sending.";
 
 const SENT = [
-  [["Invite"], ": the join link, to a new adult's address"],
+  [["Invite"], ": the join link, to a new adult’s address"],
   [["Password reset"], ': adds "Forgot password?" to sign-in; the link sets a new password'],
   [["Friend request", "profile offer"], ": only to an address that already has an account here"],
 ] as const;
@@ -113,7 +113,7 @@ export function EmailCard({ s }: { s: Schemas["Settings"] }) {
           <>
             <Row
               label="Mail server"
-              caption="Your provider's SMTP host and port"
+              caption="Your provider’s SMTP host and port"
               run={() => save({ host: host.trim(), port: Number(port) })}
             >
               {(commit) => (

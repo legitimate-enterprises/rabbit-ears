@@ -36,7 +36,7 @@ export const ROUTES: AdminRoute[] = [
   { path: "tasks", title: "Tasks", element: <Tasks />, nav: true },
   { path: "logs", title: "Logs", element: <Logs />, nav: true },
   { path: "settings", title: "Settings", element: <Settings />, nav: true },
-  { path: "whats-new", title: "What's new", element: <WhatsNew />, nav: true },
+  { path: "whats-new", title: "What’s new", element: <WhatsNew />, nav: true },
 ];
 
 /** The route a path under /admin shows. */

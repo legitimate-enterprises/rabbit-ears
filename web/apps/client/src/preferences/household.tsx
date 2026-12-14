@@ -97,7 +97,7 @@ function Offer({ ps, close }: { ps: Account[]; close: () => void }) {
   return (
     <AskDialog
       title="Share a Profile"
-      text={`Offer ${name} to an adult in another household by their email. Once they accept, ${name} appears in Who's watching there with the same watch history, playlists and limits, and the adults there can change ${name}'s settings as you can.`}
+      text={`Offer ${name} to an adult in another household by their email. Once they accept, ${name} appears in Who’s watching there with the same watch history, playlists and limits, and the adults there can change ${name}’s settings as you can.`}
       go="Send Offer"
       onClose={close}
       disabled={!email.trim() || !/^[^\s@]+@[^\s@]+$/.test(email.trim())}
@@ -108,10 +108,10 @@ function Offer({ ps, close }: { ps: Account[]; close: () => void }) {
           if (x instanceof ApiError && x.status === 400)
             throw new Error("Enter a valid email address.", { cause: x });
           if (x instanceof ApiError && x.status === 429)
-            throw new Error("You've sent a lot of offers today. Try again later.", { cause: x });
+            throw new Error("You’ve sent a lot of offers today. Try again later.", { cause: x });
           throw x;
         }
-        toast("If they're on this server, they'll get your offer.");
+        toast("If they’re on this server, they’ll get your offer.");
         await reload();
       }}
     >
@@ -424,7 +424,7 @@ function Household() {
         {members.some(shared) ? (
           <p className="sub">
             A shared profile is the same in every household it is in: one watch history, one set of
-            playlists and limits. Adults in each of its households can change a kid's settings.
+            playlists and limits. Adults in each of its households can change a kid’s settings.
           </p>
         ) : null}
         {received.length || sent.length ? (

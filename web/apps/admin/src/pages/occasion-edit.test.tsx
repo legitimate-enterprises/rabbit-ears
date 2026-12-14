@@ -45,7 +45,7 @@ describe("new occasion", () => {
     };
   });
 
-  it("saves dates of its own and moves to the occasion's page", async () => {
+  it("saves dates of its own and moves to the occasion’s page", async () => {
     open("/occasions/new");
     expect(await screen.findByRole("heading", { name: "New occasion" })).toBeTruthy();
     expect(document.querySelector("section[aria-label=Titles]")).toBeNull();

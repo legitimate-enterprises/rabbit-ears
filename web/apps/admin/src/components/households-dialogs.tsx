@@ -39,7 +39,7 @@ export function JoinDialog({
   const { health } = useAdmin();
   const url = new URL(code.link, health.publicUrl ?? location.origin).href;
   return (
-    <Dialog title={`${name}'s account is ready`} onClose={close}>
+    <Dialog title={`${name}’s account is ready`} onClose={close}>
       <p className="sub">
         Send them this link any way you like. They pick a password when they open it.
       </p>
@@ -82,7 +82,7 @@ function TempPasswordDialog({
   close: () => void;
 }) {
   return (
-    <Dialog title={`${name}'s temporary password`} onClose={close}>
+    <Dialog title={`${name}’s temporary password`} onClose={close}>
       <p className="sub">
         Give it to them. They sign in with it, then choose their own under Password.
       </p>
@@ -159,7 +159,7 @@ function useCeilings(start: { movie?: string; tv?: string }) {
 /** A delete confirmation listing what goes for good, then what else happens. */
 const Deletes = ({ name, items, after }: { name: string; items: string[]; after: string }) => (
   <div className="sub">
-    <p>{`This permanently deletes ${name}'s:`}</p>
+    <p>{`This permanently deletes ${name}’s:`}</p>
     <ul>
       {items.map((i) => (
         <li key={i}>{i}</li>
@@ -443,7 +443,7 @@ export function EditAccountSheet({
                   }
                   after={
                     kid
-                      ? `Devices acting as ${a.name} go back to Who's watching.`
+                      ? `Devices acting as ${a.name} go back to Who’s watching.`
                       : `Every device ${a.name} is signed in on is signed out.`
                   }
                 />

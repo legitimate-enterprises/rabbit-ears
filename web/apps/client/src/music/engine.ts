@@ -225,7 +225,7 @@ export class Music {
       if (mine !== this.gen) return;
       this.error =
         e instanceof ApiError && e.status === 409
-          ? `${song.title} can't play on this device.`
+          ? `${song.title} can’t play on this device.`
           : (e as Error).message;
       return this.changed();
     }
@@ -294,7 +294,7 @@ export class Music {
     const what = this.station?.s.name ?? this.q.current?.title;
     this.error =
       u?.message ??
-      (what ? `${what} can't play on this device.` : "No way to play this on this device.");
+      (what ? `${what} can’t play on this device.` : "No way to play this on this device.");
     this.changed();
   }
 

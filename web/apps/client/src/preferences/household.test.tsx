@@ -341,13 +341,13 @@ describe("shared with other households", () => {
     await userEvent.click(send);
     await waitFor(() =>
       expect(within(d).getByRole("alert").textContent).toBe(
-        "You've sent a lot of offers today. Try again later.",
+        "You’ve sent a lot of offers today. Try again later.",
       ),
     );
     status = 201;
     await userEvent.click(send);
     expect(
-      await screen.findByText("If they're on this server, they'll get your offer."),
+      await screen.findByText("If they’re on this server, they’ll get your offer."),
     ).toBeTruthy();
     expect(calls.filter((c) => c.key === "POST /household/offers").at(-1)!.body).toEqual({
       profileId: uid(4),

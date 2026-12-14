@@ -186,7 +186,7 @@ describe("friends", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Remove Friend" }));
     const d = await screen.findByRole("dialog", { name: "Remove Marcus?" });
     expect(d.textContent).toContain(
-      "They won't be told. Playlists you've shared stay shared until you stop sharing them.",
+      "They won’t be told. Playlists you’ve shared stay shared until you stop sharing them.",
     );
     expect(calls.map((c) => c.key)).not.toContain(`DELETE /friends/${uid(31)}`);
     await userEvent.click(within(d).getByRole("button", { name: "Remove" }));
@@ -208,7 +208,7 @@ describe("friends", () => {
     const send = within(d).getByRole("button", { name: "Send Request" }) as HTMLButtonElement;
     expect(email.placeholder).toBe("name@example.com");
     expect(d.textContent).toContain(
-      "Friends can share playlists and use Watch Together with you. They don't join your household.",
+      "Friends can share playlists and use Watch Together with you. They don’t join your household.",
     );
     expect(send.disabled).toBe(true);
     await userEvent.type(email, "not an email");
@@ -224,13 +224,13 @@ describe("friends", () => {
     await userEvent.click(send);
     await waitFor(() =>
       expect(within(d).getByRole("alert").textContent).toBe(
-        "You've sent a lot of requests today. Try again later.",
+        "You’ve sent a lot of requests today. Try again later.",
       ),
     );
     status = 202;
     await userEvent.click(send);
     expect(
-      await screen.findByText("If they're on this server, they'll get your friend request."),
+      await screen.findByText("If they’re on this server, they’ll get your friend request."),
     ).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const posted = calls.filter((c) => c.key === "POST /friend-requests").map((c) => c.body);

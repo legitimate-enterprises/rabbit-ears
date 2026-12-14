@@ -184,7 +184,7 @@ export default function AttentionPage() {
     return cands.map((e) => (
       <span key={e.externalId}>
         {act(
-          folder ? "Use the folder's ID" : named(e) || `TMDB ${e.externalId}`,
+          folder ? "Use the folder’s ID" : named(e) || `TMDB ${e.externalId}`,
           () =>
             ok(
               api.PUT("/items/{itemId}/metadata", {

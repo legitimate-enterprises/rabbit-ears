@@ -87,7 +87,7 @@ function Found({ q }: { q: string }) {
     <>
       <div className="titlerow">
         <h1>Search</h1>
-        <span className="sub">{`"${q}"`}</span>
+        <span className="sub">{`“${q}”`}</span>
       </div>
       {/* Sections run movies, TV, music, YouTube, then people; within one, the most specific kind first. */}
       <Group label="Movies" cls="grid">
@@ -126,7 +126,7 @@ function Found({ q }: { q: string }) {
           <PersonTile key={p.id} p={p} />
         ))}
       </Group>
-      {nothing ? <p className="sub">{`Nothing matches "${q}".`}</p> : null}
+      {nothing ? <p className="sub">{`Nothing matches “${q}”.`}</p> : null}
     </>
   );
 }

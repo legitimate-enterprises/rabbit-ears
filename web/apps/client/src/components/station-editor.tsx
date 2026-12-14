@@ -170,7 +170,7 @@ export function StationEditor({ station: s, kind }: { station?: Station; kind: K
                 <Labelled
                   label="Kind"
                   name="kind"
-                  hint="Chosen once. Fill it from any title's Add to station."
+                  hint="Chosen once. Fill it from any title’s Add to station."
                   error={errs.kind}
                 >
                   <Select

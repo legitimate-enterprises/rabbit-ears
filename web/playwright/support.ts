@@ -197,10 +197,10 @@ export async function signIn(page: Page, as = { email, profile: "Ada" }) {
   await page.getByLabel("Email").fill(as.email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeVisible();
   await page.getByRole("link", { name: as.profile }).click();
   // The pick boots the app again; a navigation before it lands would be undone by it.
-  await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeHidden();
 }
 
 // Closing a page skips the player's teardown, leaving its transcode holding

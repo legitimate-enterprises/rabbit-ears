@@ -6,7 +6,7 @@ export const SECTIONS = {
   friends: "Friends",
   household: "Household",
   account: "Account",
-  "whats-new": "What's new",
+  "whats-new": "What’s new",
   troubleshooting: "Troubleshooting",
 } as const;
 export type Section = keyof typeof SECTIONS;

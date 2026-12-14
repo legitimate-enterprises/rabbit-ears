@@ -33,6 +33,6 @@ test("a search with no match says so, and an empty one asks for a title or a nam
   await expect(page.getByText("Type a title or a name.")).toBeVisible();
   const box = page.getByRole("searchbox", { name: "Search" });
   await box.fill("zzzzqqqq");
-  await expect(page.getByText("Nothing matches "zzzzqqqq".")).toBeVisible();
+  await expect(page.getByText("Nothing matches “zzzzqqqq”.")).toBeVisible();
   await expect(page.getByRole("region")).toHaveCount(0);
 });

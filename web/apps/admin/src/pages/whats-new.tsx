@@ -8,7 +8,7 @@ export default function WhatsNewPage() {
   const { health } = useAdmin();
   return (
     <div className="stack">
-      <Header title="What's new" caption={`This server is ${health.version}`} />
+      <Header title="What’s new" caption={`This server is ${health.version}`} />
       {serverChangelog.length ? (
         serverChangelog.map((e) => (
           <Card key={e.date} title={day(e.date)}>

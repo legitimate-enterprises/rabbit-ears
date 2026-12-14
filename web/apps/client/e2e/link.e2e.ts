@@ -16,7 +16,7 @@ test("an adult links a TV from the code it shows, and the TV signs in", async ({
   await expect(page.getByText("Den TV")).toBeVisible();
   await page.getByRole("button", { name: "Link this TV" }).click();
   await expect(page.getByRole("heading", { name: "TV linked", level: 1 })).toBeFocused();
-  await expect(page.getByText("Den TV will sign in to Ada's household.")).toBeVisible();
+  await expect(page.getByText("Den TV will sign in to Ada’s household.")).toBeVisible();
   await expect
     .poll(
       async () =>

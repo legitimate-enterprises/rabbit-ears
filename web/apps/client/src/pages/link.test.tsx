@@ -34,11 +34,11 @@ describe("link a TV", () => {
     open("/link?code=ABCD-1234");
     expect(await screen.findByText("Living room TV")).toBeTruthy();
     expect(screen.getByText("Asked to sign in 5 minutes ago")).toBeTruthy();
-    expect(screen.getByText("The TV will show Helga's household. PINs still apply.")).toBeTruthy();
+    expect(screen.getByText("The TV will show Helga’s household. PINs still apply.")).toBeTruthy();
     expect(document.querySelector("p.warn")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Link this TV" }));
     const title = await screen.findByRole("heading", { level: 1, name: "TV linked" });
-    expect(screen.getByText("Living room TV will sign in to Helga's household.")).toBeTruthy();
+    expect(screen.getByText("Living room TV will sign in to Helga’s household.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Done" }).getAttribute("href")).toBe("/");
     expect(document.activeElement).toBe(title);
     expect(calls.map((c) => c.key)).toContain("POST /link/ABCD-1234/approve");

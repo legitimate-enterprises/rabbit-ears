@@ -1,4 +1,4 @@
-// The admin's What's new page over a stand-in changelog-server.json.
+// The admin's What’s new page over a stand-in changelog-server.json.
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Entry } from "@rabbit-ears/core/changelog";
@@ -15,9 +15,9 @@ beforeEach(() => void (log.length = 0));
 describe("what's new", () => {
   it("is the nav's last item, after Settings", async () => {
     renderAdmin("/whats-new", shell());
-    await screen.findByRole("heading", { name: "What's new" });
+    await screen.findByRole("heading", { name: "What’s new" });
     const links = screen.getAllByRole("link", { hidden: false }).filter((a) => a.closest("nav"));
-    expect(links.map((a) => a.textContent).slice(-2)).toEqual(["Settings", "What's new"]);
+    expect(links.map((a) => a.textContent).slice(-2)).toEqual(["Settings", "What’s new"]);
     expect(links.at(-1)!.getAttribute("href")).toBe("/admin/whats-new");
     expect(links.at(-1)!.getAttribute("aria-current")).toBe("page");
   });
@@ -28,7 +28,7 @@ describe("what's new", () => {
       { date: "2026-11-20", changes: ["Logs filter by platform."] },
     );
     renderAdmin("/whats-new", shell());
-    await screen.findByRole("heading", { name: "What's new" });
+    await screen.findByRole("heading", { name: "What’s new" });
     expect(screen.getByText("This server is 1.2.3")).toBeTruthy();
     const cards = screen.getAllByRole("region");
     expect(cards.map((c) => c.querySelector("h2")!.textContent)).toEqual([

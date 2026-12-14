@@ -106,7 +106,7 @@ describe("households: adding", () => {
     ["the address in the browser", undefined, location.origin],
     ["the server's public address", "https://media.example.com", "https://media.example.com"],
   ])(
-    "adding a profile in a new household names it and ends on its owner's code and a join link at %s",
+    "adding a profile in a new household names it and ends on its owner’s code and a join link at %s",
     async (_, publicUrl, base) => {
       const helga = { ...adult, id: uid(2), name: "Helga", email: "h@example.com", pending: true };
       await open({
@@ -129,7 +129,7 @@ describe("households: adding", () => {
       await u.type(add.getByLabelText("Name"), "Helga");
       await u.type(add.getByLabelText("Email"), "h@example.com");
       await u.click(add.getByRole("button", { name: "Add profile" }));
-      await screen.findByRole("dialog", { name: "Helga's account is ready" });
+      await screen.findByRole("dialog", { name: "Helga’s account is ready" });
       expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Join link" }).value).toBe(
         `${base}/join/7KQ4-MNP2`,
       );
@@ -171,7 +171,7 @@ describe("households: adding", () => {
     await add.findByText("database is locked");
     refuse = false;
     await u.click(add.getByRole("button", { name: "Add profile" }));
-    await screen.findByRole("dialog", { name: "Helga's account is ready" });
+    await screen.findByRole("dialog", { name: "Helga’s account is ready" });
     expect(calls.filter((c) => c.key === "POST /accounts")).toHaveLength(1);
   });
 
@@ -204,7 +204,7 @@ describe("households: adding", () => {
     await u.type(d.getByLabelText("Name"), "Bea");
     await u.type(d.getByLabelText("Email"), "bea@example.test");
     await u.click(d.getByRole("button", { name: "Add profile" }));
-    await screen.findByRole("dialog", { name: "Bea's account is ready" });
+    await screen.findByRole("dialog", { name: "Bea’s account is ready" });
     expect(calls.find((c) => c.key === `POST /households/${uid(2)}/adults`)?.body).toEqual({
       name: "Bea",
       email: "bea@example.test",
@@ -344,7 +344,7 @@ describe("households: editing a profile", () => {
     };
     expect(sent.password).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
     expect(shownCode).toBe(sent.password);
-    expect(dialog().querySelector("h1")?.textContent).toBe("Ada's temporary password");
+    expect(dialog().querySelector("h1")?.textContent).toBe("Ada’s temporary password");
   });
 
   it("Delete in the Edit sheet asks in the page, then deletes the account", async () => {
@@ -354,7 +354,7 @@ describe("households: editing a profile", () => {
     await press(sheet(), "Delete");
     expect(calls.find((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBeUndefined();
     const q = asked();
-    expect(q.getByText("This permanently deletes Mary's:")).toBeTruthy();
+    expect(q.getByText("This permanently deletes Mary’s:")).toBeTruthy();
     expect(q.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Profile",
       "Watch history and favorites",
@@ -362,7 +362,7 @@ describe("households: editing a profile", () => {
       "Allow list",
       "Downloads",
     ]);
-    expect(q.getByText("Devices acting as Mary go back to Who's watching.")).toBeTruthy();
+    expect(q.getByText("Devices acting as Mary go back to Who’s watching.")).toBeTruthy();
     await answer("Yes");
     await until(() => calls.some((c) => c.key === `DELETE /accounts/${uid(2)}`));
     expect(confirm).not.toHaveBeenCalled();
@@ -377,7 +377,7 @@ describe("households: editing a profile", () => {
     );
     await press(sheet().querySelector<HTMLElement>(".dangers")!, "Delete");
     const q = asked();
-    expect(q.getByText("This permanently deletes Cy's:")).toBeTruthy();
+    expect(q.getByText("This permanently deletes Cy’s:")).toBeTruthy();
     expect(q.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Account and profile",
       "Watch history and favorites",
@@ -388,7 +388,7 @@ describe("households: editing a profile", () => {
     expect(q.getByText("Every device Cy is signed in on is signed out.")).toBeTruthy();
   });
 
-  it("the owner's Edit sheet offers no Delete, and keeps its dangerous controls last", async () => {
+  it("the owner’s Edit sheet offers no Delete, and keeps its dangerous controls last", async () => {
     await open(people);
     await edit("Profiles", "Ada");
     const buttons = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.textContent);
@@ -760,11 +760,11 @@ describe("households: shared profiles", () => {
     await userEvent.selectOptions(pick, "Mark");
     await press(rowOf("Awaiting sign-in", "Dee"), "Copy link");
     expect(
-      (await screen.findByRole("dialog", { name: "Dee's account is ready" })).textContent,
+      (await screen.findByRole("dialog", { name: "Dee’s account is ready" })).textContent,
     ).toContain("7KQ4-MNP2");
     await press(dialog(), "Done");
     await press(rowOf("Awaiting sign-in", "Dee"), "Revoke");
-    expect(asked().getByText("Revoke Dee's invitation?")).toBeTruthy();
+    expect(asked().getByText("Revoke Dee’s invitation?")).toBeTruthy();
     await answer("Yes");
     await until(() => calls.some((c) => c.key === `DELETE /accounts/${uid(4)}`));
     expect(calls.some((c) => c.key === `DELETE /join-codes/${uid(6)}`)).toBe(true);
@@ -777,7 +777,7 @@ describe("households: shared profiles", () => {
       "POST /join-codes": code(8, 5),
     });
     await press(rowOf("Awaiting sign-in", "Eve"), "Copy link");
-    await screen.findByRole("dialog", { name: "Eve's account is ready" });
+    await screen.findByRole("dialog", { name: "Eve’s account is ready" });
     expect(calls.find((c) => c.key === "POST /join-codes")?.body).toEqual({
       accountId: uid(5),
       expiresInDays: 7,
@@ -831,7 +831,7 @@ describe("households: shared profiles", () => {
     expect(localStorage.getItem("rabbit-ears.admin.token")).toBeNull();
   });
 
-  it("Move in a profile's Edit makes another household its own, never an owner's", async () => {
+  it("Move in a profile's Edit makes another household its own, never an owner’s", async () => {
     await shared({ [`PUT /accounts/${uid(2)}/household`]: none });
     await edit("Profiles", "Mark");
     expect(within(sheet()).queryByRole("button", { name: "Move…" })).toBeNull();
@@ -892,10 +892,10 @@ describe("households: shared profiles", () => {
     await press(sheet().querySelector<HTMLElement>(".dangers")!, "Make adult…");
     const d = dialog();
     expect(d.querySelector("h1")?.textContent).toBe("Make Joan an adult?");
-    expect(d.textContent).toContain("This can't be undone.");
+    expect(d.textContent).toContain("This can’t be undone.");
     await userEvent.type(within(d).getByLabelText("Email"), "joan@example.test");
     await press(d, "Make adult");
-    await screen.findByRole("dialog", { name: "Joan's account is ready" });
+    await screen.findByRole("dialog", { name: "Joan’s account is ready" });
     expect(calls.find((c) => c.key === `POST /accounts/${uid(2)}/make-adult`)?.body).toEqual({
       email: "joan@example.test",
       expiresInDays: 7,
@@ -935,7 +935,7 @@ describe("households: shared profiles", () => {
     expect(calls.some((c) => c.key === `DELETE /accounts/${uid(2)}`)).toBe(false);
   });
 
-  it("an owner's Edit sheet lists their own household without Remove", async () => {
+  it("an owner’s Edit sheet lists their own household without Remove", async () => {
     await shared();
     await edit("Profiles", "Mark");
     const rows = [...sheet().querySelectorAll(".row")].filter((r) =>

@@ -303,7 +303,7 @@ describe("a kid's Edit", () => {
     await screen.findByRole("heading", { level: 2, name: "Edit Jason" });
     await userEvent.click(screen.getByRole("button", { name: "Make adult…" }));
     const d = await screen.findByRole("dialog", { name: "Make Jason an adult?" });
-    expect(d.textContent).toContain("This can't be undone.");
+    expect(d.textContent).toContain("This can’t be undone.");
     await userEvent.type(within(d).getByLabelText("Email"), "jason@example.com");
     await userEvent.click(within(d).getByRole("button", { name: "Make adult" }));
     expect(await screen.findByRole("heading", { level: 3, name: "Invite Jason" })).toBeTruthy();

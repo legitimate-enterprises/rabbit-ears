@@ -37,7 +37,7 @@ describe("auth gate", () => {
     expect(left).toHaveBeenCalledWith("/", true);
   });
 
-  it("sends a locked device to the client's Who's watching, which returns here", async () => {
+  it("sends a locked device to the client's Who’s watching, which returns here", async () => {
     renderAdmin("/sso", shell({ "GET /me": me(1, { locked: true }) }));
     await until(() => left.mock.calls.length);
     expect(left).toHaveBeenCalledWith(`/who?then=${encodeURIComponent("/admin/sso")}`, true);
@@ -93,7 +93,7 @@ describe("the frame", () => {
       "Tasks",
       "Logs",
       "Settings",
-      "What's new",
+      "What’s new",
     ]);
     await until(
       () =>

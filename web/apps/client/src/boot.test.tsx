@@ -1,4 +1,4 @@
-// The client's way in: sign in, single sign-on, invites, resets, Who's watching and the device
+// The client's way in: sign in, single sign-on, invites, resets, Who’s watching and the device
 // lock, against a mocked API.
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -38,7 +38,7 @@ describe("sign in", () => {
     );
     right = true;
     await u.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("heading", { name: "Who's watching?" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Who’s watching?" })).toBeTruthy();
     expect(token()).toBe("tok");
     expect(location.pathname).toBe("/who");
     const sent = calls.find((c) => c.key === "POST /auth/sign-in")!.body as { platform: string };
@@ -71,7 +71,7 @@ describe("sign in", () => {
     await screen.findByRole("heading", { name: "Which household is this browser in?" });
     await u.click(screen.getByRole("radio", { name: /Wren's/ }));
     await u.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
     const moved = calls.find((c) => c.key === "PUT /me/household");
     expect(moved?.body).toEqual({ householdId: uid(7) });
   });
@@ -170,7 +170,7 @@ describe("a server not set up", () => {
       { "GET /health": { ...health, setupRequired: true, setupFromHere: false } },
       { token: null },
     );
-    expect(await screen.findByText(/must be opened from a device on the server's own network/));
+    expect(await screen.findByText(/must be opened from a device on the server’s own network/));
   });
 });
 
@@ -198,12 +198,12 @@ describe("who's watching", () => {
       }),
     );
     const u = userEvent.setup();
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
     await until(() => calls.some((c) => c.key === "POST /me/lock"));
     expect(screen.queryByText("Wren")).toBeNull();
     expect(screen.getByRole("img", { name: "PIN required" })).toBeTruthy();
     await u.click(screen.getByText("Jason"));
-    const field = await screen.findByLabelText("Jason's PIN");
+    const field = await screen.findByLabelText("Jason’s PIN");
     await u.type(field, "9999");
     expect((await screen.findByRole("alert")).textContent).toBe("Wrong PIN.");
     expect(screen.getByRole("img", { name: "PIN, 0 of 4 digits entered" })).toBeTruthy();
@@ -215,7 +215,7 @@ describe("who's watching", () => {
   it("stops this tab's music", async () => {
     musicFor(createApi({ baseUrl: "http://x/api/v2" }), uid(1));
     renderApp("/who", shell());
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
     expect(music()).toBeUndefined();
   });
 
@@ -267,7 +267,7 @@ describe("the page load", () => {
     expect(location.pathname).toBe("/movies");
   });
 
-  it("asks the remembered profile's PIN when Skip PIN is off", async () => {
+  it("asks the remembered profile’s PIN when Skip PIN is off", async () => {
     localStorage.setItem(
       `rabbit-ears.remember.${uid(1)}`,
       JSON.stringify({ profile: true, skipPin: false }),
@@ -276,26 +276,26 @@ describe("the page load", () => {
       "/movies",
       shell({ "GET /me": me(1, { profiles: [acct(1, "Helga", "adult", { hasPin: true })] }) }),
     );
-    await screen.findByLabelText("Helga's PIN");
+    await screen.findByLabelText("Helga’s PIN");
     expect(location.pathname).toBe("/who");
     expect(new URLSearchParams(location.search).get("then")).toBe("/movies");
   });
 
-  it("starts at Who's watching when Remember profile is off", async () => {
+  it("starts at Who’s watching when Remember profile is off", async () => {
     localStorage.setItem(`rabbit-ears.remember.${uid(1)}`, JSON.stringify({ profile: false }));
     renderApp("/movies", shell());
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
   });
 
-  it("sends a locked device to Who's watching whatever the path", async () => {
+  it("sends a locked device to Who’s watching whatever the path", async () => {
     renderApp("/stations", shell({ "GET /me": me(1, { locked: true }) }));
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
     expect(new URLSearchParams(location.search).get("then")).toBe("/stations");
   });
 
-  it("leaves Who's watching for a pick made in another tab", async () => {
+  it("leaves Who’s watching for a pick made in another tab", async () => {
     renderApp("/who?then=%2Fstations", shell());
-    await screen.findByRole("heading", { name: "Who's watching?" });
+    await screen.findByRole("heading", { name: "Who’s watching?" });
     await act(async () => profileTabs.onmessage?.(new MessageEvent("message")));
     await until(() => location.pathname === "/stations");
   });

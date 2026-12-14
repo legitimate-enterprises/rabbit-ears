@@ -31,7 +31,7 @@ test("an adult opens Preferences from the profile menu, changes two sections, an
     "page",
   );
   await expect(page.getByRole("heading", { name: "Browsing", level: 2 })).toBeVisible();
-  await page.getByRole("switch", { name: "Hide kids' content" }).check();
+  await page.getByRole("switch", { name: "Hide kids’ content" }).check();
   await expect.poll(async () => (await mine()).hideKidsContent).toBe(true);
 
   await sections.getByRole("link", { name: "Playback" }).click();

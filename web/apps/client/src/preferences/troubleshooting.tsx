@@ -29,7 +29,7 @@ const capabilityLines = (s: Snapshot): Line[] => [
 export function detailLines({ health, me, profile }: Session, snap?: Snapshot): Line[] {
   const errors = reporter.recent.map((e) => `${e.at} ${e.context}: ${e.message}`);
   return [
-    ["App version", `${health.version} (the web app is the server's)`],
+    ["App version", `${health.version} (the web app is the server’s)`],
     ...(health.serverName ? [["Server name", health.serverName] as Line] : []),
     ["Server URL", location.origin],
     ["Server version", health.version],

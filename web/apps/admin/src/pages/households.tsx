@@ -291,7 +291,7 @@ export default function HouseholdsPage() {
           </button>
           <Confirming
             label="Revoke"
-            question={`Revoke ${a.name}'s invitation?`}
+            question={`Revoke ${a.name}’s invitation?`}
             run={async () => {
               if (active)
                 await ok(

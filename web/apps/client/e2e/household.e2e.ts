@@ -107,7 +107,7 @@ test("a household never shows another's people, only an offer's sender and the p
     await waltPage.goto("/preferences/household");
     const pending = waltPage.getByRole("list", { name: "Pending offers" });
     await expect(pending).toContainText(`${vera.name} offers to share ${quin} with your household`);
-    // Until accepted, nothing else of Vera's household is known here.
+    // Until accepted, nothing else of Vera’s household is known here.
     const page = await waltPage.locator(".household").innerText();
     expect(page).not.toContain("Ada");
     await expect(waltPage.getByRole("list", { name: "Adults" })).not.toContainText(vera.name);

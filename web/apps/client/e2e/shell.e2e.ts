@@ -74,7 +74,7 @@ test("an adult signs in with a single sign-on provider", async ({ page, request 
   try {
     await page.goto("/");
     await page.getByRole("link", { name: "Sign in with Keyhole" }).click();
-    await expect(page.getByRole("heading", { name: "Who's watching?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who’s watching?" })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/who");
   } finally {
     await request.delete(`${api}/admin/sso-providers/${id}`, { headers });

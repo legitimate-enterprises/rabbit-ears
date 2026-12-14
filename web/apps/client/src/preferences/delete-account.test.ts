@@ -20,7 +20,7 @@ describe("deletionText", () => {
     );
   });
 
-  it("tells the server's only admin to make another admin first", () => {
+  it("tells the server’s only admin to make another admin first", () => {
     const text = deletionText({ outcome: "refused", kidNames: [] });
     expect(text).toContain("make another account an admin");
     expect(text).not.toContain("cannot be undone");

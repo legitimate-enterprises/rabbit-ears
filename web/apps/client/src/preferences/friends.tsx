@@ -76,10 +76,10 @@ function AddFriend({ close, again }: { close: () => void; again: () => void }) {
           if (x instanceof ApiError && x.status === 400)
             throw new Error("Enter a valid email address.", { cause: x });
           if (x instanceof ApiError && x.status === 429)
-            throw new Error("You've sent a lot of requests today. Try again later.", { cause: x });
+            throw new Error("You’ve sent a lot of requests today. Try again later.", { cause: x });
           throw x;
         }
-        toast("If they're on this server, they'll get your friend request.");
+        toast("If they’re on this server, they’ll get your friend request.");
         again();
       }}
     >
@@ -94,7 +94,7 @@ function AddFriend({ close, again }: { close: () => void; again: () => void }) {
         />
       </Field>
       <p className="sub">
-        Friends can share playlists and use {WATCH_TOGETHER} with you. They don't join your
+        Friends can share playlists and use {WATCH_TOGETHER} with you. They don’t join your
         household.
       </p>
     </AskDialog>
@@ -254,7 +254,7 @@ export default function Friends() {
       {removing ? (
         <AskDialog
           title={`Remove ${removing.name}?`}
-          text="They won't be told. Playlists you've shared stay shared until you stop sharing them."
+          text="They won’t be told. Playlists you’ve shared stay shared until you stop sharing them."
           go="Remove"
           onClose={() => setRemoving(undefined)}
           act={async () => {

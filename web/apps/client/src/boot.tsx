@@ -83,7 +83,7 @@ export function Boot({ fetch }: { fetch?: (req: Request) => Promise<Response> })
         {brand}
         {h.setupFromHere === false ? (
           <p>
-            This server is not set up yet. First run must be opened from a device on the server's
+            This server is not set up yet. First run must be opened from a device on the server’s
             own network.
           </p>
         ) : (

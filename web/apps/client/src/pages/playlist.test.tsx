@@ -1,4 +1,4 @@
-// A playlist's page: its entries, Play and where it resumes, the owner's menu, and what a kid or
+// A playlist's page: its entries, Play and where it resumes, the owner’s menu, and what a kid or
 // a profile it is shared with may do, against a mocked API.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -141,7 +141,7 @@ describe("a playlist with progress", () => {
     expect(play.getAttribute("href")).toBe(`/play/${uid(32)}?playlist=${L}&n=2`);
   });
 
-  it("holds the progress rows first in More and the owner's actions last", async () => {
+  it("holds the progress rows first in More and the owner’s actions last", async () => {
     withProgress();
     const u = userEvent.setup();
     await more(u);
@@ -197,7 +197,7 @@ describe("a playlist with progress", () => {
   });
 });
 
-describe("the owner's actions", () => {
+describe("the owner’s actions", () => {
   it("renames, then deletes, going back to the kind's playlists", async () => {
     let name = "Date night";
     open({
@@ -324,7 +324,7 @@ describe("the owner's actions", () => {
     expect(screen.queryByRole("menuitem", { name: "Remove image" })).toBeNull();
   });
 
-  it("offers each title's artwork and sets the one picked, or a link", async () => {
+  it("offers each title’s artwork and sets the one picked, or a link", async () => {
     open(
       {
         [`PUT ${P}/playlists/${L}/image`]: pl(),
@@ -555,7 +555,7 @@ describe("what is read-only", () => {
     ]);
   });
 
-  it("offers a profile with read access no edits and none of the owner's rows", async () => {
+  it("offers a profile with read access no edits and none of the owner’s rows", async () => {
     open({ [`GET ${P}/playlists/${L}`]: pl({ access: "read", ownerName: "Wren" }) });
     expect(await screen.findByRole("heading", { level: 1, name: "Date night" })).toBeTruthy();
     expect(document.querySelector(".meta")!.textContent).toBe("3 movies8mShared by Wren");

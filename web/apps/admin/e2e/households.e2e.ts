@@ -13,7 +13,7 @@ async function addOwner(page: Page, who: string, home: string) {
   await add.getByLabel("Name", { exact: true }).fill(who);
   await add.getByLabel("Email").fill(`${who.toLowerCase().replace(/\W/g, "")}@example.com`);
   await add.getByRole("button", { name: "Add profile" }).click();
-  const ready = page.getByRole("dialog", { name: `${who}'s account is ready` });
+  const ready = page.getByRole("dialog", { name: `${who}’s account is ready` });
   await expect(ready).toBeVisible();
   const code = (await ready.locator(".code").textContent())!;
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
@@ -58,7 +58,7 @@ test("an admin copies an invitation again and revokes it", async ({ page, reques
   const code = await addOwner(page, who, unique("Ivy's"));
   const row = region(page, "Awaiting sign-in").getByRole("row", { name: new RegExp(who) });
   await row.getByRole("button", { name: "Copy link" }).click();
-  const again = page.getByRole("dialog", { name: `${who}'s account is ready` });
+  const again = page.getByRole("dialog", { name: `${who}’s account is ready` });
   await expect(again.locator(".code")).toHaveText(code);
   await again.getByRole("button", { name: "Done" }).click();
 
@@ -104,7 +104,7 @@ test("an admin adds a kid, edits it, and deletes it", async ({ page, request }) 
     .getByRole("button", { name: "Delete" })
     .click();
   const sure = page.getByRole("dialog", { name: "Are you sure?" });
-  await expect(sure.getByText(`This permanently deletes ${kid} Jr's:`)).toBeVisible();
+  await expect(sure.getByText(`This permanently deletes ${kid} Jr’s:`)).toBeVisible();
   await sure.getByRole("button", { name: "Yes" }).click();
   await expect(renamed).toHaveCount(0);
 });
@@ -142,7 +142,7 @@ test("an admin signs an adult out everywhere and resets their password", async (
     .getByRole("dialog", { name: "Are you sure?" })
     .getByRole("button", { name: "Yes" })
     .click();
-  const temp = page.getByRole("dialog", { name: `${who}'s temporary password` });
+  const temp = page.getByRole("dialog", { name: `${who}’s temporary password` });
   const secret = (await temp.locator(".code").textContent())!;
   expect(secret).toMatch(/^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
   await temp.getByRole("button", { name: "Done" }).click();
@@ -237,10 +237,10 @@ test("an admin moves a kid to another household and makes another kid an adult",
     .getByRole("button", { name: "Make adult…" })
     .click();
   const make = page.getByRole("dialog", { name: `Make ${grown} an adult?` });
-  await expect(make.getByText("This can't be undone.")).toBeVisible();
+  await expect(make.getByText("This can’t be undone.")).toBeVisible();
   await make.getByLabel("Email").fill(`${grown.toLowerCase().replace(/\W/g, "")}@example.com`);
   await make.getByRole("button", { name: "Make adult" }).click();
-  await expect(page.getByRole("dialog", { name: `${grown}'s account is ready` })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: `${grown}’s account is ready` })).toBeVisible();
 });
 
 test("an admin renames a household and deletes one", async ({ page, request }) => {

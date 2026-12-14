@@ -79,7 +79,7 @@ export default function WhoPage() {
         <Brand name={s.health.serverName ?? "Rabbit Ears"} mark={false} to={false} />
       </header>
       <div className="whopage">
-        <h1 className="big">Who's watching?</h1>
+        <h1 className="big">Who’s watching?</h1>
         <div className="profiles">
           {ready.map((p) => (
             <a
@@ -104,7 +104,7 @@ export default function WhoPage() {
           ))}
         </div>
         <p className="sub">
-          This browser is in {owner.name}'s household.{" "}
+          This browser is in {owner.name}’s household.{" "}
           <a
             href="#"
             onClick={(e) => {
@@ -171,7 +171,7 @@ function PinDialog({
         onClick={() => field.current?.focus()}
       >
         <Avatar p={p} size={72} />
-        <h2 id="pt">Enter {p.name}'s PIN</h2>
+        <h2 id="pt">Enter {p.name}’s PIN</h2>
         <div
           key={shake}
           className={`dots${shake ? " shake" : ""}`}
@@ -189,7 +189,7 @@ function PinDialog({
           inputMode="numeric"
           maxLength={4}
           autoComplete="off"
-          aria-label={`${p.name}'s PIN`}
+          aria-label={`${p.name}’s PIN`}
           value={pin}
           onChange={(e) => void typed(e.target.value)}
         />

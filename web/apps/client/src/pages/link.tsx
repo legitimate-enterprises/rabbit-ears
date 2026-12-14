@@ -106,7 +106,7 @@ export default function LinkPage() {
         await ok(api.POST("/link/{code}/approve", path));
         setOutcome({
           title: "TV linked",
-          text: `${found.deviceName} will sign in to ${profile.name}'s household.`,
+          text: `${found.deviceName} will sign in to ${profile.name}’s household.`,
         });
       } else {
         await ok(api.POST("/link/{code}/deny", path));
@@ -174,7 +174,7 @@ export default function LinkPage() {
                 Cancel
               </button>
             </div>
-            <p className="sub">The TV will show {profile.name}'s household. PINs still apply.</p>
+            <p className="sub">The TV will show {profile.name}’s household. PINs still apply.</p>
           </>
         ) : null}
       </div>

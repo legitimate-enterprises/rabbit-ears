@@ -109,7 +109,7 @@ describe("the rule editor", () => {
     expect(screen.queryByLabelText("Kind")).toBeNull();
   });
 
-  it("words the order for dated fields and notes personal fields as the owner's", async () => {
+  it("words the order for dated fields and notes personal fields as the owner’s", async () => {
     const { u } = editor({ kind: "music" });
     await u.selectOptions(screen.getByLabelText("Order by"), "added");
     expect(
@@ -123,7 +123,7 @@ describe("the rule editor", () => {
         .getAllByRole("option")
         .map((o) => o.textContent),
     ).toEqual(["lowest first", "highest first"]);
-    const note = "Watched, plays and favorites are yours, the owner's.";
+    const note = "Watched, plays and favorites are yours, the owner’s.";
     expect(screen.queryByText(note)).toBeNull();
     await u.selectOptions(screen.getByLabelText("Field"), "favorite");
     expect(screen.getByText(note)).toBeTruthy();

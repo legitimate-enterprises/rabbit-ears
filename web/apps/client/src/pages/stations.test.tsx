@@ -273,7 +273,7 @@ describe("Station page", () => {
       await u.click(await screen.findByRole("button", { name: "Use rules…" }));
       let dlg = screen.getByRole("dialog");
       expect(dlg.textContent).toContain(
-        "Replaces this station's titles with those the rules match.",
+        "Replaces this station’s titles with those the rules match.",
       );
       await u.click(within(dlg).getByRole("button", { name: "Cancel" }));
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -317,7 +317,7 @@ describe("Station page", () => {
     });
   });
 
-  it("sets and removes the owner's image for the station", async () => {
+  it("sets and removes the owner’s image for the station", async () => {
     let image: string | undefined;
     renderApp(
       `/station/${uid(4)}`,

@@ -178,7 +178,7 @@ export default function StationPage() {
       ) : null}
       {confirm ? (
         <Dialog title="Use rules?" onClose={() => setConfirm(false)}>
-          <p className="sub">Replaces this station's titles with those the rules match.</p>
+          <p className="sub">Replaces this station’s titles with those the rules match.</p>
           <div className="end">
             <button className="btn s" type="button" onClick={() => setConfirm(false)}>
               Cancel

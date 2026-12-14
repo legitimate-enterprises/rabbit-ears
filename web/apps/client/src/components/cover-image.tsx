@@ -91,7 +91,7 @@ export function ImageDialog({
           }}
         />
       </Field>
-      <h2 className="sec">Pick a title's artwork</h2>
+      <h2 className="sec">Pick a title’s artwork</h2>
       {choices && !choices.length ? (
         <p className="sub">Nothing in it has artwork to pick.</p>
       ) : (

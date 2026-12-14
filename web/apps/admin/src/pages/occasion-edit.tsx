@@ -476,7 +476,7 @@ function Editor({ saved }: { saved?: Occasion }) {
                 </>
               ) : (
                 <>
-                  <Sub>None: the occasion's page keeps the plain background.</Sub>
+                  <Sub>None: the occasion’s page keeps the plain background.</Sub>
                   <button type="button" className="ib" onClick={() => setColors([...NEW_COLORS])}>
                     Add colors
                   </button>

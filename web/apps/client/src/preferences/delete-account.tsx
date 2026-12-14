@@ -11,13 +11,13 @@ const joined = (names: string[]) =>
 /** What the confirmation says deleting the account takes with it. */
 export function deletionText(d: Schemas["AccountDeletion"]): string {
   if (d.outcome === "refused")
-    return "You are the server's only admin, so your account stays until you make another account an admin in the admin console.";
+    return "You are the server’s only admin, so your account stays until you make another account an admin in the admin console.";
   const what =
     "This deletes your account for good, with your watch history, your playlists and the stations that play them, and your stations, and signs out every device signed in as you. It cannot be undone.";
   if (d.outcome === "transfer")
     return `${what} The household stays, with its kids, and ${d.newOwnerName} becomes its owner.`;
   if (d.outcome === "household")
-    return `${what} You are the household's only adult, so the household goes too${
+    return `${what} You are the household’s only adult, so the household goes too${
       d.kidNames.length ? `, with ${joined(d.kidNames)} and everything of theirs` : ""
     }.`;
   return `${what} The household stays as it is.`;

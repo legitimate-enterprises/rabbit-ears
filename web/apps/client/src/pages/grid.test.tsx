@@ -175,7 +175,7 @@ describe("a movie grid", () => {
 });
 
 describe("the For pick", () => {
-  // A server's answers for an adult who does or does not hide kids' content.
+  // A server's answers for an adult who does or does not hide kids’ content.
   const library = (hide: boolean) => {
     const rated = (id: number, name: string, kidsContent: boolean, shownAudience: string) => ({
       ...item(id, "movie", { parsedTitle: name, shownAudience }),

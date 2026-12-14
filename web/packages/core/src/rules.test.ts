@@ -72,7 +72,7 @@ describe("a row", () => {
     expect(checkRow({ field: "hdr", operator: "isTrue", value: "" })).toBeUndefined();
   });
 
-  it("notes the owner's fields only while one is used", () => {
+  it("notes the owner’s fields only while one is used", () => {
     const s = newState("movies");
     expect(usesPersonal(s)).toBe(false);
     expect(usesPersonal(one(s, { field: "watched", operator: "isTrue" }))).toBe(true);

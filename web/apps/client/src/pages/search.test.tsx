@@ -47,9 +47,9 @@ describe("search", () => {
 
   it("searches for the trimmed query and says when nothing matches it", async () => {
     open("/search?q=%20zzz%20", found());
-    expect(await screen.findByText("Nothing matches "zzz".")).toBeTruthy();
+    expect(await screen.findByText("Nothing matches “zzz”.")).toBeTruthy();
     expect(calls.find((c) => c.key === "GET /search")!.query).toBe("?q=zzz");
-    expect(screen.getByText(""zzz"")).toBeTruthy();
+    expect(screen.getByText("“zzz”")).toBeTruthy();
   });
 
   it("lists movies, then TV with episodes before shows, marked by what is watched", async () => {

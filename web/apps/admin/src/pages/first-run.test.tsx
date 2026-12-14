@@ -36,11 +36,11 @@ beforeEach(() => {
 });
 
 describe("first run", () => {
-  it("offers no form to a visitor beyond the server's own network, which setup refuses", async () => {
+  it("offers no form to a visitor beyond the server’s own network, which setup refuses", async () => {
     open({ "GET /health": { ...health, setupRequired: true, setupFromHere: false } } as never);
     expect(
       await screen.findByText(
-        /First run must be opened from a device on the server's own network\./,
+        /First run must be opened from a device on the server’s own network\./,
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Create admin account" })).toBeNull();

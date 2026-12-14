@@ -49,7 +49,7 @@ test("an adult asks two emails alike, is accepted by one, and removes them", asy
     await expect(sheet).toBeHidden();
     await expect(
       page.getByRole("status").filter({
-        hasText: "If they're on this server, they'll get your friend request.",
+        hasText: "If they’re on this server, they’ll get your friend request.",
       }),
     ).not.toHaveCount(0);
   }

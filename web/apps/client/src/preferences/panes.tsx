@@ -114,11 +114,11 @@ export function Browsing() {
     <>
       <Heading>Browsing</Heading>
       <Row
-        title="Hide kids' content"
+        title="Hide kids’ content"
         text="Leaves movies, shows and channels for kids out of what you browse."
       >
         <Switch
-          label="Hide kids' content"
+          label="Hide kids’ content"
           checked={!!profile.hideKidsContent}
           onChange={(hideKidsContent) => void save({ hideKidsContent })}
         />
@@ -227,15 +227,15 @@ export function Playback() {
   return (
     <>
       <Heading>Playback</Heading>
-      <Row title="Autoplay" text="Plays what's up next 10 seconds after a title ends.">
+      <Row title="Autoplay" text="Plays what’s up next 10 seconds after a title ends.">
         <Switch
           label="Autoplay"
           checked={profile.autoplay !== false}
           onChange={(autoplay) => void save({ autoplay })}
         />
       </Row>
-      <Row title="Audio language" text="Plays a title's audio in this language when it has it.">
-        <LanguageSelect label="Audio language" field="audioLanguage" blank="File's default" />
+      <Row title="Audio language" text="Plays a title’s audio in this language when it has it.">
+        <LanguageSelect label="Audio language" field="audioLanguage" blank="File’s default" />
       </Row>
       <Row
         title="Subtitle language"
@@ -243,10 +243,10 @@ export function Playback() {
       >
         <LanguageSelect label="Subtitle language" field="subtitleLanguage" blank="Forced only" />
       </Row>
-      <Row title="Skip forward" text="How far the player's forward button and → jump.">
+      <Row title="Skip forward" text="How far the player’s forward button and → jump.">
         <SkipSelect label="Skip forward" field="skipForwardSeconds" />
       </Row>
-      <Row title="Skip back" text="How far the player's back button and ← jump.">
+      <Row title="Skip back" text="How far the player’s back button and ← jump.">
         <SkipSelect label="Skip back" field="skipBackSeconds" />
       </Row>
     </>
@@ -266,10 +266,10 @@ export function ThisBrowser() {
   return (
     <>
       <Heading>This browser</Heading>
-      <p className="sub">On this browser, for {me.account.name}'s sign-in.</p>
+      <p className="sub">On this browser, for {me.account.name}’s sign-in.</p>
       <Row
         title="Remember profile"
-        text="Opens as the last profile used here instead of at Who's watching."
+        text="Opens as the last profile used here instead of at Who’s watching."
       >
         <Switch
           label="Remember profile"
@@ -277,7 +277,7 @@ export function ThisBrowser() {
           onChange={(profile) => set({ profile })}
         />
       </Row>
-      <Row title="Skip PIN" text="Opens without asking for that profile's PIN." hidden={!r.profile}>
+      <Row title="Skip PIN" text="Opens without asking for that profile’s PIN." hidden={!r.profile}>
         <Switch label="Skip PIN" checked={r.skipPin} onChange={(skipPin) => set({ skipPin })} />
       </Row>
     </>
@@ -287,7 +287,7 @@ export function ThisBrowser() {
 export function WhatsNew() {
   return (
     <>
-      <Heading>What's new</Heading>
+      <Heading>What’s new</Heading>
       {webChangelog.length ? (
         webChangelog.map((e) => (
           <div className="log" key={e.date}>

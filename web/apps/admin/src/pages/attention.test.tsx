@@ -316,15 +316,15 @@ describe("needs attention actions", () => {
       .getAllByRole("button")
       .map((b) => b.textContent);
 
-  it("rematches to the folder's ID, then reads the page and the nav count again", async () => {
+  it("rematches to the folder’s ID, then reads the page and the nav count again", async () => {
     open("/attention", { [`PUT /items/${uid(7)}/metadata`]: rematch });
     await screen.findByRole("region", { name: "Identity" });
     await until(() => nav()[1] === "Needs attention8");
     const before = [count("GET /attention"), count("GET /identity-reviews")];
-    expect(buttons(rowsOf("Identity")[0])).toEqual(["Use the folder's ID", "Keep match"]);
+    expect(buttons(rowsOf("Identity")[0])).toEqual(["Use the folder’s ID", "Keep match"]);
     reviews = [tied, moved];
     await userEvent.click(
-      within(rowsOf("Identity")[0]).getByRole("button", { name: "Use the folder's ID" }),
+      within(rowsOf("Identity")[0]).getByRole("button", { name: "Use the folder’s ID" }),
     );
     await until(() => rowsOf("Identity").length === 2);
     expect(calls.find((c) => c.key === `PUT /items/${uid(7)}/metadata`)?.body).toEqual({

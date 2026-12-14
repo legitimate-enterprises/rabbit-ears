@@ -237,7 +237,7 @@ function Forgot(d: Common & { sent: () => void; back: () => void }) {
     <Frame brand={d.brand}>
       <form className="card" onSubmit={submit}>
         <h1>Reset your password</h1>
-        <p className="sub">We'll email you a link to choose a new one.</p>
+        <p className="sub">We’ll email you a link to choose a new one.</p>
         <Field label="Email">
           <Input
             type="email"
