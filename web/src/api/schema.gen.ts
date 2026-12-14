@@ -6587,7 +6587,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             level: components["schemas"]["LogLevel"];
-            /** @description Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported. */
+            /** @description Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one. */
             source: string;
             /** @description The message as plain text, with the objects it names by name, or by id when they have none. */
             message: string;
@@ -7180,7 +7180,10 @@ export interface components {
             videoAction: "copy" | "convert";
             /** @enum {string} */
             audioAction: "copy" | "convert";
-            /** @enum {string} */
+            /**
+             * @description The server never sends convert.
+             * @enum {string}
+             */
             subtitleAction: "none" | "sidecar" | "convert" | "burn";
             bad: boolean;
             badReason?: string;
@@ -8825,6 +8828,7 @@ export interface components {
     parameters: {
         /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
         LogLevel: components["schemas"]["LogLevel"];
+        /** @description Only entries from this source, as LogEntry.source. */
         LogSource: string;
         /** @description PlaybackStream.streamKey. */
         StreamKey: string;
@@ -14125,6 +14129,7 @@ export interface operations {
             query?: {
                 /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
+                /** @description Only entries from this source, as LogEntry.source. */
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */
                 platform?: components["parameters"]["LogPlatform"];
@@ -14160,6 +14165,7 @@ export interface operations {
             query?: {
                 /** @description Minimum severity; entries at or above it match, and troubleshooting reports always do. `troubleshooting` matches only those reports. */
                 level?: components["parameters"]["LogLevel"];
+                /** @description Only entries from this source, as LogEntry.source. */
                 source?: components["parameters"]["LogSource"];
                 /** @description Only client entries from this platform. */
                 platform?: components["parameters"]["LogPlatform"];

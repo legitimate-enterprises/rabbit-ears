@@ -48,6 +48,13 @@ info:
 
     An image is fetched at the posterUrl, backdropUrl or headshotUrl the
     data carries; see getArtwork.
+
+    Media bytes are served outside this document, at the server-relative
+    URLs the data carries: a PlaybackStream's streamUrl and the playlists,
+    segments, subtitles and seek previews under it, and a Download's url and
+    its subtitles. Each carries its own authorization. An error from a
+    stream URL is plain text; one from a download URL carries the Error
+    schema.
   license:
     name: MIT
     identifier: MIT
@@ -7299,6 +7306,7 @@ components:
     LogSource:
       name: source
       in: query
+      description: Only entries from this source, as LogEntry.source.
       schema: { type: string }
     StreamKey:
       name: streamKey
@@ -7323,7 +7331,7 @@ components:
       name: q
       in: query
       description: Case-insensitive substring of the message.
-      schema: { type: string }
+      schema: { type: string, maxLength: 200 }
     Limit:
       name: limit
       in: query
@@ -9832,7 +9840,7 @@ components:
         id: { $ref: "#/components/schemas/Id" }
         at: { type: string, format: date-time }
         level: { $ref: "#/components/schemas/LogLevel" }
-        source: { type: string, description: "Subsystem: scan, tmdb, playback, transcode, task, auth, http or server; client for an entry a client app reported." }
+        source: { type: string, description: "Subsystem: scan, tmdb, musicbrainz, youtube, playback, transcode, task, auth, discovery, gravatar, mail, http or server; client for an entry a client app reported. Not a closed set: a later server may add one." }
         message: { type: string, description: "The message as plain text, with the objects it names by name, or by id when they have none." }
         parts:
           type: array
@@ -10544,7 +10552,7 @@ components:
         verdict: { $ref: "#/components/schemas/Verdict" }
         videoAction: { type: string, enum: [copy, convert] }
         audioAction: { type: string, enum: [copy, convert] }
-        subtitleAction: { type: string, enum: [none, sidecar, convert, burn] }
+        subtitleAction: { type: string, enum: [none, sidecar, convert, burn], description: "The server never sends convert." }
         bad: { type: boolean }
         badReason: { type: string }
 
