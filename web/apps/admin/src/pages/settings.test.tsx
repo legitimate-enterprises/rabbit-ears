@@ -23,8 +23,8 @@ const serverSettings = {
     memoryBytes: 32_000_000_000,
     videoToolbox: true,
   },
-  metadata: { tmdbConfigured: true },
-  email: { enabled: false, port: 465, encryption: "tls", passwordSet: false },
+  metadata: { hasTmdbKey: true },
+  email: { enabled: false, port: 465, encryption: "tls", hasPassword: false },
   maxTranscodes: 3,
   transcodeCacheCapBytes: 20_000_000_000,
   readAheadSeconds: 300,
@@ -207,7 +207,7 @@ describe("settings", () => {
     const button = (n: string) => card("Metadata sources").queryByRole("button", { name: n });
 
     it("says when no TMDB key is set", async () => {
-      open({ "GET /settings": { ...serverSettings, metadata: { tmdbConfigured: false } } });
+      open({ "GET /settings": { ...serverSettings, metadata: { hasTmdbKey: false } } });
       await ready();
       expect(card("Metadata sources").getByText("Not configured").classList).toContain("err");
       expect(button("Remove key")).toBeNull();
@@ -215,8 +215,8 @@ describe("settings", () => {
 
     it("saves a TMDB key, never shows it, and offers to remove it", async () => {
       open({
-        "GET /settings": { ...serverSettings, metadata: { tmdbConfigured: false } },
-        "PUT /settings": () => ({ ...serverSettings, metadata: { tmdbConfigured: true } }),
+        "GET /settings": { ...serverSettings, metadata: { hasTmdbKey: false } },
+        "PUT /settings": () => ({ ...serverSettings, metadata: { hasTmdbKey: true } }),
       });
       await ready();
       expect(metadataKey().type).toBe("password");
@@ -231,7 +231,7 @@ describe("settings", () => {
     });
 
     it("removes the stored TMDB key", async () => {
-      open({ "PUT /settings": () => ({ ...serverSettings, metadata: { tmdbConfigured: false } }) });
+      open({ "PUT /settings": () => ({ ...serverSettings, metadata: { hasTmdbKey: false } }) });
       await ready();
       await userEvent.click(button("Remove key")!);
       await card("Metadata sources").findByText("Not configured");
@@ -269,12 +269,12 @@ describe("settings", () => {
     });
 
     it("sets the metadata source and mode side by side", async () => {
-      let metadata = { tmdbConfigured: true, source: "local", mode: "only" };
+      let metadata = { hasTmdbKey: true, source: "local", mode: "only" };
       open({
         "GET /settings": { ...serverSettings, metadata },
         "PUT /settings": (b: unknown) => {
           const { metadataSource: source, metadataMode: mode } = b as Record<string, string>;
-          metadata = { tmdbConfigured: true, source, mode };
+          metadata = { hasTmdbKey: true, source, mode };
           return { ...serverSettings, metadata };
         },
       });
@@ -300,7 +300,7 @@ describe("settings", () => {
         open({
           "GET /settings": {
             ...serverSettings,
-            metadata: { tmdbConfigured: false, source, mode },
+            metadata: { hasTmdbKey: false, source, mode },
           },
         });
         await ready();
@@ -312,7 +312,7 @@ describe("settings", () => {
       open({
         "GET /settings": {
           ...serverSettings,
-          metadata: { tmdbConfigured: true, source: "remote", mode: "only" },
+          metadata: { hasTmdbKey: true, source: "remote", mode: "only" },
         },
       });
       await ready();
@@ -323,11 +323,11 @@ describe("settings", () => {
       open({
         "GET /settings": {
           ...serverSettings,
-          metadata: { tmdbConfigured: true, source: "local", mode: "only" },
+          metadata: { hasTmdbKey: true, source: "local", mode: "only" },
         },
         "PUT /settings": () => ({
           ...serverSettings,
-          metadata: { tmdbConfigured: true, source: "local", mode: "preferred" },
+          metadata: { hasTmdbKey: true, source: "local", mode: "preferred" },
         }),
       });
       await ready();
@@ -380,11 +380,11 @@ describe("settings", () => {
 
   describe("email", () => {
     type Email = typeof serverSettings.email & { host?: string; from?: string; username?: string };
-    // Merges an update as the server does: the password comes back only as passwordSet.
+    // Merges an update as the server does: the password comes back only as hasPassword.
     const saving = (email: Email) => ({
       "PUT /settings": (b: unknown) => {
         const { password, ...rest } = (b as { email: Email & { password?: string } }).email;
-        Object.assign(email, rest, password ? { passwordSet: true } : {});
+        Object.assign(email, rest, password ? { hasPassword: true } : {});
         return { ...serverSettings, email: { ...email } };
       },
     });

@@ -119,7 +119,7 @@ test("an admin sets up email, which stays off until a host and From are saved", 
     enabled: true,
     host: "smtp.example.com",
     encryption: "starttls",
-    passwordSet: true,
+    hasPassword: true,
   });
   // Without a public address the links in email would be dead.
   await expect(mail.getByText(/Links in email need a public address/)).toBeVisible();

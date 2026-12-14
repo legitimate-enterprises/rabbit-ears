@@ -184,7 +184,7 @@ export function EmailCard({ s }: { s: Schemas["Settings"] }) {
                   aria-label="Password"
                   autoComplete="new-password"
                   // The password is never served: the field only says whether one is saved.
-                  placeholder={e.passwordSet ? "Saved. Type to replace." : ""}
+                  placeholder={e.hasPassword ? "Saved. Type to replace." : ""}
                   value={password}
                   set={setPassword}
                   commit={() => commit()}

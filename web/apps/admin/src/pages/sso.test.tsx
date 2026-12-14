@@ -11,7 +11,7 @@ const provider = (id: number, name: string, extra = {}) => ({
   name,
   issuer: "https://id.example.com",
   clientId: "rabbit-ears",
-  clientSecretSet: true,
+  hasClientSecret: true,
   linksByEmail: false,
   enabled: true,
   createdAt: "",

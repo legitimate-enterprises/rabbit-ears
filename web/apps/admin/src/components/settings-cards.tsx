@@ -217,7 +217,7 @@ function SourcesRow({
           </select>
         </div>
       </Setting>
-      {remote && !m.tmdbConfigured ? (
+      {remote && !m.hasTmdbKey ? (
         <p className="sub">
           No TMDB key is set, so movies and TV have only local data. Music and YouTube need no key.
         </p>
@@ -238,7 +238,7 @@ function TmdbRow({
 }) {
   const save = useSaveSettings();
   const errId = useId();
-  const on = s.metadata.tmdbConfigured;
+  const on = s.metadata.hasTmdbKey;
   const localOnly =
     (s.metadata.source ?? "local") === "local" && (s.metadata.mode ?? "only") === "only";
   const [key, setKey] = useState("");

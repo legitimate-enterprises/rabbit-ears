@@ -18,8 +18,8 @@ import {
 import { POLL_MS } from "../poll";
 import { useAdmin } from "../session";
 
-const ENCODER: Record<Schemas["Session"]["encoder"], string> = {
-  videotoolbox: "VideoToolbox",
+const ENCODER: Record<Schemas["VideoEncoder"], string> = {
+  hardware: "Hardware encoder",
   software: "Software encoder",
   none: "",
 };
@@ -206,7 +206,9 @@ export default function DashboardPage() {
               device,
               <span key="stream">
                 <Tag kind={verdict === "direct_play" ? "ok" : "warn"}>{VERDICT[verdict]}</Tag>{" "}
-                <Sub>{[ENCODER[s.encoder], s.transcodeReason].filter(Boolean).join(" · ")}</Sub>
+                <Sub>
+                  {[ENCODER[s.videoEncoder], s.transcodeReason].filter(Boolean).join(" · ")}
+                </Sub>
               </span>,
               <Sub key="at">{clock(s.positionMs / 1000)}</Sub>,
               <button

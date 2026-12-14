@@ -210,7 +210,7 @@ function ProviderForm({ provider: p, close }: { provider?: Provider; close: () =
         <Field
           label="Client secret"
           hint={
-            p?.clientSecretSet
+            p?.hasClientSecret
               ? "A secret is saved. Leave blank to keep it."
               : "Blank for a public client."
           }

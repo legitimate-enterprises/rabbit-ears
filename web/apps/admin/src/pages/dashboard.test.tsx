@@ -32,7 +32,7 @@ const session = {
   positionMs: 84_000,
   currentEntry: 0,
   plan: [{ position: 0, verdict: "video_transcode", bad: false }],
-  encoder: "videotoolbox",
+  videoEncoder: "hardware",
   transcodeReason: "HEVC Main10 is not decodable here",
 };
 const library = (id: number, name: string, kind: string, extra = {}) => ({
@@ -258,7 +258,7 @@ describe("now playing", () => {
     open();
     const row = within(await region("Now playing")).getAllByRole("row")[1];
     expect(row.querySelector(".tag.warn")?.textContent).toBe("Video transcode");
-    expect(row.textContent).toContain("VideoToolbox");
+    expect(row.textContent).toContain("Hardware encoder");
     expect(row.textContent).toContain("HEVC Main10 is not decodable here");
     expect(row.textContent).toContain("1:24");
     expect(row.textContent).toContain("Heat");
@@ -271,7 +271,7 @@ describe("now playing", () => {
       {
         ...session,
         plan: [{ position: 0, verdict: "direct_play", bad: false }],
-        encoder: "none",
+        videoEncoder: "none",
         transcodeReason: undefined,
       },
     ];
