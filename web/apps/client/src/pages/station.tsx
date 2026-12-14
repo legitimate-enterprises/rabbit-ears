@@ -1,7 +1,192 @@
-// Not yet ported. Old: web/src/viewer/pages/stations.ts (stationPage).
-// Live events the old route followed: station. Old e2e: stations.e2e.ts.
-import { NotPorted } from "../components/not-ported";
+// A station: what it is and what is on, today's schedule, and for its owner the playlist it
+// plays. The server decides the order and what is on; this shows onAir as given.
+import { useState } from "react";
+import { Link, useParams } from "react-router";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { ok, paged, type Schemas } from "@rabbit-ears/core";
+import { KIND, minutes, VIS } from "@rabbit-ears/core/format";
+import { caption, clockAt, localDate, programTitle } from "@rabbit-ears/core/stations";
+import { Dialog, Icon, messageOf, toast } from "@rabbit-ears/web-ui";
+import { StationArt } from "../components/station-tile";
+import { useReschedule } from "../components/station-dialogs";
+import { ImageButtons } from "../components/station-image";
+import { BackLink, Section } from "../components/tile";
+import { useSession } from "../session";
+import { seams as wired, type StationSeams } from "../stations/seams";
 
-export default function StationPage() {
-  return <NotPorted name="Station" />;
+type Playlist = Schemas["Playlist"];
+
+/** Whether the profile adds, removes and reorders the playlist's entries; a smart one's follow its rules. */
+const editable = (adult: boolean, p: Playlist) => adult && p.access !== "read" && !p.smart;
+
+export default function StationPage({ seams = wired }: { seams?: StationSeams }) {
+  const stationId = useParams().id!;
+  const { api, profile } = useSession();
+  const qc = useQueryClient();
+  const { ask, dialog } = useReschedule();
+  const [rules, setRules] = useState<{ current?: Schemas["SmartRules"] }>();
+  const [confirm, setConfirm] = useState(false);
+  const { data } = useSuspenseQuery({
+    queryKey: ["station", stationId],
+    queryFn: async () => {
+      const path = { params: { path: { stationId } } };
+      const s = await ok(api.GET("/stations/{stationId}", path));
+      // shortcut: a music station's day is hundreds of songs and the schedule has no "from now"
+      // filter, so its page shows only what is on and next; list it once the server can page from now.
+      const programs =
+        s.kind === "music"
+          ? []
+          : await paged((offset) =>
+              ok(
+                api.GET("/stations/{stationId}/schedule", {
+                  params: { path: { stationId }, query: { date: localDate(), limit: 200, offset } },
+                }),
+              ),
+            );
+      // Only the owner reads the station's playlist: it lives under their profile, theirs or
+      // shared with them, and they edit it as that playlist allows.
+      const playlist = s.mine
+        ? await ok(
+            api.GET("/profiles/{profileId}/playlists/{playlistId}", {
+              params: { path: { profileId: profile.id, playlistId: s.playlistId } },
+            }),
+          )
+        : undefined;
+      return { s, programs, playlist };
+    },
+    meta: { live: ["station", "playlist"] },
+  });
+  const { s, programs, playlist: pl } = data;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["station", stationId] });
+  const own = { params: { path: { profileId: profile.id, playlistId: s.playlistId } } };
+  const music = s.kind === "music";
+  const on = s.onAir.now;
+  const Contents = seams.Contents;
+  const Rules = seams.RulesDialog;
+  const changed = () => ask(s.id, () => void refresh());
+
+  const editRules = async () => {
+    try {
+      setRules({
+        current: await ok(api.GET("/profiles/{profileId}/playlists/{playlistId}/rules", own)),
+      });
+    } catch (x) {
+      toast(messageOf(x));
+    }
+  };
+
+  return (
+    <>
+      <BackLink to={`/${s.kind}?view=stations`}>Stations</BackLink>
+      <div className="detail">
+        <StationArt s={s} cls={music ? "sq240" : "st320"} />
+        <div className="info">
+          <h1 className="big">{s.name}</h1>
+          <div className="meta">
+            <span>{`${KIND[s.kind]} station`}</span>
+            <span className="tag">{s.rating ?? "None"}</span>
+            <span>{VIS[s.visibility]}</span>
+          </div>
+          <div className="actions">
+            <Link className="btn p" to={`/tune/${s.id}`}>
+              <Icon name="play" size={16} />
+              Tune in
+            </Link>
+            {s.mine ? (
+              <Link className="btn s" to={`/station-edit/${s.id}`}>
+                Edit station
+              </Link>
+            ) : null}
+            {Rules && pl?.access === "owner" ? (
+              s.smart ? (
+                <button className="btn s" type="button" onClick={() => void editRules()}>
+                  Edit rules…
+                </button>
+              ) : (
+                <button className="btn s" type="button" onClick={() => setConfirm(true)}>
+                  Use rules…
+                </button>
+              )
+            ) : null}
+            {s.mine ? (
+              <ImageButtons
+                target={{ station: { stationId } }}
+                playlist={{ profileId: profile.id, playlistId: s.playlistId }}
+                imageUrl={s.imageUrl}
+                done={() => void refresh()}
+              />
+            ) : null}
+          </div>
+          <p className="sub">{caption(s).join(" · ")}</p>
+        </div>
+      </div>
+      {music ? null : (
+        <Section label="Today">
+          <h2 className="sec">Today</h2>
+          {programs.length ? (
+            <ol className="sched">
+              {programs.map((p) => {
+                const current = !!on && p.startsAt === on.startsAt && p.itemId === on.itemId;
+                return (
+                  <li key={`${p.startsAt}-${p.itemId}`} aria-current={current ? "true" : undefined}>
+                    <span className="when">{clockAt(p.startsAt)}</span>
+                    <b>{programTitle(p)}</b>
+                    {current ? <span className="tag on">On now</span> : null}
+                    <span className="t">{minutes(p.durationMs)}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="sub">Nothing scheduled today.</p>
+          )}
+        </Section>
+      )}
+      {Contents && pl ? (
+        <Section label="Contents">
+          <h2 className="sec">Contents</h2>
+          <Contents
+            playlistId={s.playlistId}
+            editable={editable(profile.kind === "adult", pl)}
+            onChange={changed}
+          />
+        </Section>
+      ) : null}
+      {confirm ? (
+        <Dialog title="Use rules?" onClose={() => setConfirm(false)}>
+          <p className="sub">Replaces this station&apos;s titles with those the rules match.</p>
+          <div className="end">
+            <button className="btn s" type="button" onClick={() => setConfirm(false)}>
+              Cancel
+            </button>
+            <button
+              className="btn p"
+              type="button"
+              onClick={() => (setConfirm(false), setRules({}))}
+            >
+              Continue
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+      {Rules && rules ? (
+        <Rules
+          heading="Station rules"
+          kind={s.kind}
+          rules={rules.current}
+          close={() => setRules(undefined)}
+          save={async (d) => {
+            await ok(
+              api.PUT("/profiles/{profileId}/playlists/{playlistId}/rules", {
+                ...own,
+                body: d.rules,
+              }),
+            );
+            ask(s.id, () => void refresh());
+          }}
+        />
+      ) : null}
+      {dialog}
+    </>
+  );
 }

@@ -1,7 +1,9 @@
-// Not yet ported. Old: web/src/viewer/pages/stations.ts (newStation).
-// Live events the old route followed: none. Old e2e: stations.e2e.ts.
-import { NotPorted } from "../components/not-ported";
+// The editor for a new station; its kind comes with the link that opened it.
+import { useSearchParams } from "react-router";
+import type { Schemas } from "@rabbit-ears/core";
+import { StationEditor } from "../components/station-editor";
 
 export default function StationNewPage() {
-  return <NotPorted name="New station" />;
+  const [q] = useSearchParams();
+  return <StationEditor kind={(q.get("kind") ?? "movies") as Schemas["PlaylistKind"]} />;
 }
