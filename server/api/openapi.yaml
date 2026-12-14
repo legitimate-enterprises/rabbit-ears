@@ -11742,13 +11742,15 @@ components:
         ownerId:
           $ref: "#/components/schemas/Id"
           deprecated: true
-          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          x-deprecated-reason: Use mine to tell whether the active profile owns it, and on the admin operations ownerAccountId and ownerHouseholdId. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
           description: "The adult profile that owns it; outside an admin operation, 00000000-0000-7000-8000-000000000000, which names no row, when the active profile does not see the owner."
         householdId:
           $ref: "#/components/schemas/Id"
           deprecated: true
-          x-deprecated-reason: Use mine to tell whether the active profile owns it. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
+          x-deprecated-reason: Use mine to tell whether the active profile owns it, and on the admin operations ownerAccountId and ownerHouseholdId. A profile that does not see the owner gets 00000000-0000-7000-8000-000000000000.
           description: "The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is."
+        ownerAccountId: { $ref: "#/components/schemas/Id", description: "On the admin operations only: the adult profile that owns it." }
+        ownerHouseholdId: { $ref: "#/components/schemas/Id", description: "On the admin operations only: the owner's household." }
         playlistId:
           $ref: "#/components/schemas/Id"
           description: >-

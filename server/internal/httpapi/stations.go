@@ -281,6 +281,9 @@ func (s *Server) stationAiring(ctx context.Context, st *station.Station, a item.
 	} else if !ok {
 		out.OwnerId, out.HouseholdId = uid.N(0), uid.N(0)
 	}
+	if caller(ctx).adminOp {
+		out.OwnerAccountId, out.OwnerHouseholdId = &st.AccountID, st.HouseholdID
+	}
 	if st.Random {
 		out.Order = api.StationOrderRandom
 	}

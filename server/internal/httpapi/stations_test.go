@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
@@ -167,6 +168,40 @@ func TestStationLifecycle(t *testing.T) {
 	e.expect(204, "DELETE", one, e.plain.token, nil, nil)
 	e.expect(404, "GET", one, e.plain.token, nil, nil)
 	e.expect(204, "DELETE", "/profiles/"+itoa(e.plain.account.ID)+"/playlists/"+itoa(pl), e.plain.token, nil, nil)
+}
+
+// The admin operations name a station's owner and household; no other
+// operation does, even to an admin or the owner.
+func TestOnlyAdminOperationsNameAStationsOwner(t *testing.T) {
+	e := newEnv(t)
+	e.stationClock()
+	pl := e.nightsPlaylist(map[uid.ID]int64{e.film(e.library("movies"), "Lantern", "2001-01-01", "PG"): 90})
+	var st api.Station
+	e.expect(201, "POST", "/stations", e.plain.token, map[string]any{"name": "Nights", "playlistId": pl, "visibility": "household"}, &st)
+	owned := func(what string, v api.Station) {
+		t.Helper()
+		if v.OwnerAccountId == nil || *v.OwnerAccountId != e.plain.account.ID || v.OwnerHouseholdId == nil || *v.OwnerHouseholdId != e.plain.household.ID {
+			t.Fatalf("%s: %v %v", what, v.OwnerAccountId, v.OwnerHouseholdId)
+		}
+	}
+	var page api.StationPage
+	e.expect(200, "GET", "/admin/stations", e.admin.token, nil, &page)
+	owned("listAdminStations", page.Items[0])
+	var v api.Station
+	e.expect(200, "PUT", "/admin/stations/"+itoa(st.Id)+"/server-wide", e.admin.token, map[string]any{"serverWide": true}, &v)
+	owned("setStationServerWide", v)
+
+	for _, call := range []struct{ path, token string }{
+		{"/stations/" + itoa(st.Id), e.plain.token},
+		{"/stations", e.plain.token},
+		{"/stations/" + itoa(st.Id), e.admin.token},
+		{"/stations", e.admin.token},
+	} {
+		raw := e.expect(200, "GET", call.path, call.token, nil, nil)
+		if bytes.Contains(raw, []byte("ownerAccountId")) || bytes.Contains(raw, []byte("ownerHouseholdId")) {
+			t.Fatalf("GET %s names the owner: %s", call.path, raw)
+		}
+	}
 }
 
 func TestServerWideStations(t *testing.T) {

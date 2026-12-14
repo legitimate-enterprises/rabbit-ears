@@ -8188,6 +8188,10 @@ export interface components {
              * @description The owner's household; 00000000-0000-7000-8000-000000000000 whenever ownerId is.
              */
             householdId: components["schemas"]["Id"];
+            /** @description On the admin operations only: the adult profile that owns it. */
+            ownerAccountId?: components["schemas"]["Id"];
+            /** @description On the admin operations only: the owner's household. */
+            ownerHouseholdId?: components["schemas"]["Id"];
             /** @description The owner's playlist it plays. A station made without a playlistId owns its own playlist, which no playlist listing shows; the owner edits what the station plays through that playlist's entries (addPlaylistEntry, replacePlaylistEntry, removePlaylistEntry), and deleting the station deletes it. */
             playlistId: components["schemas"]["Id"];
             order: components["schemas"]["StationOrder"];
