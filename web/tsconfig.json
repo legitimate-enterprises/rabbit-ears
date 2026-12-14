@@ -8,7 +8,9 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    // For src/cast/receiver.test.ts, which tests the Cast receiver's plain JS in ../docs/site/cast/.
+    "allowJs": true
   },
   "include": [
     "src",
