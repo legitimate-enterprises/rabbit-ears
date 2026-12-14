@@ -52,6 +52,7 @@ export function Art({
   kind,
   cls,
   style,
+  exposed,
   children,
 }: {
   /** Whose color shows under the image. */
@@ -61,13 +62,15 @@ export function Art({
   /** The art's size class: p, w, thumb, sq36, poster220. */
   cls: string;
   style?: CSSProperties;
+  /** Leaves the art in the accessibility tree, as when its children are marks that name something. */
+  exposed?: boolean;
   children?: ReactNode;
 }) {
   const { img, painted, ph } = useArt(src);
   return (
     <div
       className={`art ${cls}${painted ? " painted" : ""}`}
-      aria-hidden="true"
+      aria-hidden={exposed ? undefined : "true"}
       style={{ background: color(id), ...style }}
       data-art={src}
       data-ph={kind}
