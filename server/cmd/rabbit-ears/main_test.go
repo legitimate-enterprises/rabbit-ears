@@ -571,3 +571,26 @@ func TestCommandLine(t *testing.T) {
 		}
 	}
 }
+
+// every runs fn on each tick and returns once its context ends.
+func TestEveryRunsUntilCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	n := 0
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		every(ctx, time.Millisecond, func() {
+			if n++; n >= 3 {
+				cancel()
+			}
+		})
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("every did not return once canceled")
+	}
+	if n < 3 {
+		t.Fatalf("ran %d times", n)
+	}
+}

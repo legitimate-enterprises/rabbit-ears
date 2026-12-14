@@ -181,99 +181,76 @@ func startBonjour(ctx context.Context, wg *sync.WaitGroup, addr string, name, id
 	go func() { defer wg.Done(); discovery.Advertise(ctx, discovery.Tools, port, name, id, 10*time.Second) }()
 }
 
-// air tells the event stream, second by second, of the programs that came
-// on or ended on any station.
-// shortcut: reads the schedule every second, sleep to the next program's edge if that costs.
-func air(ctx context.Context, s *service.StationService) {
-	t := time.NewTicker(time.Second)
+// every runs fn each interval until ctx ends.
+func every(ctx context.Context, interval time.Duration, fn func()) {
+	t := time.NewTicker(interval)
 	defer t.Stop()
-	last := s.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			now := s.Now()
-			if err := s.Aired(last, now); err != nil {
-				logstore.Log("server").Warn("Could not announce what is on air", "err", err)
-			}
-			last = now
+			fn()
 		}
 	}
+}
+
+// air tells the event stream, second by second, of the programs that came
+// on or ended on any station.
+// shortcut: reads the schedule every second, sleep to the next program's edge if that costs.
+func air(ctx context.Context, s *service.StationService) {
+	last := s.Now()
+	every(ctx, time.Second, func() {
+		now := s.Now()
+		if err := s.Aired(last, now); err != nil {
+			logstore.Log("server").Warn("Could not announce what is on air", "err", err)
+		}
+		last = now
+	})
 }
 
 // reap ends sessions without a position report for staleAfter, freeing
 // their encoders and transcode slots.
 func reap(ctx context.Context, p *service.PlaybackService) {
 	const staleAfter = 30 * time.Minute
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			if err := p.Reap(time.Now().Add(-staleAfter)); err != nil {
-				logstore.Log("playback").Warn("Could not reap stale sessions", "err", err)
-			}
+	every(ctx, time.Minute, func() {
+		if err := p.Reap(time.Now().Add(-staleAfter)); err != nil {
+			logstore.Log("playback").Warn("Could not reap stale sessions", "err", err)
 		}
-	}
+	})
 }
 
 // clean removes expired downloads and the conversions and files nobody
 // needs, hourly, whether or not a conversion is being made.
 func clean(ctx context.Context, d *service.DownloadService) {
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			if err := d.Clean(time.Now()); err != nil {
-				logstore.Log("transcode").Error("Downloads not cleaned up", "err", err)
-			}
+	every(ctx, time.Hour, func() {
+		if err := d.Clean(time.Now()); err != nil {
+			logstore.Log("transcode").Error("Downloads not cleaned up", "err", err)
 		}
-	}
+	})
 }
 
 // expire deletes expired friend requests, profile offers and password
 // resets hourly, so they leave replicas too; until then every read leaves
 // them out.
 func expire(ctx context.Context, f *service.FriendService, o *service.OfferService, a *service.AuthService) {
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			if _, err := f.Expire(); err != nil {
-				logstore.Log("server").Warn("Could not delete expired friend requests", "err", err)
-			}
-			if _, err := o.Expire(); err != nil {
-				logstore.Log("server").Warn("Could not delete expired profile offers", "err", err)
-			}
-			if _, err := a.ExpireResets(); err != nil {
-				logstore.Log("server").Warn("Could not delete expired password resets", "err", err)
-			}
+	every(ctx, time.Hour, func() {
+		if _, err := f.Expire(); err != nil {
+			logstore.Log("server").Warn("Could not delete expired friend requests", "err", err)
 		}
-	}
+		if _, err := o.Expire(); err != nil {
+			logstore.Log("server").Warn("Could not delete expired profile offers", "err", err)
+		}
+		if _, err := a.ExpireResets(); err != nil {
+			logstore.Log("server").Warn("Could not delete expired password resets", "err", err)
+		}
+	})
 }
 
 // forget drops the sign-in limit's failures once they leave its window, so
 // sources that never return do not stay in memory.
 func forget(ctx context.Context, a *service.AuthService) {
-	t := time.NewTicker(service.SignInWindow)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			a.Prune()
-		}
-	}
+	every(ctx, service.SignInWindow, a.Prune)
 }
 
 const resetPasswordUsage = "rabbit-ears reset-password <email>"
