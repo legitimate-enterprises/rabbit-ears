@@ -72,9 +72,6 @@ test("two adults watch a movie together: the banner, play, pause and Leave", asy
   const { movie, pages, close } = await viewers(page, browser, request, 1);
   const [guest] = pages;
   try {
-    // shortcut: the live follower stops once Who's watching locks the device and is not
-    // restarted by the pick (boot.tsx, who.tsx); a reload starts it, until that is fixed.
-    await guest.reload();
     await expect(guest.locator(".wtban")).toBeAttached();
     const wt = await call(page, "POST", "/watch-together", { itemId: movie.id });
     // The guest hears of it wherever they are, with no reload; Join opens its details.
@@ -235,8 +232,6 @@ test("one profile on two devices: Move here and Watch together", async ({
   try {
     await signIn(page);
     await signIn(other);
-    // shortcut: the live follower is restarted by a reload only; see the first spec.
-    for (const p of [page, other]) await p.reload();
     // The fixture is 10 s long: paused past 5 s, its session stays open on that device.
     const hold = async (p: Page) => {
       await expect.poll(() => time(p), { timeout: 30_000 }).toBeGreaterThan(5);

@@ -223,6 +223,25 @@ describe("who's watching", () => {
     );
   });
 
+  it("follows live events again once a pick unlocks the device", async () => {
+    let locked = false;
+    renderApp(
+      "/who?then=%2Fstations",
+      shell({
+        "POST /me/lock": () => ((locked = true), json({}, 200)),
+        [`POST /profiles/${uid(1)}/unlock`]: () => ((locked = false), json({}, 200)),
+        "GET /events": () =>
+          locked ? json({ code: "device_locked", message: "x" }, 403) : new Promise(() => {}),
+      }),
+    );
+    const u = userEvent.setup();
+    await until(() => calls.some((c) => c.key === "GET /events"));
+    await u.click(await screen.findByText("Helga"));
+    await until(() => location.pathname === "/stations");
+    const unlocked = calls.findIndex((c) => c.key === `POST /profiles/${uid(1)}/unlock`);
+    await until(() => calls.slice(unlocked).some((c) => c.key === "GET /events"));
+  });
+
   it("returns only to a path of this app", async () => {
     renderApp("/who?then=%2F%2Fevil.example", shell({ [`POST /profiles/${uid(1)}/unlock`]: {} }));
     const u = userEvent.setup();

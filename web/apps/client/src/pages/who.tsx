@@ -2,7 +2,7 @@
 // profile is picked, so every page and the admin app answer device_locked until then.
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ApiError, ok, type Schemas } from "@rabbit-ears/core";
 import { Avatar, Brand, ErrorLine, Icon, messageOf, useDismiss } from "@rabbit-ears/web-ui";
 import { profileTabs } from "../device";
@@ -32,6 +32,7 @@ async function unlock(
 
 export default function WhoPage() {
   const s = useSession();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const then = safeThen(query.get("then"));
@@ -40,8 +41,13 @@ export default function WhoPage() {
     queryKey: ["who-lock"],
     queryFn: () =>
       ok(s.api.POST("/me/lock")).then(
-        // A tab opened on a device already locked tells no one, or tabs would wake one another forever.
-        () => (s.me.locked || profileTabs.postMessage("locked"), true),
+        () => {
+          // A tab opened on a device already locked tells no one, or tabs would wake one another forever.
+          if (!s.me.locked) profileTabs.postMessage("locked");
+          // Stops the live follower; the pick's reload reads locked: false and starts it again.
+          qc.setQueryData<typeof s.me>(["me"], (m) => m && { ...m, locked: true });
+          return true;
+        },
         (e) => {
           if (e instanceof ApiError && e.status === 401) throw e;
           return false;
