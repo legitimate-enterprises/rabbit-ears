@@ -268,6 +268,13 @@ describe("controls", () => {
 
   it("loads the stream and subtitles from the server's origin, leaving out any off it", async () => {
     const fetched = vi.spyOn(globalThis, "fetch");
+    // jsdom has no TextTrack, which the player shows or hides each subtitle by.
+    Object.defineProperty(HTMLTrackElement.prototype, "track", {
+      configurable: true,
+      get(this: HTMLTrackElement & { t?: object }) {
+        return (this.t ??= {});
+      },
+    });
     try {
       await subtitled(`/play/${uid(5)}`, [
         { trackId: uid(31), format: "webvtt", forced: false, language: "eng", url: "/s/31.vtt" },
@@ -284,6 +291,7 @@ describe("controls", () => {
       );
     } finally {
       fetched.mockRestore();
+      delete (HTMLTrackElement.prototype as { track?: unknown }).track;
     }
   });
 
