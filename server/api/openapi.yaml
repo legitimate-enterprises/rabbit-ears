@@ -1275,7 +1275,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/avatar:
     parameters:
@@ -1305,7 +1304,6 @@ paths:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /ratings/suggestion:
     get:
@@ -1935,7 +1933,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /libraries:
     get:
@@ -2152,7 +2149,6 @@ paths:
               schema: { $ref: "#/components/schemas/SearchResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items:
     get:
@@ -2476,7 +2472,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: clearAudience
       tags: [items]
@@ -2488,7 +2483,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items/{itemId}/kids-content:
     parameters:
@@ -2520,7 +2514,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: clearKidsContent
       tags: [items]
@@ -2534,7 +2527,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /items/{itemId}/allowed-for:
     parameters:
@@ -2555,7 +2547,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /track-languages:
     get:
@@ -4846,7 +4837,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicArtistPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/artists/{artistId}:
     parameters:
@@ -4867,7 +4857,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicArtist" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/albums:
     get:
@@ -4909,7 +4898,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicAlbumPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/albums/{albumId}:
     parameters:
@@ -4927,7 +4915,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicAlbum" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/songs:
     get:
@@ -4970,7 +4957,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicSongPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /music/songs/{songId}:
     parameters:
@@ -4987,7 +4973,6 @@ paths:
               schema: { $ref: "#/components/schemas/MusicSong" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/music/recently-played:
     parameters:
@@ -5020,7 +5005,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels:
     get:
@@ -5056,7 +5040,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeChannelPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels/{channelId}:
     parameters:
@@ -5073,7 +5056,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeChannel" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/channels/{channelId}/for-kids:
     parameters:
@@ -5104,7 +5086,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos:
     get:
@@ -5150,7 +5131,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideoPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos/{videoId}:
     parameters:
@@ -5168,7 +5148,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /youtube/videos/{videoId}/related:
     parameters:
@@ -5186,7 +5165,6 @@ paths:
               schema: { $ref: "#/components/schemas/YouTubeVideoRelated" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/youtube/channels/{channelId}/watch-state:
     parameters:
@@ -5212,7 +5190,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists:
     parameters:
@@ -5255,7 +5232,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylist
       tags: [playlists]
@@ -5277,7 +5253,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}:
     parameters:
@@ -5296,7 +5271,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylist
       tags: [playlists]
@@ -5318,7 +5292,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylist
       tags: [playlists]
@@ -5330,7 +5303,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/entries:
     parameters:
@@ -5353,7 +5325,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: addPlaylistEntry
       tags: [playlists]
@@ -5392,7 +5363,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/play-order:
     parameters:
@@ -5432,7 +5402,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/entries/{entryId}:
     parameters:
@@ -5451,7 +5420,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistEntry
       tags: [playlists]
@@ -5474,7 +5442,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: removePlaylistEntry
       tags: [playlists]
@@ -5486,7 +5453,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/rules:
     parameters:
@@ -5505,7 +5471,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistRules
       tags: [playlists]
@@ -5544,7 +5509,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/shares:
     parameters:
@@ -5567,7 +5531,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylistShare
       tags: [playlists]
@@ -5599,7 +5562,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/shares/{shareProfileId}:
     parameters:
@@ -5619,7 +5581,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistShare
       tags: [playlists]
@@ -5640,7 +5601,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylistShare
       tags: [playlists]
@@ -5651,7 +5611,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/household-shares:
     parameters:
@@ -5674,7 +5633,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createPlaylistHouseholdShare
       tags: [playlists]
@@ -5704,7 +5662,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/household-shares/{householdId}:
     parameters:
@@ -5724,7 +5681,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: replacePlaylistHouseholdShare
       tags: [playlists]
@@ -5745,7 +5701,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deletePlaylistHouseholdShare
       tags: [playlists]
@@ -5756,7 +5711,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/playlists/{playlistId}/image:
     parameters:
@@ -5901,7 +5855,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /profiles/{profileId}/share-households:
     parameters:
@@ -5923,7 +5876,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /collections:
     get:
@@ -5947,7 +5899,6 @@ paths:
               schema: { $ref: "#/components/schemas/CollectionPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /collections/{collectionId}:
     parameters:
       - $ref: "#/components/parameters/CollectionId"
@@ -5963,7 +5914,6 @@ paths:
               schema: { $ref: "#/components/schemas/Collection" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /collections/{collectionId}/movies:
     parameters:
       - $ref: "#/components/parameters/CollectionId"
@@ -5986,7 +5936,6 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together:
     post:
@@ -6018,7 +5967,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     get:
       operationId: listWatchTogethers
       tags: [together]
@@ -6052,7 +6000,6 @@ paths:
               schema: { $ref: "#/components/schemas/WatchTogetherPage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}:
     parameters:
@@ -6143,7 +6090,6 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: leaveWatchTogether
       tags: [together]
@@ -6164,7 +6110,6 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}/join:
     parameters:
@@ -6197,7 +6142,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
   /watch-together/{watchTogetherId}/state:
     parameters:
@@ -6235,7 +6179,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
 
 
   /watch-together/{watchTogetherId}/readiness:
@@ -6275,7 +6218,6 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
-        "501": { $ref: "#/components/responses/NotImplemented" }
   /stations:
     get:
       operationId: listStations
@@ -7593,11 +7535,6 @@ components:
         Retry-After:
           required: true
           schema: { type: integer }
-      content:
-        application/json:
-          schema: { $ref: "#/components/schemas/Error" }
-    NotImplemented:
-      description: Not available in this server version.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
