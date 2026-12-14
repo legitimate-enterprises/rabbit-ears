@@ -8620,6 +8620,11 @@ export interface components {
             url: string;
         };
         /**
+         * @description Where a download's conversion stands.
+         * @enum {string}
+         */
+        ConversionStatus: "queued" | "converting" | "ready" | "failed";
+        /**
          * @description A device's claim on one title's file for a profile. Once status is
          *     ready, url is the file: a GET with the device's token as
          *     `Authorization: Bearer`, in ranges as the client likes, resumed
@@ -8646,8 +8651,7 @@ export interface components {
             editionId?: components["schemas"]["Id"];
             mediaFileId: components["schemas"]["Id"];
             quality: components["schemas"]["DownloadQuality"];
-            /** @enum {string} */
-            status: "queued" | "converting" | "ready" | "failed";
+            status: components["schemas"]["ConversionStatus"];
             verdict: components["schemas"]["Verdict"];
             container: string;
             /** Format: int64 */
@@ -8682,8 +8686,7 @@ export interface components {
         Conversion: {
             id: components["schemas"]["Id"];
             mediaFileId: components["schemas"]["Id"];
-            /** @enum {string} */
-            status: "queued" | "converting" | "ready" | "failed";
+            status: components["schemas"]["ConversionStatus"];
             verdict: components["schemas"]["Verdict"];
             /** @enum {string} */
             container: "mp4" | "m4a";

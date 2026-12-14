@@ -366,7 +366,7 @@ func (s *Server) toDownload(d *download.Download) (api.Download, error) {
 		return api.Download{}, err
 	}
 	out := api.Download{Id: d.ID, ProfileId: d.AccountID, ItemId: d.ItemID, EditionId: d.EditionID, MediaFileId: d.MediaFileID,
-		Quality: api.DownloadQuality(d.Quality), Status: api.DownloadStatusReady, Verdict: api.DirectPlay, Container: f.Container,
+		Quality: api.DownloadQuality(d.Quality), Status: api.ConversionStatusReady, Verdict: api.DirectPlay, Container: f.Container,
 		SizeBytes: f.SizeBytes, Progress: 1, Subtitles: []api.DownloadSubtitle{}, CreatedAt: d.CreatedAt, ModifiedAt: d.ModifiedAt,
 		CreatedBy: d.CreatedBy, ModifiedBy: d.ModifiedBy}
 	var c *download.Conversion
@@ -374,7 +374,7 @@ func (s *Server) toDownload(d *download.Download) (api.Download, error) {
 		if c, err = s.svc.Downloads.Repo().Conversion(*d.ConversionID); err != nil {
 			return api.Download{}, err
 		}
-		out.Status, out.Verdict, out.Container, out.Progress = api.DownloadStatus(c.Status), api.Verdict(c.Entry.Verdict), c.Container,
+		out.Status, out.Verdict, out.Container, out.Progress = api.ConversionStatus(c.Status), api.Verdict(c.Entry.Verdict), c.Container,
 			s.svc.Downloads.Progress(c)
 		out.SizeBytes, out.Estimated = c.PredictedBytes, c.SizeBytes == nil
 		if c.SizeBytes != nil {
@@ -383,7 +383,7 @@ func (s *Server) toDownload(d *download.Download) (api.Download, error) {
 		out.Error = optStr(c.Error)
 	}
 	base := BasePath + "/downloads/" + d.ID.String()
-	if out.Status == api.DownloadStatusReady {
+	if out.Status == api.ConversionStatusReady {
 		url := base + "/file"
 		out.Url = &url
 	}

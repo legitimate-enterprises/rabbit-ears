@@ -12402,6 +12402,11 @@ components:
         isForced: { type: boolean, description: "Shown by default, as when streaming." }
         url: { type: string }
 
+    ConversionStatus:
+      type: string
+      description: Where a download's conversion stands.
+      enum: [queued, converting, ready, failed]
+
     Download:
       type: object
       description: |
@@ -12431,7 +12436,7 @@ components:
         editionId: { $ref: "#/components/schemas/Id" }
         mediaFileId: { $ref: "#/components/schemas/Id" }
         quality: { $ref: "#/components/schemas/DownloadQuality" }
-        status: { type: string, enum: [queued, converting, ready, failed] }
+        status: { $ref: "#/components/schemas/ConversionStatus" }
         verdict: { $ref: "#/components/schemas/Verdict" }
         container: { type: string }
         sizeBytes: { type: integer, format: int64 }
@@ -12468,7 +12473,7 @@ components:
       properties:
         id: { $ref: "#/components/schemas/Id" }
         mediaFileId: { $ref: "#/components/schemas/Id" }
-        status: { type: string, enum: [queued, converting, ready, failed] }
+        status: { $ref: "#/components/schemas/ConversionStatus" }
         verdict: { $ref: "#/components/schemas/Verdict" }
         container: { type: string, enum: [mp4, m4a] }
         codec: { type: string, description: The converted picture's codec. }

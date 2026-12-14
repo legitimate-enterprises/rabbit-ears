@@ -63,11 +63,11 @@ func (e *env) ready(profile, id uid.ID, token string) api.Download {
 	var d api.Download
 	for end := time.Now().Add(90 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 		e.expect(200, "GET", downloadsOf(profile)+"/"+itoa(id), token, nil, &d)
-		if d.Status == api.DownloadStatusReady || d.Status == api.DownloadStatusFailed {
+		if d.Status == api.ConversionStatusReady || d.Status == api.ConversionStatusFailed {
 			break
 		}
 	}
-	if d.Status != api.DownloadStatusReady || d.Url == nil || d.Estimated || d.Progress != 1 {
+	if d.Status != api.ConversionStatusReady || d.Url == nil || d.Estimated || d.Progress != 1 {
 		e.t.Fatalf("not ready: %+v %s", d, deref(d.Error))
 	}
 	return d
@@ -137,7 +137,7 @@ func TestDownloadTheFileItself(t *testing.T) {
 	var d, again api.Download
 	body := map[string]any{"itemId": m, "quality": "original", "snapshot": sdrWeb()}
 	e.expect(201, "POST", downloadsOf(me), tok, body, &d)
-	if d.Status != api.DownloadStatusReady || d.Url == nil || d.Verdict != api.DirectPlay || d.Container != "mp4" || d.ExpiresAt == nil ||
+	if d.Status != api.ConversionStatusReady || d.Url == nil || d.Verdict != api.DirectPlay || d.Container != "mp4" || d.ExpiresAt == nil ||
 		!d.ExpiresAt.After(time.Now().Add(71*time.Hour)) {
 		t.Fatalf("%+v", d)
 	}
@@ -225,7 +225,7 @@ func TestDownloadConvertsWhatTheDeviceDoesNotPlay(t *testing.T) {
 	me, tok := e.plain.account.ID, e.plain.token
 	var d api.Download
 	e.expect(201, "POST", downloadsOf(me), tok, map[string]any{"itemId": m, "quality": "original", "snapshot": sdrWeb()}, &d)
-	if d.Status == api.DownloadStatusReady || d.Url != nil || !d.Estimated || d.ExpiresAt != nil || d.Verdict != api.VideoTranscode || d.Container != "mp4" {
+	if d.Status == api.ConversionStatusReady || d.Url != nil || !d.Estimated || d.ExpiresAt != nil || d.Verdict != api.VideoTranscode || d.Container != "mp4" {
 		t.Fatalf("%+v", d)
 	}
 	if len(d.Subtitles) != 1 || d.Subtitles[0].IsForced {
@@ -365,7 +365,7 @@ func TestConversionLeavesLiveTranscodesTheirSlots(t *testing.T) {
 	var d api.Download
 	e.expect(201, "POST", downloadsOf(me), tok, map[string]any{"itemId": m, "quality": "360p", "snapshot": sdrWeb()}, &d)
 	time.Sleep(2 * time.Second)
-	if e.expect(200, "GET", downloadsOf(me)+"/"+itoa(d.Id), tok, nil, &d); d.Status == api.DownloadStatusReady || d.Progress != 0 {
+	if e.expect(200, "GET", downloadsOf(me)+"/"+itoa(d.Id), tok, nil, &d); d.Status == api.ConversionStatusReady || d.Progress != 0 {
 		t.Fatalf("converted beside a live transcode: %+v", d)
 	}
 	if held := e.svc.Playback.Engine.Transcoding(); len(held) != 1 || held[0] != live.SessionId {
@@ -597,7 +597,7 @@ func TestDownloadFileWaitEndsWithAFailedConversion(t *testing.T) {
 	must(t, json.NewDecoder(res.Body).Decode(&body))
 	var polled api.Download
 	e.expect(200, "GET", downloadsOf(me)+"/"+itoa(d.Id), tok, nil, &polled)
-	if res.StatusCode != 500 || body.Code != api.ErrorCodeInternal || polled.Status != api.DownloadStatusFailed || polled.Error == nil ||
+	if res.StatusCode != 500 || body.Code != api.ErrorCodeInternal || polled.Status != api.ConversionStatusFailed || polled.Error == nil ||
 		body.Message != *polled.Error {
 		t.Fatalf("%d %+v, polled %+v", res.StatusCode, body, polled)
 	}
