@@ -70,8 +70,14 @@ test("signing in sets the device cookie for the API's images, signing out clears
   await expect(page.locator("button.profile")).toBeVisible();
   const device = async () =>
     (await page.context().cookies()).filter((c) => c.name.startsWith("rabbit-ears-device"));
-  const [c] = await device();
-  expect([c.path, c.sameSite, c.httpOnly]).toEqual(["/api/v2", "Strict", false]);
+  const set = await device();
+  expect(set.map((c) => c.path).sort()).toEqual([
+    "/api/v2/accounts",
+    "/api/v2/artwork",
+    "/api/v2/profiles",
+    "/api/v2/stations",
+  ]);
+  for (const c of set) expect([c.sameSite, c.httpOnly, c.secure]).toEqual(["Strict", false, false]);
   await page.locator("button.profile").click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByLabel("Email")).toBeVisible();

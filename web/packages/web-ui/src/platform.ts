@@ -6,12 +6,25 @@ import { Reporter } from "@rabbit-ears/core/report";
 /** The localStorage key of the device token, shared by the client and admin apps. */
 export const TOKEN_KEY = "rabbit-ears.admin.token";
 
-// The token's copy for <img>, which cannot send it in a header; the server takes it on image
-// routes only. Named after the port, as cookies are shared by every port of a host.
+// The paths of the image routes, the only ones that take the device cookie (openapi.yaml's
+// deviceCookie scheme).
+const IMAGE_PATHS = ["artwork", "profiles", "accounts", "stations"].map((p) => `${API_BASE}/${p}`);
+
+/**
+ * The cookies that copy t for <img>, which cannot send it in a header, or that clear the copy
+ * without t. Named after the page's port, as cookies are shared by every port of a host. The
+ * whole API's cookie, which earlier versions set, is always cleared.
+ */
+export function deviceCookies(t: string | undefined, page: Pick<Location, "port" | "protocol">) {
+  const name = `rabbit-ears-device${page.port ? `-${page.port}` : ""}`;
+  const secure = page.protocol === "https:" ? "; Secure" : "";
+  const cookie = (path: string, v?: string) =>
+    `${name}=${v ?? ""}; Path=${path}; SameSite=Strict${secure}${v ? "" : "; Max-Age=0"}`;
+  return [...IMAGE_PATHS.map((p) => cookie(p, t)), cookie(API_BASE)];
+}
+
 const mirror = (t?: string) => {
-  const name = `rabbit-ears-device${location.port ? `-${location.port}` : ""}`;
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${name}=${t ?? ""}; Path=${API_BASE}; SameSite=Strict${secure}${t ? "" : "; Max-Age=0"}`;
+  for (const c of deviceCookies(t, location)) document.cookie = c;
 };
 
 /** The device token in localStorage, shared by the client and admin apps of one origin. */
