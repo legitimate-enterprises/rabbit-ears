@@ -11,7 +11,10 @@
       "Images load with a cookie that holds no device token, and only from the server’s own address.",
       "An audio track that names no language shows only its sound type, never Unknown.",
       "The Cast button shows only when the server has an https public address.",
-      "Preferences and the admin Devices list call the device you are using This device."
+      "Preferences and the admin Devices list call the device you are using This device.",
+      "Audio is named by its sound the way the apps name it, such as Stereo or 5.1.",
+      "Who’s watching says This device is in a household, not This browser.",
+      "A video that shows no picture within 30 seconds of loading counts as failed and moves on, instead of staying black."
     ]
   },
   {
