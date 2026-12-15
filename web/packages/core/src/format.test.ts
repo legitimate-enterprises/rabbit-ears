@@ -15,6 +15,7 @@ import {
   seasonSub,
   showSub,
   since,
+  soundType,
   spokenLanguage,
   subtitles,
   videoSub,
@@ -346,6 +347,13 @@ describe("the audio label", () => {
     expect([undefined, "", "und", "UND", "und-US"].map(audio)).toEqual(Array(5).fill("5.1"));
     expect([undefined, "", "und", "und_US"].map(spokenLanguage)).toEqual(Array(4).fill(undefined));
     expect(spokenLanguage("en-US")).toBe("English");
+  });
+
+  it("names the sound by its channels as the other clients do, else as probed", () => {
+    expect(soundType({ channels: 6, channelLayout: "5.1(side)" })).toBe("5.1");
+    expect(soundType({ channels: 2, channelLayout: "stereo" })).toBe("Stereo");
+    expect(soundType({ channels: 3, channelLayout: "2.1" })).toBe("2.1");
+    expect(soundType({})).toBeUndefined();
   });
 });
 

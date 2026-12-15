@@ -13,7 +13,14 @@ import {
   type WatchState,
 } from "@rabbit-ears/core/data";
 import { resumeHref } from "@rabbit-ears/core/editions";
-import { airDate, left, runtime, spokenLanguage, subtitles } from "@rabbit-ears/core/format";
+import {
+  airDate,
+  left,
+  runtime,
+  soundType,
+  spokenLanguage,
+  subtitles,
+} from "@rabbit-ears/core/format";
 import { watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
@@ -147,7 +154,7 @@ export default function EpisodePage() {
               f?.tracks
                 .filter((x) => x.kind === "audio")
                 .map((x) =>
-                  [x.title || spokenLanguage(x.language), x.channelLayout ?? x.codec]
+                  [x.title || spokenLanguage(x.language), soundType(x) ?? x.codec]
                     .filter(Boolean)
                     .join(" - "),
                 )

@@ -171,6 +171,10 @@ export const language = (code?: string) => {
 /** The language a track names, as language names it; undefined for none (missing or und), never "Unknown". */
 export const spokenLanguage = (code?: string) =>
   /^(und)?([-_]|$)/i.test(code ?? "") ? undefined : language(code);
+const SOUND: Record<number, string> = { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" };
+/** An audio track's sound as the other clients name it ("Stereo", "5.1"), else as probed. */
+export const soundType = (t: Pick<Schemas["Track"], "channels" | "channelLayout">) =>
+  (t.channels && SOUND[t.channels]) || t.channelLayout;
 const english = (t: Schemas["Track"]) => /^(eng|en)([-_]|$)/i.test(t.language ?? "");
 const label = (t: Schemas["Track"]) => {
   const n = language(t.language);
@@ -227,7 +231,7 @@ export function formatParts(tracks: Probed[]): { icon: string; text: string }[] 
       text: video?.width || video?.height ? resolution(video.width ?? 0, video.height ?? 0) : "",
     },
     { icon: "sun", text: video?.hdrFormat ? HDR[video.hdrFormat] : "" },
-    { icon: "vol", text: audio ? join(spokenLanguage(audio.language), audio.channelLayout) : "" },
+    { icon: "vol", text: audio ? join(spokenLanguage(audio.language), soundType(audio)) : "" },
     { icon: "cc", text: subs.join(", ") },
   ].filter((p) => p.text);
 }

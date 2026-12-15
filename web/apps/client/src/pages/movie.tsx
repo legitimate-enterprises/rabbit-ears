@@ -8,7 +8,7 @@ import { bytes } from "@rabbit-ears/core/admin-format";
 import { artKey } from "@rabbit-ears/core/artwork";
 import { inProgress, resumeFraction, title, watchState, type Item } from "@rabbit-ears/core/data";
 import { defaultEdition, preselect, resumes } from "@rabbit-ears/core/editions";
-import { left, runtime, spokenLanguage, subtitles } from "@rabbit-ears/core/format";
+import { left, runtime, soundType, spokenLanguage, subtitles } from "@rabbit-ears/core/format";
 import { statusesOf, watchStatus } from "@rabbit-ears/core/watched";
 import { Art, MenuItem } from "@rabbit-ears/web-ui";
 import { ActionRow, PlayLink } from "../components/action-row";
@@ -40,7 +40,7 @@ const audioList = (audio: Schemas["Track"][]) =>
     .map((t) =>
       [
         t.title || spokenLanguage(t.language),
-        `${t.codec.toUpperCase()}${t.channelLayout ? " " + t.channelLayout : ""}`,
+        `${t.codec.toUpperCase()}${soundType(t) ? " " + soundType(t) : ""}`,
       ]
         .filter(Boolean)
         .join(" - "),
