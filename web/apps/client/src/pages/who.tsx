@@ -104,7 +104,7 @@ export default function WhoPage() {
           ))}
         </div>
         <p className="sub">
-          This browser is in {owner.name}’s household.{" "}
+          This device is in {owner.name}’s household.{" "}
           <a
             href="#"
             onClick={(e) => {
