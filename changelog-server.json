@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-15",
+    "changes": [
+      "Saving a watch state that changes nothing, such as a paused title's position report, leaves it as it was, so devices are sent nothing new."
+    ]
+  },
+  {
     "date": "2026-12-14",
     "changes": [
       "AirPlay playback carries subtitles, and playback can be planned for an AirPlay receiver.",

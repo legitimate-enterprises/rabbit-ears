@@ -1,5 +1,12 @@
 [
   {
+    "date": "2026-12-15",
+    "changes": [
+      "Playback reports its position only while playing, once on pausing, and the Cast receiver likewise.",
+      "A change to what was watched, made here or on another device, reloads only the pages showing those titles; lists sorted or filtered by what was watched, and Home's rows of what to watch, catch up within a minute."
+    ]
+  },
+  {
     "date": "2026-12-14",
     "changes": [
       "The client and the admin pages are rebuilt on one shared core, and look and work as before.",
