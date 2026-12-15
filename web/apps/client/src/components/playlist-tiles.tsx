@@ -88,7 +88,8 @@ export function PlaylistsView({ kind }: { kind: PlaylistKind }) {
   const { data: tiles } = useSuspenseQuery({
     queryKey: ["playlists", kind],
     queryFn: () => listPlaylists(session, kind),
-    meta: { live: ["playlist"] },
+    // Each tile's unwatched count and progress derive from its rows.
+    meta: { live: ["playlist"], watch: () => "aggregate" },
   });
   const [naming, setNaming] = useState(false);
   const [smart, setSmart] = useState<string>();

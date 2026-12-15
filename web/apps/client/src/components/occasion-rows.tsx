@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { ok } from "@rabbit-ears/core";
 import { today } from "@rabbit-ears/core/data";
 import { statusesOf } from "@rabbit-ears/core/watched";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 import { captionOf, Tile, WatchDot } from "./tile";
 
@@ -38,7 +39,11 @@ export function OccasionRows({ itemId }: { itemId: string }) {
         return [];
       }
     },
-    meta: { live: ["library", "watch_state", "playback"] },
+    meta: {
+      live: ["library"],
+      watch: (d: { others: { id: string; kind: string }[] }[]) =>
+        shownScope(d.flatMap((f) => f.others)),
+    },
   });
   return (rows.data ?? []).map(({ o, others, status }) => (
     <section aria-label={o.name} key={o.id}>

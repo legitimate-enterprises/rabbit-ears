@@ -1,9 +1,10 @@
 // The details pages of a movie, show, season, episode, video, collection and person, against a
 // mocked API: what each draws, what its Play does and which rows its More menu holds.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
+import { invalidateFor } from "../live";
 import { calls, item, json, me, none, page, renderApp, shell, ts } from "../test-support";
 
 vi.mock("../player/device", async (orig) => ({
@@ -89,6 +90,18 @@ beforeEach(() => {
 });
 
 describe("movie page", () => {
+  it("reads the movie again for a change to it, and not for a change to another title", async () => {
+    const { client } = movie();
+    await screen.findByRole("heading", { level: 1, name: "Dune (2021) PG-13" });
+    const reads = () => calls.filter((c) => c.key === `GET /items/${uid(10)}`).length;
+    const before = reads();
+    await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(99) } as never]));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(reads()).toBe(before);
+    await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(10) } as never]));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
   it("draws the header, what Play does, the file's details and the cast and crew", async () => {
     movie();
     expect(

@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { messageOf, toast } from "@rabbit-ears/web-ui";
-import { WATCHED } from "../live";
 import { useSession } from "../session";
 import {
   Controls,
@@ -125,7 +124,8 @@ export function AlbumsView() {
         () => [],
       ),
     refetchOnMount: "always",
-    meta: { live: [...WATCHED, "playlist"] },
+    // What was played last derives from watching.
+    meta: { live: ["playlist"], watch: () => "aggregate" },
   }).data;
   const names = [...new Set(albums.flatMap((a) => a.genres.map((g) => g.name)))].sort();
   const spec: Spec = {
@@ -266,7 +266,8 @@ export function SongsView() {
     initialPageParam: 0,
     getNextPageParam: (p) => p.nextOffset,
     placeholderData: keepPreviousData,
-    meta: { live: ["library"] },
+    // Popular orders by the plays of each song.
+    meta: { live: ["library"], watch: () => (query.sort === "popular" ? "aggregate" : undefined) },
   });
   // Whether the library has any song, which a genre's empty answer does not say.
   const total = useQuery({

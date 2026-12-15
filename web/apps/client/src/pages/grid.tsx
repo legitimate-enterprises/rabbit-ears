@@ -1,8 +1,8 @@
 // TV and Movies share one grid: view tabs, filters, sort, and unwatched markers drawn from the
 // profile's watch state, a Playlists view, a Collections view for Movies, and Stations.
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router";
-import { useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQueries, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { items, playFraction, showProgress, title, watchStates } from "@rabbit-ears/core/data";
 import { movieSub, showSub } from "@rabbit-ears/core/format";
@@ -16,7 +16,6 @@ import { starredQuery } from "../components/favorite-star";
 import { AUDIENCES } from "../components/menu-rows";
 import { PickBox, SelectBar, SelectToggle, useSelection } from "../components/select-bar";
 import { Section, Tile, WatchDot } from "../components/tile";
-import { WATCHED } from "../live";
 import { useSession } from "../session";
 
 type Kind = "tv" | "movies";
@@ -69,7 +68,8 @@ function CollectionsView() {
     queryKey: ["collections"],
     queryFn: () =>
       paged((offset) => ok(api.GET("/collections", { params: { query: { limit: 200, offset } } }))),
-    meta: { live: [...WATCHED, "library"] },
+    // Each collection tile's unwatched count derives from its movies.
+    meta: { live: ["library"], watch: () => "aggregate" },
   });
   return (
     <Section label="Collections">
@@ -91,32 +91,50 @@ function Library({ kind }: { kind: Kind }) {
   const { api, profile } = session;
   const tv = kind === "tv";
   const itemKind = tv ? "show" : "movie";
-  const { data } = useSuspenseQuery({
-    queryKey: ["grid", itemKind, profile.id],
-    queryFn: async () => {
-      // A show's counts come from its progress, a movie's from its own watch state.
-      const [all, progress, ws] = await Promise.all([
-        items(api, { kind: itemKind }),
-        tv ? showProgress(session) : undefined,
-        tv ? undefined : watchStates(session),
-      ]);
-      // Genres of the libraries these titles come from; names are unique ignoring case.
-      const genres = (
-        await Promise.all(
-          [...new Set(all.map((i) => i.libraryId))].map((libraryId) =>
-            paged((offset) =>
-              ok(api.GET("/genres", { params: { query: { libraryId, limit: 200, offset } } })),
-            ),
-          ),
-        )
-      )
-        .flat()
-        .sort((a, b) => a.name.localeCompare(b.name));
-      return { all, progress, ws, genres };
-    },
-    meta: { live: [...WATCHED, "library"] },
+  const qc = useQueryClient();
+  // Whether the sort or a filter picks or orders titles by watching; set once the controls are read.
+  const byWatching = useRef(false);
+  const listKey = ["grid", itemKind, profile.id];
+  const [{ data }, { data: watched }] = useSuspenseQueries({
+    queries: [
+      {
+        queryKey: listKey,
+        queryFn: async () => {
+          const all = await items(api, { kind: itemKind });
+          // Genres of the libraries these titles come from; names are unique ignoring case.
+          const genres = (
+            await Promise.all(
+              [...new Set(all.map((i) => i.libraryId))].map((libraryId) =>
+                paged((offset) =>
+                  ok(api.GET("/genres", { params: { query: { libraryId, limit: 200, offset } } })),
+                ),
+              ),
+            )
+          )
+            .flat()
+            .sort((a, b) => a.name.localeCompare(b.name));
+          return { all, genres };
+        },
+        meta: { live: ["library" as const] },
+      },
+      {
+        // A show's counts come from its progress, a movie's from its own watch state.
+        queryKey: ["grid-watch", itemKind, profile.id],
+        queryFn: async () => ({
+          progress: tv ? await showProgress(session) : undefined,
+          ws: tv ? undefined : await watchStates(session),
+        }),
+        meta: {
+          watch: () => {
+            const all = qc.getQueryData<{ all: Item[] }>(listKey)?.all;
+            return tv || byWatching.current || !all ? "aggregate" : all.map((i) => i.id);
+          },
+        },
+      },
+    ],
   });
-  const { all, progress, ws, genres } = data;
+  const { all, genres } = data;
+  const { progress, ws } = watched;
 
   const spec: Spec = {
     list: kind,
@@ -140,6 +158,9 @@ function Library({ kind }: { kind: Kind }) {
     sorts: SORTS.map((x) => [x, x]),
   };
   const { state, applied, change } = useControls(spec, profile.id, upgrade);
+  const sorting =
+    applied.sort === "Last watched" || applied.on.has("unwatched") || applied.on.has("inProgress");
+  useEffect(() => void (byWatching.current = sorting), [sorting]);
 
   // With Hide on, the unfiltered lists leave kids' titles out; the Kids filter asks for them by kidsContent.
   const kidsOnly = !!profile.hideKidsContent && applied.pick2 === "kids";

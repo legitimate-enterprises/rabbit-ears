@@ -13,6 +13,7 @@ import {
   seasonsOf,
   title,
   watchStates,
+  type Item,
 } from "@rabbit-ears/core/data";
 import { resumeHref } from "@rabbit-ears/core/editions";
 import { join, left, plural, runtime, seasonSub } from "@rabbit-ears/core/format";
@@ -28,7 +29,7 @@ import { CastRow, CrewRow } from "../components/people-row";
 import type { WatchTogether } from "../components/together-row";
 import { BackLink, WatchDot } from "../components/tile";
 import { ContainerWatchToggle } from "../components/watch-toggle";
-import { WATCHED } from "../live";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 
 export default function ShowPage() {
@@ -47,7 +48,10 @@ export default function ShowPage() {
       ]);
       return { s, t, ws, cr, allowed };
     },
-    meta: { live: WATCHED },
+    meta: {
+      watch: (d: { s: Item; t: { episodes: Map<string, Item[]> } }) =>
+        shownScope([d.s, ...[...d.t.episodes.values()].flat()]),
+    },
   });
   const { s, t, ws, cr, allowed } = data;
   const eps = [...t.episodes.values()].flat();

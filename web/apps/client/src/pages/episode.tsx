@@ -10,6 +10,7 @@ import {
   resumeFraction,
   title,
   watchState,
+  type Item,
   type WatchState,
 } from "@rabbit-ears/core/data";
 import { resumeHref } from "@rabbit-ears/core/editions";
@@ -45,7 +46,7 @@ import { useWatchTogether } from "../components/together-row";
 import { BackLink } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
 import { WatchedBar } from "../components/tile";
-import { WATCHED } from "../live";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 
 export default function EpisodePage() {
@@ -78,7 +79,10 @@ export default function EpisodePage() {
       );
       return { e, fs, rel, cr, se, sh, ws };
     },
-    meta: { live: WATCHED },
+    meta: {
+      watch: (d: { e: Item; rel: Schemas["ItemRelated"] }) =>
+        shownScope([d.e, d.rel.next, d.rel.previous].filter((i): i is Item => !!i)),
+    },
   });
   const { e, fs, rel, cr, se, sh, ws } = data;
   const tg = useWatchTogether(e.id);

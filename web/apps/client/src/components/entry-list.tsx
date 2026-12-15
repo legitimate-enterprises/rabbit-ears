@@ -4,7 +4,7 @@
 //   const edits = useEntryEdits(playlistId);          // its .error belongs near the page's controls
 //   <EntryList playlistId={id} canEdit edits={edits} on={(e, href, order) => ...} />
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { ok, paged } from "@rabbit-ears/core";
 import { clock } from "@rabbit-ears/core/format";
 import { describe, type PlayRow, type PlaylistEntry } from "@rabbit-ears/core/playlists";
@@ -13,10 +13,28 @@ import { Art, Icon, Menu, MenuItem, messageOf } from "@rabbit-ears/web-ui";
 import { useSession } from "../session";
 import { AddToPlaylist, AddToStation } from "./add-to-playlist";
 import { FavoriteStar } from "./favorite-star";
+import type { WatchScope } from "../live";
+
+/** What a watch change touches in the playlist: itself, its entries and the rows they play; all of it until read. */
+export function playlistWatch(qc: QueryClient, playlistId: string): WatchScope {
+  const read = qc.getQueryData<{ entries: PlaylistEntry[]; order: PlayRow[] }>([
+    "playlist",
+    playlistId,
+    "entries",
+  ]);
+  return read
+    ? [
+        playlistId,
+        ...read.entries.flatMap((e) => [e.itemId, e.collectionId]),
+        ...read.order.map((r) => r.itemId),
+      ].filter((x): x is string => !!x)
+    : "aggregate";
+}
 
 /** Every entry of the playlist, and its play order. */
 export function usePlaylistEntries(playlistId: string) {
   const { api, profile } = useSession();
+  const qc = useQueryClient();
   const path = { profileId: profile.id, playlistId };
   return useSuspenseQuery({
     queryKey: ["playlist", playlistId, "entries"],
@@ -39,7 +57,14 @@ export function usePlaylistEntries(playlistId: string) {
       ]);
       return { entries, order };
     },
-    meta: { live: ["playlist"] },
+    // Rules choose a smart playlist's rows from what is watched.
+    meta: {
+      live: ["playlist"],
+      watch: () =>
+        qc.getQueryData<{ pl: { smart?: boolean } }>(["playlist", playlistId])?.pl.smart
+          ? "aggregate"
+          : undefined,
+    },
   }).data;
 }
 

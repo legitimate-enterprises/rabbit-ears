@@ -2,12 +2,12 @@
 import { useParams } from "react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ok } from "@rabbit-ears/core";
-import { items } from "@rabbit-ears/core/data";
+import { items, type Item } from "@rabbit-ears/core/data";
 import { plural } from "@rabbit-ears/core/format";
 import { statusesOf } from "@rabbit-ears/core/watched";
 import { Art } from "@rabbit-ears/web-ui";
 import { captionOf, Tile, WatchDot } from "../components/tile";
-import { WATCHED } from "../live";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 
 export default function PersonPage() {
@@ -22,7 +22,7 @@ export default function PersonPage() {
       ]);
       return { p, list, status: await statusesOf(session, list) };
     },
-    meta: { live: WATCHED },
+    meta: { watch: (d: { list: Item[] }) => shownScope(d.list) },
   });
   const { p, list, status } = data;
   return (

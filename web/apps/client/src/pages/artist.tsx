@@ -36,7 +36,10 @@ export default function ArtistPage() {
       ]);
       return { artist, popular, albums };
     },
-    meta: { live: ["library"] },
+    meta: {
+      live: ["library"],
+      watch: (d: { popular: { id: string }[] }) => d.popular.map((s) => s.id),
+    },
   });
   const { artist: a, popular, albums } = data;
   const href = `/artist/${a.id}`;

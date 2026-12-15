@@ -17,7 +17,7 @@ import { favoriteIds } from "@rabbit-ears/core/favorites";
 import { plural, videoSub } from "@rabbit-ears/core/format";
 import { watchStatus, type WatchStatus } from "@rabbit-ears/core/watched";
 import { Art, messageOf, toast } from "@rabbit-ears/web-ui";
-import { WATCHED } from "../live";
+import type { WatchScope } from "../live";
 import { useSession } from "../session";
 import { SelectList, SelectTile } from "./youtube-select";
 import { keepInAddress } from "./controls";
@@ -34,6 +34,12 @@ export type VideoQuery = {
 };
 
 const PAGE = 60;
+
+/** What watching changes in a list of videos: their own marks, and, where the list is picked or ordered by watching, which they are. */
+const videosWatch = (query: VideoQuery, shown: Video[]): WatchScope =>
+  query.unwatched || query.inProgress || query.sort === "played"
+    ? "aggregate"
+    : shown.map((v) => v.id);
 const RING = "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z";
 const HALF = "M12 4a8 8 0 0 0 0 16z";
 
@@ -133,7 +139,8 @@ export const channelsQuery = (api: Api, sort: Schemas["YouTubeChannelSort"] = "t
       paged((offset) =>
         ok(api.GET("/youtube/channels", { params: { query: { sort, limit: 200, offset } } })),
       ),
-    meta: { live: WATCHED },
+    // Each channel's unwatched count derives from its videos.
+    meta: { watch: () => "aggregate" },
   });
 
 /** Ids of the channels with a video in progress; the channel API has no such count. */
@@ -154,7 +161,7 @@ export function useStartedChannels(enabled = true) {
         ).map((v) => v.channelId),
       ),
     enabled,
-    meta: { live: WATCHED },
+    meta: { watch: () => "aggregate" },
   });
 }
 
@@ -176,7 +183,7 @@ function AllVideos({ query, favorite }: { query: VideoQuery; favorite: boolean }
       return all.filter((v) => !starred || starred.has(v.id));
     },
     placeholderData: keepPreviousData,
-    meta: { live: WATCHED },
+    meta: { watch: (d: Video[]) => videosWatch(query, d) },
   });
   useEffect(() => void (q.error && toast(messageOf(q.error))), [q.error]);
   if (!q.data) return q.error ? null : <p className="sub">Loading</p>;
@@ -220,7 +227,13 @@ function PagedVideos({
     initialPageParam: 0,
     getNextPageParam: (p) => p.nextOffset,
     placeholderData: keepPreviousData,
-    meta: { live: WATCHED },
+    meta: {
+      watch: (d: { pages: { items: Video[] }[] }) =>
+        videosWatch(
+          query,
+          d.pages.flatMap((p) => p.items),
+        ),
+    },
   });
   const videos = q.data?.pages.flatMap((p) => p.items) ?? [];
   const { hasNextPage, isFetching, fetchNextPage } = q;

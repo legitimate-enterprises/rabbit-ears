@@ -19,7 +19,6 @@ import type { WatchTogether } from "../components/together-row";
 import { BackLink, WatchDot } from "../components/tile";
 import { ContainerWatchToggle } from "../components/watch-toggle";
 import { time } from "../music/rows";
-import { PROGRESSED } from "../live";
 import { useSession } from "../session";
 
 export default function CollectionPage() {
@@ -46,7 +45,13 @@ export default function CollectionPage() {
       ]);
       return { c, movies, ws, progress };
     },
-    meta: { live: PROGRESSED },
+    // A progress event names the collection itself.
+    meta: {
+      watch: (d: { c: { id: string }; movies: { id: string }[] }) => [
+        d.c.id,
+        ...d.movies.map((m) => m.id),
+      ],
+    },
   });
   const { c, movies, ws, progress } = data;
   // The row Play starts: where progress is, else the first movie with a file.

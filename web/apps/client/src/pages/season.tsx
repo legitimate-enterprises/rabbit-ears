@@ -10,6 +10,7 @@ import {
   playTarget,
   title,
   watchStates,
+  type Item,
 } from "@rabbit-ears/core/data";
 import { resumeHref } from "@rabbit-ears/core/editions";
 import { join, plural, runtime } from "@rabbit-ears/core/format";
@@ -30,7 +31,7 @@ import { ForRows, MoreMenu, WithTogether } from "../components/more-menu";
 import type { WatchTogether } from "../components/together-row";
 import { BackLink } from "../components/tile";
 import { ContainerWatchToggle } from "../components/watch-toggle";
-import { WATCHED } from "../live";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 
 export default function SeasonPage() {
@@ -46,7 +47,7 @@ export default function SeasonPage() {
       ]);
       return { se, eps, ws, sh: await itemOf(session, se.parentId!, "show") };
     },
-    meta: { live: WATCHED },
+    meta: { watch: (d: { se: Item; eps: Item[] }) => shownScope([d.se, ...d.eps]) },
   });
   const { se, eps, ws, sh } = data;
   const target = playTarget(eps, ws);

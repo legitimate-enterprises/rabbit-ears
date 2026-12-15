@@ -1,9 +1,9 @@
 // The TV and Movies grids: marks, filters, sorts, views and selection.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
-import { invalidateFor } from "../live";
+import { AGGREGATE_MS, invalidateFor } from "../live";
 import { acct, calls, item, me, none, page, renderApp, shell, ts } from "../test-support";
 
 const shows = [
@@ -49,6 +49,24 @@ beforeEach(() => {
 });
 
 describe("a show grid", () => {
+  it("re-reads the show progress at most once a minute, whichever show changed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { client } = renderApp("/tv", tv());
+      await screen.findByRole("link", { name: /Severance/ });
+      const reads = () => calls.filter((c) => c.key.endsWith("/show-progress")).length;
+      const before = reads();
+      await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(21) } as never]));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(reads()).toBe(before);
+      vi.setSystemTime(Date.now() + AGGREGATE_MS);
+      await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(21) } as never]));
+      await waitFor(() => expect(reads()).toBe(before + 1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks a partly watched show with a half dot, no count, and leads the caption with runtime", async () => {
     const { container } = renderApp("/tv", tv());
     await screen.findByRole("link", { name: /Severance/ });
@@ -161,6 +179,28 @@ describe("a movie grid", () => {
     await waitFor(() =>
       expect(within(poster).getByRole("img", { name: "Unwatched", hidden: true })).toBeTruthy(),
     );
+  });
+
+  it("re-reads the watch states for a change to a movie it lists, not to another title", async () => {
+    const { client } = renderApp("/movies", movies());
+    await screen.findByRole("link", { name: /T30/ });
+    const reads = () => calls.filter((c) => c.key === `GET /profiles/${uid(1)}/watch-state`).length;
+    const before = reads();
+    await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(99) } as never]));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(reads()).toBe(before);
+    await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(30) } as never]));
+    await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
+  it("reads the library list again only for the library, never for watching", async () => {
+    const { client } = renderApp("/movies", movies());
+    await screen.findByRole("link", { name: /T30/ });
+    const lists = () => calls.filter((c) => c.key === "GET /items").length;
+    const before = lists();
+    await act(() => invalidateFor(client, [{ kind: "watch_state", itemId: uid(30) } as never]));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(lists()).toBe(before);
   });
 
   it("opens on a sort and filters from the address, and the sort wins over the remembered one", async () => {

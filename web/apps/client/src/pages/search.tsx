@@ -51,7 +51,8 @@ function ChannelGrid({ channels }: { channels: Schemas["YouTubeChannel"][] }) {
           )
         ).map((v) => v.channelId),
       ),
-    meta: { live: ["watch_state", "playback"] },
+    // Whether a channel has a video in progress derives from all of them.
+    meta: { watch: () => "aggregate" },
   });
   return (
     <div className="grid sq">

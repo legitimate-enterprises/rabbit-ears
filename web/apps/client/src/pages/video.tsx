@@ -26,7 +26,6 @@ import { BackLink } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
 import { WatchedBar } from "../components/tile";
 import { VideoTile } from "../components/youtube-parts";
-import { WATCHED } from "../live";
 import { useSession } from "../session";
 
 export default function VideoPage() {
@@ -57,7 +56,10 @@ export default function VideoPage() {
       const others = more.items.filter((x) => x.id !== v.id).slice(0, 12);
       return { v, fs, rel, channel, others };
     },
-    meta: { live: WATCHED },
+    meta: {
+      watch: (d: { v: Schemas["YouTubeVideo"]; others: Schemas["YouTubeVideo"][] }) =>
+        [d.v, ...d.others].map((x) => x.id),
+    },
   });
   const { v, fs, rel, channel, others } = data;
   const tg = useWatchTogether(v.id);

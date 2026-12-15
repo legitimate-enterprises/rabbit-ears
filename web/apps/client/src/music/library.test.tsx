@@ -1,8 +1,9 @@
 // The Music page: its views, filters, sorts and what was recently played.
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
+import { AGGREGATE_MS, invalidateFor } from "../live";
 import { calls, renderApp, until } from "../test-support";
 import { music, resetMusic } from "./engine";
 import { album, artist, base, json, page, SONGS, stubBrowser, ts } from "./test-fixtures";
@@ -174,6 +175,35 @@ describe("music section", () => {
     await waitFor(() => expect(rows()).toBe(4));
     expect(songs().map((c) => new URLSearchParams(c.query).get("offset"))).toEqual(["0", "2"]);
   });
+
+  it.each([
+    ["popular", true],
+    ["title", false],
+  ])(
+    "reads songs sorted by %s again for watching: %s, at most once a minute",
+    async (sort, does) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const { client } = open(`/music?view=songs&sort=${sort}`, {
+          "GET /music/songs": { items: SONGS.slice(0, 2), total: 2 },
+        });
+        await waitFor(() => expect(document.querySelectorAll(".tracks .tr")).toHaveLength(2));
+        const reads = () => calls.filter((c) => c.key === "GET /music/songs").length;
+        const before = reads();
+        const change = () =>
+          invalidateFor(client, [{ kind: "watch_state", itemId: uid(1) } as never]);
+        await act(change);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(reads()).toBe(before);
+        vi.setSystemTime(Date.now() + AGGREGATE_MS);
+        await act(change);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(reads()).toBe(does ? before + 1 : before);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("queues every song of the list from a song played, reading the pages not yet shown", async () => {
     open("/music?view=songs&sort=popular", {

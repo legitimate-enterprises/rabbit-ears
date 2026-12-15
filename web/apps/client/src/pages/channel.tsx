@@ -14,7 +14,6 @@ import { BackLink } from "../components/tile";
 import { keepInAddress } from "../components/controls";
 import { FavoriteStar } from "../components/favorite-star";
 import { channelStatus, Sel, VideoList, WatchToggle, type Sort } from "../components/youtube-parts";
-import { WATCHED } from "../live";
 import { useSession } from "../session";
 
 const SORTS: Record<string, Sort> = {
@@ -48,7 +47,8 @@ export default function ChannelPage() {
       ]);
       return { c, started, newest, allowed };
     },
-    meta: { live: WATCHED },
+    // Whether any video of the channel is started derives from all of them.
+    meta: { watch: () => "aggregate" },
   });
   const { c, started, newest, allowed } = data;
   const tg = useWatchTogether(newest?.id);

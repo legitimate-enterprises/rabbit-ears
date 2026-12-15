@@ -32,7 +32,7 @@ import { useWatchTogether } from "../components/together-row";
 import { BackLink, captionOf, Tile, WatchDot } from "../components/tile";
 import { ItemWatchToggle } from "../components/watch-toggle";
 import { WatchedBar } from "../components/tile";
-import { WATCHED } from "../live";
+import { shownScope } from "../live";
 import { useSession } from "../session";
 
 const audioList = (audio: Schemas["Track"][]) =>
@@ -73,7 +73,14 @@ export default function MoviePage() {
       );
       return { m, fs, w, cr, rel, allowed, status };
     },
-    meta: { live: WATCHED },
+    meta: {
+      watch: (d: { m: Item; rel: Schemas["ItemRelated"] }) =>
+        shownScope(
+          [d.m, ...d.rel.collections.flatMap((c) => c.items), d.rel.next, d.rel.previous].filter(
+            (i): i is Item => !!i,
+          ),
+        ),
+    },
   });
   const { m, fs, w, cr, rel, allowed, status } = data;
   const tg = useWatchTogether(m.id);

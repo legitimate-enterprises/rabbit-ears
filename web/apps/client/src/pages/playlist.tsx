@@ -42,7 +42,7 @@ import { ShareDialog } from "../components/share-dialog";
 import { SmartBadge } from "../components/status-marks";
 import { BackLink, WatchDot } from "../components/tile";
 import { useWatchTogether } from "../components/together-row";
-import { PROGRESSED } from "../live";
+import { playlistWatch } from "../components/entry-list";
 import { usePlay } from "../music/play";
 import { useSession } from "../session";
 
@@ -95,7 +95,15 @@ export default function PlaylistPage() {
             ]);
       return { pl, progress, ws };
     },
-    meta: { live: ["playlist", ...PROGRESSED] },
+    meta: {
+      live: ["playlist"],
+      watch: (d: { pl: { kind: string; smart?: boolean } }) =>
+        d.pl.kind === "music"
+          ? undefined
+          : d.pl.smart
+            ? "aggregate"
+            : playlistWatch(qc, playlistId),
+    },
   });
   const { pl, ws } = data;
   const { order } = usePlaylistEntries(playlistId);
