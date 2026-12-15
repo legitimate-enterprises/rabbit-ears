@@ -48,6 +48,7 @@ import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "./device";
 import { movedTo } from "./handoff";
 import { useLifetime } from "./lifetime";
 import { Playback, srtToVtt } from "./playback";
+import { START_WINDOW_MS, watchStart } from "./start-watch";
 import {
   chapterAt,
   chapterIndex,
@@ -397,6 +398,8 @@ export function Player({
     let startMs: number | undefined;
     // Set while a remote output plays: the local session has ended.
     let remote = false;
+    // Stops watching the current load for its first frame.
+    let stopStart: (() => void) | undefined;
     const off = new AbortController();
     const listen = { signal: off.signal };
     const fileOf = () => files.find((f) => f.id === pb.stream.mediaFileId);
@@ -423,6 +426,7 @@ export function Player({
 
     async function attach(s: Stream, atMs: number) {
       const mine = ++gen;
+      stopStart?.();
       clearSource();
       level = undefined;
       setLevel(undefined);
@@ -435,6 +439,9 @@ export function Player({
         report("player.stream", new Error("The stream is not on this server."));
         return setMsg("No way to play this on this device.");
       }
+      stopStart = watchStart(video, START_WINDOW_MS, () => {
+        if (mine === gen) void fail(`Playback did not start within ${START_WINDOW_MS / 1000} s`);
+      });
       // hls.js wherever MSE exists: Chrome's own HLS desyncs multi-track fMP4
       // after seeks. Safari keeps its player, which AirPlay needs.
       const native =
@@ -1126,6 +1133,7 @@ export function Player({
       done = true;
       gen++;
       off.abort();
+      stopStart?.();
       onLive.current = undefined;
       ctl.current = undefined;
       clearTimeout(followTimer);
