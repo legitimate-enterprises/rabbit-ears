@@ -1,8 +1,9 @@
 // Home: the hero and its Also in progress, rows playing inside their containers, tile marks,
 // and refreshing only the watching rows when only watching changed.
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
+import { AGGREGATE_MS } from "../live";
 import { acct, calls, item, me, renderApp, shell, ts } from "../test-support";
 
 const named = (id: number, kind: string, name: string, extra = {}) =>
@@ -405,7 +406,7 @@ describe("live refresh", () => {
     expect(screen.getByRole("link", { name: /Added Movie/ })).toBeTruthy();
   });
 
-  it("reads nothing when the change is to a title no watching row shows", async () => {
+  it("reads nothing at once when the change is to a title no watching row shows", async () => {
     const { routes, release } = stream([{ kind: "watch_state", itemId: uid(99) }], () => first);
     renderApp("/", shell(routes));
     await screen.findByRole("heading", { level: 1, name: "Old Movie" });
@@ -413,6 +414,31 @@ describe("live refresh", () => {
     release();
     await new Promise((r) => setTimeout(r, 600));
     expect(calls.filter((c) => c.key === `GET /profiles/${uid(1)}/home`)).toEqual([]);
+  });
+
+  it("reads all of Home once a minute has passed, so a title started elsewhere appears", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let now = first;
+      const { routes, release } = stream([{ kind: "watch_state", itemId: uid(99) }], () => now);
+      renderApp("/", shell(routes));
+      await screen.findByRole("heading", { level: 1, name: "Old Movie" });
+      calls.length = 0;
+      now = [
+        watching({ item: named(99, "movie", "Started Elsewhere"), watchState: state(99, 60_000) }),
+        first[1],
+      ];
+      vi.setSystemTime(Date.now() + AGGREGATE_MS);
+      release();
+      await screen.findByRole("heading", { level: 1, name: "Started Elsewhere" });
+      expect(
+        calls
+          .filter((c) => c.key === `GET /profiles/${uid(1)}/home`)
+          .map((c) => new URLSearchParams(c.query).has("rows")),
+      ).toEqual([false]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reads the watching rows when the change is to a title one shows", async () => {

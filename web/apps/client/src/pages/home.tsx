@@ -153,11 +153,15 @@ function useHome() {
         () => qc.invalidateQueries({ queryKey: key }),
       );
   });
-  // Watching rows are refreshed above, so only the other events invalidate Home.
+  // Watching rows are refreshed above for the titles they show.
   return useSuspenseQuery({
     queryKey: key,
     queryFn: () => read(),
-    meta: { live: ["station", "library"] },
+    // A title the watching rows do not show may enter them: Home is read for it as an aggregate list.
+    meta: {
+      live: ["station", "library"],
+      watch: (rows: Row[]) => ({ beyond: [...watchingIds(rows)] }),
+    },
   }).data;
 }
 

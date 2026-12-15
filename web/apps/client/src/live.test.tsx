@@ -129,6 +129,34 @@ describe("aggregate queries", () => {
   });
 });
 
+describe("queries that refresh their own ids and read aggregate beyond them", () => {
+  const beyond = { watch: () => ({ beyond: ["a"] }) };
+
+  it("leave an event on their own ids to the page", async () => {
+    const page = await show("home", beyond);
+    await vi.advanceTimersByTimeAsync(AGGREGATE_MS);
+    await batch([ev({ kind: "watch_state", itemId: "a" }), ev({ kind: "playback" })]);
+    expect(page.read()).toBe(1);
+  });
+
+  it("read an event beyond them at most once a minute", async () => {
+    const page = await show("home", beyond);
+    await batch([ev({ kind: "watch_state", itemId: "z" })]);
+    expect(page.read()).toBe(1);
+    await vi.advanceTimersByTimeAsync(AGGREGATE_MS);
+    expect(page.read()).toBe(2);
+  });
+
+  it("are read on coming into view after any change", async () => {
+    const page = await show("home", beyond);
+    page.leave();
+    await batch([ev({ kind: "watch_state", itemId: "a" })]);
+    page.observer.subscribe(() => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(page.read()).toBe(2);
+  });
+});
+
 describe("an empty batch", () => {
   it("reads every query again", async () => {
     const a = await show("a", { watch: () => ["x"] });
