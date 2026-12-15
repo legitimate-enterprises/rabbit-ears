@@ -19,6 +19,8 @@ test("Home learns of a movie started elsewhere with no reload, and loses it when
   page,
   request,
 }) => {
+  // A change to a title Home does not show is read at most once a minute; the clock skips the wait.
+  await page.clock.install();
   const headers = await seed(request);
   const me = await (await request.get(`${api}/me`, { headers })).json();
   const movies = (await (await request.get(`${api}/items?kind=movie`, { headers })).json()).items;
@@ -39,13 +41,17 @@ test("Home learns of a movie started elsewhere with no reload, and loses it when
         data: { positionMs: position++, watched: false },
       });
       expect(saved.ok()).toBeTruthy();
+      await page.clock.fastForward(61_000);
       await expect(resume).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 30_000 });
     await expect(resume).toHaveAttribute("href", new RegExp(`^/play/${movie.id}`));
     await expect(page.getByRole("region", { name: "Recently added" })).toBeVisible();
 
     await request.delete(state, { headers });
-    await expect(resume).toHaveCount(0, { timeout: 20_000 });
+    await expect(async () => {
+      await page.clock.fastForward(61_000);
+      await expect(resume).toHaveCount(0, { timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
   } finally {
     await request.delete(state, { headers });
   }
