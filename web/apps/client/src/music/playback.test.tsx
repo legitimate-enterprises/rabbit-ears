@@ -248,6 +248,34 @@ describe("the music engine, mini player and Now playing", () => {
     expect(mini()!.querySelector(".sub")!.textContent).toBe("Radiohead · In Rainbows");
   });
 
+  it("reports once on pause, then not on the timer until it plays again", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const u = await albumPage();
+      await play(u);
+      const a = music()!.audio;
+      let paused = false;
+      Object.defineProperty(a, "paused", { configurable: true, get: () => paused });
+      const reports = () =>
+        calls.filter((c) => c.key === `PUT /playback/sessions/${uid(1)}/position`);
+      const tick = async (ms: number) => {
+        act(() => void vi.advanceTimersByTime(ms));
+        await new Promise((r) => setTimeout(r, 20));
+      };
+      await tick(10_000);
+      expect(reports().map((c) => c.body)).toMatchObject([{ paused: false }]);
+      paused = true;
+      act(() => void a.dispatchEvent(new Event("pause")));
+      await tick(60_000);
+      expect(reports().map((c) => (c.body as { paused: boolean }).paused)).toEqual([false, true]);
+      paused = false;
+      await tick(10_000);
+      expect(reports()).toHaveLength(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ends the song's session at its position when the page goes away", async () => {
     const u = await albumPage();
     await play(u);

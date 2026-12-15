@@ -1160,7 +1160,8 @@ export function Player({
         document.visibilityState === "hidden" &&
         !adjusting &&
         !remote &&
-        void pb.position(here(), video.paused, true).catch(() => {}),
+        !video.paused &&
+        void pb.position(here(), false, true).catch(() => {}),
       listen,
     );
 

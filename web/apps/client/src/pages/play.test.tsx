@@ -113,6 +113,25 @@ describe("the session", () => {
     await until(() => count(`DELETE /playback/sessions/${uid(7)}`) === 1);
   });
 
+  it("reports the position when the page is hidden while playing, not while paused", async () => {
+    play(`/play/${uid(5)}`);
+    await started();
+    let paused = true;
+    Object.defineProperty(video(), "paused", { configurable: true, get: () => paused });
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    const hide = () => act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    const reports = () =>
+      calls.filter((c) => c.key === `PUT /playback/sessions/${uid(7)}/position`);
+    hide();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(reports()).toHaveLength(0);
+    paused = false;
+    hide();
+    await until(() => reports().length === 1);
+    expect(reports()[0].body).toMatchObject({ paused: false });
+    delete (document as { visibilityState?: string }).visibilityState;
+  });
+
   it("ends the session of a player left and returned to before it finished starting", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

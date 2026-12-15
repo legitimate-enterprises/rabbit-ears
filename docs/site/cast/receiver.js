@@ -148,13 +148,16 @@ async function recover(c) {
   else end(c, "error", c.last);
 }
 
+const stopped = (state) =>
+  state === messages.PlayerState.PAUSED || state === messages.PlayerState.IDLE;
+
 function report() {
   const c = cur;
   if (!c) return;
   const state = player.getPlayerState();
   const t = player.getCurrentTimeSec();
   if (state !== messages.PlayerState.IDLE && Number.isFinite(t)) c.last = t;
-  const paused = state === messages.PlayerState.PAUSED || state === messages.PlayerState.IDLE;
+  const paused = stopped(state);
   call(c, "/position", {
     method: "PUT",
     headers: JSON_HEADERS,
@@ -163,7 +166,8 @@ function report() {
 }
 
 player.setMessageInterceptor(messages.MessageType.LOAD, apply);
-setInterval(report, 10_000);
+// Only while playing: each report rewrites the profile's watch state. PAUSE reports once.
+setInterval(() => !stopped(player.getPlayerState()) && report(), 10_000);
 player.addEventListener(events.EventType.PAUSE, report);
 player.addEventListener(events.EventType.SEEKED, report);
 player.addEventListener(events.EventType.MEDIA_FINISHED, (e) => {
