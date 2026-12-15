@@ -22,7 +22,7 @@ import { PlayMark } from "../components/browse-tiles";
 import { StationTile } from "../components/station-tile";
 import { VideoTile } from "../components/youtube-parts";
 import { Section, Tile, WatchDot, WatchedBar } from "../components/tile";
-import { PROGRESSED, useLiveEvents } from "../live";
+import { PROGRESSED, touches, useLiveEvents } from "../live";
 import { useSession } from "../session";
 
 type Entry = Schemas["HomeEntry"];
@@ -111,10 +111,19 @@ const SHOWN: RowKind[] = ["next_up", "on_now", "recently_added", "new_videos"];
 const progressed = (events: { kind: string }[]) =>
   events.length > 0 && events.every((e) => (PROGRESSED as string[]).includes(e.kind));
 
+/** The ids the watching rows show: their titles and videos, and the containers they play in. */
+const watchingIds = (rows: Row[]) =>
+  new Set(
+    rows
+      .filter((r) => WATCHING.includes(r.kind))
+      .flatMap((r) => r.entries.flatMap((e) => [e.item, e.show, e.video, e.playlist, e.collection]))
+      .flatMap((x) => (x ? [x.id] : [])),
+  );
+
 /**
- * Home's rows. A batch of events that only watching can cause reads just the rows watching
- * changes into Home as last read; a row that was not there has no known place, so then all of
- * Home is read.
+ * Home's rows. A batch of events that only watching can cause, and names something the watching
+ * rows show, reads just the rows watching changes into Home as last read; a row that was not
+ * there has no known place, so then all of Home is read.
  */
 function useHome() {
   const { api, profile } = useSession();
@@ -129,6 +138,8 @@ function useHome() {
   useLiveEvents((events) => {
     const was = qc.getQueryData<Row[]>(key);
     if (!was || !progressed(events)) return;
+    const ids = watchingIds(was);
+    if (!events.some((e) => touches(e, ids))) return;
     void read(WATCHING)
       .then((fresh) =>
         fresh.every((f) => was.some((r) => r.kind === f.kind))

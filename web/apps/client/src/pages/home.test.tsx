@@ -1,6 +1,6 @@
 // Home: the hero and its Also in progress, rows playing inside their containers, tile marks,
 // and refreshing only the watching rows when only watching changed.
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
 import { acct, calls, item, me, renderApp, shell, ts } from "../test-support";
@@ -403,6 +403,36 @@ describe("live refresh", () => {
       ["continue_watching", "next_up", "on_now"],
     ]);
     expect(screen.getByRole("link", { name: /Added Movie/ })).toBeTruthy();
+  });
+
+  it("reads nothing when the change is to a title no watching row shows", async () => {
+    const { routes, release } = stream([{ kind: "watch_state", itemId: uid(99) }], () => first);
+    renderApp("/", shell(routes));
+    await screen.findByRole("heading", { level: 1, name: "Old Movie" });
+    calls.length = 0;
+    release();
+    await new Promise((r) => setTimeout(r, 600));
+    expect(calls.filter((c) => c.key === `GET /profiles/${uid(1)}/home`)).toEqual([]);
+  });
+
+  it("reads the watching rows when the change is to a title one shows", async () => {
+    let now = first;
+    const { routes, release } = stream([{ kind: "watch_state", itemId: uid(10) }], () => now);
+    renderApp("/", shell(routes));
+    await screen.findByRole("heading", { level: 1, name: "Old Movie" });
+    calls.length = 0;
+    now = [
+      watching({ item: named(10, "movie", "Old Movie"), watchState: state(10, 90_000) }),
+      first[1],
+    ];
+    release();
+    await waitFor(() =>
+      expect(
+        calls
+          .filter((c) => c.key === `GET /profiles/${uid(1)}/home`)
+          .map((c) => new URLSearchParams(c.query).getAll("rows")),
+      ).toEqual([["continue_watching", "next_up", "on_now"]]),
+    );
   });
 
   it("reads all of Home when a watching row appears that was not there", async () => {
