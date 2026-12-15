@@ -78,6 +78,13 @@ func saveIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.Time, play
 	}
 	was := *w
 	change(w)
+	// As of now, an unchanged state is left alone: rewriting it only to
+	// restamp it moves every replica. A client's instant is still saved,
+	// since it decides which later change wins.
+	if at == nil && !was.ChangedAt.IsZero() && w.PositionMs == was.PositionMs && w.Watched == was.Watched &&
+		w.PlayCount == was.PlayCount && sameEdition(w.EditionID, was.EditionID) {
+		return &was, false, nil
+	}
 	now := time.Now().UTC()
 	w.LastPlayedAt = &now
 	if at == nil {
@@ -103,6 +110,8 @@ func saveIn(repo *watchstate.Repo, accountID, itemID uid.ID, at *time.Time, play
 	return w, was.ChangedAt.IsZero() || w.Watched != was.Watched || max(jump, -jump) >= watchStateJump ||
 		(w.PositionMs == 0) != (was.PositionMs == 0), nil
 }
+
+func sameEdition(a, b *uid.ID) bool { return a == b || a != nil && b != nil && *a == *b }
 
 // watchStateJump is how far a position must move at once to be told: more
 // than the reports of a session playing on are apart.

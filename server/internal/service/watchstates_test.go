@@ -139,6 +139,40 @@ func TestSaveDropsAChangeOlderThanTheStoredState(t *testing.T) {
 	}
 }
 
+func TestSaveAsOfNowLeavesAnUnchangedStateAlone(t *testing.T) {
+	w, a, _ := newWatching(t)
+	progress := func(s *watchstate.State) { s.Progress(60_000, nil) }
+	w.must(w.s.WatchStates.SaveUntold(w.who, a, watchstate.Play{}, progress))
+	first, err := w.s.WatchStates.Repo().Get(w.who, a)
+	w.must(err)
+	time.Sleep(2 * time.Millisecond)
+	w.must(w.s.WatchStates.SaveUntold(w.who, a, watchstate.Play{}, progress))
+	st, err := w.s.WatchStates.Repo().Get(w.who, a)
+	w.must(err)
+	if !st.ChangedAt.Equal(first.ChangedAt) || !st.LastPlayedAt.Equal(*first.LastPlayedAt) {
+		t.Fatalf("state %+v, want it as first saved %+v", st, first)
+	}
+	w.must(w.s.WatchStates.SaveUntold(w.who, a, watchstate.Play{}, func(s *watchstate.State) { s.Progress(70_000, nil) }))
+	if st, err = w.s.WatchStates.Repo().Get(w.who, a); err != nil || st.PositionMs != 70_000 {
+		t.Fatalf("state %+v, %v; want a moved position saved", st, err)
+	}
+}
+
+func TestSaveAsOfAnInstantKeepsAnUnchangedStatesInstant(t *testing.T) {
+	w, a, _ := newWatching(t)
+	earlier := time.Now().UTC().Truncate(time.Millisecond).Add(-time.Minute)
+	later := earlier.Add(30 * time.Second)
+	mark := func(s *watchstate.State) { s.Mark(true, 0) }
+	_, err := w.s.WatchStates.Save(w.who, a, &earlier, watchstate.Play{}, mark)
+	w.must(err)
+	st, err := w.s.WatchStates.Save(w.who, a, &later, watchstate.Play{}, mark)
+	w.must(err)
+	// A client's instant decides which change wins, so it is kept even when nothing else changed.
+	if !st.ChangedAt.Equal(later) {
+		t.Fatalf("changed at %s, want %s", st.ChangedAt, later)
+	}
+}
+
 func TestSaveUntoldSavesAndTellsNoOne(t *testing.T) {
 	w, a, _ := newWatching(t)
 	w.must(w.s.WatchStates.SaveUntold(w.who, a, watchstate.Play{}, func(s *watchstate.State) { s.PlayCount++ }))
