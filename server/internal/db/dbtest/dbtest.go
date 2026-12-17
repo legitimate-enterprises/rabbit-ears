@@ -3,8 +3,11 @@ package dbtest
 
 import (
 	"database/sql"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/rabbitears-media/server/server/internal/db"
@@ -12,19 +15,52 @@ import (
 )
 
 // Open returns a fully migrated database, sync triggers installed, that is
-// closed with the test.
+// closed with the test. Each is a copy of a database migrated once per test
+// binary; migrations make no per-database identity (the server id and TLS key
+// are made on first use), so a copy serves as a fresh migration.
 func Open(t *testing.T) *sql.DB {
 	t.Helper()
-	d, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
+	file, err := migrated()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "test.db")
+	if err := os.WriteFile(path, file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = d.Close() })
-	if err := replica.Migrate(d, ""); err != nil {
-		t.Fatal(err)
-	}
 	return d
 }
+
+// migrated is the file of a database fully migrated, made on the first call.
+var migrated = sync.OnceValues(func() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "dbtest-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	path := filepath.Join(dir, "template.db")
+	d, err := db.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	err = replica.Migrate(d, "")
+	// Closing the last connection checkpoints the WAL into the file.
+	if closeErr := d.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	if fi, err := os.Stat(path + "-wal"); err == nil && fi.Size() > 0 {
+		return nil, fmt.Errorf("migrated database left a %d-byte WAL", fi.Size())
+	}
+	return os.ReadFile(path) //nolint:gosec // the file just made above
+})
 
 // DataDir sets db.DataDir to dir until the test ends.
 func DataDir(t *testing.T, dir string) {
