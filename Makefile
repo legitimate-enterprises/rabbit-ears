@@ -27,8 +27,9 @@ run: ## Run server and web dev server
 	$(MAKE) --no-print-directory -C server run & \
 	$(MAKE) --no-print-directory -C web run; wait
 
-# Fastest first; exits with the last failure's status. CI runs each group
-# as one job per stack instead.
+# Fastest first; exits with the last failure's status. CI runs style and lint
+# as one job over every stack instead, and each other group as one job per
+# stack.
 TEST_GROUPS := style lint test-unit test-integration test-e2e build
 
 SEPARATOR := ========================================================================

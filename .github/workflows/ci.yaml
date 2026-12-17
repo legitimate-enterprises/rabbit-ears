@@ -1,7 +1,7 @@
 name: ci
 
-# One chain (stack.yaml) per stack, each on its own: a stack's lint starts
-# when that stack's style is green, whatever the other stacks are doing.
+# `checks` runs every stack's style and lint once; every other job waits for
+# it. Then each stack's build and tests (stack.yaml) run on their own.
 #
 # `branches` is spelled out: a bare `push:` also matches tags.
 on:
@@ -9,7 +9,26 @@ on:
     branches: ['**']
 
 jobs:
+  # Style and lint read the same on every system, so they run on one; the
+  # server's lint reaches darwin's files through GOOS. -k and the loop let
+  # every stack report, whichever fails first.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tooling
+        with:
+          cache: checks
+      - run: make -C server deps
+      - run: make -C web deps
+      - run: |
+          status=0
+          for s in server web; do make -k -C "$s" style lint || status=1; done
+          exit "$status"
+
   scripts:
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,6 +36,7 @@ jobs:
       - run: scripts/release-notes-test.sh
 
   server:
+    needs: checks
     uses: ./.github/workflows/stack.yaml
     with:
       stack: server
@@ -25,6 +45,7 @@ jobs:
       systems: '["ubuntu-latest", "macos-latest"]'
 
   web:
+    needs: checks
     uses: ./.github/workflows/stack.yaml
     with:
       stack: web
