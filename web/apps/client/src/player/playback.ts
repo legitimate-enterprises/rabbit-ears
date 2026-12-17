@@ -36,6 +36,12 @@ interface StationOptions extends Common {
 }
 type StartOptions = ItemOptions | StationOptions;
 
+/**
+ * A pause at least this long reports before playing on: the server ends a session 30 minutes
+ * after its last report, and a pause sends none after its own. A shorter one plays on at once.
+ */
+export const LONG_PAUSE_MS = 20 * 60_000;
+
 // Tabs share one device, whose other session the server ends when one starts.
 const tabs = new BroadcastChannel("rabbit-ears.playback");
 let heard = 0;
@@ -103,7 +109,10 @@ export class Playback {
     return u;
   }
 
-  /** Reports the position first: group updates carry none, so the server resumes from it. keepalive outlives the page. */
+  /**
+   * Reports the position first: group updates carry none, so the server resumes from it. keepalive
+   * outlives the page. Answers the status, 404 once the server has ended the session.
+   */
   async position(positionMs: number, paused = false, keepalive = false) {
     const { response } = await this.api.PUT("/playback/sessions/{sessionId}/position", {
       ...this.path,
@@ -111,6 +120,16 @@ export class Playback {
       keepalive,
     });
     if (response.ok) this.again = false;
+    return response.status;
+  }
+
+  /**
+   * Reports positionMs before playing on after a pause the session may not have outlived: one the
+   * server ended starts again there. A report that cannot reach the server plays on.
+   */
+  async resume(positionMs: number): Promise<Update | undefined> {
+    const status = await this.position(positionMs).catch(() => undefined);
+    return status === 404 && !this.again ? this.restart(positionMs) : undefined;
   }
 
   /** Re-sends only the groups that changed, at the given position. */
@@ -203,13 +222,17 @@ export class Playback {
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) return undefined;
       if (!(e instanceof ApiError) || e.status !== 404 || this.again) throw e;
-      if (heard !== this.heard) throw new Error("Another tab started playing.", { cause: e });
-      // A session another device took with Move here is not started again.
-      const to = await movedTo(this.api, this.stream.sessionId);
-      if (to) throw new Error(`Moved to ${to}`, { cause: e });
-      this.again = true;
-      return { action: "restart", stream: await this.start(Math.max(0, Math.round(positionMs))) };
+      return this.restart(positionMs, e);
     }
+  }
+
+  private async restart(positionMs: number, cause?: unknown): Promise<Update> {
+    if (heard !== this.heard) throw new Error("Another tab started playing.", { cause });
+    // A session another device took with Move here is not started again.
+    const to = await movedTo(this.api, this.stream.sessionId);
+    if (to) throw new Error(`Moved to ${to}`, { cause });
+    this.again = true;
+    return { action: "restart", stream: await this.start(Math.max(0, Math.round(positionMs))) };
   }
 
   async end(positionMs?: number, keepalive = false) {

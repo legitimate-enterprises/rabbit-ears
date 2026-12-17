@@ -193,6 +193,42 @@ describe("Playback", () => {
     expect((await pb.failed(43_000, "404"))?.action).toBe("restart");
   });
 
+  it("reports first on playing on, and starts a session the server ended again there", async () => {
+    let n = 0;
+    const { pb, calls } = setup({
+      "POST /playback/sessions": () =>
+        json(
+          stream({ sessionId: ++n === 1 ? uid(7) : uid(8), positionMs: n === 1 ? 0 : 42_000 }),
+          201,
+        )(),
+      [`PUT /playback/sessions/${uid(8)}/position`]: () => new Response(null, { status: 204 }),
+    });
+    await pb.start();
+    expect(await pb.resume(42_000.4)).toMatchObject({
+      action: "restart",
+      stream: { sessionId: uid(8), positionMs: 42_000 },
+    });
+    expect(await pb.resume(43_000)).toBeUndefined();
+    expect(calls.map((c) => c.key)).toEqual([
+      "POST /playback/sessions",
+      `PUT /playback/sessions/${uid(7)}/position`,
+      `GET /playback/sessions/${uid(7)}`,
+      "POST /playback/sessions",
+      `PUT /playback/sessions/${uid(8)}/position`,
+    ]);
+    expect(calls[1].body).toEqual({ positionMs: 42_000, paused: false });
+    expect(calls[3].body).toMatchObject({ positionMs: 42_000 });
+
+    const away = setup({
+      "POST /playback/sessions": json(stream(), 201),
+      [`PUT /playback/sessions/${uid(7)}/position`]: () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await away.pb.start();
+    expect(await away.pb.resume(42_000)).toBeUndefined();
+  });
+
   it("starts a session the server ended again with the tracks the viewer picked", async () => {
     let n = 0;
     const { pb, calls } = setup({

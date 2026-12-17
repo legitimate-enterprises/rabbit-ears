@@ -150,6 +150,50 @@ describe("the session", () => {
     expect(sent()).toBe(1);
   });
 
+  it("reports before playing on after a long pause, and starts an ended session again there", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let gone = false;
+    let n = 7;
+    play(`/play/${uid(5)}`, {
+      "POST /playback/sessions": () =>
+        json(
+          stream(n === 7 ? {} : { sessionId: uid(n), streamUrl: "/api/v2/streams/k2/0/file" }),
+          201,
+        ),
+      [`PUT /playback/sessions/${uid(7)}/position`]: () =>
+        gone ? json({ code: "not_found", message: "gone" }, 404) : none(),
+    });
+    await started();
+    n = 8;
+    let paused = false;
+    Object.defineProperty(video(), "paused", { configurable: true, get: () => paused });
+    Object.defineProperty(video(), "currentTime", { configurable: true, value: 42 });
+    const asked = () =>
+      calls
+        .filter((c) => c.key.includes("/position") || c.key.includes("POST /playback/sessions"))
+        .map((c) => [c.key, c.body]);
+    const pauseFor = async (ms: number) => {
+      paused = true;
+      fire("pause");
+      vi.setSystemTime(Date.now() + ms);
+      paused = false;
+      fire("play");
+      await new Promise((r) => setTimeout(r, 20));
+    };
+    await pauseFor(60_000);
+    gone = true;
+    await pauseFor(31 * 60_000);
+    await until(() => video().getAttribute("src")?.endsWith("/k2/0/file"));
+    const at = { positionMs: 42_000 };
+    expect(asked()).toEqual([
+      ["POST /playback/sessions", expect.anything()],
+      [`PUT /playback/sessions/${uid(7)}/position`, { ...at, paused: true }],
+      [`PUT /playback/sessions/${uid(7)}/position`, { ...at, paused: true }],
+      [`PUT /playback/sessions/${uid(7)}/position`, { ...at, paused: false }],
+      ["POST /playback/sessions", expect.objectContaining(at)],
+    ]);
+  });
+
   it("ends the session of a player left and returned to before it finished starting", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -942,6 +986,65 @@ describe("Watch Together", () => {
     expect(prompt()).toBeNull();
     await until(() => deletes().length === 1);
     expect(deletes()[0].query).toBe("?scope=self");
+  });
+
+  it("starts a session ended in a long pause again, and the viewer's play still reaches the others", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let n = 7;
+    await open(() => wt({ members: [BEA, ME] }), {
+      "POST /playback/sessions": () =>
+        json(
+          stream(n === 7 ? {} : { sessionId: uid(n), streamUrl: "/api/v2/streams/k2/0/file" }),
+          201,
+        ),
+      [`PUT /watch-together/${uid(3)}/state`]: () => wt({ members: [BEA, ME], version: 2 }),
+      [`PUT /playback/sessions/${uid(7)}/position`]: () =>
+        json({ code: "not_found", message: "gone" }, 404),
+    });
+    n = 8;
+    let paused = true;
+    Object.defineProperty(video(), "paused", { configurable: true, get: () => paused });
+    HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
+      paused = false;
+      this.dispatchEvent(new Event("play"));
+    };
+    HTMLMediaElement.prototype.pause = () => void (paused = true);
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    act(() => screen.getByRole("button", { name: "Play" }).click());
+    await until(() => count(`PUT /watch-together/${uid(3)}/state`) === 1);
+    const keys = calls.map((c) => c.key);
+    expect(keys.indexOf(`PUT /watch-together/${uid(3)}/state`)).toBeGreaterThan(
+      keys.lastIndexOf("POST /playback/sessions"),
+    );
+    expect(count("POST /playback/sessions")).toBe(2);
+    expect(video().getAttribute("src")).toMatch(/\/k2\/0\/file$/);
+  });
+
+  it("checks before a start the others asked for after a long pause, and keeps the sound on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let shared = wt({ members: [BEA, ME] });
+    let n = 7;
+    await open(() => shared, {
+      "POST /playback/sessions": () => json(stream({ sessionId: uid(n) }), 201),
+      [`PUT /playback/sessions/${uid(7)}/position`]: () =>
+        json({ code: "not_found", message: "gone" }, 404),
+    });
+    n = 8;
+    let paused = true;
+    Object.defineProperty(video(), "paused", { configurable: true, get: () => paused });
+    Object.defineProperty(video(), "readyState", { configurable: true, value: 4 });
+    // A pause before a start settles rejects it, as browsers do.
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      paused = false;
+      this.dispatchEvent(new Event("play"));
+      return paused ? Promise.reject(new DOMException("", "AbortError")) : Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = () => void (paused = true);
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+    shared = wt({ members: [BEA, ME], playing: true, started: true, version: 2 });
+    await until(() => count("POST /playback/sessions") === 2, 4000);
+    await until(() => !paused);
+    expect(video().muted).toBe(false);
   });
 
   it("plays alone when no Watch Together is open", async () => {

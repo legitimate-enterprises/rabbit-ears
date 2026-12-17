@@ -47,7 +47,7 @@ import {
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "./device";
 import { movedTo } from "./handoff";
 import { useLifetime } from "./lifetime";
-import { Playback, srtToVtt } from "./playback";
+import { LONG_PAUSE_MS, Playback, srtToVtt } from "./playback";
 import { START_WINDOW_MS, watchStart } from "./start-watch";
 import {
   chapterAt,
@@ -396,6 +396,8 @@ export function Player({
     let gen = 0;
     // Where the stream was attached to start, until the element has moved there.
     let startMs: number | undefined;
+    // When the viewer paused, or the stream was attached; cleared on play.
+    let pausedAt: number | undefined;
     // Set while a remote output plays: the local session has ended.
     let remote = false;
     // Stops watching the current load for its first frame.
@@ -433,6 +435,7 @@ export function Player({
       // A live stream starts at its live edge, which the player finds.
       const start = s.live ? -1 : atMs / 1000;
       startMs = atMs > 0 && !s.live ? atMs : undefined;
+      pausedAt = Date.now();
       const wantHls = s.streamKind === "hls";
       const url = serverUrl(window.location.origin, s.streamUrl);
       if (!url) {
@@ -575,6 +578,21 @@ export function Player({
       else if (live) refresh();
       else setMsg(u?.message ?? "No way to play this on this device.");
       setAdj(false);
+    }
+
+    // After a long pause it plays on once a report finds the session open, or a new one has
+    // started in its place.
+    async function resume() {
+      setAdj(true);
+      out.pause();
+      const u = await pb.resume(here()).catch((e: Error) => e);
+      if (done) return;
+      if (u instanceof Error) {
+        if (live) refresh();
+        else setMsg(u.message);
+      } else if (u) await apply(u);
+      setAdj(false);
+      if (!(u instanceof Error)) out.play();
     }
 
     // Menus
@@ -726,8 +744,16 @@ export function Player({
     video.addEventListener("play", syncPlaying);
     video.addEventListener("pause", () => {
       syncPlaying();
-      if (!adjusting && !done && !video.ended && !remote)
-        void pb.position(here(), true).catch(() => {});
+      if (adjusting || done || video.ended || remote) return;
+      pausedAt = Date.now();
+      void pb.position(here(), true).catch(() => {});
+    });
+    // Ahead of Watch together's listener, which the check's adjusting silences until it plays on.
+    video.addEventListener("play", () => {
+      const since = pausedAt;
+      pausedAt = undefined;
+      if (since === undefined || Date.now() - since < LONG_PAUSE_MS) return;
+      if (!adjusting && !done && !remote) void resume();
     });
     keepVolume(video);
     syncVolume();
@@ -936,12 +962,15 @@ export function Player({
           paused: () => out.state().paused,
           ms: () => (remote ? out.state().positionMs : here()),
           // A start the other side asked for has no gesture here; muted, the browser lets it play.
+          // A pause that cuts the start short, as the resume check's, is no refusal.
           play: () =>
             remote
               ? out.play()
               : void video
                   .play()
-                  .catch(() => ((video.muted = true), video.play()))
+                  .catch((e: Error) =>
+                    e.name === "NotAllowedError" ? ((video.muted = true), video.play()) : undefined,
+                  )
                   .catch(() => {}),
           pause: () => out.pause(),
           seek: (ms) => out.syncSeek(ms),
