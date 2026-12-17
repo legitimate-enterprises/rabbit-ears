@@ -2,7 +2,6 @@ package replica_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -329,7 +328,10 @@ func TestChanged(t *testing.T) {
 	}
 }
 
-func TestBadCursor(t *testing.T) {
+// A cursor that is not one of this pass's, as one kept from before a
+// restore or a damaged one, answers a snapshot: a client asking with it
+// again would never get past it.
+func TestBadCursorSnapshots(t *testing.T) {
 	d := twoHouseholds(t)
 	s := syncOf(t, d)
 	// Five changes past the fixture's last to scope, a window to diff.
@@ -338,8 +340,8 @@ func TestBadCursor(t *testing.T) {
 	since := v - 5
 	for _, c := range []string{"x", "1.2", "a.b.c", fmt.Sprintf("%d.0.%d", v+1, v), fmt.Sprintf("%d.%d.%d", v, 2*len(replica.V1.Tables), v),
 		fmt.Sprintf("%d.0.%d", v, since-1), fmt.Sprintf("%d.0.%d", since-1, since), fmt.Sprintf("%d.-1.%d", v, v)} {
-		if _, err := s.Changes(context.Background(), uid.N(201), &since, c, 10); !errors.Is(err, replica.ErrCursor) {
-			t.Errorf("cursor %q: %v", c, err)
+		if p := changes(t, s, uid.N(201), &since, c, 10); p.Mode != replica.Snapshot {
+			t.Errorf("cursor %q: %s", c, p.Mode)
 		}
 	}
 }

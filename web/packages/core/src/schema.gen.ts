@@ -4822,8 +4822,9 @@ export interface paths {
          *     getSyncSnapshot, then catches up from that snapshot's version. It is
          *     the answer, on any page, when `afterVersion` is absent; when
          *     `afterVersion` is older than the deletions the server keeps (90 days)
-         *     or newer than the server's version, as after a restore; when, after
-         *     `afterVersion`, a device
+         *     or newer than the server's version, as after a restore; when `after`
+         *     is not a cursor of this pass, as one kept from before a restore;
+         *     when, after `afterVersion`, a device
          *     moved into the household, an occasion's dates changed or one was made
          *     active or inactive, or the server was upgraded; and, on a first page,
          *     when more rows changed since `afterVersion` than half the replica

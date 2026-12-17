@@ -60,8 +60,8 @@ type Keys struct {
 	Keys  [][]any
 }
 
-// ErrCursor is a cursor that is not one of this pass's.
-var ErrCursor = errors.New("not a cursor of this pass")
+// errCursor is a cursor that is not one of this pass's.
+var errCursor = errors.New("not a cursor of this pass")
 
 // A pass runs through 2n phases for V1's n tables: each table's rows, then
 // each table's tombstones, in V1's order. Within a phase it reads in
@@ -111,10 +111,12 @@ func (s *Sync) changes(ctx context.Context, household uid.ID, since *int64, curs
 	}
 	from := *since
 	target, phase, last := version, 0, from
+	// A cursor not of this pass, as one kept from before a restore, would
+	// fail every time it is sent again.
 	if cursor != "" {
 		if target, phase, last, err = parseCursor(cursor); err != nil || target > version || phase < 0 || phase >= 2*len(V1.Tables) ||
 			last < from || last > target {
-			return Page{}, ErrCursor
+			return Page{Mode: Snapshot}, nil
 		}
 	}
 	page := Page{Mode: Diff, Version: target, Tables: []Rows{}, Tombstones: []Keys{}}
@@ -159,12 +161,12 @@ func (s *Sync) changes(ctx context.Context, household uid.ID, since *int64, curs
 func parseCursor(c string) (target int64, phase int, last int64, err error) {
 	parts := strings.Split(c, ".")
 	if len(parts) != 3 {
-		return 0, 0, 0, ErrCursor
+		return 0, 0, 0, errCursor
 	}
 	n := make([]int64, 3)
 	for i, s := range parts {
 		if n[i], err = strconv.ParseInt(s, 10, 64); err != nil {
-			return 0, 0, 0, ErrCursor
+			return 0, 0, 0, errCursor
 		}
 	}
 	return n[0], int(n[1]), n[2], nil

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -37,9 +36,6 @@ func (s *Server) GetSyncChanges(ctx context.Context, r api.GetSyncChangesRequest
 		return nil, err
 	}
 	p, err := s.svc.Sync.Changes(ctx, caller(ctx).device.HouseholdID, since, or(cursor, ""), or(r.Params.Limit, 1000))
-	if errors.Is(err, replica.ErrCursor) {
-		return nil, fail(http.StatusBadRequest, api.ErrorCodeBadRequest, "cursor is not one of this pass's")
-	}
 	if err != nil {
 		return nil, err
 	}

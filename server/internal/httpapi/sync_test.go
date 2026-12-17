@@ -89,7 +89,7 @@ func TestSyncValidatesParameters(t *testing.T) {
 	_, v, _ := e.snapshot(tok)
 	for _, path := range []string{
 		"/sync/changes", "/sync/changes?schema=0", "/sync/changes?schema=1&afterVersion=-1", "/sync/changes?schema=1&limit=0",
-		"/sync/changes?schema=1&limit=5001", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d&after=nonsense", v),
+		"/sync/changes?schema=1&limit=5001",
 		"/sync/snapshot", "/sync/snapshot?schema=2", "/sync/version", "/sync/version?afterVersion=-1",
 		// The deprecated names are checked as their replacements are, and
 		// not taken beside them.
@@ -98,6 +98,15 @@ func TestSyncValidatesParameters(t *testing.T) {
 	} {
 		if raw := e.expect(400, "GET", path, tok, nil, nil); errorCode(t, raw) != "bad_request" {
 			t.Errorf("%s: %s", path, raw)
+		}
+	}
+	// A cursor not of this pass, as one kept from before a restore, starts
+	// over from a snapshot rather than failing every time it is sent.
+	for _, after := range []string{"nonsense", fmt.Sprintf("%d.0.%d", v+1, v)} {
+		var c api.SyncChanges
+		e.expect(200, "GET", fmt.Sprintf("/sync/changes?schema=1&afterVersion=%d&after=%s", v, after), tok, nil, &c)
+		if c.Mode != api.Snapshot || c.Tables != nil {
+			t.Errorf("after %s: %+v", after, c)
 		}
 	}
 	var c api.SyncChanges
