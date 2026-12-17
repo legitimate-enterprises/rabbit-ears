@@ -4877,15 +4877,18 @@ export interface paths {
          *     shared profiles among them, and its friends, as long as they are not
          *     revoked and have joined (a kid, or an adult who set a password); plus
          *     the sender of a friend request to it, and the sender and the profile
-         *     of a profile offer to it, for that profile alone. A profile is never
+         *     of a profile offer to it, for that profile alone until it declines
+         *     the request or offer. A profile is never
          *     paired with itself. Every read of a person other than the active
          *     profile, account_card, friend_card, friendship, friend_request_in,
          *     profile_offer_in, and the households of those people, goes through
          *     account_visible for the active profile: the client shows a person only
          *     when the pair (active profile, person) is there, a household only when
-         *     such a person is in it. account_card, friend_card, friendship and the
-         *     other households' household rows hold only the household's own
-         *     profiles and accounts some pair names, so a client that never reads
+         *     such a person is in it. account_card, friend_card and friendship
+         *     hold only the household's own profiles and accounts some pair names,
+         *     and the other household rows only its profiles' households, its
+         *     profiles' friends' own and those offering its profiles a profile, so
+         *     a client that never reads
          *     account_visible holds no one a profile of its household may not see,
          *     though it may show one profile another's friend. getSyncChanges
          *     carries account_visible's rows and tombstones as any other table's:

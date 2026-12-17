@@ -193,8 +193,11 @@ var (
 	// known are members and the accounts some member may see: no other
 	// person reaches the replica.
 	known = members + ` UNION SELECT account_id FROM account_visible WHERE profile_id IN (` + members + `)`
-	// households are this one and those of known accounts.
-	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + known + `)`
+	// households are the ones REST names to members: this one, members'
+	// households, known friends' own and those offering members a profile.
+	households = `SELECT ?1 UNION SELECT household_id FROM membership WHERE account_id IN (` + members + `)
+		UNION SELECT household_id FROM account WHERE id IN (` + friends + `) AND id IN (` + known + `)
+		UNION SELECT household_id FROM profile_offer WHERE id IN (` + offered + `)`
 )
 
 // V1 is sync schema 1. It carries only what the REST API shows a household
@@ -440,14 +443,23 @@ var V1 = Schema{
 			{Source: "account_visible", Rows: true, Table: "station", Where: func(row string) string { return `account_id = ` + row + `.account_id` }},
 			{Source: "account_visible", Rows: true, Table: "occasion", Where: editedByAccount},
 			// A friendship made or ended changes the friend cards of the two,
-			// and the editors their households are named.
+			// their own households, and the editors their households are named.
 			{Source: "friendship", Rows: true, Table: "account", Where: func(row string) string { return `id IN (` + row + `.a_id, ` + row + `.b_id)` }},
+			{Source: "friendship", Rows: true, Table: "household", Leave: true, Where: func(row string) string {
+				return `id IN (SELECT household_id FROM account WHERE id IN (` + row + `.a_id, ` + row + `.b_id))`
+			}},
 			{Source: "friendship", Rows: true, Table: "playlist", Where: editedBy},
 			{Source: "friendship", Rows: true, Table: "playlist_entry", Where: editedBy},
 			{Source: "friendship", Rows: true, Table: "station", Where: editedBy},
-			// email names who a request or an offer is to.
+			// email names who a request or an offer is to, and so which
+			// households offer a profile.
 			{Source: "account", Update: []string{"email"}, Table: "friend_request", Where: byEmail, Leave: true},
 			{Source: "account", Update: []string{"email"}, Table: "profile_offer", Where: byEmail, Leave: true},
+			{Source: "account", Update: []string{"email"}, Table: "household", Leave: true, Where: func(row string) string {
+				return `id IN (SELECT household_id FROM profile_offer WHERE ` + byEmail(row) + `)`
+			}},
+			{Source: "profile_offer", Rows: true, Update: []string{"household_id", "email"}, Table: "household", Where: is("id", "household_id"),
+				Leave: true},
 			// A playlist's owner's households hold it and what is its.
 			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist", Where: is("id", "id"), Leave: true},
 			{Source: "playlist", Update: []string{"account_id"}, Table: "playlist_entry", Where: is("playlist_id", "id"), Leave: true},
@@ -624,7 +636,8 @@ func joins(source, profile, household string, update []string) []Reread {
 	}{
 		{"account", among("id")},
 		{"household", either(is("id", household), in("id", func(row string) string {
-			return `SELECT household_id FROM membership WHERE account_id IN (` + people(row) + `)`
+			return `SELECT household_id FROM membership WHERE account_id IN (` + people(row) + `)
+				UNION SELECT household_id FROM profile_offer WHERE ` + emailed(row)
 		}))},
 		{"account_visible", is("profile_id", profile)},
 		{"household_member", either(is("household_id", household), among("account_id"))},

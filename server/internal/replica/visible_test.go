@@ -207,7 +207,7 @@ func TestAProfileElsewhereMakesNoOneSnapshot(t *testing.T) {
 
 // pairsWanted is every pair account.Repo.Sees answers among d's profiles
 // and accounts, with each stranger's friend request or profile offer to a
-// profile, as pairs names them.
+// profile that has not declined it, as pairs names them.
 func pairsWanted(t *testing.T, d *sql.DB) []string {
 	t.Helper()
 	ids := func(q string) []uid.ID {
@@ -241,11 +241,13 @@ func pairsWanted(t *testing.T, d *sql.DB) []string {
 			}
 		}
 	}
-	addressed := `SELECT a.id FROM account a WHERE a.email = %[1]s.email AND a.id <> %[1]s.from_id AND a.id IN (SELECT account_id FROM membership)`
+	addressed := `SELECT a.id FROM account a WHERE a.email = %[1]s.email AND a.id <> %[1]s.from_id AND a.id IN (SELECT account_id FROM membership)
+		AND a.id NOT IN (SELECT account_id FROM %[2]s_decline WHERE %[3]s_id = %[1]s.id)`
+	request, offer := fmt.Sprintf(addressed, "r", "friend_request", "request"), fmt.Sprintf(addressed, "o", "profile_offer", "offer")
 	for _, q := range []string{
-		`SELECT (` + fmt.Sprintf(addressed, "r") + `), from_id FROM friend_request r`,
-		`SELECT (` + fmt.Sprintf(addressed, "o") + `), from_id FROM profile_offer o`,
-		`SELECT (` + fmt.Sprintf(addressed, "o") + `), profile_id FROM profile_offer o`,
+		`SELECT (` + request + `), from_id FROM friend_request r`,
+		`SELECT (` + offer + `), from_id FROM profile_offer o`,
+		`SELECT (` + offer + `), profile_id FROM profile_offer o`,
 	} {
 		rows, err := d.Query(q)
 		if err != nil {
@@ -378,6 +380,9 @@ func TestStoredPairsFollowEveryWrite(t *testing.T) {
 		{write: `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(605), uid(141), 'zara@example.test', 99, 0, 0);
 			INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
 			(uid(606), uid(142), uid(205), uid(141), 'zara@example.test', 99, 0, 0)`},
+		// Zara declines both; the offer still names its household to hers.
+		{write: `INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (uid(131), uid(605), 0);
+			INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(131), uid(606), 0)`},
 		// Zara joins Curt's household too, bringing her own, her friend and
 		// what is sent to her.
 		{write: `INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(201), uid(131), 0)`},
@@ -413,7 +418,12 @@ func TestStoredPairsFollowEveryWrite(t *testing.T) {
 		{write: `UPDATE account SET email = 'bobby@example.test' WHERE id = uid(121)`},
 		{write: `UPDATE account SET household_id = uid(202) WHERE id = uid(103)`},
 		{write: `DELETE FROM account WHERE id = uid(142)`},
+		// Curt and Zara both join Helga's household, so unfriending leaves
+		// Zara seen but her own household no longer 201's, and befriending
+		// again brings it back.
+		{write: `INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(101), 0), (uid(202), uid(131), 0)`},
 		{write: `DELETE FROM friendship WHERE a_id = min(uid(101), uid(131)) AND b_id = max(uid(101), uid(131))`},
+		{write: `INSERT INTO friendship (a_id, b_id, created_at) VALUES (min(uid(101), uid(131)), max(uid(101), uid(131)), 0)`},
 		// Partner alone in 201 knows Bob, and Sam.
 		{write: `DELETE FROM account WHERE id = uid(102)`},
 		{write: `DELETE FROM household WHERE id = uid(205)`, lazy: true},
@@ -484,7 +494,7 @@ INSERT INTO playlist_household_share (playlist_id, household_id, access, created
 }
 
 // A stranger's friend request or profile offer pairs the stranger, and the
-// profile offered, with the profile addressed alone.
+// profile offered, with the profile addressed alone, until it declines.
 func TestARequestPairsItsAddresseeAlone(t *testing.T) {
 	d := peopleDB(t)
 	mustExec(t, d, `
@@ -498,6 +508,43 @@ INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires
 	}
 	if count(t, r, `SELECT count(*) FROM account_card WHERE id IN (uid(141), uid(142))`) != 2 {
 		t.Error("no card of the stranger or the profile offered")
+	}
+	mustExec(t, d, `
+INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (uid(102), uid(601), 0);
+INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(101), uid(602), 0);`)
+	r, _ = snapshotOf(t, syncOf(t, d), uid.N(201))
+	if got, w := pairs(t, r), want(append([]string{"101>111", "102>121"}, home...)...); !slices.Equal(got, w) {
+		t.Errorf("after the declines account_visible %v, want %v", got, w)
+	}
+}
+
+// A household holds its members' households, its members' friends' own,
+// and those offering a member a profile: not a friend's other households,
+// nor a stranger's who asked to be friends.
+func TestHouseholdsAreOnlyThoseNamed(t *testing.T) {
+	d := peopleDB(t)
+	mustExec(t, d, `
+INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(204), uid(111), 0);
+INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at) VALUES (uid(601), uid(141), 'partner@example.test', 9, 0, 0);`)
+	held := func() []int {
+		r, _ := snapshotOf(t, syncOf(t, d), uid.N(201))
+		var out []int
+		for _, h := range []int{201, 202, 203, 204, 205} {
+			if count(t, r, `SELECT count(*) FROM household WHERE id = ?`, uid.N(h)) == 1 {
+				out = append(out, h)
+			}
+		}
+		return out
+	}
+	if got := held(); !slices.Equal(got, []int{201, 202, 203}) {
+		t.Errorf("households %v, want 201 to 203", got)
+	}
+	mustExec(t, d, `
+INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0);
+INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+  (uid(602), uid(142), uid(205), uid(141), 'curt@example.test', 9, 0, 0);`)
+	if got := held(); !slices.Equal(got, []int{201, 202, 203, 205}) {
+		t.Errorf("with an offer, households %v, want 201 to 203 and 205", got)
 	}
 }
 

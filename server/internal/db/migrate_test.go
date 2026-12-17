@@ -319,9 +319,11 @@ func TestBaselineFollowsTheTableRules(t *testing.T) {
 		"smart_library_insert", "smart_media_file_update", "smart_metadata_delete", "smart_metadata_insert", "smart_metadata_update",
 		"smart_person_update", "smart_play_delete", "smart_play_insert", "smart_playlist_owner", "smart_server_info_update", "smart_track_delete", "smart_track_insert",
 		"smart_track_update", "smart_watch_delete", "smart_watch_insert", "smart_watch_update",
-		"visible_account_delete", "visible_account_insert", "visible_account_update", "visible_friend_request_delete",
+		"visible_account_delete", "visible_account_insert", "visible_account_update", "visible_friend_request_decline_delete",
+		"visible_friend_request_decline_insert", "visible_friend_request_delete",
 		"visible_friend_request_insert", "visible_friend_request_update", "visible_friendship_delete", "visible_friendship_insert",
-		"visible_household_member_delete", "visible_household_member_insert", "visible_profile_offer_delete",
+		"visible_household_member_delete", "visible_household_member_insert", "visible_profile_offer_decline_delete",
+		"visible_profile_offer_decline_insert", "visible_profile_offer_delete",
 		"visible_profile_offer_insert", "visible_profile_offer_update"}) {
 		t.Errorf("triggers %v", got)
 	}
@@ -871,6 +873,37 @@ func TestMigrationPairsEachProfileWithWhomItSees(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(have, want) {
 		t.Errorf("account_visible %v, want %v", have, want)
+	}
+}
+
+func TestMigrationUnpairsWhomAProfileDeclined(t *testing.T) {
+	d := open(t)
+	if err := db.MigrateTo(d, 37); err != nil {
+		t.Fatal(err)
+	}
+	// A of household 11 is friends with B of 12. C asked A to be friends
+	// and B offered A the kid L, and A declined both.
+	id := func(n byte) []byte { return append(make([]byte, 15), n) }
+	exec(t, d, `INSERT INTO account (id, kind, email, name, password_hash, created_at, modified_at) VALUES
+		(?, 'adult', 'a@example.test', 'A', 'h', 0, 0), (?, 'adult', 'b@example.test', 'B', 'h', 0, 0),
+		(?, 'adult', 'c@example.test', 'C', 'h', 0, 0)`, id(1), id(2), id(3))
+	exec(t, d, `INSERT INTO household (id, name, adult_id, created_at, modified_at) VALUES (?, 'One', ?, 0, 0), (?, 'Two', ?, 0, 0),
+		(?, 'Three', ?, 0, 0)`, id(11), id(1), id(12), id(2), id(13), id(3))
+	exec(t, d, `UPDATE account SET household_id = CASE id WHEN ? THEN ? WHEN ? THEN ? ELSE ? END`, id(1), id(11), id(2), id(12), id(13))
+	exec(t, d, `INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (?, 'kid', 'L', ?, 0, 0)`, id(4), id(12))
+	exec(t, d, `INSERT INTO friendship (a_id, b_id, created_at) VALUES (?, ?, 0)`, id(1), id(2))
+	exec(t, d, `INSERT INTO friend_request (id, from_id, email, expires_at, created_at, modified_at)
+		VALUES (?, ?, 'a@example.test', 9, 0, 0)`, id(21), id(3))
+	exec(t, d, `INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at)
+		VALUES (?, ?, ?, ?, 'a@example.test', 9, 0, 0)`, id(22), id(4), id(12), id(2))
+	exec(t, d, `INSERT INTO friend_request_decline (account_id, request_id, created_at) VALUES (?, ?, 0)`, id(1), id(21))
+	exec(t, d, `INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (?, ?, 0)`, id(1), id(22))
+	if err := db.MigrateTo(d, 38); err != nil {
+		t.Fatal(err)
+	}
+	seen := strings1(t, d, `SELECT hex(substr(account_id, 16)) FROM account_visible WHERE profile_id = ? ORDER BY 1`, id(1))
+	if !slices.Equal(seen, []string{"02"}) {
+		t.Errorf("A sees %v, want only B", seen)
 	}
 }
 
