@@ -20,6 +20,14 @@ jobs:
       - uses: ./.github/actions/tooling
         with:
           cache: checks
+      # The golangci-lint `make lint` builds, kept for its release and the Go
+      # that built it: one built by an older Go refuses a newer go.mod.
+      - id: golangci
+        run: echo "key=golangci-lint-$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' server/Makefile)-$(go env GOVERSION)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: server/build/tools
+          key: ${{ runner.os }}-${{ steps.golangci.outputs.key }}
       - run: make -C server deps
       - run: make -C web deps
       - run: |

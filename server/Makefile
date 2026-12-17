@@ -11,7 +11,7 @@ help: ## Print this target list
 GOLANGCI_LINT_VERSION := v2.16.0
 GOLANGCI_LINT := build/tools/golangci-lint-$(GOLANGCI_LINT_VERSION)
 
-deps: $(GOLANGCI_LINT) ## Require ffmpeg, build golangci-lint, download Go modules, generate API code
+deps: ## Require ffmpeg, download Go modules, generate API code
 	@command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null \
 		|| { echo "ffmpeg and ffprobe are required (README Building)" >&2; exit 1; }
 	go mod download
