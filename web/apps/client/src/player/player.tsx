@@ -905,9 +905,10 @@ export function Player({
     document.addEventListener("keydown", keys, listen);
 
     // Reporting. Telemetry carries the position because a restart answer
-    // resumes at the session's position.
+    // resumes at the session's position; while paused it would rewrite the
+    // profile's watch state over progress made on another device.
     function telemetry() {
-      if (adjusting || done || remote) return;
+      if (adjusting || done || remote || video.paused) return;
       void pb
         .throughput({
           positionMs: Math.round(here()),

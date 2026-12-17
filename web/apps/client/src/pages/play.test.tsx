@@ -132,6 +132,24 @@ describe("the session", () => {
     delete (document as { visibilityState?: string }).visibilityState;
   });
 
+  it("sends telemetry, which carries the position, only while playing", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    play(`/play/${uid(5)}`);
+    await started();
+    let paused = false;
+    Object.defineProperty(video(), "paused", { configurable: true, get: () => paused });
+    const sent = () => count(`PUT /playback/sessions/${uid(7)}/throughput`);
+    const tick = async (ms: number) => {
+      act(() => void vi.advanceTimersByTime(ms));
+      await new Promise((r) => setTimeout(r, 20));
+    };
+    await tick(10_000);
+    expect(sent()).toBe(1);
+    paused = true;
+    await tick(60_000);
+    expect(sent()).toBe(1);
+  });
+
   it("ends the session of a player left and returned to before it finished starting", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
