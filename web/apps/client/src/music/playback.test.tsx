@@ -276,6 +276,48 @@ describe("the music engine, mini player and Now playing", () => {
     }
   });
 
+  it("reports before playing on after a long pause, and starts an ended song again there", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let gone = false;
+      const u = await albumPage({
+        [`PUT /playback/sessions/${uid(1)}/position`]: () =>
+          gone ? json({ code: "not_found", message: "gone" }, 404) : none(),
+      });
+      await play(u);
+      const a = music()!.audio;
+      let paused = false;
+      Object.defineProperty(a, "paused", { configurable: true, get: () => paused });
+      withTime(42);
+      const asked = () =>
+        calls
+          .filter((c) => c.key.endsWith("/position") || c.key === "POST /playback/sessions")
+          .map((c) => [c.key, c.body]);
+      const pauseFor = async (ms: number) => {
+        paused = true;
+        act(() => void a.dispatchEvent(new Event("pause")));
+        vi.setSystemTime(Date.now() + ms);
+        paused = false;
+        act(() => void a.dispatchEvent(new Event("play")));
+        await new Promise((r) => setTimeout(r, 20));
+      };
+      await pauseFor(60_000);
+      gone = true;
+      await pauseFor(31 * 60_000);
+      await until(() => a.getAttribute("src") === `${location.origin}/api/v2/streams/k2/0/file`);
+      const at = { positionMs: 42_000 };
+      expect(asked()).toEqual([
+        ["POST /playback/sessions", expect.anything()],
+        [`PUT /playback/sessions/${uid(1)}/position`, { ...at, paused: true }],
+        [`PUT /playback/sessions/${uid(1)}/position`, { ...at, paused: true }],
+        [`PUT /playback/sessions/${uid(1)}/position`, { ...at, paused: false }],
+        ["POST /playback/sessions", expect.objectContaining({ itemId: uid(1), ...at })],
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ends the song's session at its position when the page goes away", async () => {
     const u = await albumPage();
     await play(u);

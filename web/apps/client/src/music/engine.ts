@@ -10,7 +10,7 @@ import { AUTO, type Stream } from "@rabbit-ears/core/quality";
 import { browserEnv, browserTarget, HLS_MIME, watchGroups } from "../player/capabilities";
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../player/device";
 import { report } from "@rabbit-ears/web-ui";
-import { Playback, tuneStation } from "../player/playback";
+import { LONG_PAUSE_MS, Playback, tuneStation } from "../player/playback";
 
 export class Music {
   readonly q = new Queue();
@@ -29,6 +29,10 @@ export class Music {
   private unwatch?: () => void;
   // When the station's program ends, or its next starts.
   private wait?: ReturnType<typeof setTimeout>;
+  // When the song paused, or its stream was attached; cleared on play.
+  private pausedAt?: number;
+  // Set while playing on waits for its report.
+  private checking = false;
 
   constructor(
     private api: Api,
@@ -38,10 +42,17 @@ export class Music {
     keepVolume(a);
     a.addEventListener("ended", () => void (this.station ? this.retune() : this.next()));
     a.addEventListener("error", () => a.getAttribute("src") && void this.fail(a.error?.message));
-    a.addEventListener("play", () => this.changed());
+    a.addEventListener("play", () => {
+      this.changed();
+      const since = this.pausedAt;
+      this.pausedAt = undefined;
+      if (since !== undefined && Date.now() - since >= LONG_PAUSE_MS) void this.resume();
+    });
     a.addEventListener("pause", () => {
       this.changed();
-      if (!a.ended) void this.pb?.position(this.ms(), true).catch(() => {});
+      if (a.ended || this.checking) return;
+      this.pausedAt = Date.now();
+      void this.pb?.position(this.ms(), true).catch(() => {});
     });
     this.timer = setInterval(
       () => !a.paused && void this.pb?.position(this.ms()).catch(() => {}),
@@ -255,6 +266,7 @@ export class Music {
   private async attach(s: Stream) {
     const mine = this.gen;
     this.detach();
+    this.pausedAt = Date.now();
     const a = this.audio;
     const at = s.positionMs / 1000;
     const url = serverUrl(location.origin, s.streamUrl);
@@ -303,6 +315,27 @@ export class Music {
       u?.message ??
       (what ? `${what} can’t play on this device.` : "No way to play this on this device.");
     this.changed();
+  }
+
+  /**
+   * After a long pause, plays on once a report finds the session open, or a new one has started
+   * in its place.
+   */
+  private async resume() {
+    const pb = this.pb;
+    const mine = this.gen;
+    if (!pb) return;
+    this.checking = true;
+    this.audio.pause();
+    const u = await pb.resume(this.ms()).catch((e: Error) => e);
+    this.checking = false;
+    if (mine !== this.gen) return;
+    if (u instanceof Error) {
+      this.error = u.message;
+      return this.changed();
+    }
+    if (u) return this.attach(u.stream);
+    void this.audio.play().catch(() => {});
   }
 
   private async regroup(c: Parameters<Playback["groups"]>[0]) {
