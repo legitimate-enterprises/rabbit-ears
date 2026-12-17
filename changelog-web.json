@@ -1,5 +1,15 @@
 [
   {
+    "date": "2026-12-17",
+    "changes": [
+      "A paused player no longer sends progress, so it never overwrites progress made on another device.",
+      "After a pause of 20 minutes or more, playing on checks with the server first; if the server ended the session, it starts again where it was, so songs finished after a long pause still count.",
+      "After a long pause, picking subtitles, audio, quality or a new route starts the session again instead of failing.",
+      "Live updates keep retrying after any refusal except a sign-out.",
+      "Home keeps the rows from a full reload while it refreshes what you are watching."
+    ]
+  },
+  {
     "date": "2026-12-15",
     "changes": [
       "Playback reports its position only while playing, once on pausing, and the Cast receiver likewise.",

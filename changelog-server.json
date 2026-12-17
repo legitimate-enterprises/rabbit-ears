@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-12-17",
+    "changes": [
+      "Watch Together names who paused only to members who may see that person.",
+      "A device whose sync cursor the server no longer accepts, as after a database restore, gets a fresh copy instead of an error on every sync.",
+      "A queued change the server fails every time, for at least a day and five tries, is answered as rejected, so the rest of the device's queue goes through.",
+      "A declined friend request or profile offer no longer leaves its sender in the decliner's synced copy, and synced copies name only the households the app shows: your own, your friends' own, and those offering you a profile.",
+      "A device can say when it sent its queued changes (sentAt), and the server then records them at the right time even when the device's clock is off.",
+      "A failed transcode keeps only the end of ffmpeg's error output."
+    ]
+  },
+  {
     "date": "2026-12-15",
     "changes": [
       "Saving a watch state that changes nothing, such as a paused title's position report, leaves it as it was, so devices are sent nothing new."
