@@ -1,7 +1,6 @@
 package transcode
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,7 +23,7 @@ type encoder struct {
 	done     chan struct{}
 	err      error
 	killed   atomic.Bool // stopped on purpose, so its exit is not a failure
-	stderr   *bytes.Buffer
+	stderr   *stderrTail
 	mu       sync.Mutex
 	newest   int       // newest segment requested
 	ahead    int       // segments written past newest before the run pauses

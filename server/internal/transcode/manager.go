@@ -496,7 +496,7 @@ func (m *Manager) start(st Stream, n int) (*encoder, error) {
 	args := Args(j)
 	//nolint:gosec // arguments are built from probed facts and server paths
 	cmd := exec.Command("ffmpeg", args...)
-	e := &encoder{key: st.Key, dir: dir, ts: j.Entry.TS, start: n, begun: time.Now().Truncate(time.Second), cmd: cmd, done: make(chan struct{}), stderr: &bytes.Buffer{}, newest: n, ahead: m.ahead(st), reach: m.cfg.Reach, asked: time.Now(), seg: n}
+	e := &encoder{key: st.Key, dir: dir, ts: j.Entry.TS, start: n, begun: time.Now().Truncate(time.Second), cmd: cmd, done: make(chan struct{}), stderr: &stderrTail{}, newest: n, ahead: m.ahead(st), reach: m.cfg.Reach, asked: time.Now(), seg: n}
 	if j.gops() {
 		e.bounds = j.Bounds
 	}
@@ -689,6 +689,23 @@ func KillOrphans(root string) error {
 }
 
 // tail is the last n bytes of s, trimmed: where ffmpeg says what went wrong.
+// stderrMax is how much of an encoder's stderr is kept, its end: a damaged
+// source can make ffmpeg print an error for every frame.
+const stderrMax = 4096
+
+// stderrTail keeps the last stderrMax bytes written to it.
+type stderrTail []byte
+
+func (t *stderrTail) Write(p []byte) (int, error) {
+	*t = append(*t, p...)
+	if over := len(*t) - stderrMax; over > 0 {
+		*t = append((*t)[:0], (*t)[over:]...)
+	}
+	return len(p), nil
+}
+
+func (t *stderrTail) String() string { return string(*t) }
+
 func tail(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {

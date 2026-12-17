@@ -2,7 +2,6 @@ package transcode
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -49,7 +48,7 @@ func ConvertFile(ctx context.Context, j Job, out string, durationMs int64, busy 
 		_ = cmd.Process.Signal(syscall.SIGCONT)
 		return cmd.Process.Kill()
 	}
-	var stderr bytes.Buffer
+	var stderr stderrTail
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

@@ -1103,7 +1103,7 @@ func TestUnpublishableSegmentFailsTheRun(t *testing.T) {
 	// A non-empty folder under the segment's name makes the rename fail.
 	must(t, os.MkdirAll(filepath.Join(dir, SegmentName(6), "x"), 0o750))
 	e := &encoder{dir: dir, start: 5, seg: 5, scale: scale, bounds: append(make([]Bound, 5), Bound{10}, Bound{14}, Bound{18}, Bound{22}),
-		done: make(chan struct{}), stderr: &bytes.Buffer{}}
+		done: make(chan struct{}), stderr: &stderrTail{}}
 	e.assemble()
 	e.assemble()
 	if _, err := os.Stat(filepath.Join(dir, SegmentName(5))); err != nil {
@@ -1313,5 +1313,22 @@ func TestLoweringTheCacheCapPrunes(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, uid.N(8).String())); err != nil {
 		t.Fatal("pruning stops once under the cap")
+	}
+}
+
+// An encoder's stderr keeps only its end, however much a damaged source
+// makes ffmpeg print.
+func TestStderrKeepsItsEnd(t *testing.T) {
+	var all []byte
+	var s stderrTail
+	for i := range 2000 {
+		line := []byte(fmt.Sprintf("[h264] error while decoding MB %d\n", i))
+		all = append(all, line...)
+		if _, err := s.Write(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := string(all[len(all)-stderrMax:]); s.String() != want {
+		t.Errorf("kept %d bytes ending %q, want the last %d", len(s.String()), tail(s.String(), 40), stderrMax)
 	}
 }
