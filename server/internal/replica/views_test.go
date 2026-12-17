@@ -139,14 +139,6 @@ INSERT INTO playlist_entry (id, playlist_id, collection_id, rank, added_at, crea
   (uid(602), uid(501), uid(401), 'a1', 0, 0, 0), (uid(626), uid(515), uid(403), 'a0', 0, 0, 0), (uid(627), uid(512), uid(403), 'a2', 0, 0, 0);
 `
 
-// replicaOf is household 201's snapshot of d, opened, so a view reading
-// what a replica never holds fails.
-func replicaOf(t *testing.T, d *sql.DB) *sql.DB {
-	t.Helper()
-	r, _ := snapshotOf(t, syncOf(t, d), uid.N(201))
-	return r
-}
-
 func ids(t *testing.T, d *sql.DB, q string, args ...any) []uid.ID {
 	return column[uid.ID](t, d, q, args...)
 }
