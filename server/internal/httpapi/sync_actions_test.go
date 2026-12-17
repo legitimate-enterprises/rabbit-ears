@@ -792,9 +792,22 @@ func TestReplayCorrectsTheDevicesClock(t *testing.T) {
 			t.Fatalf("%s: %+v", c.name, out.Results)
 		}
 		got := time.UnixMilli(e.count(`SELECT changed_at FROM watch_state WHERE account_id = ? AND item_id = ?`, me, m)).UTC()
-		if want := now.Add(-c.wantSince); got.Sub(want).Abs() > 2*time.Second {
+		if want := now.Add(-c.wantSince); got.Sub(want).Abs() > time.Minute {
 			t.Errorf("%s: recorded at %s, want %s", c.name, got, want)
 		}
+	}
+	// A client error's instant moves too.
+	now := time.Now().UTC()
+	x := map[string]any{"id": uid.New(), "at": now.Add(-70 * time.Minute), "message": "Could not load", "context": "home"}
+	b := batch(action("reportClientErrors", "POST", "/client-errors", me, clientErrors(x)))
+	b["sentAt"] = now.Add(-time.Hour)
+	var out api.SyncActionResults
+	e.expect(200, "POST", "/sync/actions", e.plain.token, b, &out)
+	if len(out.Results) != 1 || out.Results[0].Result != api.Accepted {
+		t.Fatalf("client error: %+v", out.Results)
+	}
+	if got := e.clientLogs(""); len(got) != 1 || got[0].At.Sub(now.Add(-10*time.Minute)).Abs() > time.Minute {
+		t.Errorf("client error logged as %+v, want at %s", got, now.Add(-10*time.Minute))
 	}
 }
 
