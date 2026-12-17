@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/rabbitears-media/server/server/internal/uid"
 )
@@ -20,10 +21,14 @@ type Sync struct {
 	Dir    string
 	builds sync.Map // household id to *sync.Mutex
 	keys   sync.Map // source table to keyTypes' answer
+	// Now is the clock Failed reads.
+	Now     func() time.Time
+	mu      sync.Mutex
+	failing map[failKey]failing
 }
 
 // New serves the replicas of d; set Dir before asking for a snapshot.
-func New(d *sql.DB) *Sync { return &Sync{d: d} }
+func New(d *sql.DB) *Sync { return &Sync{d: d, Now: time.Now} }
 
 // Mode is what a client does next with a page.
 type Mode string

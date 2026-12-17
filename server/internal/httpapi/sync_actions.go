@@ -16,6 +16,7 @@ import (
 
 	"github.com/rabbitears-media/server/server/api"
 	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/logstore"
 	"github.com/rabbitears-media/server/server/internal/replica"
 )
 
@@ -92,16 +93,26 @@ func refused(a api.SyncAction, code, msg string) api.SyncActionResult {
 
 // answer is a's result: the one remembered, or that of running it, then
 // remembered with its touched rows marked. ok is false when the server
-// failed, and nothing is remembered. A crash between the operation's own
-// writes and the remembering runs it again when the client resends it.
+// failed, and nothing is remembered, unless it has failed so long that it is
+// given up as rejected. A crash between the operation's own writes and the
+// remembering runs it again when the client resends it.
 func (s *Server) answer(ctx context.Context, p principal, a api.SyncAction) (api.SyncActionResult, bool, error) {
 	result, code, ok, err := s.svc.Sync.Answered(ctx, p.device.ID, a.Id)
 	if err != nil || ok {
 		return api.SyncActionResult{Id: a.Id, Result: api.SyncActionResultResult(result), Code: code}, ok, err
 	}
 	res, ok, err := s.run(ctx, p, a)
-	if !ok || err != nil {
+	if err != nil {
 		return res, false, err
+	}
+	if !ok {
+		// Unanswered, it would hold back the device's whole queue for good.
+		if !s.svc.Sync.Failed(p.device.ID, a.Id) {
+			return res, false, nil
+		}
+		res = refused(a, string(api.ErrorCodeInternal), "the server failed this action every time for a day")
+		logstore.Msg("Gave up on a replayed ", a.OperationId, " from ", logstore.Device.Of(p.device.ID, p.device.Name),
+			": the server failed it every time for a day").Warn(logstore.Log("http"), "action_id", a.Id.String())
 	}
 	touched := make([]replica.Row, len(a.Touched))
 	for i, t := range a.Touched {

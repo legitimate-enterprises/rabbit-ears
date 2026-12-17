@@ -583,6 +583,59 @@ func TestReplayStopsAtAServerFailure(t *testing.T) {
 	}
 }
 
+// An action the server fails every time is answered rejected, as an
+// internal error, once it has failed five times over a day since its first,
+// and the batch goes on past it; fewer failures, or a day not yet passed,
+// still stop the batch for the client to send it again.
+func TestReplayGivesUpOnAnActionThatAlwaysFails(t *testing.T) {
+	e := newEnv(t)
+	now := time.Now()
+	e.svc.Sync.Now = func() time.Time { return now }
+	lib := e.library("movies")
+	m, n := e.movie(lib, "Heat"), e.movie(lib, "Ronin")
+	me, k := e.plain.account.ID, e.kid(e.plain, "Kid").Id
+	_, err := e.db.Exec(`CREATE TRIGGER boom BEFORE INSERT ON account_allow BEGIN SELECT RAISE(ABORT, 'boom'); END`)
+	must(t, err)
+	allow := func(item uid.ID) map[string]any {
+		a := action("allowItem", "PUT", "/profiles/"+itoa(k)+"/allowed-items/"+itoa(item), me, nil)
+		a["touched"] = []any{touched("account_allow", k, item)}
+		return a
+	}
+	later := action("putWatchState", "PUT", "/profiles/"+itoa(me)+"/watch-state/"+itoa(n), me, map[string]any{"watched": true})
+	stops := func(when string, fails map[string]any) {
+		t.Helper()
+		if res := e.replay(e.plain, fails, later); len(res) != 0 {
+			t.Fatalf("%s: %+v", when, res)
+		}
+	}
+	rare := allow(m)
+	stops("failing once", rare)
+	now = now.Add(25 * time.Hour)
+	stops("failing a second time a day later", rare)
+	often, start := allow(n), now
+	for i := range 10 {
+		now = start.Add(time.Duration(i) * 2 * time.Hour)
+		stops(fmt.Sprintf("failing %d times within a day", i+1), often)
+	}
+	now = start.Add(24 * time.Hour)
+	res := e.replay(e.plain, often, later)
+	if len(res) != 2 || res[1].Result != api.Accepted {
+		t.Fatalf("a day of failures: %+v", res)
+	}
+	rejected(t, res[0], "internal")
+	if !watched(t, e, me, n) || e.count(`SELECT COUNT(*) FROM sync_tombstone WHERE tbl = 'account_allow' AND k1 = ? AND k2 = ?`, k, n) != 1 {
+		t.Fatal("the batch stopped at the action given up, or left its touched row unmarked")
+	}
+	_, err = e.db.Exec(`DROP TRIGGER boom`)
+	must(t, err)
+	if res := e.replay(e.plain, often); len(res) != 1 || e.count(`SELECT COUNT(*) FROM account_allow`) != 0 {
+		t.Fatalf("sent again: %+v", res)
+	} else {
+		rejected(t, res[0], "internal")
+	}
+	e.accepted(e.plain, rare)
+}
+
 // A replayed action tells the web client what the same call would.
 func TestReplayedActionsAreHeard(t *testing.T) {
 	e := newEnv(t)

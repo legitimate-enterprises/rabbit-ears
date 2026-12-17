@@ -170,6 +170,53 @@ func (s *Sync) Answered(ctx context.Context, device uid.ID, id uuid.UUID) (resul
 	return result, code, err == nil, err
 }
 
+// An action that fails on the server is given up only once it has failed
+// failTimes times over failFor: a short outage, a full disk or a busy
+// database fails it for a while, then it goes through.
+const (
+	failFor    = 24 * time.Hour
+	failTimes  = 5
+	failingMax = 10_000
+)
+
+type failKey struct {
+	device uid.ID
+	id     uuid.UUID
+}
+
+type failing struct {
+	first time.Time
+	times int
+}
+
+// Failed counts a server failure of a device's action and reports whether
+// the action has now failed failTimes times over failFor since its first.
+//
+// shortcut: counts are held in memory, so a restart starts them again, and
+// past failingMax actions an arbitrary one starts again; keep them in a
+// table if a server that restarts daily must still give up.
+func (s *Sync) Failed(device uid.ID, id uuid.UUID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failing == nil {
+		s.failing = map[failKey]failing{}
+	}
+	k, now := failKey{device, id}, s.Now()
+	f, ok := s.failing[k]
+	if !ok {
+		if len(s.failing) >= failingMax {
+			for old := range s.failing {
+				delete(s.failing, old)
+				break
+			}
+		}
+		f.first = now
+	}
+	f.times++
+	s.failing[k] = f
+	return f.times >= failTimes && now.Sub(f.first) >= failFor
+}
+
 // Row is a Touchable row of a replica table, its key as JSON decodes it.
 type Row struct {
 	Table string
@@ -194,7 +241,7 @@ func (s *Sync) Answer(household, device uid.ID, id uuid.UUID, result string, cod
 		}
 		keys[t.Table] = append(keys[t.Table], key)
 	}
-	return db.InTx(s.d, func(tx db.DBTX) error {
+	err := db.InTx(s.d, func(tx db.DBTX) error {
 		for _, name := range tables {
 			if err := V1.Touch(tx, household, name, keys[name]); err != nil {
 				return err
@@ -204,4 +251,10 @@ func (s *Sync) Answer(household, device uid.ID, id uuid.UUID, result string, cod
 			VALUES (?, ?, ?, ?, ?)`, device, id[:], result, code, db.Ms(time.Now()))
 		return err
 	})
+	if err == nil {
+		s.mu.Lock()
+		delete(s.failing, failKey{device, id})
+		s.mu.Unlock()
+	}
+	return err
 }

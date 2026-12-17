@@ -4964,8 +4964,11 @@ export interface paths {
          *     revoked, with `not_found`; one refused for its PIN with
          *     `pin_required`. When an operation fails on the server, a 5xx, the
          *     batch stops there: that action and every later one are absent from
-         *     `results`, and the client sends them again later. The client
-         *     removes from its queue only the actions answered.
+         *     `results`, and the client sends them again later. An action that
+         *     has failed so at least five times, over at least a day since its
+         *     first failure, is rejected with `internal` instead, remembered, and
+         *     the batch goes on. The client removes from its queue only the
+         *     actions answered.
          *
          *     The server remembers each answered action's `id` for 90 days per
          *     device: an action sent again answers its stored result without
