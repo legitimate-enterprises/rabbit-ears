@@ -144,21 +144,35 @@ describe("follow", () => {
     expect(waits).toEqual([1000, 2000]);
   });
 
-  it("gives up on a server without the stream, and on a device signed out or locked", async () => {
-    for (const status of [404, 401, 403]) {
-      calls.length = 0;
-      const signedOut = vi.fn();
+  it("gives up only on a device signed out, and asks again after any other refusal", async () => {
+    const signedOut = vi.fn();
+    start(
+      { "GET /events": () => json({ code: "x", message: "x" }, 401) },
+      async () => {},
+      signedOut,
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(count("GET /events")).toBe(1);
+    expect(signedOut).toHaveBeenCalledOnce();
+    stop!();
+    for (const status of [400, 403, 404]) {
+      const waits: number[] = [];
+      const answers = [status, status];
+      const s = stream();
       start(
-        { "GET /events": () => json({ code: "x", message: "x" }, status) },
-        async () => {},
+        {
+          "GET /events": (b: unknown, url: URL) =>
+            answers.length ? json({ code: "x", message: "x" }, answers.shift()) : s.route(b, url),
+        },
+        async (ms) => void waits.push(ms),
         signedOut,
       );
-      await new Promise((r) => setTimeout(r, 20));
-      expect(count("GET /events")).toBe(1);
-      // Only a device the server no longer knows, as one of an account deleted elsewhere, signs out.
-      expect(signedOut).toHaveBeenCalledTimes(status === 401 ? 1 : 0);
+      await s.say([{ kind: "playlist" }]);
+      await until(() => heard.length === 1);
+      expect(waits).toEqual([1000, 2000]);
       stop!();
     }
+    expect(signedOut).toHaveBeenCalledOnce();
   });
 
   it("stops asking once stopped", async () => {

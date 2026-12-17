@@ -32,10 +32,10 @@ const kinds: LiveKind[] = ["library", "household", "progress"];
 const MAX_WAIT = 30_000;
 
 /**
- * Follows the stream until the function returned is called. A failed poll is
- * tried again after a growing wait; a server without the stream, or a device
- * signed out or locked, is not asked again. In the background nothing is
- * asked, and on return everything shown is reloaded once.
+ * Follows the stream until the function returned is called. A failed or
+ * refused poll is tried again after a growing wait; a device signed out is not
+ * asked again. In the background nothing is asked, and on return everything
+ * shown is reloaded once.
  */
 export function follow(api: Api, o: FollowOptions): () => void {
   const { onEvents: tell, visibility = always, sleep = pause, signedOut = () => {} } = o;
@@ -62,9 +62,9 @@ export function follow(api: Api, o: FollowOptions): () => void {
         else if (r.data.events.length) tell(r.data.events);
         cursor = r.data.cursor;
         wait = 1000;
-      } else if (r && r.response.status < 500 && ![408, 429].includes(r.response.status)) {
+      } else if (r?.response.status === 401) {
         stopped = true;
-        if (r.response.status === 401) signedOut();
+        signedOut();
       } else {
         await sleep(wait);
         wait = Math.min(wait * 2, MAX_WAIT);
