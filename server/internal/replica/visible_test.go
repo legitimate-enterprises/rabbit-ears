@@ -518,6 +518,46 @@ INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid
 	}
 }
 
+// A household offering a member a profile reaches a household by diff when
+// that member joins it, the offer declined or not, and leaves it when an
+// email change takes the offer from the member. One offered by someone the
+// member already sees, of a profile it already sees, comes and goes with
+// the offer.
+func TestAnOfferingHouseholdFollowsItsAddressee(t *testing.T) {
+	ctx := context.Background()
+	d := peopleDB(t)
+	s := syncOf(t, d)
+	households := []int{201, 204}
+	copies, versions := map[int]copyOf{}, map[int]*int64{}
+	for _, h := range households {
+		copies[h] = copyOf{}
+		v, err := pull(ctx, s, uid.N(h), copies[h], nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		versions[h] = v
+	}
+	for _, q := range []string{
+		`INSERT INTO account (id, kind, name, household_id, created_at, modified_at) VALUES (uid(142), 'kid', 'Sid', uid(205), 0, 0);
+			INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(606), uid(142), uid(205), uid(141), 'zara@example.test', 99, 0, 0);
+			INSERT INTO profile_offer_decline (account_id, offer_id, created_at) VALUES (uid(131), uid(606), 0)`,
+		`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(201), uid(131), 0)`,
+		`UPDATE account SET email = 'zed@example.test' WHERE id = uid(131)`,
+		`INSERT INTO household_member (household_id, account_id, created_at) VALUES (uid(202), uid(131), 0), (uid(203), uid(111), 0),
+			(uid(203), uid(112), 0)`,
+		`INSERT INTO profile_offer (id, profile_id, household_id, from_id, email, expires_at, created_at, modified_at) VALUES
+			(uid(607), uid(112), uid(203), uid(111), 'zed@example.test', 99, 0, 0)`,
+		`DELETE FROM profile_offer WHERE id = uid(607)`,
+	} {
+		mustExec(t, d, q)
+		for _, h := range households {
+			versions[h] = diffPull(t, s, uid.N(h), copies[h], versions[h], q)
+			converged(t, d, uid.N(h), copies[h], versions[h], fmt.Sprintf("%d after %s", h, q))
+		}
+	}
+}
+
 // A household holds its members' households, its members' friends' own,
 // and those offering a member a profile: not a friend's other households,
 // nor a stranger's who asked to be friends.
