@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { uid } from "@rabbit-ears/core/uid";
 import { AGGREGATE_MS } from "../live";
-import { acct, calls, item, me, renderApp, shell, ts } from "../test-support";
+import { acct, calls, item, me, renderApp, shell, ts, until } from "../test-support";
 
 const named = (id: number, kind: string, name: string, extra = {}) =>
   item(id, kind, { parsedTitle: name, metadata: { runtimeMinutes: 100 }, ...extra });
@@ -497,5 +497,84 @@ describe("live refresh", () => {
         .filter((c) => c.key === `GET /profiles/${uid(1)}/home`)
         .map((c) => new URLSearchParams(c.query).has("rows")),
     ).toEqual([false]);
+  });
+
+  const HOME = `GET /profiles/${uid(1)}/home`;
+  const reads = () =>
+    calls.filter((c) => c.key === HOME).map((c) => new URLSearchParams(c.query).has("rows"));
+
+  it("keeps a full read that lands while the watching rows are read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let now = first;
+      const { routes, release } = stream(
+        [
+          { kind: "watch_state", itemId: uid(10) },
+          { kind: "watch_state", itemId: uid(99) },
+        ],
+        () => now,
+      );
+      let answer = () => {};
+      const held = new Promise<void>((r) => (answer = r));
+      const read = routes[HOME];
+      renderApp(
+        "/",
+        shell({
+          ...routes,
+          [HOME]: (b: unknown, u: URL) =>
+            u.searchParams.has("rows") ? held.then(() => read(b, u)) : read(b, u),
+        }),
+      );
+      await screen.findByRole("heading", { level: 1, name: "Old Movie" });
+      calls.length = 0;
+      now = [
+        watching({ item: named(10, "movie", "Old Movie"), watchState: state(10, 90_000) }),
+        { kind: "recently_added", entries: [{ item: named(21, "movie", "Newer Movie") }] },
+      ];
+      vi.setSystemTime(Date.now() + AGGREGATE_MS);
+      release();
+      await screen.findByRole("link", { name: /Newer Movie/ });
+      answer();
+      await new Promise((r) => setTimeout(r, 100));
+      expect(reads()).toEqual([true, false]);
+      expect(screen.getByRole("link", { name: /Newer Movie/ })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reads all of Home again when watching changes while it is being read whole", async () => {
+    let tell: ((b: unknown) => void) | undefined;
+    const say = async (events: unknown[]) => {
+      await until(() => tell);
+      const t = tell!;
+      tell = undefined;
+      t({ cursor: "c", resync: false, events });
+    };
+    let now = first;
+    let answer = () => {};
+    let held = Promise.resolve();
+    renderApp(
+      "/",
+      shell({
+        "GET /events": () => new Promise((r) => (tell = r)),
+        [HOME]: (_: unknown, u: URL) =>
+          u.searchParams.has("rows") ? { rows: now } : held.then(() => ({ rows: now })),
+      }),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Old Movie" });
+    calls.length = 0;
+    held = new Promise((r) => (answer = r));
+    await say([{ kind: "library" }]);
+    await until(() => reads().length === 1);
+    now = [
+      watching({ item: named(11, "movie", "New Movie"), watchState: state(11, 60_000) }),
+      first[1],
+    ];
+    await say([{ kind: "watch_state", itemId: uid(10) }]);
+    await new Promise((r) => setTimeout(r, 50));
+    answer();
+    await screen.findByRole("heading", { level: 1, name: "New Movie" });
+    expect(reads()).toEqual([false, false]);
   });
 });

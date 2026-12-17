@@ -1,4 +1,5 @@
 // Home as the server assembles it, one row after another in its order.
+import { useRef } from "react";
 import { Link } from "react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { CONTINUE_WATCHING, NEXT_UP } from "@rabbit-ears/core/copy";
@@ -123,12 +124,16 @@ const watchingIds = (rows: Row[]) =>
 /**
  * Home's rows. A batch of events that only watching can cause, and names something the watching
  * rows show, reads just the rows watching changes into Home as last read; a row that was not
- * there has no known place, so then all of Home is read.
+ * there has no known place, so then all of Home is read. A full read in flight may have begun
+ * before the change, so it is asked again; one that lands while the rows are read began after
+ * it, and its rows stand.
  */
 function useHome() {
   const { api, profile } = useSession();
   const qc = useQueryClient();
   const key = ["home", profile.id, today()];
+  // Only the latest read of the watching rows lands.
+  const reads = useRef(0);
   const read = (only?: RowKind[]) =>
     ok(
       api.GET("/profiles/{profileId}/home", {
@@ -136,22 +141,24 @@ function useHome() {
       }),
     ).then((x) => x.rows);
   useLiveEvents((events) => {
-    const was = qc.getQueryData<Row[]>(key);
+    const s = qc.getQueryState<Row[]>(key);
+    const was = s?.data;
     if (!was || !progressed(events)) return;
     const ids = watchingIds(was);
     if (!events.some((e) => touches(e, ids))) return;
-    void read(WATCHING)
-      .then((fresh) =>
-        fresh.every((f) => was.some((r) => r.kind === f.kind))
-          ? was.flatMap((r) =>
-              WATCHING.includes(r.kind) ? fresh.filter((f) => f.kind === r.kind) : [r],
-            )
-          : read(),
-      )
-      .then(
-        (rows) => qc.setQueryData(key, rows),
-        () => qc.invalidateQueries({ queryKey: key }),
+    const whole = () => qc.invalidateQueries({ queryKey: key });
+    if (s?.fetchStatus === "fetching") return void whole();
+    const mine = ++reads.current;
+    void read(WATCHING).then((fresh) => {
+      if (mine !== reads.current || qc.getQueryData(key) !== was) return;
+      if (!fresh.every((f) => was.some((r) => r.kind === f.kind))) return void whole();
+      qc.setQueryData(
+        key,
+        was.flatMap((r) =>
+          WATCHING.includes(r.kind) ? fresh.filter((f) => f.kind === r.kind) : [r],
+        ),
       );
+    }, whole);
   });
   // Watching rows are refreshed above for the titles they show.
   return useSuspenseQuery({
