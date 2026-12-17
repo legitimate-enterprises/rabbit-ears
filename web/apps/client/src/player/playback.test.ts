@@ -229,6 +229,44 @@ describe("Playback", () => {
     expect(await away.pb.resume(42_000)).toBeUndefined();
   });
 
+  it("starts a session the server ended again on a pick, with the pick", async () => {
+    let n = 0;
+    const answers = {
+      "POST /playback/sessions": () =>
+        json(stream({ sessionId: ++n % 2 === 1 ? uid(7) : uid(8) }), 201)(),
+    };
+    const tracks = setup(answers);
+    await tracks.pb.start();
+    expect(
+      await tracks.pb.tracks({ audioTrackId: uid(3), subtitleTrackId: uid(9) }, 42_000),
+    ).toMatchObject({
+      action: "restart",
+      stream: { sessionId: uid(8) },
+    });
+    expect(tracks.calls.map((c) => c.key)).toEqual([
+      "POST /playback/sessions",
+      `PUT /playback/sessions/${uid(7)}/position`,
+      `GET /playback/sessions/${uid(7)}`,
+      "POST /playback/sessions",
+    ]);
+    expect(tracks.calls[3].body).toMatchObject({
+      audioTrackId: uid(3),
+      subtitleTrackId: uid(9),
+      positionMs: 42_000,
+    });
+
+    const quality = setup(answers);
+    await quality.pb.start();
+    const net = { discoveredLocally: true, metered: false, lowData: false, vpn: false };
+    expect((await quality.pb.quality({ ...net, auto: false, maxBitrate: 4e6 }, 0))?.action).toBe(
+      "restart",
+    );
+    expect(quality.pb.choice).toEqual({ maxBitrate: 4e6 });
+    expect(quality.calls.map((c) => c.key)).not.toContain(
+      `PUT /playback/sessions/${uid(7)}/network`,
+    );
+  });
+
   it("starts a session the server ended again with the tracks the viewer picked", async () => {
     let n = 0;
     const { pb, calls } = setup({

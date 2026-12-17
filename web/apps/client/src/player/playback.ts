@@ -124,8 +124,9 @@ export class Playback {
   }
 
   /**
-   * Reports positionMs before playing on after a pause the session may not have outlived: one the
-   * server ended starts again there. A report that cannot reach the server plays on.
+   * Reports positionMs before playing on after a pause the session may not have outlived, or
+   * before a change: one the server ended starts again there. A report that cannot reach the
+   * server goes on.
    */
   async resume(positionMs: number): Promise<Update | undefined> {
     const status = await this.position(positionMs).catch(() => undefined);
@@ -134,7 +135,10 @@ export class Playback {
 
   /** Re-sends only the groups that changed, at the given position. */
   async groups(c: Partial<Groups>, positionMs: number): Promise<Update | undefined> {
-    await this.position(positionMs);
+    if (c.network) this.choice = c.network.auto ? AUTO : { maxBitrate: c.network.maxBitrate };
+    // A session started again reads every group afresh in its snapshot.
+    const again = await this.resume(positionMs);
+    if (again) return again;
     let last: Update | undefined;
     if (c.display)
       last = this.take(
@@ -151,14 +155,12 @@ export class Playback {
           }),
         ),
       );
-    if (c.network) {
-      this.choice = c.network.auto ? AUTO : { maxBitrate: c.network.maxBitrate };
+    if (c.network)
       last = this.take(
         await ok(
           this.api.PUT("/playback/sessions/{sessionId}/network", { ...this.path, body: c.network }),
         ),
       );
-    }
     return last;
   }
 
@@ -171,9 +173,13 @@ export class Playback {
   async tracks(sel: Schemas["TrackSelection"], positionMs: number) {
     this.o.audioTrackId = sel.audioTrackId;
     this.o.subtitleTrackId = sel.subtitleTrackId;
-    await this.position(positionMs);
-    return this.take(
-      await ok(this.api.PUT("/playback/sessions/{sessionId}/tracks", { ...this.path, body: sel })),
+    return (
+      (await this.resume(positionMs)) ??
+      this.take(
+        await ok(
+          this.api.PUT("/playback/sessions/{sessionId}/tracks", { ...this.path, body: sel }),
+        ),
+      )
     );
   }
 
