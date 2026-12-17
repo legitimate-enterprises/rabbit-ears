@@ -259,7 +259,15 @@ func TestViewsAnswerAsTheServer(t *testing.T) {
 	mustExec(t, d, `INSERT INTO playlist_household_share (playlist_id, household_id, access, created_at) VALUES
 		(uid(503), uid(201), 'write', 0), (uid(504), uid(201), 'read', 0)`)
 	mustExec(t, d, `INSERT INTO playlist_share (playlist_id, account_id, access, created_at) VALUES (uid(501), uid(105), 'read', 0)`)
-	r := replicaOf(t, d)
+	r, f := snapshotOf(t, syncOf(t, d), uid.N(201))
+	// A client's local write to a deprecated owner column changes no view.
+	w, err := sql.Open("sqlite", "file:"+f.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, w, `UPDATE playlist SET account_id = X'00000000000070008000000000000000';
+		UPDATE station SET account_id = X'00000000000070008000000000000000', household_id = X'00000000000070008000000000000000'`)
+	_ = w.Close()
 	items, accounts := item.New(d), account.New(d)
 	titles := ids(t, d, `SELECT id FROM item`)
 	var profiles []*account.Account

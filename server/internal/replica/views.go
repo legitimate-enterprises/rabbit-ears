@@ -82,13 +82,13 @@ var generated = []string{
 	// The playlists each profile lists, as playlist.Repo.List: its own, and
 	// those that reach it, a kid's only while one plays something it may see.
 	`CREATE VIEW profile_playlist AS SELECT a.account_id, p.id AS playlist_id FROM profile_audience a CROSS JOIN playlist p
-	WHERE NOT p.station_owned AND (p.account_id = a.account_id
+	WHERE NOT p.station_owned AND (p.owner_id = a.account_id
 		OR p.id IN (SELECT r.playlist_id FROM playlist_reach r WHERE r.account_id = a.account_id) AND (a.mode = 0 OR EXISTS (
 			SELECT 1 FROM playlist_row x CROSS JOIN item ON item.id = x.item_id WHERE x.playlist_id = p.id AND ` +
 		item.VisibleTo("item", audience("mode")) + `)))`,
 	// The stations each profile lists on the replica's household's devices.
 	`CREATE VIEW profile_station AS SELECT a.account_id, s.id AS station_id FROM profile_audience a CROSS JOIN station s
-	WHERE ` + station.SeenOf("s", "s.household_id", "a.account_id", "(SELECT household_id FROM replica_meta)") + ` AND (a.browse_mode = 0 OR
+	WHERE ` + station.SeenOf("s", "s.owner_id", "s.owner_household_id", "a.account_id", "(SELECT household_id FROM replica_meta)") + ` AND (a.browse_mode = 0 OR
 		(SELECT ` + playlist.AllowsOf("a.browse_mode = 2") + ` FROM (SELECT COUNT(*) AS total, COALESCE(SUM(` +
 		item.VisibleTo("item", audience("browse_mode")) + `), 0) AS seen
 			FROM playlist_row x CROSS JOIN item ON item.id = x.item_id WHERE x.playlist_id = s.playlist_id)))`,

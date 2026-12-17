@@ -61,15 +61,16 @@ const cols = `SELECT s.id, s.account_id, s.playlist_id, a.household_id, p.kind, 
 	EXISTS (SELECT 1 FROM smart_list l WHERE l.playlist_id = s.playlist_id)` + from
 
 // SeenOf keeps the stations s shared with profile, on a device of
-// household, owner being the household of s's owner. What a kid may see of
-// them the play order decides, which the repository cannot read.
-func SeenOf(s, owner, profile, household string) string {
-	return ` (` + s + `.account_id = ` + profile + ` OR ` + s + `.visibility = 'server' OR ` + s + `.visibility = 'household' AND ` +
-		owner + ` = ` + household + `)`
+// household, owner being s's owner and ownerHousehold the owner's household.
+// What a kid may see of them the play order decides, which the repository
+// cannot read.
+func SeenOf(s, owner, ownerHousehold, profile, household string) string {
+	return ` (` + owner + ` = ` + profile + ` OR ` + s + `.visibility = 'server' OR ` + s + `.visibility = 'household' AND ` +
+		ownerHousehold + ` = ` + household + `)`
 }
 
 // seen is SeenOf the viewer bound at ?1 (profile) and ?2 (household).
-var seen = SeenOf("s", "a.household_id", "?1", "?2")
+var seen = SeenOf("s", "s.account_id", "a.household_id", "?1", "?2")
 
 func (v Viewer) args(third, limit, offset any) []any {
 	return []any{v.ProfileID, v.HouseholdID, third, limit, offset}

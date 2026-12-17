@@ -86,8 +86,8 @@ makes to one locally is replaced by the server's value on the next sync.
 | `station.household_id` | 0.48.0 | `station.owner_household_id` | `owner_household_id`, or `00000000-0000-7000-8000-000000000000` where it is NULL                                                                                  |
 | `playlist.account_id`  | 0.48.0 | `playlist.owner_id`          | `owner_id`, or `00000000-0000-7000-8000-000000000000` where it is NULL                                                                                            |
 
-The replica's views read `item.audience`, so a local write to
-`item.kids_content` changes what a profile sees only after that sync.
+The replica's views read the replacements, so a local write to a deprecated
+column changes what a profile sees only after that sync.
 
 
 ------------------------------------------------------------------------
