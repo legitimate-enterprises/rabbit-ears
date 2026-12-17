@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // progressRows is the progress tables' part of what a pass read, sorted.

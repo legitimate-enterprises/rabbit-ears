@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Sink receives each entry the Handler accepts.

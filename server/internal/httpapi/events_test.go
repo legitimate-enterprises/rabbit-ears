@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/scan"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/live"
+	"github.com/rabbitears-media/server/server/internal/scan"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // quiet makes a poll with nothing to hear answer at once.

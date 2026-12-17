@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/edition"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Track kinds.

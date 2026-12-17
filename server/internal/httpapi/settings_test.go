@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sysinfo"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/serverinfo"
+	"github.com/rabbitears-media/server/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/sysinfo"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
+	"github.com/rabbitears-media/server/server/internal/transcode"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 type fakeSampler struct{ path string }

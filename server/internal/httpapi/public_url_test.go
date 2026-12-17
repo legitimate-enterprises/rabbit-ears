@@ -10,9 +10,9 @@ import (
 
 	"rsc.io/qr"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/httpapi"
+	"github.com/rabbitears-media/server/server/internal/transcode"
 )
 
 const publicURL = "https://media.example.com"

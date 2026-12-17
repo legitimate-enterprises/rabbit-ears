@@ -3,8 +3,8 @@
 package homerow
 
 import (
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Row is one kind of Home row, as service.HomeRow names its kinds.

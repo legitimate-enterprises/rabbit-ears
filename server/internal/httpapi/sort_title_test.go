@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // sorted is each item as parsed title=sort title, in the order given.

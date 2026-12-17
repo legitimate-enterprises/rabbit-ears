@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/live"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // audit logs an admin action, built as logstore.Msg builds a message, with

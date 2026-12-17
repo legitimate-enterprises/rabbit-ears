@@ -8,12 +8,12 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/occasion"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func (s *Server) toOccasion(p principal, o *occasion.Occasion) (api.Occasion, error) {

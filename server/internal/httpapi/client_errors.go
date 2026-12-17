@@ -3,9 +3,9 @@ package httpapi
 import (
 	"context"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // ReportClientErrors stores a client app's errors as from the caller's

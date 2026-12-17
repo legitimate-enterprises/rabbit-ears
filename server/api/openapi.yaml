@@ -7643,7 +7643,7 @@ components:
       pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
       x-go-type: uid.ID
       x-go-type-import:
-        path: github.com/legitimate-enterprises/rabbit-ears/server/internal/uid
+        path: github.com/rabbitears-media/server/server/internal/uid
 
     Error:
       type: object

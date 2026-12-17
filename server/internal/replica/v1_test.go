@@ -10,10 +10,10 @@ import (
 
 	"modernc.org/sqlite"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/replica"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // The fixtures' SQL names fixture id n as uid(n), the bytes of uid.N(n), on

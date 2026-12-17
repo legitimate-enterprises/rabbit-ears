@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/review"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/probe"
+	"github.com/rabbitears-media/server/server/internal/review"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // retag moves a file as a tagger does that writes it again: the media is

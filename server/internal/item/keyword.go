@@ -1,8 +1,8 @@
 package item
 
 import (
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // SetKeywords replaces a movie's or show's TMDB keyword ids.

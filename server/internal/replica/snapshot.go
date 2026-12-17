@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // File is an open snapshot, at Path, and the version it was taken at.

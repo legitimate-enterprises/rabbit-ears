@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/playlist"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // sharedSetup is plain's movies playlist holding a G and an R film, each

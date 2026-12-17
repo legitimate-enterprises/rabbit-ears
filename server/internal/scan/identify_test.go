@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/genre"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/musicbrainz"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/review"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
+	"github.com/rabbitears-media/server/server/internal/genre"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/musicbrainz"
+	"github.com/rabbitears-media/server/server/internal/review"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
 )
 
 // fakeTMDB is a TMDB of a few titles. Every search answers all of them in

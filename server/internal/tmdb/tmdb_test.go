@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/logstore"
 )
 
 // appended is what the recorded details responses were fetched with.

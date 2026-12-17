@@ -11,14 +11,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/device"
+	"github.com/rabbitears-media/server/server/internal/edition"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/replica"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // seeded is a migrated database with household 1 of adult 1 and kid 2,

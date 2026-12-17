@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // A turn waits for the device's turn before it, and one whose request ends

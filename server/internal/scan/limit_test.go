@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/probe"
 )
 
 func shortLimits(t *testing.T) {

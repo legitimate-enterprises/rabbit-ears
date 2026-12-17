@@ -5,13 +5,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/joincode"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mail"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/joincode"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/mail"
+	"github.com/rabbitears-media/server/server/internal/serverinfo"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Mail errors.

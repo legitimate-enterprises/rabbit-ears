@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/musicbrainz"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/musicbrainz"
+	"github.com/rabbitears-media/server/server/internal/serverinfo"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
+	"github.com/rabbitears-media/server/server/internal/youtube"
 )
 
 // network is every metadata provider at once, counting each call and

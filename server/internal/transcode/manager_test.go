@@ -19,10 +19,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/playback"
+	"github.com/rabbitears-media/server/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // longClip synthesizes two minutes of small H.264 so there are enough segments

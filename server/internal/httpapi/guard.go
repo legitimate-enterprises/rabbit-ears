@@ -19,13 +19,13 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/apikey"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/apikey"
+	"github.com/rabbitears-media/server/server/internal/device"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // adminScope is the scope the spec lists on operations only admins may call.

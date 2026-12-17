@@ -3,10 +3,10 @@ package httpapi
 import (
 	"context"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/person"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/person"
+	"github.com/rabbitears-media/server/server/internal/youtube"
 )
 
 // AdminSearch is Search on an admin operation, which browses unfiltered.

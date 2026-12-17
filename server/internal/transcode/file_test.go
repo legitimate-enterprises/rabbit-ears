@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/playback"
+	"github.com/rabbitears-media/server/server/internal/probe"
+	"github.com/rabbitears-media/server/server/internal/session"
 )
 
 func TestFileArgs(t *testing.T) {

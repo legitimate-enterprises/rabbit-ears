@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db"
 )
 
 func TestNilPointerArgsBindNull(t *testing.T) {

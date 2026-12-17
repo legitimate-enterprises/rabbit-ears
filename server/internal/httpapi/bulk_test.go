@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func watched(t *testing.T, e *env, profile, id uid.ID) bool {

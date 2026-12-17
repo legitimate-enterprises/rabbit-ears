@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/progress"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func at(n int) time.Time { return time.Date(2026, 12, 1, 0, 0, n, 0, time.UTC) }

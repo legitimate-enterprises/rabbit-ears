@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/channel"
+	"github.com/rabbitears-media/server/server/internal/channel"
 )
 
 var t0 = time.Date(2026, 11, 13, 20, 0, 0, 0, time.UTC)

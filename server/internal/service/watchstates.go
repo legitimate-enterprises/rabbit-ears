@@ -4,10 +4,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/live"
+	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/watchstate"
 )
 
 // Save loads or starts a state, applies change, stamps it played as of at,

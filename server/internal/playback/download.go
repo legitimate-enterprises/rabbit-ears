@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/session"
 )
 
 // Download qualities besides the smaller video sizes, which are named by

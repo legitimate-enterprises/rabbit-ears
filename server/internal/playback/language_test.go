@@ -3,9 +3,9 @@ package playback_test
 import (
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/playback"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func in(t *mediafile.Track, lang string) *mediafile.Track { t.Language = lang; return t }

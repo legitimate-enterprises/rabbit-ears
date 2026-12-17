@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // An IPv6 sender owns a /64, so its whole /64 is one source; IPv4 senders

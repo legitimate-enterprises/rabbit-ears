@@ -12,11 +12,11 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/sso"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/sso"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Why a single sign-on failed, as the callback tells the sign-in page.

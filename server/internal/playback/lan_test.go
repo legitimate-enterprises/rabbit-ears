@@ -4,7 +4,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
+	"github.com/rabbitears-media/server/server/internal/playback"
 )
 
 func TestLocalAddressesArePrivateIPv4(t *testing.T) {

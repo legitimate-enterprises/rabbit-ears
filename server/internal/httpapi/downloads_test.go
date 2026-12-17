@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/download"
+	"github.com/rabbitears-media/server/server/internal/httpapi"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/probe"
+	"github.com/rabbitears-media/server/server/internal/transcode"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func downloadsOf(profile uid.ID) string { return "/profiles/" + itoa(profile) + "/downloads" }

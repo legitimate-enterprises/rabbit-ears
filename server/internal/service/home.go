@@ -7,15 +7,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/homerow"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/homerow"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/progress"
+	"github.com/rabbitears-media/server/server/internal/station"
+	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/youtube"
 )
 
 // Home's rows, in the order Home shows them by default.

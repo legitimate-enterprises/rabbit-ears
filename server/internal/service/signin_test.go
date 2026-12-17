@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/joincode"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/joincode"
+	"github.com/rabbitears-media/server/server/internal/service"
 )
 
 // Wrong join codes count against the source as failed sign-ins do; another

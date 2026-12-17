@@ -1,8 +1,8 @@
 package playback
 
 import (
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/session"
 )
 
 // AAC bitrates a song converts at; the capped one on a metered or low-data

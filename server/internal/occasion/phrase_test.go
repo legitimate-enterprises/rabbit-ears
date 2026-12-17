@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/occasion"
 )
 
 func TestPhrases(t *testing.T) {

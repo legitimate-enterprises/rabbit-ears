@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/replica"
 )
 
 // Client sync: a native client keeps a replica of what its household may

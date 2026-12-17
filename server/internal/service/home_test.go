@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/station"
+	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/watchstate"
 )
 
 // A state read in progress and deleted before the entry is built still

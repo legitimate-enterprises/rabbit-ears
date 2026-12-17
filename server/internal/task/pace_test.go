@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/task"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 var t0 = time.Date(2026, 11, 28, 20, 0, 0, 0, time.UTC)

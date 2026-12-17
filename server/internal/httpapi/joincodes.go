@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 // ListJoinCodes pages an account's codes, newest first.

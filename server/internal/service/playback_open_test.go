@@ -5,15 +5,15 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/live"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/progress"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/collection"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/live"
+	"github.com/rabbitears-media/server/server/internal/playlist"
+	"github.com/rabbitears-media/server/server/internal/progress"
+	"github.com/rabbitears-media/server/server/internal/service"
+	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/watchstate"
 )
 
 type opening struct {

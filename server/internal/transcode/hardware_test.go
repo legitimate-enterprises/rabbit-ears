@@ -3,7 +3,7 @@ package transcode
 import (
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/session"
 )
 
 func TestHardwareNeedsTheVideoToolboxEncoder(t *testing.T) {

@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/devicelink"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/device"
+	"github.com/rabbitears-media/server/server/internal/devicelink"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Device link limits. A code lives LinkLife and works once. One address may

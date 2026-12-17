@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/favorite"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/favorite"
+	"github.com/rabbitears-media/server/server/internal/service"
 )
 
 // ListFavorites pages a profile's favorites it browses, newest first.

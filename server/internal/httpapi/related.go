@@ -3,8 +3,8 @@ package httpapi
 import (
 	"context"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/item"
 )
 
 // GetItemRelated answers what relates to an item the active profile may

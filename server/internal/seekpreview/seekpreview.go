@@ -5,8 +5,8 @@ package seekpreview
 import (
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // SeekPreview is a directory of JPEG frames, one per interval, and the BIF

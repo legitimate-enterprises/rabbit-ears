@@ -1,6 +1,6 @@
 package smart
 
-import "github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+import "github.com/rabbitears-media/server/server/internal/item"
 
 // Field types: what operators a field takes and whether a condition carries
 // text, a number or neither.

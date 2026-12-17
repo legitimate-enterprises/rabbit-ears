@@ -3,14 +3,14 @@ package service
 import (
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/download"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playback"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/station"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/task"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/download"
+	"github.com/rabbitears-media/server/server/internal/playback"
+	"github.com/rabbitears-media/server/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/station"
+	"github.com/rabbitears-media/server/server/internal/task"
+	"github.com/rabbitears-media/server/server/internal/transcode"
+	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/watchstate"
 )
 
 // Waited is how many Watch togethers have a channel for their next change.

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/cover"
+	"github.com/rabbitears-media/server/server/internal/cover"
 )
 
 func TestRefusedAddresses(t *testing.T) {

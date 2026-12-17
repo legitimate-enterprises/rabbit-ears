@@ -1,8 +1,8 @@
 package watchstate
 
 import (
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Plays is each logged play of the item by the account, in Unix ms, in

@@ -3,8 +3,8 @@ package httpapi
 import (
 	"context"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/seekpreview"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/seekpreview"
 )
 
 func toSeekPreview(p *seekpreview.SeekPreview) api.SeekPreview {

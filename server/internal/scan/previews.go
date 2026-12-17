@@ -7,10 +7,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/seekpreview"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/thumbs"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/seekpreview"
+	"github.com/rabbitears-media/server/server/internal/thumbs"
 )
 
 // MakePreviews keeps the keyframes of every file not yet probed for them,

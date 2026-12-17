@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // given is each of owner's playlists as "name kind smart", by name.

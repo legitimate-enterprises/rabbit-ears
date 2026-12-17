@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
+	"github.com/rabbitears-media/server/server/internal/youtube"
 )
 
 // fakeYouTube answers /channel/{id} with the testdata page, its og:image

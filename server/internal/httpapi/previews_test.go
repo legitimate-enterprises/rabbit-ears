@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db/dbtest"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/seekpreview"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/thumbs"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/db/dbtest"
+	"github.com/rabbitears-media/server/server/internal/seekpreview"
+	"github.com/rabbitears-media/server/server/internal/thumbs"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // previews makes an item's seek previews the way the Seek previews task does.

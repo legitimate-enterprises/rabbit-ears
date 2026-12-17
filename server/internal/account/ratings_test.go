@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/account"
 )
 
 func TestAge(t *testing.T) {

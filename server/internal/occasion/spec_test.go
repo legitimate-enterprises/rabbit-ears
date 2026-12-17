@@ -3,8 +3,8 @@ package occasion_test
 import (
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/occasion"
 )
 
 // The spec bounds daysBefore and daysAfter by MaxDays, which On relies on.

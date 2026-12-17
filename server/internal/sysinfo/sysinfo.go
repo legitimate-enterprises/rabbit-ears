@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/transcode"
+	"github.com/rabbitears-media/server/server/internal/transcode"
 )
 
 // Facts is one reading of the host. A reading the host does not offer is

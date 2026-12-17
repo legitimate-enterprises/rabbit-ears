@@ -6,8 +6,8 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Provider is an OpenID Connect issuer and this server's client at it. An

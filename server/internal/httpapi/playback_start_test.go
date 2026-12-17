@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 // A started session keeps the snapshot as the start narrowed it, which a

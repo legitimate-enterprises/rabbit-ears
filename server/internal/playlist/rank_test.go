@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
+	"github.com/rabbitears-media/server/server/internal/playlist"
 )
 
 // The default-alphabet vectors of rocicorp/fractional-indexing's

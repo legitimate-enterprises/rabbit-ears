@@ -1,7 +1,7 @@
 package service
 
 import (
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/collection"
+	"github.com/rabbitears-media/server/server/internal/collection"
 )
 
 // CollectionService manages movie collections.

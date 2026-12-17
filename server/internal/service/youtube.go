@@ -1,6 +1,6 @@
 package service
 
-import "github.com/legitimate-enterprises/rabbit-ears/server/internal/youtube"
+import "github.com/rabbitears-media/server/server/internal/youtube"
 
 // YouTubeService serves the channels and videos the scan recorded.
 type YouTubeService struct{ repo *youtube.Repo }

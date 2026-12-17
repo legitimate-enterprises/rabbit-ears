@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/playlist"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/playlist"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // The arithmetic here is in the location of the times it is given, which

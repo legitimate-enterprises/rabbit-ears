@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
+	"github.com/rabbitears-media/server/server/internal/atomicfile"
 )
 
 // Cache fetches pictures from Base and keeps them in Dir, asking again

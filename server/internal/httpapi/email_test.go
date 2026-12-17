@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mail"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/mail"
+	"github.com/rabbitears-media/server/server/internal/service"
 )
 
 // outbox stands in for the mail server: it keeps what is sent and answers

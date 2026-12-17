@@ -14,7 +14,7 @@ import (
 	"math/big"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db"
 )
 
 // The certificate's validity; clients pin its key, so it never needs renewing.

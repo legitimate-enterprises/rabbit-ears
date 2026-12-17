@@ -5,7 +5,7 @@ import (
 	"mime"
 	"path/filepath"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 // immutable keeps an address's image for good: it never names another.

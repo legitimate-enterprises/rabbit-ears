@@ -5,10 +5,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/serverinfo"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
 )
 
 // ErrKeyRejected is a TMDB key TMDB itself refused.

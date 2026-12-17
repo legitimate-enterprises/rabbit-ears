@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/offer"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/offer"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // ErrNotOfferable refuses accepting an offer whose profile the receiver's

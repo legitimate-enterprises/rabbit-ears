@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // sidecarTimeout bounds one extraction, which reads the whole file: long

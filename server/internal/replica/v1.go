@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/item"
 )
 
 // Schema is one version of the projection. The triggers, and the diffs and

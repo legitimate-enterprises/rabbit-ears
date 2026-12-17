@@ -9,11 +9,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/gravatar"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/httpapi"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/gravatar"
+	"github.com/rabbitears-media/server/server/internal/httpapi"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func color(a api.Account) string {

@@ -1,6 +1,6 @@
 package service
 
-import "github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+import "github.com/rabbitears-media/server/server/internal/item"
 
 // MusicService serves artists, albums and songs from the item tree.
 type MusicService struct{ repo *item.Repo }

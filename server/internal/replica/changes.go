@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Sync serves households' replicas of d: the changes since a version, a

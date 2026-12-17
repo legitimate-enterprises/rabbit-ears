@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/replica"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func changes(t *testing.T, s *replica.Sync, household uid.ID, since *int64, cursor string, limit int) replica.Page {

@@ -13,7 +13,7 @@ import (
 	"image/png"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/cover"
+	"github.com/rabbitears-media/server/server/internal/cover"
 )
 
 // halves is w×h, red on its left half and blue on its right.

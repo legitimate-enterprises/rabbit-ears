@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/edition"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/probe"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/tmdb"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/edition"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/probe"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 func (e *env) editions(itemID uid.ID) []*edition.Edition {

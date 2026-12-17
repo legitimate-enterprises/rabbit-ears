@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 // SetBoundsWait sets how long a copied stream's playlist waits for its

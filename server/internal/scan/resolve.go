@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/library"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/parse"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/review"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/library"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/parse"
+	"github.com/rabbitears-media/server/server/internal/review"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // resolve finds or creates the items a file belongs to; none means the

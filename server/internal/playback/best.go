@@ -3,7 +3,7 @@ package playback
 import (
 	"slices"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/session"
+	"github.com/rabbitears-media/server/server/internal/session"
 )
 
 // Option is one copy of an edition and the plan decided for it.

@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/account"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/device"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mail"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/passwordreset"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/serverinfo"
+	"github.com/rabbitears-media/server/server/internal/account"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/device"
+	"github.com/rabbitears-media/server/server/internal/mail"
+	"github.com/rabbitears-media/server/server/internal/passwordreset"
+	"github.com/rabbitears-media/server/server/internal/serverinfo"
 )
 
 // ResetLife is how long a mailed password reset link works.

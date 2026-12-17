@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/replica"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/replica"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // copyOf is a replica as the minimal client below keeps it: per table, rows

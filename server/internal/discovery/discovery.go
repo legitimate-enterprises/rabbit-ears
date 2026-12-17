@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/logstore"
 )
 
 // Request is the whole payload of a discovery datagram.

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
+	"github.com/rabbitears-media/server/server/internal/atomicfile"
 )
 
 // Load decodes the entry name in dir into out and reports whether it did. A

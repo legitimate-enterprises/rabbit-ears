@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
+	"github.com/rabbitears-media/server/server/internal/atomicfile"
 )
 
 // ErrNotFound means YouTube has no such channel, or no picture for it.

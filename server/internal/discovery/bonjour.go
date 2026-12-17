@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/logstore"
 )
 
 // Service is the Bonjour type the server advertises, with the HTTP port in

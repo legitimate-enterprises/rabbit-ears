@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/household"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/household"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // putIn puts a profile into another household as well, as an admin does.

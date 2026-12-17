@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 // Me names the server's id and TLS key, the same as health's id and the key

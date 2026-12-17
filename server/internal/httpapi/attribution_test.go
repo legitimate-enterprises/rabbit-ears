@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
+	"github.com/rabbitears-media/server/server/api"
 )
 
 func TestAttributionIsPublicAndNamesTMDB(t *testing.T) {

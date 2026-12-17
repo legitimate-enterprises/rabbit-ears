@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/respcache"
+	"github.com/rabbitears-media/server/server/internal/respcache"
 )
 
 type doc struct{ N int }

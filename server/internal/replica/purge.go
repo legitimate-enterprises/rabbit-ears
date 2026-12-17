@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db"
 )
 
 // Retention is how long tombstones and processed actions are kept. A client

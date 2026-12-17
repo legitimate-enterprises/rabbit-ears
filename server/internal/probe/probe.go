@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
 )
 
 // Result is everything ffprobe reported about one file. Tracks and Chapters

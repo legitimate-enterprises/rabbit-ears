@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Summary is what one library scan did. Seasons are structure, not content,

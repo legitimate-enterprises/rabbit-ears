@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/gravatar"
+	"github.com/rabbitears-media/server/server/internal/gravatar"
 )
 
 // fake is gravatar.com for one address: its picture, else 404 as d=404

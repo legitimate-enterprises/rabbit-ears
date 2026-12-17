@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/ident"
+	"github.com/rabbitears-media/server/server/internal/ident"
 )
 
 func clock(h, m, s int) time.Time { return time.Date(2026, 11, 13, h, m, s, 0, time.UTC) }

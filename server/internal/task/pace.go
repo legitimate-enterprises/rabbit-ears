@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // paceWindow is how far back the rate behind an estimate reaches: work done

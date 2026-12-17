@@ -3,7 +3,7 @@ package httpapi_test
 import (
 	"fmt"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // itoa writes an id (canonical UUID) or an integer as a path segment.

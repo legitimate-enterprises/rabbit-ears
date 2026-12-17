@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/db"
 )
 
 // Every change to a synced column moves sync_clock by one and stamps its row

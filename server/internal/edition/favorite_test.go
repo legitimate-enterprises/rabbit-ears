@@ -3,7 +3,7 @@ package edition_test
 import (
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // A fold keeps every profile's favorite of either movie on the movie kept,

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // Kinds of event.

@@ -1,4 +1,4 @@
-module github.com/legitimate-enterprises/rabbit-ears/server
+module github.com/rabbitears-media/server/server
 
 go 1.27.4
 

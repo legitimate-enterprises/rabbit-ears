@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 type encoder struct {

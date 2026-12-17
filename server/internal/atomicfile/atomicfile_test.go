@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
+	"github.com/rabbitears-media/server/server/internal/atomicfile"
 )
 
 func TestWriteReplacesTheFileWhole(t *testing.T) {

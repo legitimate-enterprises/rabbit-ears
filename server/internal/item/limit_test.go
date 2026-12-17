@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/db"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/item"
 )
 
 // A page asked for 0 rows holds db.DefaultLimit; one asked for

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/mediafile"
+	"github.com/rabbitears-media/server/server/internal/mediafile"
 )
 
 func fixture(t *testing.T, name string) string {

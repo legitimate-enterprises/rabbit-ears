@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/item"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/occasion"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/item"
+	"github.com/rabbitears-media/server/server/internal/occasion"
+	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
 // OccasionService manages occasions and finds those in season.

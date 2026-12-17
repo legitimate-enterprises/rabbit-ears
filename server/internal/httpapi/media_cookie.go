@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/service"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/service"
 )
 
 // mediaPaths are the paths of the operations that take the media cookie

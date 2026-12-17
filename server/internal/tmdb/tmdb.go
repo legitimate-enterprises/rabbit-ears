@@ -25,10 +25,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/atomicfile"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/parse"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/respcache"
+	"github.com/rabbitears-media/server/server/internal/atomicfile"
+	"github.com/rabbitears-media/server/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/internal/parse"
+	"github.com/rabbitears-media/server/server/internal/respcache"
 )
 
 // Attribution is the notice TMDB's terms require wherever its data shows.

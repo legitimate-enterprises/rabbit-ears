@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/legitimate-enterprises/rabbit-ears/server/api"
-	"github.com/legitimate-enterprises/rabbit-ears/server/internal/logstore"
+	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/logstore"
 )
 
 func logFilter(level *api.LogLevel, source *string, platform *api.Platform, since, until *time.Time, q *string) logstore.Filter {
