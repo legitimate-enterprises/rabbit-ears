@@ -8059,7 +8059,7 @@ export interface components {
              * @description The shared position at serverTime.
              */
             positionMs: number;
-            /** @description Who paused last, while paused, as Helga paused. */
+            /** @description Who paused last, while paused, as Helga paused; absent, with pausedByName, outside an admin operation when the active profile does not see them. */
             pausedById?: components["schemas"]["Id"];
             pausedByName?: string;
             /** @description Rises on every join, leave, play, pause, seek and end, and on every hold's start, end and status change. */

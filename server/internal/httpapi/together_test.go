@@ -897,3 +897,36 @@ func TestWatchTogetherAnswersTheDeprecatedAfter(t *testing.T) {
 	}
 	e.expect(400, "GET", togetherPath(w)+"?afterVersion=1&after=1", p.helga, nil, nil)
 }
+
+// Who paused is named only to a profile that sees them: Bob, Alice's friend,
+// pauses and leaves; Charlie, Alice's friend and a stranger to Bob, then
+// finds and joins it, and is not told Bob paused.
+func TestWatchTogetherNamesThePauserOnlyToWhoSeesThem(t *testing.T) {
+	e := newEnv(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	e.svc.Together.Now = func() time.Time { return now }
+	movie := e.movie(e.library("movies"), "Heat")
+	alice, bob, charlie := e.adult("alice@example.test", false), e.adult("bob@example.test", false), e.adult("charlie@example.test", false)
+	e.makeFriends(alice.account.ID, bob.account.ID)
+	e.makeFriends(alice.account.ID, charlie.account.ID)
+	p := pair{e: e}
+	w := p.open(alice.token, movie)
+	e.expect(200, "POST", togetherPath(w)+"/join", bob.token, nil, nil)
+	p.state(200, bob.token, w, true, 0)
+	if got := p.state(200, bob.token, w, false, 60_000); got.PausedByName == nil || *got.PausedByName != "bob@example.test" {
+		t.Fatalf("Bob paused: %+v", got.PausedByName)
+	}
+	p.leave(204, bob.token, w, "self")
+	if got := p.poll(alice.token, w); got.PausedById == nil || *got.PausedById != bob.account.ID {
+		t.Fatalf("Alice, who sees Bob, is told he paused: %v", got.PausedById)
+	}
+	e.expect(200, "POST", togetherPath(w)+"/join", charlie.token, nil, nil)
+	if got := p.poll(charlie.token, w); got.Playing || got.PausedById != nil || got.PausedByName != nil {
+		t.Fatalf("Charlie is told who paused: %v %v", got.PausedById, got.PausedByName)
+	}
+	for _, l := range p.list(charlie.token) {
+		if l.PausedById != nil || l.PausedByName != nil {
+			t.Fatalf("Charlie's list names who paused: %v %v", l.PausedById, l.PausedByName)
+		}
+	}
+}

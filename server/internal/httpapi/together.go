@@ -92,12 +92,19 @@ func (s *Server) toWatchTogether(ctx context.Context, v service.Shared) (api.Wat
 			out.Hold.Devices = append(out.Hold.Devices, row)
 		}
 	}
+	// The pauser may have left, and a member who joined since may not see them.
 	if w.PausedBy != nil && !w.Playing {
-		a, err := s.svc.Accounts.Repo().Get(*w.PausedBy)
+		shown, err := s.shows(ctx, *w.PausedBy)
 		if err != nil {
 			return out, err
 		}
-		out.PausedById, out.PausedByName = &a.ID, &a.Name
+		if shown {
+			a, err := s.svc.Accounts.Repo().Get(*w.PausedBy)
+			if err != nil {
+				return out, err
+			}
+			out.PausedById, out.PausedByName = &a.ID, &a.Name
+		}
 	}
 	if out.CreatedBy, out.ModifiedBy, err = s.editors(ctx, w.CreatedBy, w.ModifiedBy); err != nil {
 		return out, err

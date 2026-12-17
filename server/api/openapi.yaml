@@ -11635,7 +11635,7 @@ components:
           description: Milliseconds to joinBy at serverTime while waiting, else 0.
         playing: { type: boolean }
         positionMs: { type: integer, format: int64, minimum: 0, description: The shared position at serverTime. }
-        pausedById: { $ref: "#/components/schemas/Id", description: "Who paused last, while paused, as Helga paused." }
+        pausedById: { $ref: "#/components/schemas/Id", description: "Who paused last, while paused, as Helga paused; absent, with pausedByName, outside an admin operation when the active profile does not see them." }
         pausedByName: { type: string }
         version: { type: integer, minimum: 1, description: "Rises on every join, leave, play, pause, seek and end, and on every hold's start, end and status change." }
         serverTime: { type: string, format: date-time, description: When the server answered. }
