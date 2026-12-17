@@ -74,7 +74,7 @@ func (s *Server) PutWatchStates(ctx context.Context, r api.PutWatchStatesRequest
 			return nil, invalid("itemIds", "only movies, shows, seasons, episodes, channels and videos are watched")
 		}
 	}
-	if err := s.svc.WatchStates.Mark(r.ProfileId, marks, r.Body.Watched, watchedAt(r.Body.At)); err != nil {
+	if err := s.svc.WatchStates.Mark(r.ProfileId, marks, r.Body.Watched, watchedAt(ctx, r.Body.At)); err != nil {
 		return nil, err
 	}
 	return api.PutWatchStates204Response{}, nil

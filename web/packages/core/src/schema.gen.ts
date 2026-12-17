@@ -8506,6 +8506,11 @@ export interface components {
         SyncActionBatch: {
             /** @description The API version, as info.version, of the spec the client was built from. */
             apiVersion: string;
+            /**
+             * Format: date-time
+             * @description The device's clock as it sends the batch. With it, the server moves each instant an action's request carries, the `at` of its body or query, by how far this is from the server's clock, so a device whose clock is off records its writes at the server's time of them; without it, they are taken as sent. Either way none is recorded after the server's now.
+             */
+            sentAt?: string;
             actions: components["schemas"]["SyncAction"][];
         };
         /** @description A row of the sync schema an action may change, by its primary key, its columns in the table's key order: a JSON integer for an INTEGER key column, a canonical lowercase UUID string for an id (BLOB) one, a string for a TEXT one. */

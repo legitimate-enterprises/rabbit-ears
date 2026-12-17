@@ -64,8 +64,8 @@ func toCollectionProgress(v *service.ProgressView) api.CollectionProgress {
 }
 
 // progressAt is the instant a client says a move happened, now when nil.
-func progressAt(at *time.Time) time.Time {
-	if v := watchedAt(at); v != nil {
+func progressAt(ctx context.Context, at *time.Time) time.Time {
+	if v := watchedAt(ctx, at); v != nil {
 		return *v
 	}
 	return db.Now()
@@ -86,8 +86,8 @@ func toMove(in api.ContainerProgressInput) service.ProgressMove {
 }
 
 // clearProgress forgets the profile's progress through a container.
-func (s *Server) clearProgress(kind string, profileID, id uid.ID, at *time.Time) error {
-	if err := s.svc.Progress.Delete(kind, profileID, id, progressAt(at)); err != nil {
+func (s *Server) clearProgress(ctx context.Context, kind string, profileID, id uid.ID, at *time.Time) error {
+	if err := s.svc.Progress.Delete(kind, profileID, id, progressAt(ctx, at)); err != nil {
 		return err
 	}
 	s.svc.Progress.Changed(kind, profileID, id)
@@ -149,7 +149,7 @@ func (s *Server) PutPlaylistProgress(ctx context.Context, r api.PutPlaylistProgr
 	if !keeps {
 		return nil, errNoProgress
 	}
-	v, err := s.moveProgress(progress.Playlist, r.ProfileId, r.PlaylistId, toMove(*r.Body), progressAt(r.Body.At), a)
+	v, err := s.moveProgress(progress.Playlist, r.ProfileId, r.PlaylistId, toMove(*r.Body), progressAt(ctx, r.Body.At), a)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (s *Server) DeletePlaylistProgress(ctx context.Context, r api.DeletePlaylis
 	if _, _, err := s.progressPlaylist(ctx, r.ProfileId, r.PlaylistId); err != nil {
 		return nil, err
 	}
-	if err := s.clearProgress(progress.Playlist, r.ProfileId, r.PlaylistId, r.Params.At); err != nil {
+	if err := s.clearProgress(ctx, progress.Playlist, r.ProfileId, r.PlaylistId, r.Params.At); err != nil {
 		return nil, err
 	}
 	return api.DeletePlaylistProgress204Response{}, nil
@@ -186,7 +186,7 @@ func (s *Server) PutCollectionProgress(ctx context.Context, r api.PutCollectionP
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.moveProgress(progress.Collection, r.ProfileId, r.CollectionId, toMove(*r.Body), progressAt(r.Body.At), a)
+	v, err := s.moveProgress(progress.Collection, r.ProfileId, r.CollectionId, toMove(*r.Body), progressAt(ctx, r.Body.At), a)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +199,7 @@ func (s *Server) DeleteCollectionProgress(ctx context.Context, r api.DeleteColle
 	if _, err := s.progressCollection(ctx, r.ProfileId, r.CollectionId); err != nil {
 		return nil, err
 	}
-	if err := s.clearProgress(progress.Collection, r.ProfileId, r.CollectionId, r.Params.At); err != nil {
+	if err := s.clearProgress(ctx, progress.Collection, r.ProfileId, r.CollectionId, r.Params.At); err != nil {
 		return nil, err
 	}
 	return api.DeleteCollectionProgress204Response{}, nil

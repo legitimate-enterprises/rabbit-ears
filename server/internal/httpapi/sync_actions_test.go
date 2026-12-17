@@ -760,6 +760,44 @@ func TestReplayedWritesAreTheActingProfiles(t *testing.T) {
 
 // Replayed in queue order, a dismiss takes the title out of progress and a
 // later play puts it back; neither touches whether it was watched.
+// A batch that says when the device sent it has its actions' instants moved
+// by how far the device's clock is off, slow or fast; one that does not has
+// them taken as sent.
+func TestReplayCorrectsTheDevicesClock(t *testing.T) {
+	e := newEnv(t)
+	me, lib := e.plain.account.ID, e.library("movies")
+	for _, c := range []struct {
+		name      string
+		ahead     time.Duration
+		sent      bool
+		wantSince time.Duration
+	}{
+		{"slow", -time.Hour, true, 10 * time.Minute},
+		{"fast", time.Hour, true, 10 * time.Minute},
+		{"absent", -time.Hour, false, 70 * time.Minute},
+	} {
+		m := e.movie(lib, c.name)
+		now := time.Now().UTC()
+		at := now.Add(c.ahead - 10*time.Minute)
+		a := action("putWatchState", "PUT", "/profiles/"+itoa(me)+"/watch-state/"+itoa(m), me,
+			map[string]any{"watched": false, "positionMs": 60000, "at": at})
+		a["at"] = at
+		b := batch(a)
+		if c.sent {
+			b["sentAt"] = now.Add(c.ahead)
+		}
+		var out api.SyncActionResults
+		e.expect(200, "POST", "/sync/actions", e.plain.token, b, &out)
+		if len(out.Results) != 1 || out.Results[0].Result != api.Accepted {
+			t.Fatalf("%s: %+v", c.name, out.Results)
+		}
+		got := time.UnixMilli(e.count(`SELECT changed_at FROM watch_state WHERE account_id = ? AND item_id = ?`, me, m)).UTC()
+		if want := now.Add(-c.wantSince); got.Sub(want).Abs() > 2*time.Second {
+			t.Errorf("%s: recorded at %s, want %s", c.name, got, want)
+		}
+	}
+}
+
 func TestReplayOrdersADismissByItsInstant(t *testing.T) {
 	e := newEnv(t)
 	m := e.movie(e.library("movies"), "Heat")

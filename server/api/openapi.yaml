@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.54.1
+  version: 0.55.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -12264,6 +12264,16 @@ components:
       required: [apiVersion, actions]
       properties:
         apiVersion: { type: string, maxLength: 64, description: "The API version, as info.version, of the spec the client was built from." }
+        sentAt:
+          type: string
+          format: date-time
+          description: >-
+            The device's clock as it sends the batch. With it, the server
+            moves each instant an action's request carries, the `at` of its
+            body or query, by how far this is from the server's clock, so a
+            device whose clock is off records its writes at the server's time
+            of them; without it, they are taken as sent. Either way none is
+            recorded after the server's now.
         actions:
           type: array
           minItems: 1

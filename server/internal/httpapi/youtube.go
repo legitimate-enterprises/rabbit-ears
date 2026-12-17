@@ -166,7 +166,7 @@ func (s *Server) PutYouTubeChannelWatchState(ctx context.Context, r api.PutYouTu
 	for i, v := range videos {
 		ids[i] = v.ID
 	}
-	if err := s.svc.WatchStates.Mark(r.ProfileId, ids, r.Body.Watched, watchedAt(r.Body.At)); err != nil {
+	if err := s.svc.WatchStates.Mark(r.ProfileId, ids, r.Body.Watched, watchedAt(ctx, r.Body.At)); err != nil {
 		return nil, err
 	}
 	return api.PutYouTubeChannelWatchState204Response{}, nil

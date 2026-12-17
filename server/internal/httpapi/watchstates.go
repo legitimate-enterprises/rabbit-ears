@@ -48,7 +48,7 @@ func (s *Server) PutWatchState(ctx context.Context, r api.PutWatchStateRequestOb
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.svc.WatchStates.Save(r.ProfileId, r.ItemId, watchedAt(r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
+	w, err := s.svc.WatchStates.Save(r.ProfileId, r.ItemId, watchedAt(ctx, r.Body.At), watchstate.Play{}, func(w *watchstate.State) {
 		w.Mark(r.Body.Watched, or(r.Body.PositionMs, 0))
 		w.EditionID = def
 	})
@@ -67,7 +67,7 @@ func (s *Server) RecordPlay(ctx context.Context, r api.RecordPlayRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.svc.WatchStates.Repo().RecordPlay(r.ProfileId, r.ItemId, ed, *watchedAt(&r.Body.At))
+	w, err := s.svc.WatchStates.Repo().RecordPlay(r.ProfileId, r.ItemId, ed, *watchedAt(ctx, &r.Body.At))
 	if err != nil {
 		return nil, err
 	}
@@ -102,13 +102,15 @@ func (s *Server) watchable(ctx context.Context, profileID, itemID uid.ID) error 
 	return err
 }
 
-// watchedAt is the instant a client says a change happened, to the
-// millisecond and never ahead of now; nil is now.
-func watchedAt(at *time.Time) *time.Time {
+// watchedAt is the instant a client says a change happened, by the server's
+// clock when a replayed batch said when it was sent, to the millisecond and
+// never ahead of now; nil is now.
+func watchedAt(ctx context.Context, at *time.Time) *time.Time {
 	if at == nil {
 		return nil
 	}
-	v, now := db.Instant(*at), db.Now()
+	ahead, _ := ctx.Value(aheadKey{}).(time.Duration)
+	v, now := db.Instant(at.Add(ahead)), db.Now()
 	if v.After(now) {
 		v = now
 	}
@@ -122,7 +124,7 @@ func (s *Server) DeleteWatchState(ctx context.Context, r api.DeleteWatchStateReq
 	}
 	repo := s.svc.WatchStates.Repo()
 	var err error
-	if at := watchedAt(r.Params.At); at != nil {
+	if at := watchedAt(ctx, r.Params.At); at != nil {
 		err = repo.DeleteAt(r.ProfileId, r.ItemId, *at)
 	} else {
 		err = repo.Delete(r.ProfileId, r.ItemId)
@@ -141,7 +143,7 @@ func (s *Server) DismissWatchState(ctx context.Context, r api.DismissWatchStateR
 		return nil, err
 	}
 	at := time.Now().UTC()
-	if v := watchedAt(r.Params.At); v != nil {
+	if v := watchedAt(ctx, r.Params.At); v != nil {
 		at = *v
 	}
 	if err := s.svc.WatchStates.Repo().DismissAt(r.ProfileId, r.ItemId, at); err != nil {

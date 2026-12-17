@@ -46,7 +46,7 @@ func (s *Server) PutFavorite(ctx context.Context, r api.PutFavoriteRequestObject
 		return nil, err
 	}
 	at := time.Now().UTC()
-	if v := watchedAt(r.Params.At); v != nil {
+	if v := watchedAt(ctx, r.Params.At); v != nil {
 		at = *v
 	}
 	a := service.AudienceFor(who)
@@ -86,7 +86,7 @@ func (s *Server) DeleteFavorite(ctx context.Context, r api.DeleteFavoriteRequest
 	if _, err := s.profile(ctx, r.ProfileId); err != nil {
 		return nil, err
 	}
-	return api.DeleteFavorite204Response{}, s.svc.Favorites.Repo().Delete(r.ProfileId, r.ItemId, watchedAt(r.Params.At))
+	return api.DeleteFavorite204Response{}, s.svc.Favorites.Repo().Delete(r.ProfileId, r.ItemId, watchedAt(ctx, r.Params.At))
 }
 
 func toFavorite(f *favorite.Favorite) api.Favorite {

@@ -27,8 +27,15 @@ import (
 // package sets it, so no request from outside can claim one.
 type replayKey struct{}
 
+// aheadKey carries how far the server's clock is ahead of a replaying
+// device's, which watchedAt adds to the device's instants.
+type aheadKey struct{}
+
 func (s *Server) ReplaySyncActions(ctx context.Context, r api.ReplaySyncActionsRequestObject) (api.ReplaySyncActionsResponseObject, error) {
 	in := r.Body
+	if in.SentAt != nil {
+		ctx = context.WithValue(ctx, aheadKey{}, db.Now().Sub(*in.SentAt))
+	}
 	out := api.ReplaySyncActions200JSONResponse{Results: []api.SyncActionResult{}}
 	if !s.replays(in.ApiVersion) {
 		for _, a := range in.Actions {
