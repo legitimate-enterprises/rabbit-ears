@@ -57,4 +57,4 @@ jobs:
     uses: ./.github/workflows/stack.yaml
     with:
       stack: web
-      tests: '["test-unit", "test-e2e"]'
+      tests: '["test-unit", "test-e2e-chrome", "test-e2e-firefox", "test-e2e-webkit"]'
