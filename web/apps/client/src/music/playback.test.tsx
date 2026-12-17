@@ -301,9 +301,9 @@ describe("the music engine, mini player and Now playing", () => {
         act(() => void a.dispatchEvent(new Event("play")));
         await new Promise((r) => setTimeout(r, 20));
       };
-      await pauseFor(60_000);
+      await pauseFor(30_000);
       gone = true;
-      await pauseFor(31 * 60_000);
+      await pauseFor(61_000);
       await until(() => a.getAttribute("src") === `${location.origin}/api/v2/streams/k2/0/file`);
       const at = { positionMs: 42_000 };
       expect(asked()).toEqual([

@@ -10,7 +10,10 @@ import { AUTO, type Stream } from "@rabbit-ears/core/quality";
 import { browserEnv, browserTarget, HLS_MIME, watchGroups } from "../player/capabilities";
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "../player/device";
 import { report } from "@rabbit-ears/web-ui";
-import { LONG_PAUSE_MS, Playback, tuneStation } from "../player/playback";
+import { Playback, tuneStation } from "../player/playback";
+
+// Shorter than the video player's: a video played here meanwhile ends the song's session.
+const ASK_AFTER_MS = 60_000;
 
 export class Music {
   readonly q = new Queue();
@@ -46,7 +49,7 @@ export class Music {
       this.changed();
       const since = this.pausedAt;
       this.pausedAt = undefined;
-      if (since !== undefined && Date.now() - since >= LONG_PAUSE_MS) void this.resume();
+      if (since !== undefined && Date.now() - since >= ASK_AFTER_MS) void this.resume();
     });
     a.addEventListener("pause", () => {
       this.changed();
