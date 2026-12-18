@@ -30,6 +30,9 @@ const Channel = lazy(() => import("./pages/channel"));
 const Who = lazy(() => import("./pages/who"));
 const Play = lazy(() => import("./pages/play"));
 const Link = lazy(() => import("./pages/link"));
+const Discover = lazy(() => import("./discover/discover"));
+const DiscoverTitle = lazy(() => import("./discover/title"));
+const MyRequests = lazy(() => import("./discover/my-requests"));
 
 export interface RouteDef {
   /** The path's first segment; "home" for /. */
@@ -41,6 +44,8 @@ export interface RouteDef {
   bare?: true;
   /** A form only an adult may open; a kid who types one lands on Home. */
   adult?: true;
+  /** A page of the requests feature; Home takes whoever the server does not offer it to. */
+  requests?: true;
   /** The top bar's section it belongs to, when it is not a section itself. */
   section?: SectionKey;
   /** Where a page that moved now is; the rest of its old path is appended to it. */
@@ -86,6 +91,28 @@ export const ROUTES: RouteDef[] = [
   { key: "youtube", path: "/youtube", element: <YouTube /> },
   { key: "channel", path: "/channel/:id", element: <Channel />, section: "youtube" },
   { key: "video", path: "/video/:id", element: <Video />, section: "youtube" },
+  { key: "discover", path: "/discover", element: <Discover />, adult: true, requests: true },
+  {
+    key: "discover-movie",
+    path: "/discover/movie/:tmdbId",
+    element: <DiscoverTitle kind="movie" />,
+    adult: true,
+    requests: true,
+  },
+  {
+    key: "discover-show",
+    path: "/discover/show/:tmdbId",
+    element: <DiscoverTitle kind="show" />,
+    adult: true,
+    requests: true,
+  },
+  {
+    key: "discover-requests",
+    path: "/discover/requests",
+    element: <MyRequests />,
+    adult: true,
+    requests: true,
+  },
   { key: "who", path: "/who", element: <Who />, bare: true },
   { key: "play", path: "/play/:id", element: <Play />, bare: true },
   { key: "link", path: "/link", element: <Link />, bare: true },

@@ -41,13 +41,14 @@ export function Bare({ children }: { children: ReactNode }) {
   );
 }
 
-/** Applies a route's rules before its page: moved, adult only, a section the server lacks. */
+/** Applies a route's rules before its page: moved, adult only, requests off, no such section. */
 export function Gate({ route }: { route: RouteDef }) {
-  const { profile } = useSession();
+  const { profile, me } = useSession();
   const shown = useSections();
   const rest = useParams()["*"];
   if (route.moved) return <Navigate replace to={[route.moved, rest].filter(Boolean).join("/")} />;
   if (route.adult && profile.kind === "kid") return <Navigate replace to="/" />;
+  if (route.requests && !me.requests) return <Navigate replace to="/" />;
   if (SECTION_KINDS.includes(route.key) && !shown.has(route.key))
     return <Navigate replace to="/" />;
   return route.bare ? <Bare>{route.element}</Bare> : route.element;
