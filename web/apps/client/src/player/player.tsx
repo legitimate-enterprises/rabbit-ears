@@ -47,6 +47,7 @@ import {
 import { deviceSnapshot, hlsLibrarySupported, keepVolume } from "./device";
 import { movedTo } from "./handoff";
 import { useLifetime } from "./lifetime";
+import { barAt } from "./bar";
 import { LONG_PAUSE_MS, Playback, srtToVtt } from "./playback";
 import { START_WINDOW_MS, watchStart } from "./start-watch";
 import {
@@ -338,7 +339,16 @@ export function Player({
   const [open, setOpen] = useState<string>();
   const [playing, setPlaying] = useState(false);
   const [vol, setVol] = useState({ volume: 1, muted: false });
-  const [pos, setPos] = useState({ c: 0, d: 0, ms: pb.stream.positionMs });
+  // A Watch together's member waits for Sync, so only a solo video starts the bar where it resumes.
+  const [pos, setPos] = useState(() =>
+    live || p.tg
+      ? { c: 0, d: 0, ms: pb.stream.positionMs }
+      : barAt({
+          elementMs: 0,
+          pendingMs: pb.stream.positionMs,
+          durationS: (files.find((f) => f.id === pb.stream.mediaFileId)?.durationMs ?? 0) / 1000,
+        }),
+  );
   const [msg, setMsg] = useState<string>();
   const [adjusting, setAdjusting] = useState(false);
   const [idle, setIdle] = useState(false);
@@ -731,8 +741,17 @@ export function Player({
     const paint = () => {
       // A station's bar is the program on, by the schedule: its stream has no length.
       const d = live ? (onAir?.now?.durationMs ?? 0) / 1000 : dur();
-      const c = live ? progress(onAir?.now) * d : out.state().positionMs / 1000;
-      setPos({ c, d, ms: c * 1000 });
+      if (live) {
+        const c = progress(onAir?.now) * d;
+        return setPos({ c, d, ms: c * 1000 });
+      }
+      setPos(
+        barAt({
+          elementMs: out.state().positionMs,
+          pendingMs: remote || p.tg ? undefined : startMs,
+          durationS: d,
+        }),
+      );
     };
     const syncVolume = () => {
       const s = out.state();
