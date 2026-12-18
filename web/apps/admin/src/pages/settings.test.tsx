@@ -3,39 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bytes } from "@rabbit-ears/core/admin-format";
 import { uid } from "@rabbit-ears/core/uid";
-import { calls, json, none, page, renderAdmin, shell, until } from "../test-support";
+import {
+  attribution,
+  calls,
+  json,
+  none,
+  page,
+  renderAdmin,
+  serverSettings,
+  shell,
+  until,
+} from "../test-support";
 
-const serverSettings = {
-  serverName: "Den",
-  tasksPaused: false,
-  dataDir: "/Volumes/Media/.rabbit-ears",
-  port: 8477,
-  databasePath: "/Volumes/Media/.rabbit-ears/rabbit-ears.db",
-  storage: {
-    transcodeCacheBytes: 1_200_000_000,
-    transcodeCacheCapBytes: 20_000_000_000,
-    diskFreeBytes: 5_800_000_000_000,
-    diskTotalBytes: 20_000_000_000_000,
-  },
-  hardware: {
-    cpuModel: "Apple M2 Max",
-    cores: 12,
-    memoryBytes: 32_000_000_000,
-    videoToolbox: true,
-  },
-  metadata: { hasTmdbKey: true, ownTmdbKey: true },
-  requestsEnabled: false,
-  requestsAutoApprove: false,
-  email: { enabled: false, port: 465, encryption: "tls", hasPassword: false },
-  maxTranscodes: 3,
-  transcodeCacheCapBytes: 20_000_000_000,
-  readAheadSeconds: 300,
-};
-const attribution = {
-  provider: "TMDB",
-  text: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
-  url: "https://www.themoviedb.org",
-};
 const refusal = (message: string, fields?: unknown[]) =>
   json({ code: "bad_request", message, fields }, 400);
 
@@ -50,6 +29,8 @@ const open = (extra = {}) =>
       "DELETE /transcode-cache": none,
       "POST /metadata/refresh": () => new Response(null, { status: 202 }),
       "GET /api-keys": page([]),
+      "GET /webhooks": page([]),
+      "GET /extensions": page([]),
       ...extra,
     }),
   );
@@ -79,6 +60,7 @@ describe("settings", () => {
       "Requests",
       "Admin account",
       "API keys",
+      "Webhooks",
       "Danger zone",
       "About this server",
     ]);

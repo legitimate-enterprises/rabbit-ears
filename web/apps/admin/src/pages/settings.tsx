@@ -15,12 +15,19 @@ import {
   TranscodingCard,
 } from "../components/settings-cards";
 import { SETTINGS } from "../components/settings-support";
+import { WEBHOOKS, WebhooksCard } from "../components/webhooks-card";
 import { useAdmin } from "../session";
 
 export default function SettingsPage() {
   const { api } = useAdmin();
   // Read again on each visit; the cards then keep what they save in the cache.
-  const [{ data: s }, { data: attribution }, { data: keys }] = useSuspenseQueries({
+  const [
+    { data: s },
+    { data: attribution },
+    { data: keys },
+    { data: webhooks },
+    { data: extensions },
+  ] = useSuspenseQueries({
     queries: [
       { queryKey: SETTINGS, queryFn: () => ok(api.GET("/settings")), staleTime: 0 },
       { queryKey: ["attribution"], queryFn: () => ok(api.GET("/attribution")), staleTime: 0 },
@@ -29,6 +36,22 @@ export default function SettingsPage() {
         queryFn: () =>
           paged((offset) =>
             ok(api.GET("/api-keys", { params: { query: { limit: 200, offset } } })),
+          ),
+        staleTime: 0,
+      },
+      {
+        queryKey: WEBHOOKS,
+        queryFn: () =>
+          paged((offset) =>
+            ok(api.GET("/webhooks", { params: { query: { limit: 200, offset } } })),
+          ),
+        staleTime: 0,
+      },
+      {
+        queryKey: ["extensions"],
+        queryFn: () =>
+          paged((offset) =>
+            ok(api.GET("/extensions", { params: { query: { limit: 200, offset } } })),
           ),
         staleTime: 0,
       },
@@ -44,7 +67,8 @@ export default function SettingsPage() {
       <MetadataCard s={s} attribution={attribution} />
       <RequestsCard s={s} />
       <AdminCard />
-      <ApiKeysCard keys={keys} />
+      <ApiKeysCard keys={keys} extensions={extensions} />
+      <WebhooksCard webhooks={webhooks} extensions={extensions} />
       <DangerCard />
       <AboutCard s={s} />
     </div>

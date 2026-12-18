@@ -1,5 +1,5 @@
 // API keys: made, listed, rotated and revoked. A key's secret shows once, as it is made or rotated.
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ok, type Schemas } from "@rabbit-ears/core";
 import { Dialog, ErrorLine, Field, Input, messageOf } from "@rabbit-ears/web-ui";
@@ -10,6 +10,7 @@ import {
   Dangers,
   FormEnd,
   Grid,
+  ManagedTag,
   Setting,
   Sheet,
   Sub,
@@ -21,6 +22,7 @@ import { CopyTextButton } from "./copy-text-button";
 
 type ApiKey = Schemas["ApiKey"];
 type Access = Schemas["ApiKeyAccess"];
+type Extension = Schemas["Extension"];
 
 export const API_KEYS = ["api-keys"];
 
@@ -38,18 +40,32 @@ const EXPIRES: [string, string][] = [
 const medium = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
 const expired = (k: ApiKey) => !!k.expiresAt && Date.parse(k.expiresAt) <= Date.now();
-const accessName = (a: Access) => ACCESS.find(([v]) => v === a)?.[1] ?? a;
+const accessName = (k: ApiKey) =>
+  k.access === "scoped"
+    ? `Scoped (${k.operations?.length ?? 0} operation${k.operations?.length === 1 ? "" : "s"})`
+    : (ACCESS.find(([v]) => v === k.access)?.[1] ?? k.access);
 const expiry = (k: ApiKey) =>
   k.expiresAt ? (expired(k) ? `Expired ${medium(k.expiresAt)}` : medium(k.expiresAt)) : "Never";
 
 /** The secret of a key just made or rotated, which the server never shows again. */
-function SecretDialog({ secret, close }: { secret: string; close: () => void }) {
+export function SecretDialog({
+  secret,
+  close,
+  title = "Copy your key now",
+  use = (
+    <>
+      Send it as <span className="path">Authorization: Bearer …</span>
+    </>
+  ),
+}: {
+  secret: string;
+  close: () => void;
+  title?: string;
+  use?: ReactNode;
+}) {
   return (
-    <Dialog title="Copy your key now" onClose={close}>
-      <p className="sub">
-        This is the only time it is shown. Send it as{" "}
-        <span className="path">Authorization: Bearer …</span>
-      </p>
+    <Dialog title={title} onClose={close}>
+      <p className="sub">This is the only time it is shown. {use}</p>
       <p className="path secret">{secret}</p>
       <div className="end">
         <CopyTextButton text={secret} />
@@ -149,10 +165,12 @@ function NewKeyDialog({ close, made }: { close: () => void; made: (secret: strin
 
 function KeySheet({
   k,
+  extensions,
   close,
   made,
 }: {
   k: ApiKey;
+  extensions: Extension[];
   close: () => void;
   made: (secret: string) => void;
 }) {
@@ -164,8 +182,13 @@ function KeySheet({
   return (
     <Sheet title={`Edit ${k.name}`} onClose={close}>
       <Setting label="Access">
-        <Tag kind={k.access === "admin" ? "warn" : ""}>{accessName(k.access)}</Tag>
+        <Tag kind={k.access === "admin" ? "warn" : ""}>{accessName(k)}</Tag>
       </Setting>
+      {k.managedBy ? (
+        <Setting label="Managed by" caption="Only its extension changes this key.">
+          <ManagedTag by={k.managedBy} extensions={extensions} />
+        </Setting>
+      ) : null}
       <Setting label="Created by">
         <Sub>{k.accountName}</Sub>
       </Setting>
@@ -180,57 +203,68 @@ function KeySheet({
           Close
         </button>
       </div>
-      <Dangers>
-        {gone ? null : (
+      {k.managedBy ? null : (
+        <Dangers>
+          {gone ? null : (
+            <Setting
+              label="Rotate this key"
+              caption="It gets a new secret and the current one stops working at once. Its name, access and expiry stay the same."
+            >
+              <Confirming
+                label="Rotate"
+                danger={false}
+                question={`${k.name} gets a new key and the current one stops working at once. Its name, access and expiry stay the same.`}
+                run={async () => {
+                  const key = await ok(api.POST("/api-keys/{apiKeyId}/rotate", path));
+                  close();
+                  made(key.secret);
+                  await reload();
+                }}
+              />
+            </Setting>
+          )}
           <Setting
-            label="Rotate this key"
-            caption="It gets a new secret and the current one stops working at once. Its name, access and expiry stay the same."
+            label={gone ? "Delete this key" : "Revoke this key"}
+            caption={gone ? "Remove the expired key." : "Anything using it stops working at once."}
           >
             <Confirming
-              label="Rotate"
-              danger={false}
-              question={`${k.name} gets a new key and the current one stops working at once. Its name, access and expiry stay the same.`}
+              label={gone ? "Delete" : "Revoke"}
+              question={
+                gone
+                  ? `Delete ${k.name}?`
+                  : `Revoke ${k.name}? Anything using it stops working at once.`
+              }
               run={async () => {
-                const key = await ok(api.POST("/api-keys/{apiKeyId}/rotate", path));
+                await ok(api.DELETE("/api-keys/{apiKeyId}", path));
                 close();
-                made(key.secret);
                 await reload();
               }}
             />
           </Setting>
-        )}
-        <Setting
-          label={gone ? "Delete this key" : "Revoke this key"}
-          caption={gone ? "Remove the expired key." : "Anything using it stops working at once."}
-        >
-          <Confirming
-            label={gone ? "Delete" : "Revoke"}
-            question={
-              gone
-                ? `Delete ${k.name}?`
-                : `Revoke ${k.name}? Anything using it stops working at once.`
-            }
-            run={async () => {
-              await ok(api.DELETE("/api-keys/{apiKeyId}", path));
-              close();
-              await reload();
-            }}
-          />
-        </Setting>
-      </Dangers>
+        </Dangers>
+      )}
     </Sheet>
   );
 }
 
-export function ApiKeysCard({ keys }: { keys: ApiKey[] }) {
+export function ApiKeysCard({ keys, extensions }: { keys: ApiKey[]; extensions: Extension[] }) {
   const [making, setMaking] = useState(false);
   const [editing, setEditing] = useState<ApiKey>();
   const [secret, setSecret] = useState<string>();
   const cols: Col<ApiKey>[] = [
-    { name: "Name", cell: (k) => <b>{k.name}</b> },
+    {
+      name: "Name",
+      cell: (k) => (
+        <>
+          <b>{k.name}</b>
+          {k.managedBy ? <ManagedTag by={k.managedBy} extensions={extensions} /> : null}
+        </>
+      ),
+      sort: (k) => k.name,
+    },
     {
       name: "Access",
-      cell: (k) => <Tag kind={k.access === "admin" ? "warn" : ""}>{accessName(k.access)}</Tag>,
+      cell: (k) => <Tag kind={k.access === "admin" ? "warn" : ""}>{accessName(k)}</Tag>,
       sort: (k) => ACCESS.findIndex(([v]) => v === k.access),
     },
     { name: "Created by", cell: (k) => k.accountName },
@@ -278,7 +312,12 @@ export function ApiKeysCard({ keys }: { keys: ApiKey[] }) {
       </Card>
       {making ? <NewKeyDialog close={() => setMaking(false)} made={setSecret} /> : null}
       {editing ? (
-        <KeySheet k={editing} close={() => setEditing(undefined)} made={setSecret} />
+        <KeySheet
+          k={editing}
+          extensions={extensions}
+          close={() => setEditing(undefined)}
+          made={setSecret}
+        />
       ) : null}
       {secret ? <SecretDialog secret={secret} close={() => setSecret(undefined)} /> : null}
     </>

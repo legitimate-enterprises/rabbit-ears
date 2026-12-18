@@ -37,6 +37,38 @@ export const me = (active = 1, extra = {}) => ({
   ...extra,
 });
 
+export const serverSettings = {
+  serverName: "Den",
+  tasksPaused: false,
+  dataDir: "/Volumes/Media/.rabbit-ears",
+  port: 8477,
+  databasePath: "/Volumes/Media/.rabbit-ears/rabbit-ears.db",
+  storage: {
+    transcodeCacheBytes: 1_200_000_000,
+    transcodeCacheCapBytes: 20_000_000_000,
+    diskFreeBytes: 5_800_000_000_000,
+    diskTotalBytes: 20_000_000_000_000,
+  },
+  hardware: {
+    cpuModel: "Apple M2 Max",
+    cores: 12,
+    memoryBytes: 32_000_000_000,
+    videoToolbox: true,
+  },
+  metadata: { hasTmdbKey: true, ownTmdbKey: true },
+  requestsEnabled: false,
+  requestsAutoApprove: false,
+  email: { enabled: false, port: 465, encryption: "tls", hasPassword: false },
+  maxTranscodes: 3,
+  transcodeCacheCapBytes: 20_000_000_000,
+  readAheadSeconds: 300,
+};
+export const attribution = {
+  provider: "TMDB",
+  text: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  url: "https://www.themoviedb.org",
+};
+
 /** What every admin page reads first. */
 export const shell = (extra: Record<string, Handler | unknown> = {}) => ({
   "GET /health": health,

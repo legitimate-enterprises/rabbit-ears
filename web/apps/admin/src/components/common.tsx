@@ -2,6 +2,7 @@
 // rows, switches that save, confirmations, side sheets and dates.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { agoShort, local } from "@rabbit-ears/core/admin-format";
+import type { Schemas } from "@rabbit-ears/core";
 import { Dialog, ErrorLine, messageOf } from "@rabbit-ears/web-ui";
 
 export const Sub = ({ children }: { children: ReactNode }) => (
@@ -11,6 +12,15 @@ export const Sub = ({ children }: { children: ReactNode }) => (
 export const Tag = ({ kind, children }: { kind?: string; children: ReactNode }) => (
   <span className={kind ? `tag ${kind}` : "tag"}>{children}</span>
 );
+
+/** Marks what an extension owns, which only that extension changes. */
+export const ManagedTag = ({
+  by,
+  extensions,
+}: {
+  by: string;
+  extensions: Schemas["Extension"][];
+}) => <Tag>Managed by {extensions.find((x) => x.id === by)?.name ?? "an extension"}</Tag>;
 
 /** The page's title, a caption under it, and its actions on the right. */
 export function Header({
