@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -28,7 +27,6 @@ import (
 	"github.com/rabbitears-media/server/server/internal/atomicfile"
 	"github.com/rabbitears-media/server/server/internal/logstore"
 	"github.com/rabbitears-media/server/server/internal/parse"
-	"github.com/rabbitears-media/server/server/internal/respcache"
 )
 
 // Attribution is the notice TMDB's terms require wherever its data shows.
@@ -151,23 +149,7 @@ func (l *limiter) wait(ctx context.Context) error {
 
 // get fetches path with query, through the cache.
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
-	key := c.apiKey()
-	if key == "" {
-		return ErrNoKey
-	}
-	name := c.cacheName(path, q)
-	if respcache.Load(c.cacheDir, name, cacheTTL, c.now(), out) {
-		return nil
-	}
-	b, err := c.fetch(ctx, key, path, q)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("%w: bad response: %w", ErrUnavailable, err)
-	}
-	respcache.Store(c.cacheDir, name, b)
-	return nil
+	return c.getWith(ctx, path, q, policy{ttl: cacheTTL}, out)
 }
 
 func (c *Client) fetch(ctx context.Context, key, path string, q url.Values) ([]byte, error) {
