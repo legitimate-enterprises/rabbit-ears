@@ -518,7 +518,7 @@ func TestCommandLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	usage := []string{"reset-password <email>", "--help", "-h", "--version", "-V",
-		"RABBIT_EARS_PORT", "8477", "RABBIT_EARS_DB", "rabbit-ears.db", "RABBIT_EARS_DATA", "RABBIT_EARS_URL", "RABBIT_EARS_TMDB_KEY"}
+		"RABBIT_EARS_PORT", "8477", "RABBIT_EARS_DB", "rabbit-ears.db", "RABBIT_EARS_DATA", "RABBIT_EARS_URL", "RABBIT_EARS_TMDB_KEY", "RABBIT_EARS_TMDB_URL"}
 	version := "rabbit-ears " + doc.Info.Version + "\n"
 	resetUsage := []string{"rabbit-ears reset-password <email>"}
 	// out is stdout exactly unless outHas lists what stdout must contain.
