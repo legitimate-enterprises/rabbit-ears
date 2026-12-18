@@ -150,7 +150,7 @@ func TestReplayableOperations(t *testing.T) {
 // device itself. Each takes a token; an operation without one ignores keys.
 func TestNoAPIKeyOperations(t *testing.T) {
 	want := []string{
-		"listApiKeys", "createApiKey", "getApiKey", "rotateApiKey", "deleteApiKey",
+		"listApiKeys", "listOperations", "createApiKey", "getApiKey", "rotateApiKey", "deleteApiKey",
 		"changePassword", "setAccountPassword", "setProfilePin", "clearProfilePin",
 		"approveDeviceLink", "denyDeviceLink", "deleteAccount", "deleteOwnAccount",
 		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "makeAccountAdult", "addHouseholdAdult",

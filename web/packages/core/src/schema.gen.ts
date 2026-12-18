@@ -2869,6 +2869,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every operation a scoped API key may be granted, by path then method.
+         * @description An operation that takes a token and is not marked x-no-api-key. admin says it needs the admin scope.
+         */
+        get: operations["listOperations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -5813,10 +5833,10 @@ export interface components {
             nextOffset?: number;
         };
         /**
-         * @description read: GET operations without the admin scope. write: every operation without it. admin: every operation. None reaches one marked x-no-api-key.
+         * @description read: GET operations without the admin scope. write: every operation without it. admin: every operation. None reaches one marked x-no-api-key. scoped: every operation listed in operations.
          * @enum {string}
          */
-        ApiKeyAccess: "read" | "write" | "admin";
+        ApiKeyAccess: "read" | "write" | "admin" | "scoped";
         ApiKey: {
             id: components["schemas"]["Id"];
             name: string;
@@ -5842,6 +5862,8 @@ export interface components {
             createdBy?: components["schemas"]["Id"];
             /** @description The profile that last rotated it; absent when that profile is gone. */
             modifiedBy?: components["schemas"]["Id"];
+            /** @description The operationIds a scoped key may call, sorted; present only for a scoped key. */
+            operations?: string[];
         };
         ApiKeyInput: {
             /** @description The new key's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
@@ -5853,6 +5875,18 @@ export interface components {
              * @description Absent, it never expires. Must be in the future.
              */
             expiresAt?: string;
+            /** @description The operationIds a scoped key may call, each one listOperations lists. Required with scoped and refused with any other access. */
+            operations?: string[];
+        };
+        Operation: {
+            operationId: string;
+            /** @description The HTTP method, upper case. */
+            method: string;
+            path: string;
+            /** @description Empty when the spec gives none. */
+            summary: string;
+            /** @description Only an admin may call it. */
+            admin: boolean;
         };
         ApiKeySecret: {
             apiKey: components["schemas"]["ApiKey"];
@@ -14344,6 +14378,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listOperations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grantable operations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listSessions: {

@@ -22,7 +22,7 @@ import (
 // write key acts as its account without them.
 func requestCaller(p principal) service.Caller {
 	if p.key != nil {
-		return service.Caller{Profile: p.profile, Admin: p.key.Access == apikey.Admin || p.key.Access == "scoped"}
+		return service.Caller{Profile: p.profile, Admin: p.key.Access == apikey.Admin || p.key.Access == apikey.Scoped}
 	}
 	// Looser than asAdmin, as the client's Admin menu item: an admin's device
 	// switched to another adult still requests as an admin.

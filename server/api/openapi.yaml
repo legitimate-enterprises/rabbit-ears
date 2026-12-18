@@ -4395,6 +4395,28 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /operations:
+    get:
+      operationId: listOperations
+      tags: [admin]
+      summary: Every operation a scoped API key may be granted, by path then method.
+      description: >-
+        An operation that takes a token and is not marked x-no-api-key. admin
+        says it needs the admin scope.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "200":
+          description: Grantable operations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Operation" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /sessions:
     get:
       operationId: listSessions
@@ -8915,9 +8937,9 @@ components:
       description: >-
         read: GET operations without the admin scope. write: every operation
         without it. admin: every operation. None reaches one marked
-        x-no-api-key.
-      enum: [read, write, admin]
-      x-enum-varnames: [ReadKey, WriteKey, AdminKey]
+        x-no-api-key. scoped: every operation listed in operations.
+      enum: [read, write, admin, scoped]
+      x-enum-varnames: [ReadKey, WriteKey, AdminKey, ScopedKey]
 
     ApiKey:
       type: object
@@ -8934,6 +8956,10 @@ components:
         modifiedAt: { type: string, format: date-time }
         createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when that profile is gone." }
         modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last rotated it; absent when that profile is gone." }
+        operations:
+          type: array
+          items: { type: string }
+          description: The operationIds a scoped key may call, sorted; present only for a scoped key.
 
     ApiKeyInput:
       type: object
@@ -8947,6 +8973,22 @@ components:
         name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
         access: { $ref: "#/components/schemas/ApiKeyAccess" }
         expiresAt: { type: string, format: date-time, description: "Absent, it never expires. Must be in the future." }
+        operations:
+          type: array
+          items: { type: string }
+          description: >-
+            The operationIds a scoped key may call, each one listOperations
+            lists. Required with scoped and refused with any other access.
+
+    Operation:
+      type: object
+      required: [operationId, method, path, summary, admin]
+      properties:
+        operationId: { type: string }
+        method: { type: string, description: "The HTTP method, upper case." }
+        path: { type: string }
+        summary: { type: string, description: Empty when the spec gives none. }
+        admin: { type: boolean, description: Only an admin may call it. }
 
     ApiKeySecret:
       type: object

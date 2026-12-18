@@ -515,8 +515,8 @@ func permitted(p principal, security openapi3.SecurityRequirements) (principal, 
 }
 
 // keyAllows reports whether p's API key may call op by method: read only
-// GET operations that are not admin's, write any that is not, admin any;
-// none an operation marked noAPIKey.
+// GET operations that are not admin's, write any that is not, admin any,
+// scoped only those it lists; none an operation marked noAPIKey.
 func keyAllows(p principal, op *openapi3.Operation, method string) bool {
 	if op.Extensions[noAPIKey] == true {
 		return false
@@ -528,6 +528,8 @@ func keyAllows(p principal, op *openapi3.Operation, method string) bool {
 		return !p.adminOp
 	case apikey.Read:
 		return !p.adminOp && (method == http.MethodGet || method == http.MethodHead)
+	case apikey.Scoped:
+		return slices.Contains(p.key.Operations, op.OperationID)
 	}
 	return false
 }

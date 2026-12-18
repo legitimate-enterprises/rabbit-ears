@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/rabbitears-media/server/server/api"
@@ -19,7 +20,14 @@ func (s *Server) toAPIKey(k *apikey.Key) (api.ApiKey, error) {
 	}
 	return api.ApiKey{Id: k.ID, Name: k.Name, Access: api.ApiKeyAccess(k.Access), AccountId: k.AccountID, AccountName: a.Name,
 		ExpiresAt: k.ExpiresAt, LastUsedAt: k.LastUsedAt, CreatedAt: k.CreatedAt, ModifiedAt: k.ModifiedAt, CreatedBy: k.CreatedBy,
-		ModifiedBy: k.ModifiedBy}, nil
+		ModifiedBy: k.ModifiedBy, Operations: nilIfEmpty(k.Operations)}, nil
+}
+
+func nilIfEmpty(ops []string) *[]string {
+	if len(ops) == 0 {
+		return nil
+	}
+	return &ops
 }
 
 // ListApiKeys pages every admin's keys, newest first.
@@ -47,7 +55,11 @@ func (s *Server) CreateApiKey(ctx context.Context, r api.CreateApiKeyRequestObje
 	if in.ExpiresAt != nil && !in.ExpiresAt.After(time.Now()) {
 		return nil, invalid("expiresAt", "must be in the future")
 	}
-	k := &apikey.Key{ID: or(in.Id, uid.ID{}), Name: in.Name, Access: string(in.Access), ExpiresAt: in.ExpiresAt}
+	ops, err := s.checkOperations(in.Access, in.Operations)
+	if err != nil {
+		return nil, err
+	}
+	k := &apikey.Key{ID: or(in.Id, uid.ID{}), Name: in.Name, Access: string(in.Access), ExpiresAt: in.ExpiresAt, Operations: ops}
 	secret, err := s.svc.APIKeys.Create(k, caller(ctx).account.ID)
 	if err != nil {
 		return nil, err
@@ -55,6 +67,28 @@ func (s *Server) CreateApiKey(ctx context.Context, r api.CreateApiKeyRequestObje
 	audit(ctx, "Created API key ", logstore.APIKey.Of(k.ID, k.Name))
 	v, err := s.toAPIKey(k)
 	return api.CreateApiKey201JSONResponse{ApiKey: v, Secret: secret}, err
+}
+
+// checkOperations refuses operations on a key that is not scoped, none on one
+// that is, and any that a key may not be granted; it returns them without
+// repeats.
+func (s *Server) checkOperations(access api.ApiKeyAccess, in *[]string) ([]string, error) {
+	if access != api.ScopedKey {
+		if in != nil {
+			return nil, invalid("operations", "only a scoped key has operations")
+		}
+		return nil, nil
+	}
+	if in == nil || len(*in) == 0 {
+		return nil, invalid("operations", "a scoped key needs at least one operation")
+	}
+	ok := grantable(s.guard.doc)
+	for _, id := range *in {
+		if _, found := ok[id]; !found {
+			return nil, invalid("operations", id+" cannot be granted")
+		}
+	}
+	return slices.Compact(slices.Sorted(slices.Values(*in))), nil
 }
 
 // GetApiKey returns one key, without its secret.

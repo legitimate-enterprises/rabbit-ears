@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/apikey"
 	"github.com/rabbitears-media/server/server/internal/service"
 	"github.com/rabbitears-media/server/server/internal/uid"
 )
@@ -17,7 +19,16 @@ import (
 // given.
 func (e *env) key(access string, exp *time.Time) api.ApiKeySecret {
 	e.t.Helper()
+	return e.keyOf(access, exp, nil)
+}
+
+// keyOf is key with the operations a scoped key may call.
+func (e *env) keyOf(access string, exp *time.Time, ops []string) api.ApiKeySecret {
+	e.t.Helper()
 	in := map[string]any{"name": access + " key", "access": access}
+	if ops != nil {
+		in["operations"] = ops
+	}
 	if exp != nil {
 		in["expiresAt"] = exp
 	}
@@ -29,12 +40,16 @@ func (e *env) key(access string, exp *time.Time) api.ApiKeySecret {
 // Every operation the spec secures answers each key access exactly as the
 // spec says: read reaches the GET operations without the admin scope, write
 // every operation without it, admin every one; an operation marked
-// x-no-api-key refuses them all. Allowed means neither 401 nor 403.
+// x-no-api-key refuses them all; scoped reaches exactly the operations it
+// lists. Allowed means neither 401 nor 403.
 func TestAPIKeyAccessFollowsTheSpec(t *testing.T) {
 	e := newEnv(t)
 	doc, err := api.GetSpec()
 	must(t, err)
-	keys := map[string]string{"read": e.key("read", nil).Secret, "write": e.key("write", nil).Secret, "admin": e.key("admin", nil).Secret}
+	granted := []string{"listLibraryFolders", "createPlaylist", "listLibraries"} // an admin GET, a POST and a GET
+	keys := map[string]string{"read": e.key("read", nil).Secret, "write": e.key("write", nil).Secret, "admin": e.key("admin", nil).Secret,
+		"scoped": e.keyOf("scoped", nil, granted).Secret}
+	reached := 0
 	blocked := 0
 	for path, item := range doc.Paths.Map() {
 		concrete := pathParam.ReplaceAllStringFunc(path, func(p string) string {
@@ -62,6 +77,12 @@ func TestAPIKeyAccessFollowsTheSpec(t *testing.T) {
 			for access, secret := range keys {
 				read := method == http.MethodGet || method == http.MethodHead
 				denied := none || admin && access != "admin" || access == "read" && !read
+				if access == "scoped" {
+					denied = none || !slices.Contains(granted, op.OperationID)
+					if !denied {
+						reached++
+					}
+				}
 				status, raw := e.do(method, concrete, secret, nil, nil)
 				switch {
 				case denied && (status != http.StatusForbidden || errorCode(t, raw) != "forbidden"):
@@ -77,6 +98,48 @@ func TestAPIKeyAccessFollowsTheSpec(t *testing.T) {
 	}
 	if blocked == 0 {
 		t.Fatal("no operation is marked x-no-api-key")
+	}
+	if reached != len(granted) {
+		t.Fatalf("scoped key reached %d operations, want %d", reached, len(granted))
+	}
+}
+
+// A stored list is no grant of an operation no key may call.
+func TestScopedKeyCannotCallAKeyManagementOperationItStores(t *testing.T) {
+	e := newEnv(t)
+	k := e.keyOf("scoped", nil, []string{"listLibraries"})
+	must(t, apikey.New(e.db).SetOperations(k.ApiKey.Id, []string{"createApiKey", "listLibraries"}, nil))
+	e.expect(403, "POST", "/api-keys", k.Secret, map[string]any{"name": "Mint", "access": "admin"}, nil)
+	e.expect(200, "GET", "/libraries", k.Secret, nil, nil)
+}
+
+func TestScopedKeyInputIsChecked(t *testing.T) {
+	e := newEnv(t)
+	post := func(want int, in map[string]any) []byte {
+		e.t.Helper()
+		return e.expect(want, "POST", "/api-keys", e.admin.token, in, nil)
+	}
+	post(400, map[string]any{"name": "No list", "access": "scoped"})
+	post(400, map[string]any{"name": "Empty", "access": "scoped", "operations": []string{}})
+	post(400, map[string]any{"name": "Read", "access": "read", "operations": []string{"listItems"}})
+	post(400, map[string]any{"name": "Unknown", "access": "scoped", "operations": []string{"listItems", "noSuchOperation"}})
+	post(400, map[string]any{"name": "Mint", "access": "scoped", "operations": []string{"createApiKey"}})
+	post(400, map[string]any{"name": "Open", "access": "scoped", "operations": []string{"getHealth"}})
+	var out api.ApiKeySecret
+	e.expect(201, "POST", "/api-keys", e.admin.token, map[string]any{"name": "Fine", "access": "scoped",
+		"operations": []string{"listItems", "getItem", "listItems"}}, &out)
+	if out.ApiKey.Operations == nil || !slices.Equal(*out.ApiKey.Operations, []string{"getItem", "listItems"}) {
+		t.Fatalf("%+v", out.ApiKey.Operations)
+	}
+	var got api.ApiKey
+	e.expect(200, "GET", "/api-keys/"+itoa(out.ApiKey.Id), e.admin.token, nil, &got)
+	if got.Operations == nil || len(*got.Operations) != 2 {
+		t.Fatalf("%+v", got.Operations)
+	}
+	var read api.ApiKeySecret
+	e.expect(201, "POST", "/api-keys", e.admin.token, map[string]any{"name": "Plain", "access": "read"}, &read)
+	if read.ApiKey.Operations != nil {
+		t.Fatalf("an unscoped key lists operations: %v", *read.ApiKey.Operations)
 	}
 }
 
