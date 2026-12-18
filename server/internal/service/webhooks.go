@@ -87,12 +87,8 @@ func (s *WebhookService) Delete(id uid.ID) error {
 	return nil
 }
 
-// Test sends a webhook one test delivery and reports the receiver's status,
-// 0 when nothing answered, and why it was not delivered.
-func (s *WebhookService) Test(ctx context.Context, id uid.ID) (int, error) {
-	w, err := s.repo.Get(id)
-	if err != nil {
-		return 0, err
-	}
+// Test sends w one test delivery and reports the receiver's status, 0 when
+// nothing answered, and why it was not delivered.
+func (s *WebhookService) Test(ctx context.Context, w *webhook.Webhook) (int, error) {
 	return s.disp.Test(ctx, w)
 }

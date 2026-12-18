@@ -23,6 +23,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/sso"
 	"github.com/rabbitears-media/server/server/internal/task"
 	"github.com/rabbitears-media/server/server/internal/uid"
+	"github.com/rabbitears-media/server/server/internal/webhook"
 )
 
 const password = "longenough"
@@ -432,6 +433,7 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	must(t, err)
 	must(t, passwordreset.New(e.db).Replace(&passwordreset.Reset{TokenHash: "h", AccountID: owner, ExpiresAt: time.Now().Add(time.Hour)}))
 	must(t, apikey.New(e.db).Create(&apikey.Key{Name: "Script", Access: apikey.Read, TokenHash: "h", AccountID: owner}, &owner))
+	must(t, e.svc.Webhooks.Repo().Create(&webhook.Webhook{Name: "Hook", URL: "https://example.test/h", Secret: "whsec_x", CreatedBy: &owner}))
 	for _, other := range []uid.ID{e.admin.account.ID, inv.Account.Id} {
 		a, b := ordered(owner, other)
 		// Nothing writes adult_link, but its keys still name accounts.

@@ -38,6 +38,7 @@ var trimmed = map[string][]string{
 	"createSsoProvider":    {"name"},
 	"createStation":        {"name"},
 	"createTask":           {"name"},
+	"createWebhook":        {"name"},
 	"exchangeSsoCode":      {"deviceName"},
 	"renameHousehold":      {"name"},
 	"replaceAccount":       {"name"},
@@ -57,6 +58,7 @@ var trimmed = map[string][]string{
 	"resetPassword":        {"deviceName"},
 	"setup":                {"deviceName", "name", "serverName"},
 	"signIn":               {"deviceName"},
+	"updateWebhook":        {"name"},
 }
 
 // Every property marked x-trim refuses a value of only whitespace with 400
@@ -143,6 +145,7 @@ func TestNamesAreStoredTrimmed(t *testing.T) {
 		{"createHouseholdKid", "POST", "/households/" + itoa(e.plain.household.ID) + "/kids", e.admin.token,
 			map[string]any{"birthday": "2018-05-01"}, "name", "account", "name"},
 		{"createApiKey", "POST", "/api-keys", e.admin.token, map[string]any{"access": "read"}, "name", "api_key", "name"},
+		{"createWebhook", "POST", "/webhooks", e.admin.token, map[string]any{"url": "https://example.test/h", "kinds": []string{}}, "name", "webhook", "name"},
 		{"replaceDevice", "PUT", "/devices/" + itoa(e.plain.deviceID), e.admin.token, nil, "name", "device", "name"},
 		{"createGenre", "POST", "/genres", e.admin.token, nil, "name", "genre", "name"},
 		{"createLibrary", "POST", "/libraries", e.admin.token, map[string]any{"kind": "movies"}, "name", "library", "name"},

@@ -58,6 +58,7 @@ type event struct {
 	CollectionID    *uid.ID `json:"collectionId,omitempty"`
 	WatchTogetherID *uid.ID `json:"watchTogetherId,omitempty"`
 	LibraryID       *uid.ID `json:"libraryId,omitempty"`
+	RequestID       *uid.ID `json:"requestId,omitempty"`
 }
 
 // delivery is the spec's WebhookDelivery.
@@ -74,7 +75,7 @@ func newDelivery(id string, e *live.Event) []byte {
 		d.Test = true
 	} else {
 		d.Event = &event{e.Kind, e.Change, e.ItemID, e.SessionID, e.DeviceID, e.StationID, e.PlaylistID, e.CollectionID, e.WatchTogetherID,
-			e.LibraryID}
+			e.LibraryID, e.RequestID}
 	}
 	body, _ := json.Marshal(d) // only strings, times and ids
 	return body

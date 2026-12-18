@@ -4417,6 +4417,164 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /webhooks:
+    get:
+      operationId: listWebhooks
+      tags: [admin]
+      summary: Every webhook, newest first.
+      security:
+        - device: [admin]
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Webhooks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createWebhook
+      tags: [admin]
+      summary: Makes a webhook; its secret is shown only here.
+      description: >-
+        The server POSTs a WebhookDelivery to its `url` for each event of
+        its `kinds`.
+      security:
+        - device: [admin]
+      callbacks:
+        delivery:
+          "{$request.body#/url}":
+            post:
+              summary: Each event of the webhook's kinds, and each test.
+              requestBody:
+                required: true
+                content:
+                  application/json:
+                    schema: { $ref: "#/components/schemas/WebhookDelivery" }
+              responses:
+                "2XX": { description: Accepted. Any other answer is retried. }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookInput" }
+      responses:
+        "201":
+          description: Created, with its secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookSecret" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /webhooks/{webhookId}:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      operationId: getWebhook
+      tags: [admin]
+      summary: One webhook, without its secret.
+      security:
+        - device: [admin]
+      responses:
+        "200":
+          description: Webhook.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateWebhook
+      tags: [admin]
+      summary: Replaces a webhook's name, URL, enabled flag and kinds; its secret stays.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookInput" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Webhook" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteWebhook
+      tags: [admin]
+      summary: Removes a webhook; nothing more is sent to it.
+      security:
+        - device: [admin]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /webhooks/{webhookId}/rotate:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: rotateWebhookSecret
+      tags: [admin]
+      summary: Gives a webhook a new secret, shown only here; the old one stops signing at once.
+      security:
+        - device: [admin]
+      responses:
+        "200":
+          description: Rotated, with its new secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookSecret" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /webhooks/{webhookId}/test:
+    parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    post:
+      operationId: testWebhook
+      tags: [admin]
+      summary: Sends the webhook one test delivery, without retrying, and reports the answer.
+      description: >-
+        The delivery has `test: true` and no `event`. A receiver that does
+        not answer, or answers outside 2xx, is a 200 here with its `status`
+        and `error`.
+      security:
+        - device: [admin]
+      responses:
+        "200":
+          description: The receiver's answer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookTestResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /sessions:
     get:
       operationId: listSessions
@@ -9008,6 +9166,99 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ApiKey" }
         nextOffset: { type: integer }
+
+    Webhook:
+      type: object
+      required: [id, name, url, enabled, kinds, lastError, createdAt, modifiedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        url: { type: string }
+        enabled: { type: boolean }
+        kinds:
+          type: array
+          items: { $ref: "#/components/schemas/EventKind" }
+        lastAttemptAt: { type: string, format: date-time, description: The latest delivery attempt; absent when there has been none. }
+        lastStatus: { type: integer, description: "The receiver's HTTP status at the latest attempt, 0 when nothing answered; absent when there has been no attempt." }
+        lastError:
+          type: string
+          description: >-
+            Why the latest attempt failed, or `queue full` when an event was
+            dropped, or `events missed` when the server could no longer
+            continue from where it was; empty when the latest attempt
+            succeeded.
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when that profile is gone." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when that profile is gone." }
+
+    WebhookInput:
+      type: object
+      required: [name, url, kinds]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+          description: >-
+            On createWebhook: the new webhook's id, a UUIDv7 the client chose; absent, the
+            server chooses one. An id already in use answers 409. On updateWebhook,
+            an id other than the path's answers 400.
+        name: { type: string, minLength: 1, maxLength: 100, x-trim: true }
+        url:
+          type: string
+          maxLength: 2048
+          pattern: '^https?://[^\s]+$'
+          description: Where deliveries are POSTed; `http` or `https`.
+        enabled: { type: boolean, default: true }
+        kinds:
+          type: array
+          uniqueItems: true
+          description: The kinds of event sent; none sends nothing.
+          items: { $ref: "#/components/schemas/EventKind" }
+
+    WebhookSecret:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: { $ref: "#/components/schemas/Webhook" }
+        secret:
+          type: string
+          description: >-
+            The signing secret, `whsec_` and 43 more characters. Shown once
+            and never again.
+          examples: ["whsec_k7Qf2MxD9vT4hLw8ZpB3nR6yUc1eJ5sAoGiX0tKmVqE"]
+
+    WebhookPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Webhook" }
+        nextOffset: { type: integer }
+
+    WebhookTestResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: integer, description: "The receiver's HTTP status, 0 when nothing answered." }
+        error: { type: string, description: Why it was not delivered; absent when it was. }
+
+    WebhookDelivery:
+      type: object
+      description: >-
+        The JSON body of each POST to a webhook, with headers
+        `X-Rabbit-Ears-Delivery` (the `id`) and `X-Rabbit-Ears-Signature`:
+        `t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<body>` keyed
+        with the webhook's secret. A receiver answers 2xx to accept it; any
+        other answer, or none, is retried after 5 s and after 30 s more,
+        then dropped. Deliveries are at most a few attempts and are lost
+        across a server restart: a receiver reconciles through the API.
+      required: [id, sentAt]
+      properties:
+        id: { type: string, description: "The event stream's cursor after the event; a test delivery's is unique." }
+        sentAt: { type: string, format: date-time }
+        event: { $ref: "#/components/schemas/Event" }
+        test: { type: boolean, description: "True for a test delivery, which has no `event`." }
 
     LibraryKind:
       type: string

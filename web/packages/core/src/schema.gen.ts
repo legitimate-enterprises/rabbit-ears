@@ -2889,6 +2889,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every webhook, newest first. */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Makes a webhook; its secret is shown only here.
+         * @description The server POSTs a WebhookDelivery to its `url` for each event of its `kinds`.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One webhook, without its secret. */
+        get: operations["getWebhook"];
+        /** Replaces a webhook's name, URL, enabled flag and kinds; its secret stays. */
+        put: operations["updateWebhook"];
+        post?: never;
+        /** Removes a webhook; nothing more is sent to it. */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{webhookId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives a webhook a new secret, shown only here; the old one stops signing at once. */
+        post: operations["rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/{webhookId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends the webhook one test delivery, without retrying, and reports the answer.
+         * @description The delivery has `test: true` and no `event`. A receiver that does not answer, or answers outside 2xx, is a 200 here with its `status` and `error`.
+         */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -5899,6 +5982,69 @@ export interface components {
         ApiKeyPage: {
             items: components["schemas"]["ApiKey"][];
             nextOffset?: number;
+        };
+        Webhook: {
+            id: components["schemas"]["Id"];
+            name: string;
+            url: string;
+            enabled: boolean;
+            kinds: components["schemas"]["EventKind"][];
+            /**
+             * Format: date-time
+             * @description The latest delivery attempt; absent when there has been none.
+             */
+            lastAttemptAt?: string;
+            /** @description The receiver's HTTP status at the latest attempt, 0 when nothing answered; absent when there has been no attempt. */
+            lastStatus?: number;
+            /** @description Why the latest attempt failed, or `queue full` when an event was dropped, or `events missed` when the server could no longer continue from where it was; empty when the latest attempt succeeded. */
+            lastError: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** @description The profile that created it; absent when that profile is gone. */
+            createdBy?: components["schemas"]["Id"];
+            /** @description The profile that last changed it; absent when that profile is gone. */
+            modifiedBy?: components["schemas"]["Id"];
+        };
+        WebhookInput: {
+            /** @description On createWebhook: the new webhook's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On updateWebhook, an id other than the path's answers 400. */
+            id?: components["schemas"]["Id"];
+            name: string;
+            /** @description Where deliveries are POSTed; `http` or `https`. */
+            url: string;
+            /** @default true */
+            enabled: boolean;
+            /** @description The kinds of event sent; none sends nothing. */
+            kinds: components["schemas"]["EventKind"][];
+        };
+        WebhookSecret: {
+            webhook: components["schemas"]["Webhook"];
+            /**
+             * @description The signing secret, `whsec_` and 43 more characters. Shown once and never again.
+             * @example whsec_k7Qf2MxD9vT4hLw8ZpB3nR6yUc1eJ5sAoGiX0tKmVqE
+             */
+            secret: string;
+        };
+        WebhookPage: {
+            items: components["schemas"]["Webhook"][];
+            nextOffset?: number;
+        };
+        WebhookTestResult: {
+            /** @description The receiver's HTTP status, 0 when nothing answered. */
+            status: number;
+            /** @description Why it was not delivered; absent when it was. */
+            error?: string;
+        };
+        /** @description The JSON body of each POST to a webhook, with headers `X-Rabbit-Ears-Delivery` (the `id`) and `X-Rabbit-Ears-Signature`: `t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<body>` keyed with the webhook's secret. A receiver answers 2xx to accept it; any other answer, or none, is retried after 5 s and after 30 s more, then dropped. Deliveries are at most a few attempts and are lost across a server restart: a receiver reconciles through the API. */
+        WebhookDelivery: {
+            /** @description The event stream's cursor after the event; a test delivery's is unique. */
+            id: string;
+            /** Format: date-time */
+            sentAt: string;
+            event?: components["schemas"]["Event"];
+            /** @description True for a test delivery, which has no `event`. */
+            test?: boolean;
         };
         /** @enum {string} */
         LibraryKind: "movies" | "tv" | "music" | "youtube";
@@ -14400,6 +14546,188 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhooks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Created, with its secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rotateWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rotated, with its new secret. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The receiver's answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSessions: {
