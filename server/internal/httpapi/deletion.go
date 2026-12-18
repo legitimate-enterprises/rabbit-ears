@@ -32,8 +32,11 @@ func (s *Server) GetAccountDeletion(ctx context.Context, _ api.GetAccountDeletio
 		return nil, err
 	}
 	out := api.AccountDeletion{Outcome: api.AccountDeletionOutcomeAccount, KidNames: []string{}}
+	if len(plan.Extensions) > 0 {
+		out.ExtensionNames = &plan.Extensions
+	}
 	switch {
-	case refused:
+	case refused, len(plan.Extensions) > 0:
 		out.Outcome = api.AccountDeletionOutcomeRefused
 	case plan.NewOwner != nil:
 		out.Outcome, out.NewOwnerName = api.AccountDeletionOutcomeTransfer, &plan.NewOwner.Name
@@ -61,6 +64,9 @@ func (s *Server) DeleteOwnAccount(ctx context.Context, r api.DeleteOwnAccountReq
 	plan, refused, err := s.ownDeletion(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if len(plan.Extensions) > 0 {
+		return nil, &service.ExtensionsActError{Names: plan.Extensions, Whose: "this account"}
 	}
 	refusal := fail(http.StatusConflict, api.ErrorCodeConflict,
 		"the server's only admin cannot delete their account; make another account an admin first")

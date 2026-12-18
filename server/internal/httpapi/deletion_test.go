@@ -15,6 +15,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/cover"
 	"github.com/rabbitears-media/server/server/internal/db"
 	"github.com/rabbitears-media/server/server/internal/download"
+	"github.com/rabbitears-media/server/server/internal/extension"
 	"github.com/rabbitears-media/server/server/internal/gravatar"
 	"github.com/rabbitears-media/server/server/internal/mediarequest"
 	"github.com/rabbitears-media/server/server/internal/passwordreset"
@@ -434,6 +435,13 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	must(t, passwordreset.New(e.db).Replace(&passwordreset.Reset{TokenHash: "h", AccountID: owner, ExpiresAt: time.Now().Add(time.Hour)}))
 	must(t, apikey.New(e.db).Create(&apikey.Key{Name: "Script", Access: apikey.Read, TokenHash: "h", AccountID: owner}, &owner))
 	must(t, e.svc.Webhooks.Repo().Create(&webhook.Webhook{Name: "Hook", URL: "https://example.test/h", Secret: "whsec_x", CreatedBy: &owner}))
+	// An extension's key acts as another admin, so only its audit columns point at the owner.
+	extKey := &apikey.Key{Name: "Ext", Access: apikey.Scoped, TokenHash: "h2", AccountID: e.admin.account.ID}
+	must(t, apikey.New(e.db).Create(extKey, &owner))
+	extHook := &webhook.Webhook{Name: "Ext", URL: "https://example.test/x", Secret: "whsec_y", CreatedBy: &owner}
+	must(t, e.svc.Webhooks.Repo().Create(extHook))
+	must(t, extension.New(e.db).Create(&extension.Extension{Slug: "fake", Name: "Fake Extension", Version: "1", BaseURL: "https://example.test",
+		ServerURL: "https://rabbit.test", ProxySecret: "rexp_x", APIKeyID: extKey.ID, WebhookID: extHook.ID, CreatedBy: &owner}))
 	for _, other := range []uid.ID{e.admin.account.ID, inv.Account.Id} {
 		a, b := ordered(owner, other)
 		// Nothing writes adult_link, but its keys still name accounts.

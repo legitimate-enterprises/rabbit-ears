@@ -10,6 +10,8 @@ const joined = (names: string[]) =>
 
 /** What the confirmation says deleting the account takes with it. */
 export function deletionText(d: Schemas["AccountDeletion"]): string {
+  if (d.outcome === "refused" && d.extensionNames?.length)
+    return `${joined(d.extensionNames)} ${d.extensionNames.length > 1 ? "act" : "acts"} as your account, so it stays until you remove ${d.extensionNames.length > 1 ? "them" : "it"} in the admin console.`;
   if (d.outcome === "refused")
     return "You are the server’s only admin, so your account stays until you make another account an admin in the admin console.";
   const what =

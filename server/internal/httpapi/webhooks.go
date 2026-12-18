@@ -2,25 +2,57 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/url"
+	"strings"
 
 	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/extension"
 	"github.com/rabbitears-media/server/server/internal/uid"
 	"github.com/rabbitears-media/server/server/internal/webhook"
 )
 
-func toWebhook(w *webhook.Webhook) api.Webhook {
+func (s *Server) toWebhook(w *webhook.Webhook) (api.Webhook, error) {
+	managed, err := s.managedBy(s.svc.Extensions.ManagingWebhook, w.ID)
 	return api.Webhook{Id: w.ID, Name: w.Name, Url: w.URL, Enabled: w.Enabled,
 		Kinds: mapAll(w.Kinds, func(k string) api.EventKind { return api.EventKind(k) }), LastAttemptAt: w.LastAttemptAt,
 		LastStatus: w.LastStatus, LastError: w.LastError, CreatedAt: w.CreatedAt, ModifiedAt: w.ModifiedAt, CreatedBy: w.CreatedBy,
-		ModifiedBy: w.ModifiedBy}
+		ModifiedBy: w.ModifiedBy, ManagedBy: managed}, err
+}
+
+// managedBy is the id of the extension owner finds for id, if any.
+func (s *Server) managedBy(owner func(uid.ID) (*extension.Extension, error), id uid.ID) (*uid.ID, error) {
+	e, err := owner(id)
+	switch {
+	case errors.Is(err, db.ErrNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	return &e.ID, nil
+}
+
+// checkHTTPURL refuses a URL that is not http or https with a host, one
+// with a user or a fragment, which would travel with every request or never
+// arrive, and, unless queries are allowed, one with a query, which paths
+// appended to it would misplace.
+func checkHTTPURL(field, raw string, queries bool) error {
+	if u, err := url.Parse(raw); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return invalid(field, "must be an http or https URL")
+	} else if u.User != nil || strings.Contains(raw, "#") {
+		return invalid(field, "must have no user or fragment")
+	} else if !queries && strings.Contains(raw, "?") {
+		return invalid(field, "must have no query")
+	}
+	return nil
 }
 
 // webhookFrom applies an input to w, refusing a URL that is not http or
 // https with a host.
 func webhookFrom(in *api.WebhookInput, w *webhook.Webhook) error {
-	if u, err := url.Parse(in.Url); err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
-		return invalid("url", "must be an http or https URL")
+	if err := checkHTTPURL("url", in.Url, true); err != nil {
+		return err
 	}
 	w.Name, w.URL, w.Enabled = in.Name, in.Url, or(in.Enabled, true)
 	w.Kinds = mapAll(in.Kinds, func(k api.EventKind) string { return string(k) })
@@ -35,7 +67,8 @@ func (s *Server) ListWebhooks(_ context.Context, r api.ListWebhooksRequestObject
 		return nil, err
 	}
 	rows, next := window(rows, limit, offset)
-	return api.ListWebhooks200JSONResponse{Items: mapAll(rows, toWebhook), NextOffset: next}, nil
+	items, err := mapErr(rows, s.toWebhook)
+	return api.ListWebhooks200JSONResponse{Items: items, NextOffset: next}, err
 }
 
 // CreateWebhook makes a webhook, answering its secret once.
@@ -49,7 +82,8 @@ func (s *Server) CreateWebhook(ctx context.Context, r api.CreateWebhookRequestOb
 		return nil, err
 	}
 	audit(ctx, "Created webhook ", w.Name)
-	return api.CreateWebhook201JSONResponse{Webhook: toWebhook(w), Secret: secret}, nil
+	v, err := s.toWebhook(w)
+	return api.CreateWebhook201JSONResponse{Webhook: v, Secret: secret}, err
 }
 
 // GetWebhook returns one webhook, without its secret.
@@ -58,7 +92,8 @@ func (s *Server) GetWebhook(_ context.Context, r api.GetWebhookRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
-	return api.GetWebhook200JSONResponse(toWebhook(w)), nil
+	v, err := s.toWebhook(w)
+	return api.GetWebhook200JSONResponse(v), err
 }
 
 // UpdateWebhook replaces a webhook's name, URL, enabled flag and kinds.
@@ -77,7 +112,8 @@ func (s *Server) UpdateWebhook(ctx context.Context, r api.UpdateWebhookRequestOb
 		return nil, err
 	}
 	audit(ctx, "Changed webhook ", w.Name)
-	return api.UpdateWebhook200JSONResponse(toWebhook(w)), nil
+	v, err := s.toWebhook(w)
+	return api.UpdateWebhook200JSONResponse(v), err
 }
 
 // DeleteWebhook removes a webhook.
@@ -104,7 +140,8 @@ func (s *Server) RotateWebhookSecret(ctx context.Context, r api.RotateWebhookSec
 		return nil, err
 	}
 	audit(ctx, "Rotated webhook secret of ", w.Name)
-	return api.RotateWebhookSecret200JSONResponse{Webhook: toWebhook(w), Secret: secret}, nil
+	v, err := s.toWebhook(w)
+	return api.RotateWebhookSecret200JSONResponse{Webhook: v, Secret: secret}, err
 }
 
 // TestWebhook sends a webhook one test delivery and answers what the

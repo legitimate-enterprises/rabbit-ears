@@ -361,7 +361,9 @@ export interface paths {
          * @description Needs the account's password again; a wrong one answers 403 and
          *     counts toward the limit of `signIn`, so ten failures from one source
          *     within ten minutes answer 429. A kid is refused. The server's only
-         *     admin is refused with 409 until another account is an admin. Every
+         *     admin is refused with 409 until another account is an admin, and an
+         *     account an extension's API key acts as until the extension is
+         *     removed. Every
          *     device of the account, and every device acting as it, is signed out
          *     at once: its open playback sessions end and its next call, a held
          *     `listEvents` poll included, answers 401.
@@ -840,7 +842,7 @@ export interface paths {
         post?: never;
         /**
          * Deletes a kid and their watch history. Only the owner deletes another adult, which signs their devices out; the owner cannot be deleted here.
-         * @description A profile another household holds too only leaves the device household, as deleteHouseholdMember does, and keeps all its data: devices here acting as it go back to Who's watching, and an adult's own devices here sign out. Any adult of the household removes an adult `present` in it, and a present adult may remove themself. A profile deleted from its last household is deleted.
+         * @description A profile another household holds too only leaves the device household, as deleteHouseholdMember does, and keeps all its data: devices here acting as it go back to Who's watching, and an adult's own devices here sign out. Any adult of the household removes an adult `present` in it, and a present adult may remove themself. A profile deleted from its last household is deleted. An account an extension's API key acts as answers 409 until the extension is removed.
          */
         delete: operations["deleteProfile"];
         options?: never;
@@ -2514,9 +2516,13 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getAccount"];
-        /** Edits, promotes, revokes or restores an account. Kind is fixed at creation; the last active admin cannot be demoted or revoked (409). */
+        /**
+         * Edits, promotes, revokes or restores an account. Kind is fixed at creation; the last active admin cannot be demoted or revoked (409).
+         * @description An admin an extension's API key acts as cannot be demoted or revoked either (409 `conflict` naming the extension) until the extension is removed: the key would stop working for good.
+         */
         put: operations["replaceAccount"];
         post?: never;
+        /** @description The server's only admin answers 409, as does an account an extension's API key acts as, until the extension is removed. */
         delete: operations["deleteAccount"];
         options?: never;
         head?: never;
@@ -2731,7 +2737,7 @@ export interface paths {
         /** Puts a kid or a joined, unrevoked adult into a household besides those it is in, as an accepted offer does. A kid stands in it as in any other; an adult is only present there and manages nothing. A profile in it already is left as it is. Anyone else answers 409. */
         put: operations["putHouseholdMember"];
         post?: never;
-        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one. Playlist shares end that only the household allowed (see createPlaylistShare). A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. */
+        /** Takes a profile out of a household, as leaving it does: devices there acting as it go back to Who's watching, and an adult's own devices there sign out. A kid leaving the household its `householdId` names gets another it is in as that; an adult leaving their own household is left without one. Playlist shares end that only the household allowed (see createPlaylistShare). A profile's only household answers 409; deleting the profile is deleteAccount. A profile not in it is 404. An adult an extension's API key acts as keeps their own household (409) until the extension is removed. */
         delete: operations["deleteHouseholdMember"];
         options?: never;
         head?: never;
@@ -2840,7 +2846,10 @@ export interface paths {
         get: operations["getApiKey"];
         put?: never;
         post?: never;
-        /** Removes a key, live or expired; its secret stops working at once. */
+        /**
+         * Removes a key, live or expired; its secret stops working at once.
+         * @description An extension's key (one with `managedBy`) answers 409 `managed`; it goes when its extension is removed.
+         */
         delete: operations["deleteApiKey"];
         options?: never;
         head?: never;
@@ -2860,7 +2869,7 @@ export interface paths {
         put?: never;
         /**
          * Gives a key a new secret, shown only here; the old one stops working at once.
-         * @description Name, access and expiry stay as they are. An expired key answers 409.
+         * @description Name, access and expiry stay as they are. An expired key answers 409; an extension's key (one with `managedBy`), 409 `managed`.
          */
         post: operations["rotateApiKey"];
         delete?: never;
@@ -2921,10 +2930,16 @@ export interface paths {
         };
         /** One webhook, without its secret. */
         get: operations["getWebhook"];
-        /** Replaces a webhook's name, URL, enabled flag and kinds; its secret stays. */
+        /**
+         * Replaces a webhook's name, URL, enabled flag and kinds; its secret stays.
+         * @description An extension's webhook (one with `managedBy`) answers 409 `managed`; it changes only when its extension is updated.
+         */
         put: operations["updateWebhook"];
         post?: never;
-        /** Removes a webhook; nothing more is sent to it. */
+        /**
+         * Removes a webhook; nothing more is sent to it.
+         * @description An extension's webhook (one with `managedBy`) answers 409 `managed`; it goes when its extension is removed.
+         */
         delete: operations["deleteWebhook"];
         options?: never;
         head?: never;
@@ -2942,7 +2957,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Gives a webhook a new secret, shown only here; the old one stops signing at once. */
+        /**
+         * Gives a webhook a new secret, shown only here; the old one stops signing at once.
+         * @description An extension's webhook (one with `managedBy`) answers 409 `managed`.
+         */
         post: operations["rotateWebhookSecret"];
         delete?: never;
         options?: never;
@@ -2967,6 +2985,74 @@ export interface paths {
          */
         post: operations["testWebhook"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reads an extension's manifest for an admin to approve before it is registered.
+         * @description Fetches `{url}/manifest.json`, validates it, and answers it with its SHA-256 `digest`, each requested operation's description, and the requested operations that cannot be granted. An invalid manifest answers 400 `bad_manifest` naming its field; an extension that does not answer, 502 `extension_unreachable`.
+         */
+        post: operations["previewExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every extension, by slug. */
+        get: operations["listExtensions"];
+        put?: never;
+        /**
+         * Registers an extension whose manifest the admin approved.
+         * @description Reads the manifest again and answers 400 `manifest_changed` unless its digest is the previewed one, and 400 `bad_manifest` when it asks for an operation that cannot be granted. It makes the extension, its scoped API key, its webhook and a proxy secret, and POSTs the pairing code, the key, the webhook secret and the proxy secret to the extension's `register` path. A 2xx answer completes registration. Any other answer is 502 `extension_refused`, and none is 502 `extension_unreachable`; either leaves nothing behind. An extension already registered under the manifest's `id` answers 409.
+         */
+        post: operations["createExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/{extensionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extensionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One extension. */
+        get: operations["getExtension"];
+        /**
+         * Re-reads an extension's manifest and applies what the admin approved.
+         * @description Reads the manifest at the stored base URL and answers 400 `manifest_changed` unless its digest is the previewed one. It replaces the key's operations, the webhook's kinds and URL, the sidebar entries, entry, name and version; no credential changes. A manifest whose `id` differs from the extension's answers 400 `bad_request`.
+         */
+        put: operations["updateExtension"];
+        post?: never;
+        /**
+         * Removes an extension with its API key and webhook.
+         * @description The extension learns of it from a 401 on its next call.
+         */
+        delete: operations["deleteExtension"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5245,7 +5331,7 @@ export interface components {
         Id: string;
         Error: {
             /** @enum {string} */
-            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air" | "requests_off" | "available" | "request_declined" | "upstream_unavailable";
+            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air" | "requests_off" | "available" | "request_declined" | "upstream_unavailable" | "managed" | "manifest_changed" | "bad_manifest" | "extension_refused" | "extension_unreachable";
             message: string;
             /** @description Per-field problems for bad_request. */
             fields?: components["schemas"]["FieldError"][];
@@ -5345,10 +5431,13 @@ export interface components {
              *     kids, the adults invited to it and everything of theirs, those
              *     another household holds too among them.
              *     refused: the account is the server's only admin and stays until
-             *     another account is made an admin.
+             *     another account is made an admin, or an extension's API key acts
+             *     as one of the accounts it takes (see `extensionNames`).
              * @enum {string}
              */
             outcome: "account" | "transfer" | "household" | "refused";
+            /** @description The extensions whose API keys act as an account the deletion takes; while there are any the deletion is refused, until each is removed. */
+            extensionNames?: string[];
             /** @description The adult the household passes to, on transfer. */
             newOwnerName?: string;
             /** @description The kids deleted with the household; empty unless the household goes. */
@@ -5947,6 +6036,8 @@ export interface components {
             modifiedBy?: components["schemas"]["Id"];
             /** @description The operationIds a scoped key may call, sorted; present only for a scoped key. */
             operations?: string[];
+            /** @description The extension that owns it, which alone changes it; absent when none does. */
+            managedBy?: components["schemas"]["Id"];
         };
         ApiKeyInput: {
             /** @description The new key's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. */
@@ -6006,12 +6097,14 @@ export interface components {
             createdBy?: components["schemas"]["Id"];
             /** @description The profile that last changed it; absent when that profile is gone. */
             modifiedBy?: components["schemas"]["Id"];
+            /** @description The extension that owns it, which alone changes it; absent when none does. */
+            managedBy?: components["schemas"]["Id"];
         };
         WebhookInput: {
             /** @description On createWebhook: the new webhook's id, a UUIDv7 the client chose; absent, the server chooses one. An id already in use answers 409. On updateWebhook, an id other than the path's answers 400. */
             id?: components["schemas"]["Id"];
             name: string;
-            /** @description Where deliveries are POSTed; `http` or `https`. */
+            /** @description Where deliveries are POSTed; `http` or `https`, without a user or fragment. */
             url: string;
             /** @default true */
             enabled: boolean;
@@ -6045,6 +6138,88 @@ export interface components {
             event?: components["schemas"]["Event"];
             /** @description True for a test delivery, which has no `event`. */
             test?: boolean;
+        };
+        ExtensionNav: {
+            title: string;
+            /** @description The sub-path opened under `/admin/x/{slug}/`. */
+            path: string;
+        };
+        /** @description Version 1 of what an extension serves at `GET {baseUrl}/manifest.json`. Fields it does not know are ignored. */
+        ExtensionManifest: {
+            /** @enum {integer} */
+            manifest: 1;
+            /** @description The extension's slug. */
+            id: string;
+            name: string;
+            version: string;
+            description?: string;
+            /** @description The path the registration is POSTed to; starts with `/`. */
+            register: string;
+            /** @description The path the webhook is POSTed to; starts with `/`. */
+            webhook: string;
+            /** @description The operationIds its API key may call. */
+            operations: string[];
+            /** @description The kinds of event its webhook receives. */
+            events: components["schemas"]["EventKind"][];
+            /** @description Its page in the admin app. */
+            admin?: {
+                /** @description The module under `/ui/` the admin imports. */
+                entry: string;
+                nav: components["schemas"]["ExtensionNav"][];
+            };
+        };
+        ExtensionPreview: {
+            manifest: components["schemas"]["ExtensionManifest"];
+            /** @description The SHA-256 of the manifest, in hex; the approval names it. */
+            digest: string;
+            /** @description The requested operations the server can grant, as listOperations describes them. */
+            operations: components["schemas"]["Operation"][];
+            /** @description The requested operations the server does not know or cannot grant; any blocks approval. */
+            unknownOperations: string[];
+        };
+        ExtensionInput: {
+            /** @description The extension's base URL, without a user, query or fragment. */
+            url: string;
+            /** @description Where the extension reaches this server, without a user, query or fragment; the admin page's origin by default. */
+            serverUrl: string;
+            /** @description The code the extension printed. */
+            pairingCode: string;
+            /** @description The digest the preview answered. */
+            digest: string;
+        };
+        ExtensionUpdate: {
+            /** @description The digest a preview of the stored base URL answered. */
+            digest: string;
+        };
+        Extension: {
+            id: components["schemas"]["Id"];
+            /** @description The manifest's `id`. */
+            slug: string;
+            name: string;
+            version: string;
+            baseUrl: string;
+            serverUrl: string;
+            /** @description The module the admin imports; absent when it has no admin page. */
+            entry?: string;
+            nav: components["schemas"]["ExtensionNav"][];
+            apiKeyId: components["schemas"]["Id"];
+            webhookId: components["schemas"]["Id"];
+            /** @description The operationIds its API key may call, sorted. */
+            operations: string[];
+            /** @description The kinds of event its webhook receives. */
+            events: components["schemas"]["EventKind"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /** @description The profile that registered it; absent when that profile is gone. */
+            createdBy?: components["schemas"]["Id"];
+            /** @description The profile that last updated it; absent when that profile is gone. */
+            modifiedBy?: components["schemas"]["Id"];
+        };
+        ExtensionPage: {
+            items: components["schemas"]["Extension"][];
+            nextOffset?: number;
         };
         /** @enum {string} */
         LibraryKind: "movies" | "tv" | "music" | "youtube";
@@ -9339,6 +9514,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description An extension did not answer, or refused the request. */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Too many attempts; try again after Retry-After seconds. */
         TooManyRequests: {
             headers: {
@@ -10631,6 +10815,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     setProfilePin: {
@@ -14065,7 +14250,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted with its devices and everyone whose own household (`householdId`) it is, its adult among them, with their places in other households. A profile whose own household is another only leaves it. Move a profile first with moveAccountHousehold to keep it. */
+            /** @description Deleted with its devices and everyone whose own household (`householdId`) it is, its adult among them, with their places in other households. A profile whose own household is another only leaves it. Move a profile first with moveAccountHousehold to keep it. One an extension's API key acts as answers 409 until the extension is removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -14075,6 +14260,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     createHouseholdAdult: {
@@ -14498,6 +14684,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     rotateApiKey: {
@@ -14655,6 +14842,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     deleteWebhook: {
@@ -14678,6 +14866,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     rotateWebhookSecret: {
@@ -14703,6 +14892,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     testWebhook: {
@@ -14724,6 +14914,171 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WebhookTestResult"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The extension's base URL, without a user, query or fragment. */
+                    url: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The manifest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listExtensions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Extensions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionInput"];
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Extension"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extensionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Extension. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Extension"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extensionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Extension"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    deleteExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                extensionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];

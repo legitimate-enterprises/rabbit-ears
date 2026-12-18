@@ -9,6 +9,7 @@ import (
 
 	"github.com/rabbitears-media/server/server/api"
 	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/extension"
 	"github.com/rabbitears-media/server/server/internal/logstore"
 	"github.com/rabbitears-media/server/server/internal/service"
 	"github.com/rabbitears-media/server/server/internal/transcode"
@@ -65,9 +66,25 @@ func responseError(w http.ResponseWriter, r *http.Request, err error) {
 	var limited *service.RateLimitedError
 	var unsent *service.SendError
 	var bad *service.InvalidError
+	var manifest *extension.Invalid
+	var acting *service.ExtensionsActError
 	switch {
 	case errors.As(err, &ae):
 		writeError(w, ae)
+	case errors.As(err, &manifest):
+		writeError(w, fail(http.StatusBadRequest, api.ErrorCodeBadManifest, "invalid manifest: "+manifest.Field))
+	case errors.As(err, &acting):
+		writeError(w, fail(http.StatusConflict, api.ErrorCodeConflict, err.Error()))
+	case errors.Is(err, service.ErrManaged):
+		writeError(w, fail(http.StatusConflict, api.ErrorCodeManaged, err.Error()))
+	case errors.Is(err, service.ErrManifestChanged):
+		writeError(w, fail(http.StatusBadRequest, api.ErrorCodeManifestChanged, err.Error()))
+	case errors.Is(err, service.ErrExtensionIDChanged):
+		responseError(w, r, invalid("id", err.Error()))
+	case errors.Is(err, service.ErrExtensionRefused):
+		writeError(w, fail(http.StatusBadGateway, api.ErrorCodeExtensionRefused, err.Error()))
+	case errors.Is(err, service.ErrExtensionUnreachable):
+		writeError(w, fail(http.StatusBadGateway, api.ErrorCodeExtensionUnreachable, err.Error()))
 	case errors.As(err, &limited):
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(limited.RetryAfter.Seconds())))))
 		writeError(w, fail(http.StatusTooManyRequests, api.ErrorCodeTooManyRequests, err.Error()))

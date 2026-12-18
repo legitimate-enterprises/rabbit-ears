@@ -50,6 +50,8 @@ bookkeeping or `account_visible` upkeep) need no REST CRUD.
 - `favorite`: no update. `account_allow`, `occasion_item`: list, put and
   delete only.
 - `download`: no update.
+- `extension`: create registers it with the extension, after
+  `previewExtension`; update re-reads its manifest and takes no other input.
 - `watch_together`: open, list, read-one, join, leave, and its state and
   readiness actions only.
 - `play`: create only.

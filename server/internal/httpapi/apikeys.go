@@ -18,15 +18,22 @@ func (s *Server) toAPIKey(k *apikey.Key) (api.ApiKey, error) {
 	if err != nil {
 		return api.ApiKey{}, err
 	}
+	managed, err := s.managedBy(s.svc.Extensions.ManagingKey, k.ID)
+	if err != nil {
+		return api.ApiKey{}, err
+	}
 	return api.ApiKey{Id: k.ID, Name: k.Name, Access: api.ApiKeyAccess(k.Access), AccountId: k.AccountID, AccountName: a.Name,
 		ExpiresAt: k.ExpiresAt, LastUsedAt: k.LastUsedAt, CreatedAt: k.CreatedAt, ModifiedAt: k.ModifiedAt, CreatedBy: k.CreatedBy,
-		ModifiedBy: k.ModifiedBy, Operations: nilIfEmpty(k.Operations)}, nil
+		ModifiedBy: k.ModifiedBy, Operations: operationsOf(k), ManagedBy: managed}, nil
 }
 
-func nilIfEmpty(ops []string) *[]string {
-	if len(ops) == 0 {
+// operationsOf is a scoped key's operations, an empty list included, and nil
+// for any other key.
+func operationsOf(k *apikey.Key) *[]string {
+	if k.Access != apikey.Scoped {
 		return nil
 	}
+	ops := append([]string{}, k.Operations...)
 	return &ops
 }
 
@@ -121,7 +128,7 @@ func (s *Server) DeleteApiKey(ctx context.Context, r api.DeleteApiKeyRequestObje
 	if err != nil {
 		return nil, err
 	}
-	if err := s.svc.APIKeys.Repo().Delete(k.ID); err != nil {
+	if err := s.svc.APIKeys.Delete(k.ID); err != nil {
 		return nil, err
 	}
 	audit(ctx, "Revoked API key ", logstore.APIKey.Of(k.ID, k.Name))

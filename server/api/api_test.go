@@ -151,6 +151,7 @@ func TestReplayableOperations(t *testing.T) {
 func TestNoAPIKeyOperations(t *testing.T) {
 	want := []string{
 		"listApiKeys", "listOperations", "createApiKey", "getApiKey", "rotateApiKey", "deleteApiKey",
+		"previewExtension", "listExtensions", "createExtension", "getExtension", "updateExtension", "deleteExtension",
 		"changePassword", "setAccountPassword", "setProfilePin", "clearProfilePin",
 		"approveDeviceLink", "denyDeviceLink", "deleteAccount", "deleteOwnAccount",
 		"createJoinCode", "listJoinCodes", "getJoinCode", "resendProfileJoinCode", "makeProfileAdult", "makeAccountAdult", "addHouseholdAdult",

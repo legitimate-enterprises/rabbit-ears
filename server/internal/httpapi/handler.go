@@ -79,6 +79,9 @@ func NewHandler(version string, svc *service.Services) (http.Handler, error) {
 		return nil, err
 	}
 	s := &Server{svc: svc, version: version, guard: g}
+	ops := grantable(g.doc)
+	svc.Extensions.Grantable = func(id string) bool { _, ok := ops[id]; return ok }
+	svc.Extensions.Kinds = eventKinds(g.doc)
 	strict := api.NewStrictHandlerWithOptions(s, []api.StrictMiddlewareFunc{s.announcePlaylists}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  badRequest,
 		ResponseErrorHandlerFunc: responseError,

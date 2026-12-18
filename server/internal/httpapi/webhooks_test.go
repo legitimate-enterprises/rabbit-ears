@@ -162,11 +162,13 @@ func TestWebhookInputIsValidated(t *testing.T) {
 	e.expect(400, "POST", "/webhooks", e.admin.token, with("kinds", []string{"library", "nonsense"}), nil)
 	e.expect(400, "POST", "/webhooks", e.admin.token, with("kinds", []string{"session"}), nil)
 	e.expect(400, "POST", "/webhooks", e.admin.token, with("kinds", []string{"library", "library"}), nil)
-	for _, u := range []string{"ftp://example.test/h", "example.test/h", "https://", "javascript:alert(1)", "http://a b", ""} {
+	for _, u := range []string{"ftp://example.test/h", "example.test/h", "https://", "javascript:alert(1)", "http://a b", "",
+		"https://user:pw@example.test/h", "https://example.test/h#f"} {
 		e.expect(400, "POST", "/webhooks", e.admin.token, with("url", u), nil)
 	}
 	e.expect(400, "POST", "/webhooks", e.admin.token, with("name", " "), nil)
 	e.expect(201, "POST", "/webhooks", e.admin.token, with("url", "http://127.0.0.1:9/h"), nil)
+	e.expect(201, "POST", "/webhooks", e.admin.token, with("url", "http://127.0.0.1:9/h?token=t"), nil)
 	e.expect(201, "POST", "/webhooks", e.admin.token, with("kinds", []string{}), nil)
 	var one api.WebhookSecret
 	e.expect(201, "POST", "/webhooks", e.admin.token, ok, &one)

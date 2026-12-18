@@ -527,7 +527,9 @@ paths:
         Needs the account's password again; a wrong one answers 403 and
         counts toward the limit of `signIn`, so ten failures from one source
         within ten minutes answer 429. A kid is refused. The server's only
-        admin is refused with 409 until another account is an admin. Every
+        admin is refused with 409 until another account is an admin, and an
+        account an extension's API key acts as until the extension is
+        removed. Every
         device of the account, and every device acting as it, is signed out
         at once: its open playback sessions end and its next call, a held
         `listEvents` poll included, answers 401.
@@ -1163,12 +1165,15 @@ paths:
         devices here acting as it go back to Who's watching, and an adult's
         own devices here sign out. Any adult of the household removes an
         adult `present` in it, and a present adult may remove themself. A
-        profile deleted from its last household is deleted.
+        profile deleted from its last household is deleted. An account an
+        extension's API key acts as answers 409 until the extension is
+        removed.
       responses:
         "204": { description: Deleted. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /profiles/{profileId}/pin:
     parameters:
@@ -3736,6 +3741,10 @@ paths:
       operationId: replaceAccount
       tags: [admin]
       summary: Edits, promotes, revokes or restores an account. Kind is fixed at creation; the last active admin cannot be demoted or revoked (409).
+      description: >-
+        An admin an extension's API key acts as cannot be demoted or revoked
+        either (409 `conflict` naming the extension) until the extension is
+        removed: the key would stop working for good.
       security:
         - device: [admin]
       requestBody:
@@ -3758,6 +3767,9 @@ paths:
       operationId: deleteAccount
       x-no-api-key: true
       tags: [admin]
+      description: >-
+        The server's only admin answers 409, as does an account an
+        extension's API key acts as, until the extension is removed.
       security:
         - device: [admin]
       responses:
@@ -4025,10 +4037,12 @@ paths:
             (`householdId`) it is, its adult among them, with their places in
             other households. A profile whose own household is another only
             leaves it. Move a profile first with moveAccountHousehold to keep
-            it.
+            it. One an extension's API key acts as answers 409 until the
+            extension is removed.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /households/{householdId}/adults:
     parameters:
@@ -4129,6 +4143,8 @@ paths:
         only the household allowed (see createPlaylistShare). A profile's only household
         answers 409;
         deleting the profile is deleteAccount. A profile not in it is 404.
+        An adult an extension's API key acts as keeps their own household
+        (409) until the extension is removed.
       security:
         - device: [admin]
       responses:
@@ -4361,6 +4377,9 @@ paths:
       operationId: deleteApiKey
       tags: [admin]
       summary: Removes a key, live or expired; its secret stops working at once.
+      description: >-
+        An extension's key (one with `managedBy`) answers 409 `managed`; it
+        goes when its extension is removed.
       security:
         - device: [admin]
       x-no-api-key: true
@@ -4369,6 +4388,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /api-keys/{apiKeyId}/rotate:
     parameters:
@@ -4380,7 +4400,9 @@ paths:
       operationId: rotateApiKey
       tags: [admin]
       summary: Gives a key a new secret, shown only here; the old one stops working at once.
-      description: Name, access and expiry stay as they are. An expired key answers 409.
+      description: >-
+        Name, access and expiry stay as they are. An expired key answers
+        409; an extension's key (one with `managedBy`), 409 `managed`.
       security:
         - device: [admin]
       x-no-api-key: true
@@ -4498,6 +4520,9 @@ paths:
       operationId: updateWebhook
       tags: [admin]
       summary: Replaces a webhook's name, URL, enabled flag and kinds; its secret stays.
+      description: >-
+        An extension's webhook (one with `managedBy`) answers 409 `managed`;
+        it changes only when its extension is updated.
       security:
         - device: [admin]
       requestBody:
@@ -4515,10 +4540,14 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
     delete:
       operationId: deleteWebhook
       tags: [admin]
       summary: Removes a webhook; nothing more is sent to it.
+      description: >-
+        An extension's webhook (one with `managedBy`) answers 409 `managed`;
+        it goes when its extension is removed.
       security:
         - device: [admin]
       responses:
@@ -4526,6 +4555,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /webhooks/{webhookId}/rotate:
     parameters:
@@ -4537,6 +4567,7 @@ paths:
       operationId: rotateWebhookSecret
       tags: [admin]
       summary: Gives a webhook a new secret, shown only here; the old one stops signing at once.
+      description: An extension's webhook (one with `managedBy`) answers 409 `managed`.
       security:
         - device: [admin]
       responses:
@@ -4548,6 +4579,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /webhooks/{webhookId}/test:
     parameters:
@@ -4571,6 +4603,164 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WebhookTestResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /extensions/preview:
+    post:
+      operationId: previewExtension
+      tags: [admin]
+      summary: Reads an extension's manifest for an admin to approve before it is registered.
+      description: >-
+        Fetches `{url}/manifest.json`, validates it, and answers it with its
+        SHA-256 `digest`, each requested operation's description, and the
+        requested operations that cannot be granted. An invalid manifest
+        answers 400 `bad_manifest` naming its field; an extension that does
+        not answer, 502 `extension_unreachable`.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  maxLength: 2048
+                  pattern: '^https?://[^\s]+$'
+                  description: The extension's base URL, without a user, query or fragment.
+      responses:
+        "200":
+          description: The manifest.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionPreview" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /extensions:
+    get:
+      operationId: listExtensions
+      tags: [admin]
+      summary: Every extension, by slug.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Extensions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExtensionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createExtension
+      tags: [admin]
+      summary: Registers an extension whose manifest the admin approved.
+      description: >-
+        Reads the manifest again and answers 400 `manifest_changed` unless
+        its digest is the previewed one, and 400 `bad_manifest` when it asks
+        for an operation that cannot be granted. It makes the extension, its
+        scoped API key, its webhook and a proxy secret, and POSTs the pairing
+        code, the key, the webhook secret and the proxy secret to the
+        extension's `register` path. A 2xx answer completes registration.
+        Any other answer is 502 `extension_refused`, and none is 502
+        `extension_unreachable`; either leaves nothing behind. An extension
+        already registered under the manifest's `id` answers 409.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExtensionInput" }
+      responses:
+        "201":
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extension" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /extensions/{extensionId}:
+    parameters:
+      - name: extensionId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      operationId: getExtension
+      tags: [admin]
+      summary: One extension.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "200":
+          description: Extension.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extension" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: updateExtension
+      tags: [admin]
+      summary: Re-reads an extension's manifest and applies what the admin approved.
+      description: >-
+        Reads the manifest at the stored base URL and answers 400
+        `manifest_changed` unless its digest is the previewed one. It
+        replaces the key's operations, the webhook's kinds and URL, the
+        sidebar entries, entry, name and version; no credential changes. A
+        manifest whose `id` differs from the extension's answers 400
+        `bad_request`.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExtensionUpdate" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extension" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+    delete:
+      operationId: deleteExtension
+      tags: [admin]
+      summary: Removes an extension with its API key and webhook.
+      description: The extension learns of it from a 401 on its next call.
+      security:
+        - device: [admin]
+      x-no-api-key: true
+      responses:
+        "204": { description: Deleted. }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -8036,6 +8226,11 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    BadGateway:
+      description: An extension did not answer, or refused the request.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     TooManyRequests:
       description: Too many attempts; try again after Retry-After seconds.
       headers:
@@ -8089,6 +8284,11 @@ components:
             - available
             - request_declined
             - upstream_unavailable
+            - managed
+            - manifest_changed
+            - bad_manifest
+            - extension_refused
+            - extension_unreachable
         message: { type: string }
         fields:
           type: array
@@ -8229,7 +8429,14 @@ components:
             kids, the adults invited to it and everything of theirs, those
             another household holds too among them.
             refused: the account is the server's only admin and stays until
-            another account is made an admin.
+            another account is made an admin, or an extension's API key acts
+            as one of the accounts it takes (see `extensionNames`).
+        extensionNames:
+          type: array
+          description: >-
+            The extensions whose API keys act as an account the deletion takes;
+            while there are any the deletion is refused, until each is removed.
+          items: { type: string }
         newOwnerName: { type: string, description: "The adult the household passes to, on transfer." }
         kidNames:
           type: array
@@ -9118,6 +9325,7 @@ components:
           type: array
           items: { type: string }
           description: The operationIds a scoped key may call, sorted; present only for a scoped key.
+        managedBy: { $ref: "#/components/schemas/Id", description: "The extension that owns it, which alone changes it; absent when none does." }
 
     ApiKeyInput:
       type: object
@@ -9191,6 +9399,7 @@ components:
         modifiedAt: { type: string, format: date-time }
         createdBy: { $ref: "#/components/schemas/Id", description: "The profile that created it; absent when that profile is gone." }
         modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last changed it; absent when that profile is gone." }
+        managedBy: { $ref: "#/components/schemas/Id", description: "The extension that owns it, which alone changes it; absent when none does." }
 
     WebhookInput:
       type: object
@@ -9207,7 +9416,7 @@ components:
           type: string
           maxLength: 2048
           pattern: '^https?://[^\s]+$'
-          description: Where deliveries are POSTed; `http` or `https`.
+          description: Where deliveries are POSTed; `http` or `https`, without a user or fragment.
         enabled: { type: boolean, default: true }
         kinds:
           type: array
@@ -9259,6 +9468,121 @@ components:
         sentAt: { type: string, format: date-time }
         event: { $ref: "#/components/schemas/Event" }
         test: { type: boolean, description: "True for a test delivery, which has no `event`." }
+
+    ExtensionNav:
+      type: object
+      required: [title, path]
+      properties:
+        title: { type: string }
+        path: { type: string, description: "The sub-path opened under `/admin/x/{slug}/`." }
+
+    ExtensionManifest:
+      type: object
+      description: >-
+        Version 1 of what an extension serves at `GET {baseUrl}/manifest.json`.
+        Fields it does not know are ignored.
+      required: [manifest, id, name, version, register, webhook, operations, events]
+      properties:
+        manifest: { type: integer, enum: [1] }
+        id: { type: string, pattern: '^[a-z][a-z0-9-]{0,31}$', description: The extension's slug. }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        version: { type: string, minLength: 1, maxLength: 50 }
+        description: { type: string, maxLength: 500 }
+        register: { type: string, description: "The path the registration is POSTed to; starts with `/`." }
+        webhook: { type: string, description: "The path the webhook is POSTed to; starts with `/`." }
+        operations:
+          type: array
+          items: { type: string }
+          description: The operationIds its API key may call.
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/EventKind" }
+          description: The kinds of event its webhook receives.
+        admin:
+          type: object
+          description: Its page in the admin app.
+          required: [entry, nav]
+          properties:
+            entry: { type: string, description: The module under `/ui/` the admin imports. }
+            nav:
+              type: array
+              items: { $ref: "#/components/schemas/ExtensionNav" }
+
+    ExtensionPreview:
+      type: object
+      required: [manifest, digest, operations, unknownOperations]
+      properties:
+        manifest: { $ref: "#/components/schemas/ExtensionManifest" }
+        digest: { type: string, description: "The SHA-256 of the manifest, in hex; the approval names it." }
+        operations:
+          type: array
+          items: { $ref: "#/components/schemas/Operation" }
+          description: The requested operations the server can grant, as listOperations describes them.
+        unknownOperations:
+          type: array
+          items: { type: string }
+          description: The requested operations the server does not know or cannot grant; any blocks approval.
+
+    ExtensionInput:
+      type: object
+      required: [url, serverUrl, pairingCode, digest]
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          pattern: '^https?://[^\s]+$'
+          description: The extension's base URL, without a user, query or fragment.
+        serverUrl:
+          type: string
+          maxLength: 2048
+          pattern: '^https?://[^\s]+$'
+          description: Where the extension reaches this server, without a user, query or fragment; the admin page's origin by default.
+        pairingCode: { type: string, minLength: 1, maxLength: 200, description: The code the extension printed. }
+        digest: { type: string, pattern: '^[0-9a-f]{64}$', description: The digest the preview answered. }
+
+    ExtensionUpdate:
+      type: object
+      required: [digest]
+      properties:
+        digest: { type: string, pattern: '^[0-9a-f]{64}$', description: The digest a preview of the stored base URL answered. }
+
+    Extension:
+      type: object
+      required: [id, slug, name, version, baseUrl, serverUrl, nav, apiKeyId, webhookId, operations, events, createdAt, modifiedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        slug: { type: string, description: The manifest's `id`. }
+        name: { type: string }
+        version: { type: string }
+        baseUrl: { type: string }
+        serverUrl: { type: string }
+        entry: { type: string, description: The module the admin imports; absent when it has no admin page. }
+        nav:
+          type: array
+          items: { $ref: "#/components/schemas/ExtensionNav" }
+        apiKeyId: { $ref: "#/components/schemas/Id" }
+        webhookId: { $ref: "#/components/schemas/Id" }
+        operations:
+          type: array
+          items: { type: string }
+          description: The operationIds its API key may call, sorted.
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/EventKind" }
+          description: The kinds of event its webhook receives.
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time }
+        createdBy: { $ref: "#/components/schemas/Id", description: "The profile that registered it; absent when that profile is gone." }
+        modifiedBy: { $ref: "#/components/schemas/Id", description: "The profile that last updated it; absent when that profile is gone." }
+
+    ExtensionPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Extension" }
+        nextOffset: { type: integer }
 
     LibraryKind:
       type: string

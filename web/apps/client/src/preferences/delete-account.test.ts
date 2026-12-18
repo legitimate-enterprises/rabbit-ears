@@ -25,4 +25,13 @@ describe("deletionText", () => {
     expect(text).toContain("make another account an admin");
     expect(text).not.toContain("cannot be undone");
   });
+
+  it("names the extensions that act as the account", () => {
+    expect(deletionText({ outcome: "refused", kidNames: [], extensionNames: ["Bridge"] })).toBe(
+      "Bridge acts as your account, so it stays until you remove it in the admin console.",
+    );
+    expect(
+      deletionText({ outcome: "refused", kidNames: [], extensionNames: ["Bridge", "Sync"] }),
+    ).toContain("Bridge and Sync act as your account");
+  });
 });
