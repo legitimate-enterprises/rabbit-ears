@@ -6,7 +6,8 @@
       "After a pause of 20 minutes or more, playing on checks with the server first; if the server ended the session, it starts again where it was, so songs finished after a long pause still count.",
       "After a long pause, picking subtitles, audio, quality or a new route starts the session again instead of failing.",
       "Live updates keep retrying after any refusal except a sign-out.",
-      "Home keeps the rows from a full reload while it refreshes what you are watching."
+      "Home keeps the rows from a full reload while it refreshes what you are watching.",
+      "A resumed video's seek bar and time start where it resumes, instead of at 0:00 before jumping there."
     ]
   },
   {
