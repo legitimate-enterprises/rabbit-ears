@@ -12,6 +12,8 @@ const Requests = lazy(() => import("./pages/requests"));
 const Sso = lazy(() => import("./pages/sso"));
 const Tasks = lazy(() => import("./pages/tasks"));
 const Logs = lazy(() => import("./pages/logs"));
+const Extensions = lazy(() => import("./pages/extensions"));
+const ExtensionPage = lazy(() => import("./pages/extension-page"));
 const Settings = lazy(() => import("./pages/settings"));
 const WhatsNew = lazy(() => import("./pages/whats-new"));
 
@@ -37,6 +39,9 @@ export const ROUTES: AdminRoute[] = [
   { path: "sso", title: "Single sign-on", element: <Sso />, nav: true },
   { path: "tasks", title: "Tasks", element: <Tasks />, nav: true },
   { path: "logs", title: "Logs", element: <Logs />, nav: true },
+  { path: "extensions", title: "Extensions", element: <Extensions />, nav: true },
+  // An extension's own page; its sidebar entries come from the extension, not from here.
+  { path: "x/:slug/*", title: "Extensions", element: <ExtensionPage /> },
   { path: "settings", title: "Settings", element: <Settings />, nav: true },
   { path: "whats-new", title: "What’s new", element: <WhatsNew />, nav: true },
 ];

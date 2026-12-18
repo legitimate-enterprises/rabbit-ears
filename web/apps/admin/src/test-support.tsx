@@ -74,6 +74,7 @@ export const shell = (extra: Record<string, Handler | unknown> = {}) => ({
   "GET /health": health,
   "GET /me": me(),
   "GET /attention": { identity: 0, unstreamable: 0, missing: 0, failed: 0 },
+  "GET /extensions": page([]),
   "POST /auth/media-cookie": none,
   ...extra,
 });

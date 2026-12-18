@@ -1,11 +1,12 @@
 // The admin frame: the sidebar of pages, with Needs attention listed only while something does,
 // and the page beside it.
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { ApiError, ok } from "@rabbit-ears/core";
 import { Brand } from "@rabbit-ears/web-ui";
 import { POLL_MS } from "../poll";
+import { extensionsQuery } from "../extensions";
 import { routeOf, ROUTES } from "../routes";
 import { toClient, toWho, useAdmin } from "../session";
 import { PageBoundary } from "./page-boundary";
@@ -39,8 +40,10 @@ function useAttentionCount() {
 }
 
 export function Layout() {
-  const { health, signOut } = useAdmin();
+  const { api, health, signOut } = useAdmin();
   const attention = useAttentionCount();
+  // A failed read leaves the sidebar without extensions rather than the admin without a sidebar.
+  const extensions = useQuery(extensionsQuery(api)).data ?? [];
   const { pathname } = useLocation();
   const name = health.serverName ?? "Rabbit Ears";
   const heading = routeOf(pathname)?.title ?? "";
@@ -53,10 +56,21 @@ export function Layout() {
         </Brand>
         <nav aria-label="Admin">
           {ROUTES.filter((r) => r.nav && (r.path !== "attention" || attention > 0)).map((r) => (
-            <NavLink key={r.path} to={`/${r.path}`}>
-              {r.title}
-              {r.path === "attention" ? <span className="tag warn">{attention}</span> : null}
-            </NavLink>
+            <Fragment key={r.path}>
+              <NavLink to={`/${r.path}`}>
+                {r.title}
+                {r.path === "attention" ? <span className="tag warn">{attention}</span> : null}
+              </NavLink>
+              {r.path === "extensions"
+                ? extensions.flatMap((e) =>
+                    e.nav.map((n) => (
+                      <NavLink key={`${e.slug}/${n.path}`} to={`/x/${e.slug}/${n.path}`}>
+                        {n.title}
+                      </NavLink>
+                    )),
+                  )
+                : null}
+            </Fragment>
           ))}
         </nav>
         <div className="foot">

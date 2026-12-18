@@ -16,6 +16,7 @@ import {
 } from "../components/settings-cards";
 import { SETTINGS } from "../components/settings-support";
 import { WEBHOOKS, WebhooksCard } from "../components/webhooks-card";
+import { extensionsQuery } from "../extensions";
 import { useAdmin } from "../session";
 
 export default function SettingsPage() {
@@ -47,14 +48,7 @@ export default function SettingsPage() {
           ),
         staleTime: 0,
       },
-      {
-        queryKey: ["extensions"],
-        queryFn: () =>
-          paged((offset) =>
-            ok(api.GET("/extensions", { params: { query: { limit: 200, offset } } })),
-          ),
-        staleTime: 0,
-      },
+      { ...extensionsQuery(api), staleTime: 0 },
     ],
   });
   return (

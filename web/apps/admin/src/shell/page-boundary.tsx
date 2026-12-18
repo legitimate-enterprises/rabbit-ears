@@ -55,11 +55,13 @@ function PageError({ error, retry }: { error: unknown; retry: () => void }) {
 
 export function PageBoundary({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  // Moves within an extension's pages keep its element, which the contract hands a new host.
+  const page = /^\/x\/[^/]+/.exec(pathname)?.[0] ?? pathname;
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
         <Boundary
-          key={pathname}
+          key={page}
           reset={reset}
           fallback={(e, retry) => <PageError error={e} retry={retry} />}
         >
