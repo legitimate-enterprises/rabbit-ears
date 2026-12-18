@@ -1,5 +1,14 @@
 [
   {
+    "date": "2026-12-18",
+    "changes": [
+      "Movies, TV and YouTube no longer have an In progress filter.",
+      "A station's page: Edit is a pencil button, On now and Next are separate lines, and the Contents list is gone.",
+      "A video's page lists Next and Previous above More from its channel.",
+      "Troubleshooting's Clear cached data and Reset are red, below a rule."
+    ]
+  },
+  {
     "date": "2026-12-17",
     "changes": [
       "A paused player no longer sends progress, so it never overwrites progress made on another device.",
