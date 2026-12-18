@@ -114,7 +114,7 @@ var (
 	userTables = []string{"library", "library_folder", "household", "account", "join_code", "playlist",
 		"playlist_entry", "station", "station_time", "sso_provider", "cover", "download",
 		"profile_offer", "occasion", "friend_request", "smart_list", "api_key", "watch_together", "device", "task",
-		"identity_review"}
+		"identity_review", "media_request"}
 	systemTables = []string{"track", "chapter", "playback_session", "task_run",
 		"throughput_sample", "log_entry", "genre", "person", "credit", "seek_preview", "device_link", "item",
 		"edition", "media_file", "station_program", "account_identity", "conversion",
@@ -125,7 +125,7 @@ var (
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "favorite_collection", "favorite_playlist", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible",
-		"playlist_progress", "collection_progress", "identity_evidence_country"}
+		"playlist_progress", "collection_progress", "identity_evidence_country", "media_request_season", "media_request_requester"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration", "sync_scope"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
@@ -147,7 +147,7 @@ var (
 		"sso_provider.client_id": "TEXT", "item_metadata.external_id": "TEXT",
 		"identity_evidence.external_id": "TEXT", "song_release.release_id": "TEXT",
 		"song_release.release_group_id": "TEXT", "server_info.id": "INTEGER",
-		"sync_clock.id": "INTEGER"}
+		"sync_clock.id": "INTEGER", "media_request.tmdb_id": "INTEGER", "media_request.tvdb_id": "INTEGER"}
 )
 
 type column struct {

@@ -16,6 +16,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/db"
 	"github.com/rabbitears-media/server/server/internal/download"
 	"github.com/rabbitears-media/server/server/internal/gravatar"
+	"github.com/rabbitears-media/server/server/internal/mediarequest"
 	"github.com/rabbitears-media/server/server/internal/passwordreset"
 	"github.com/rabbitears-media/server/server/internal/review"
 	"github.com/rabbitears-media/server/server/internal/session"
@@ -452,6 +453,8 @@ func TestDeletingOwnAccountLeavesNoOrphans(t *testing.T) {
 	must(t, e.svc.Tasks.Repo().Create(&task.Task{Name: "Seek previews", Kind: "previews"}, &owner))
 	must(t, e.svc.Reviews.Repo().Raise(&review.Review{LibraryID: itemOf(t, e, m).LibraryId, Path: "/movies/a.mkv",
 		Reason: review.Unrecognized, RaisedAt: time.Now().UTC()}))
+
+	must(t, mediarequest.New(e.db).Create(&mediarequest.Request{Kind: "movie", TMDBID: 603, Title: "The Matrix", Status: mediarequest.Pending}, owner))
 
 	doomed := []uid.ID{owner, k.Id, inv.Account.Id, ava.Id}
 	rs := refs(t, e)
