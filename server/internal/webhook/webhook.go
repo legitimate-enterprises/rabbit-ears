@@ -147,3 +147,9 @@ func (r *Repo) Delete(id uid.ID) error {
 func (r *Repo) Record(id uid.ID, at time.Time, status int, errText string) error {
 	return db.ExecOne(r.d, `UPDATE webhook SET last_attempt_at = ?, last_status = ?, last_error = ? WHERE id = ?`, db.Ms(at), status, errText, id)
 }
+
+// RecordError keeps a failure that was no delivery attempt, such as a
+// dropped event. It leaves the attempt's time and status alone.
+func (r *Repo) RecordError(id uid.ID, errText string) error {
+	return db.ExecOne(r.d, `UPDATE webhook SET last_error = ? WHERE id = ?`, errText, id)
+}

@@ -472,13 +472,14 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var bg sync.WaitGroup
-	bg.Add(6)
+	bg.Add(7)
 	go func() { defer bg.Done(); reap(ctx, svc.Playback) }()
 	go func() { defer bg.Done(); forget(ctx, svc.Auth) }()
 	go func() { defer bg.Done(); clean(ctx, svc.Downloads) }()
 	go func() { defer bg.Done(); expire(ctx, svc.Friends, svc.Offers, svc.Auth) }()
 	go func() { defer bg.Done(); air(ctx, svc.Stations) }()
 	go func() { defer bg.Done(); svc.Downloads.Run(ctx) }()
+	go func() { defer bg.Done(); svc.Webhooks.Run(ctx) }()
 	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Discover.Refresh, svc.Requests.Reconcile, svc.Events, svc.Playback.Engine, svc.Tasks.Paces); err != nil {
 		stop()
 		bg.Wait()

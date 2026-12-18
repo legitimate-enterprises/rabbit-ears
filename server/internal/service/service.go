@@ -46,6 +46,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/transcode"
 	"github.com/rabbitears-media/server/server/internal/uid"
 	"github.com/rabbitears-media/server/server/internal/watchstate"
+	"github.com/rabbitears-media/server/server/internal/webhook"
 	"github.com/rabbitears-media/server/server/internal/youtube"
 )
 
@@ -95,6 +96,7 @@ type Services struct {
 	Downloads    *DownloadService
 	Requests     *RequestService
 	Discover     *DiscoverService
+	Webhooks     *WebhookService
 	Smart        *smart.Service
 	// Events is the stream every signed-in client follows; EventHold is
 	// how long a poll of it waits for something to tell.
@@ -187,6 +189,7 @@ func New(d *sql.DB) *Services {
 	items.DiscoverOn = s.TMDB.RequestsOn
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
+	s.Webhooks = NewWebhookService(webhook.New(d), events)
 	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
 	s.Progress = NewProgressService(d, s.Playlists)
 	s.Progress.Events = events
