@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-18",
+    "changes": [
+      "A client that accepts gzip gets its sync snapshot compressed, a download about 60% smaller; the server compresses it once per snapshot, and a client that does not accept gzip gets the file as before."
+    ]
+  },
+  {
     "date": "2026-12-17",
     "changes": [
       "Watch Together names who paused only to members who may see that person.",

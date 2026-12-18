@@ -61,7 +61,13 @@ func (s *Server) GetSyncSnapshot(ctx context.Context, r api.GetSyncSnapshotReque
 	if r.Params.Schema != replica.V1.Version {
 		return nil, fail(http.StatusBadRequest, api.ErrorCodeBadRequest, "the server serves no such sync schema")
 	}
-	f, err := s.svc.Sync.Snapshot(ctx, caller(ctx).device.HouseholdID)
+	// A client that accepts gzip gets the snapshot's cached gzip, with its length.
+	zipped := acceptsGzip(ctx)
+	open := s.svc.Sync.Snapshot
+	if zipped {
+		open = s.svc.Sync.SnapshotGzip
+	}
+	f, err := open(ctx, caller(ctx).device.HouseholdID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +76,22 @@ func (s *Server) GetSyncSnapshot(ctx context.Context, r api.GetSyncSnapshotReque
 		_ = f.Close()
 		return nil, err
 	}
-	return api.GetSyncSnapshot200ApplicationvndSqlite3Response{Body: f.File, ContentLength: info.Size()}, nil
+	res := api.GetSyncSnapshot200ApplicationvndSqlite3Response{Body: f.File, ContentLength: info.Size()}
+	if zipped {
+		return gzipped{res}, nil
+	}
+	return res, nil
+}
+
+// gzipped is a snapshot response whose body is the file's gzip. gzipJSON adds
+// Vary and leaves a body that declares its encoding as written.
+type gzipped struct {
+	api.GetSyncSnapshot200ApplicationvndSqlite3Response
+}
+
+func (g gzipped) VisitGetSyncSnapshotResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Encoding", "gzip")
+	return g.GetSyncSnapshot200ApplicationvndSqlite3Response.VisitGetSyncSnapshotResponse(w)
 }
 
 // WaitSyncVersion holds until the household has something to read since

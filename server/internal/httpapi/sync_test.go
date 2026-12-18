@@ -2,6 +2,8 @@ package httpapi_test
 
 import (
 	"bytes"
+	"compress/gzip"
+	"context"
 	"database/sql"
 	"fmt"
 	"io"
@@ -45,7 +47,7 @@ func (e *env) replica(token string) (*sql.DB, []byte) {
 	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(res.Body)
 	must(e.t, err)
-	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/vnd.sqlite3" || res.ContentLength != int64(len(body)) {
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/vnd.sqlite3" || !res.Uncompressed && res.ContentLength != int64(len(body)) {
 		e.t.Fatalf("snapshot %d %q %d bytes of %d", res.StatusCode, res.Header.Get("Content-Type"), len(body), res.ContentLength)
 	}
 	p := filepath.Join(e.t.TempDir(), "replica.sqlite")
@@ -322,5 +324,122 @@ func TestSyncAnswersTheDeprecatedParameterNames(t *testing.T) {
 	e.expect(200, "GET", fmt.Sprintf("/sync/version?after=%d", v), tok, nil, &b)
 	if !b.Changed {
 		t.Fatal("the bell by after missed a change")
+	}
+}
+
+// asked answers path as token's device with Accept-Encoding as given, none
+// when empty, and returns the body as it was sent: Go's client would
+// otherwise ask for gzip and decode it.
+func (e *env) asked(path, token, acceptEncoding string) (*http.Response, []byte) {
+	e.t.Helper()
+	req, err := http.NewRequest("GET", e.url+path, nil)
+	must(e.t, err)
+	req.Header.Set("Authorization", "Bearer "+token)
+	if acceptEncoding != "" {
+		req.Header.Set("Accept-Encoding", acceptEncoding)
+	}
+	res, err := (&http.Client{Transport: &http.Transport{DisableCompression: true}}).Do(req)
+	must(e.t, err)
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	must(e.t, err)
+	return res, body
+}
+
+func gunzipped(t *testing.T, b []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(b))
+	must(t, err)
+	out, err := io.ReadAll(zr)
+	must(t, err)
+	return out
+}
+
+// kept lists the snapshot files the server holds, by name.
+func (e *env) kept() []string {
+	e.t.Helper()
+	files, err := filepath.Glob(filepath.Join(e.svc.Sync.Dir, "*"))
+	must(e.t, err)
+	for i, f := range files {
+		files[i] = filepath.Base(f)
+	}
+	return files
+}
+
+const snapshotPath = "/sync/snapshot?schema=1"
+
+// A client that accepts gzip gets the snapshot compressed, with the length
+// of what is sent and the bytes of the file it would otherwise get; one
+// that does not gets that file as before.
+func TestSyncSnapshotIsGzippedWhenAccepted(t *testing.T) {
+	e := synced(t)
+	tok := e.plain.token
+	plain, want := e.asked(snapshotPath, tok, "")
+	if plain.StatusCode != 200 || plain.Header.Get("Content-Type") != "application/vnd.sqlite3" ||
+		plain.Header.Get("Content-Encoding") != "" || plain.Header.Get("Vary") != "" || plain.ContentLength != int64(len(want)) {
+		t.Fatalf("without Accept-Encoding: %d %v, %d bytes", plain.StatusCode, plain.Header, len(want))
+	}
+	for _, accept := range []string{"gzip", "deflate, gzip;q=0.8, br"} {
+		res, sent := e.asked(snapshotPath, tok, accept)
+		if res.StatusCode != 200 || res.Header.Get("Content-Type") != "application/vnd.sqlite3" ||
+			res.Header.Get("Content-Encoding") != "gzip" || !slices.Equal(res.Header.Values("Vary"), []string{"Accept-Encoding"}) {
+			t.Fatalf("with %q: %d %v", accept, res.StatusCode, res.Header)
+		}
+		if res.ContentLength != int64(len(sent)) || len(sent) >= len(want) {
+			t.Errorf("with %q: %d bytes of %d declared, the file %d", accept, len(sent), res.ContentLength, len(want))
+		}
+		if !bytes.Equal(gunzipped(t, sent), want) {
+			t.Errorf("with %q: the decompressed snapshot is not the identity one", accept)
+		}
+	}
+	// A client that asks for something else gets the file as it is.
+	res, body := e.asked(snapshotPath, tok, "identity")
+	if res.Header.Get("Content-Encoding") != "" || !bytes.Equal(body, want) {
+		t.Errorf("with identity: %v", res.Header)
+	}
+}
+
+// A snapshot an older server built has no gzip beside it; the first
+// client that accepts gzip gets one made, and the next the same file.
+func TestSyncSnapshotGzipIsMadeForAnOlderSnapshot(t *testing.T) {
+	e := synced(t)
+	tok := e.plain.token
+	old, err := e.svc.Sync.Snapshot(context.Background(), e.plain.household.ID)
+	must(t, err)
+	_ = old.Close()
+	want, err := os.ReadFile(old.Path)
+	must(t, err)
+	if len(e.kept()) != 1 {
+		t.Fatalf("an older server's cache: %v", e.kept())
+	}
+	res, sent := e.asked(snapshotPath, tok, "gzip")
+	if res.Header.Get("Content-Encoding") != "gzip" || res.ContentLength != int64(len(sent)) || !bytes.Equal(gunzipped(t, sent), want) {
+		t.Fatalf("%v, %d bytes", res.Header, len(sent))
+	}
+	if kept := e.kept(); len(kept) != 2 || kept[1] != filepath.Base(old.Path)+".gz" {
+		t.Errorf("cache holds %v", kept)
+	}
+	if _, again := e.asked(snapshotPath, tok, "gzip"); !bytes.Equal(again, sent) {
+		t.Error("another ask sent another file")
+	}
+}
+
+// A snapshot built anew leaves the older one's gzip behind it no more than
+// its file.
+func TestSyncSnapshotRebuildDropsTheOlderGzip(t *testing.T) {
+	e := synced(t)
+	tok := e.plain.token
+	e.asked(snapshotPath, tok, "gzip")
+	first := e.kept()
+	if len(first) != 2 {
+		t.Fatalf("cache holds %v", first)
+	}
+	e.renameProfile(e.plain, "Renamed")
+	_, sent := e.asked(snapshotPath, tok, "gzip")
+	if now := e.kept(); len(now) != 2 || slices.Contains(first, now[0]) || slices.Contains(first, now[1]) {
+		t.Errorf("cache held %v and holds %v", first, now)
+	}
+	if got := gunzipped(t, sent); len(got) == 0 {
+		t.Error("an empty snapshot")
 	}
 }

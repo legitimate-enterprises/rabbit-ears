@@ -2,9 +2,11 @@ package replica_test
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -525,4 +527,116 @@ func TestShownAudienceReachesReplicas(t *testing.T) {
 	resent(`INSERT INTO item_metadata (item_id, source, content_rating) VALUES (uid(1), 'local', 'G')`, " kids")
 	mustExec(t, d, `INSERT INTO server_info (id, name, created_at, modified_at) VALUES (1, 'S', 0, 0) ON CONFLICT DO NOTHING`)
 	resent(`UPDATE server_info SET metadata_source = 'remote', metadata_mode = 'only'`, " adults")
+}
+
+// gunzipped reads the gzip file whole.
+func gunzipped(t *testing.T, f replica.File) []byte {
+	t.Helper()
+	z, err := os.ReadFile(f.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(z))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// The gzip of a snapshot is made once, beside the snapshot it compresses,
+// and holds exactly its bytes.
+func TestSnapshotGzipIsKeptBesideTheSnapshot(t *testing.T) {
+	d := twoHouseholds(t)
+	s := syncOf(t, d)
+	ctx := context.Background()
+	z, err := s.SnapshotGzip(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = z.Close()
+	if !strings.HasSuffix(z.Path, ".sqlite.gz") {
+		t.Fatalf("gzip at %s", z.Path)
+	}
+	plain, err := os.ReadFile(strings.TrimSuffix(z.Path, ".gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := gunzipped(t, z); !bytes.Equal(got, plain) {
+		t.Errorf("gzip holds %d bytes of the snapshot's %d", len(got), len(plain))
+	}
+	before, err := os.Stat(z.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := s.SnapshotGzip(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = again.Close()
+	after, err := os.Stat(again.Path)
+	if err != nil || again.Path != z.Path || !after.ModTime().Equal(before.ModTime()) || again.Version != z.Version {
+		t.Errorf("a second ask made %s (%v)", again.Path, err)
+	}
+}
+
+// A snapshot an older server built has no gzip: the first ask for one
+// makes it, from that snapshot.
+func TestSnapshotGzipIsMadeForASnapshotWithoutOne(t *testing.T) {
+	d := twoHouseholds(t)
+	s := syncOf(t, d)
+	ctx := context.Background()
+	f, err := s.Snapshot(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	if _, err := os.Stat(f.Path + ".gz"); err == nil {
+		t.Fatal("an identity ask made a gzip")
+	}
+	z, err := s.SnapshotGzip(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = z.Close()
+	plain, err := os.ReadFile(f.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if z.Path != f.Path+".gz" || z.Version != f.Version || !bytes.Equal(gunzipped(t, z), plain) {
+		t.Errorf("gzip %s at %d", z.Path, z.Version)
+	}
+}
+
+// A rebuilt snapshot takes its gzip's place too, and a gzip left without
+// its snapshot goes with the next build.
+func TestSnapshotRebuildDropsTheOlderGzip(t *testing.T) {
+	d := twoHouseholds(t)
+	s := syncOf(t, d)
+	ctx := context.Background()
+	first, err := s.SnapshotGzip(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = first.Close()
+	orphan := filepath.Join(s.Dir, fmt.Sprintf("h%s-s%d-v1.sqlite.gz", uid.N(201), replica.V1.Version))
+	if err := os.WriteFile(orphan, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, d, `UPDATE watch_state SET position_ms = 99 WHERE account_id = uid(103)`)
+	fresh, err := s.SnapshotGzip(ctx, uid.N(201))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = fresh.Close()
+	if fresh.Version <= first.Version {
+		t.Fatalf("a change the household sees left the snapshot at %d", fresh.Version)
+	}
+	left, _ := filepath.Glob(filepath.Join(s.Dir, "*"))
+	if !slices.Equal(left, []string{strings.TrimSuffix(fresh.Path, ".gz"), fresh.Path}) {
+		t.Errorf("cache holds %v", left)
+	}
 }

@@ -2,12 +2,23 @@ package httpapi
 
 import (
 	"compress/gzip"
+	"context"
 	"net/http"
 	"strings"
 	"sync"
 )
 
 var gzips = sync.Pool{New: func() any { w, _ := gzip.NewWriterLevel(nil, gzip.BestSpeed); return w }}
+
+type gzipKey struct{}
+
+// acceptsGzip reports whether the request's client accepts gzip, as gzipJSON
+// found. A handler that sends gzip of its own sets Content-Encoding, which
+// leaves the body as written.
+func acceptsGzip(ctx context.Context) bool {
+	ok, _ := ctx.Value(gzipKey{}).(bool)
+	return ok
+}
 
 // gzipJSON compresses JSON bodies for clients that accept gzip. Everything
 // else, images and errors without a body among them, passes as written.
@@ -19,7 +30,7 @@ func gzipJSON(next http.Handler) http.Handler {
 		}
 		gw := &gzipWriter{ResponseWriter: w}
 		defer gw.close()
-		next.ServeHTTP(gw, r)
+		next.ServeHTTP(gw, r.WithContext(context.WithValue(r.Context(), gzipKey{}, true)))
 	})
 }
 

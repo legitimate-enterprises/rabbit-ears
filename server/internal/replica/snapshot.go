@@ -2,11 +2,14 @@ package replica
 
 import (
 	"cmp"
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,7 +21,8 @@ import (
 	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
-// File is an open snapshot, at Path, and the version it was taken at.
+// File is an open snapshot, or its gzip, at Path, and the version it was
+// taken at.
 type File struct {
 	*os.File
 	Path    string
@@ -29,6 +33,18 @@ type File struct {
 // already built is served while the household has nothing to read since
 // its version; otherwise one is built, in place of the household's older.
 func (s *Sync) Snapshot(ctx context.Context, household uid.ID) (File, error) {
+	return s.snapshot(ctx, household, false)
+}
+
+// SnapshotGzip opens the gzip of Snapshot's file, the same file in the
+// same version. It is made once, beside the file it compresses, the first
+// time it is asked for, and goes with the file when the household's
+// snapshot is built anew.
+func (s *Sync) SnapshotGzip(ctx context.Context, household uid.ID) (File, error) {
+	return s.snapshot(ctx, household, true)
+}
+
+func (s *Sync) snapshot(ctx context.Context, household uid.ID, zipped bool) (File, error) {
 	if s.Dir == "" {
 		return File{}, errors.New("replica: no snapshot directory")
 	}
@@ -48,11 +64,12 @@ func (s *Sync) Snapshot(ctx context.Context, household uid.ID) (File, error) {
 		}
 	}
 	if newest.Path != "" {
-		if changed, err := s.Changed(ctx, household, newest.Version); err != nil || !changed {
-			if err == nil {
-				newest.File, err = os.Open(newest.Path)
-			}
-			return newest, err
+		changed, err := s.Changed(ctx, household, newest.Version)
+		if err != nil {
+			return File{}, err
+		}
+		if !changed {
+			return openSnapshot(newest, zipped)
 		}
 	}
 	if err := os.MkdirAll(s.Dir, 0o750); err != nil {
@@ -75,16 +92,61 @@ func (s *Sync) Snapshot(ctx context.Context, household uid.ID) (File, error) {
 	if err := os.Rename(tmp.Name(), out.Path); err != nil {
 		return File{}, err
 	}
-	if out.File, err = os.Open(out.Path); err != nil {
-		return File{}, err
-	}
-	// A reader of an older file keeps it open until it is done.
-	for _, p := range built {
-		if p != out.Path {
+	// A reader of an older file keeps it open until it is done. A gzip left
+	// without its file goes too.
+	older, _ := filepath.Glob(filepath.Join(s.Dir, prefix+"v*.sqlite.gz"))
+	for _, p := range append(built, older...) {
+		if p != out.Path && p != out.Path+".gz" {
 			_ = os.Remove(p)
 		}
 	}
-	return out, nil
+	return openSnapshot(out, zipped)
+}
+
+// openSnapshot opens the snapshot at f.Path, or its gzip, made first if it is
+// not there. The caller holds the household's lock, so one ask makes it.
+func openSnapshot(f File, zipped bool) (File, error) {
+	var err error
+	if zipped {
+		f.Path += ".gz"
+		if err = gzipBeside(f.Path); err != nil {
+			return File{}, err
+		}
+	}
+	f.File, err = os.Open(f.Path)
+	return f, err
+}
+
+// gzipBeside writes the gzip of the snapshot gz names, unless it is there.
+// It is written under a name of its own and moved into place, so it is whole
+// or absent.
+func gzipBeside(gz string) error {
+	if _, err := os.Stat(gz); err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	in, err := os.Open(strings.TrimSuffix(gz, ".gz"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	tmp, err := os.CreateTemp(filepath.Dir(gz), filepath.Base(gz)+"*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	zw := gzip.NewWriter(tmp)
+	if _, err := io.Copy(zw, in); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := zw.Close(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), gz)
 }
 
 // define creates the replica's schema in the empty database at path: V1's
