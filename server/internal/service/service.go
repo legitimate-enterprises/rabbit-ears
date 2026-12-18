@@ -93,6 +93,7 @@ type Services struct {
 	Home         *HomeService
 	Related      *RelatedService
 	Downloads    *DownloadService
+	Requests     *RequestService
 	Smart        *smart.Service
 	// Events is the stream every signed-in client follows; EventHold is
 	// how long a poll of it waits for something to tell.
@@ -179,6 +180,9 @@ func New(d *sql.DB) *Services {
 		DataDir:      os.TempDir(),
 		TMDB:         NewTMDBService(serverinfo.New(d)),
 	}
+	s.Requests = NewRequestService(d, s.TMDB)
+	s.Requests.Events = events
+	items.DiscoverOn = s.TMDB.RequestsOn
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
 	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)

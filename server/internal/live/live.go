@@ -28,6 +28,9 @@ const (
 	// Session is any playback session's change, for admins following every
 	// session; no profile hears it.
 	Session = "session"
+	// Request is a request's change of status, for admins following every
+	// event; no profile hears it.
+	Request = "request"
 )
 
 // What happened, for the kinds that say.
@@ -63,6 +66,7 @@ type Event struct {
 	CollectionID    *uid.ID
 	WatchTogetherID *uid.ID
 	LibraryID       *uid.ID
+	RequestID       *uid.ID
 }
 
 // Hears reports whether a profile of a household is among those e is for.
