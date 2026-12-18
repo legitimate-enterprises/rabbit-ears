@@ -167,7 +167,7 @@ export const mediaFiles = async (api: Api, itemId: string) =>
   (await ok(api.GET("/media-files", { params: { query: { itemId } } }))).items as File[];
 
 /**
- * The section that ends a title's page, one card each: what is next, then what came before. A
+ * The sections that follow a title's details, one card each: what is next, then what came before. A
  * card takes the current page's place in history so Back skips it.
  */
 export function Neighbors<T>({

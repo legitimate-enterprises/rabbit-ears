@@ -1,5 +1,5 @@
-// A YouTube video's page: its thumbnail, Play or Resume, the More menu, its file's details, more
-// from its channel, and the channel's video after and before it.
+// A YouTube video's page: its thumbnail, Play or Resume, the More menu, its file's details, the
+// channel's video after and before it, and more from its channel.
 import { Link, useParams } from "react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ok, type Schemas } from "@rabbit-ears/core";
@@ -144,6 +144,12 @@ export default function VideoPage() {
           ]}
         />
       </section>
+      <Neighbors
+        noun="video"
+        next={rel.next}
+        previous={rel.previous}
+        card={(x) => <VideoTile v={x} withChannel={false} />}
+      />
       {others.length ? (
         <section aria-label={`More from ${v.channelTitle}`}>
           <h2 className="sec">{`More from ${v.channelTitle}`}</h2>
@@ -154,12 +160,6 @@ export default function VideoPage() {
           </div>
         </section>
       ) : null}
-      <Neighbors
-        noun="video"
-        next={rel.next}
-        previous={rel.previous}
-        card={(x) => <VideoTile v={x} withChannel={false} />}
-      />
     </>
   );
 }

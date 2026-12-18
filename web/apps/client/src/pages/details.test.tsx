@@ -618,13 +618,13 @@ describe("video page", () => {
     height: 1080,
     ...extra,
   });
-  const open = (video = v(), as = me()) =>
+  const open = (video = v(), as = me(), related = {}) =>
     renderApp(
       `/video/${uid(80)}`,
       shell({
         "GET /me": as,
         [`GET /youtube/videos/${uid(80)}`]: video,
-        [`GET /youtube/videos/${uid(80)}/related`]: {},
+        [`GET /youtube/videos/${uid(80)}/related`]: related,
         [`GET /youtube/channels/${uid(81)}`]: { id: uid(81), shownAudience: "everyone" },
         "GET /youtube/videos": page([video, v({ id: uid(82), title: "Dovetails" })]),
         [`POST /items/${uid(80)}/playability`]: { verdict: "direct_play" },
@@ -649,6 +649,19 @@ describe("video page", () => {
         .getAllByRole("link")
         .map((a) => a.getAttribute("href")),
     ).toEqual([`/video/${uid(82)}`]);
+  });
+
+  it("puts Next and Previous above More from the channel", async () => {
+    open(v(), me(), {
+      next: v({ id: uid(83), title: "Next jig" }),
+      previous: v({ id: uid(84), title: "Earlier jig" }),
+    });
+    const names = ["Next video", "Previous video", "More from Workbench Weekly"];
+    const regions = await Promise.all(names.map((name) => screen.findByRole("region", { name })));
+    const order = (a: Element, b: Element) =>
+      !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(order(regions[0], regions[1])).toBe(true);
+    expect(order(regions[1], regions[2])).toBe(true);
   });
 
   it("leaves a source that is not a web address as no link", async () => {
