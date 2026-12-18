@@ -196,37 +196,39 @@ export default function Troubleshooting() {
         {status}
       </p>
       <ErrorLine message={err} />
-      <h3 className="sec">Danger</h3>
-      <div className="row">
-        <span>
-          <b>Clear cached data</b>
-          <br />
-          <span className="sub">
-            {connected
-              ? "Listings and the section list this browser kept."
-              : "Needs a connection to your server"}
+      <div className="dangers">
+        <h3 className="sec">Danger</h3>
+        <div className="row">
+          <span>
+            <b>Clear cached data</b>
+            <br />
+            <span className="sub">
+              {connected
+                ? "Listings and the section list this browser kept."
+                : "Needs a connection to your server"}
+            </span>
           </span>
-        </span>
-        <button
-          className="btn s danger"
-          type="button"
-          disabled={!connected}
-          onClick={() => setAsking("clear")}
-        >
-          Clear cached data…
-        </button>
-      </div>
-      <div className="row">
-        <span>
-          <b>Reset</b>
-          <br />
-          <span className="warn">Nuke everything; the factory reset button.</span>
-          <br />
-          <span className="sub">Removes everything this browser keeps, then signs out.</span>
-        </span>
-        <button className="btn s danger" type="button" onClick={() => setAsking("reset")}>
-          Reset…
-        </button>
+          <button
+            className="btn s danger"
+            type="button"
+            disabled={!connected}
+            onClick={() => setAsking("clear")}
+          >
+            Clear cached data…
+          </button>
+        </div>
+        <div className="row">
+          <span>
+            <b>Reset</b>
+            <br />
+            <span className="warn">Nuke everything; the factory reset button.</span>
+            <br />
+            <span className="sub">Removes everything this browser keeps, then signs out.</span>
+          </span>
+          <button className="btn s danger" type="button" onClick={() => setAsking("reset")}>
+            Reset…
+          </button>
+        </div>
       </div>
       {asking === "clear" ? (
         <Confirm

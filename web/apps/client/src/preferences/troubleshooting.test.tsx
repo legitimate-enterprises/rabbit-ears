@@ -191,6 +191,17 @@ describe("troubleshooting", () => {
     expect(calls.map((c) => c.key)).not.toContain("POST /auth/sign-out");
   });
 
+  it("sets Clear cached data and Reset, in red, in the section below the rule", async () => {
+    open();
+    const clear = await screen.findByRole("button", { name: "Clear cached data…" });
+    const reset = screen.getByRole("button", { name: "Reset…" });
+    const dangers = clear.closest(".dangers")!;
+    expect(dangers).toBeTruthy();
+    expect(reset.closest(".dangers")).toBe(dangers);
+    for (const b of [clear, reset]) expect(b.classList.contains("danger")).toBe(true);
+    expect(dangers.contains(document.querySelector('[role="status"]'))).toBe(false);
+  });
+
   it("calls out the reset above what it removes", async () => {
     open();
     const row = (await screen.findByRole("button", { name: "Reset…" })).closest(".row")!;
