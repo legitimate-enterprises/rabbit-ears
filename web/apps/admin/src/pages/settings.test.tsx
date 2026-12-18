@@ -23,7 +23,9 @@ const serverSettings = {
     memoryBytes: 32_000_000_000,
     videoToolbox: true,
   },
-  metadata: { hasTmdbKey: true },
+  metadata: { hasTmdbKey: true, ownTmdbKey: true },
+  requestsEnabled: false,
+  requestsAutoApprove: false,
   email: { enabled: false, port: 465, encryption: "tls", hasPassword: false },
   maxTranscodes: 3,
   transcodeCacheCapBytes: 20_000_000_000,
@@ -74,6 +76,7 @@ describe("settings", () => {
       "Transcoding",
       "Email",
       "Metadata sources",
+      "Requests",
       "Admin account",
       "API keys",
       "Danger zone",
@@ -339,6 +342,61 @@ describe("settings", () => {
       expect(
         card("Metadata sources").queryByText("Not used while metadata is Local only."),
       ).toBeNull();
+    });
+  });
+
+  describe("requests", () => {
+    const sw = (n: string) => card("Requests").getByRole<HTMLInputElement>("switch", { name: n });
+
+    it("is disabled until the admin's own TMDB key is saved, and so is auto-approve until requests are on", async () => {
+      open({
+        "GET /settings": {
+          ...serverSettings,
+          metadata: { hasTmdbKey: true, ownTmdbKey: false },
+        },
+      });
+      await ready();
+      expect(sw("Requests").disabled).toBe(true);
+      expect(card("Requests").getByText("Save your own TMDB key first")).toBeTruthy();
+      expect(sw("Approve requests automatically").disabled).toBe(true);
+      expect(card("Requests").getByText("Turn on requests first")).toBeTruthy();
+    });
+
+    it("turns requests on once a key is saved, which frees auto-approve", async () => {
+      open();
+      await ready();
+      expect(card("Requests").queryByText("Save your own TMDB key first")).toBeNull();
+      expect(sw("Approve requests automatically").disabled).toBe(true);
+      await userEvent.click(sw("Requests"));
+      await card("Requests").findByText("Saved");
+      expect(puts()).toEqual([{ serverName: "Den", requestsEnabled: true }]);
+      expect(sw("Requests").checked).toBe(true);
+      expect(sw("Approve requests automatically").disabled).toBe(false);
+      expect(card("Requests").queryByText("Turn on requests first")).toBeNull();
+    });
+
+    it("turns on approving requests automatically", async () => {
+      open({ "GET /settings": { ...serverSettings, requestsEnabled: true } });
+      await ready();
+      await userEvent.click(sw("Approve requests automatically"));
+      await until(() => puts().length === 1);
+      expect(puts()).toEqual([{ serverName: "Den", requestsAutoApprove: true }]);
+      expect(sw("Approve requests automatically").checked).toBe(true);
+    });
+
+    it("keeps auto-approve as it was set while requests are off", async () => {
+      open({ "GET /settings": { ...serverSettings, requestsAutoApprove: true } });
+      await ready();
+      expect(sw("Approve requests automatically").checked).toBe(true);
+      expect(sw("Approve requests automatically").disabled).toBe(true);
+    });
+
+    it("puts the switch back and says why when the server refuses", async () => {
+      open({ "PUT /settings": () => refusal("requestsEnabled needs a TMDB key") });
+      await ready();
+      await userEvent.click(sw("Requests"));
+      await card("Requests").findByText("requestsEnabled needs a TMDB key");
+      expect(sw("Requests").checked).toBe(false);
     });
   });
 

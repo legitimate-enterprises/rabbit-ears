@@ -10,6 +10,7 @@ import {
   DangerCard,
   MetadataCard,
   ProfilesCard,
+  RequestsCard,
   ServerCard,
   TranscodingCard,
 } from "../components/settings-cards";
@@ -41,6 +42,7 @@ export default function SettingsPage() {
       <TranscodingCard s={s} />
       <EmailCard s={s} />
       <MetadataCard s={s} attribution={attribution} />
+      <RequestsCard s={s} />
       <AdminCard />
       <ApiKeysCard keys={keys} />
       <DangerCard />

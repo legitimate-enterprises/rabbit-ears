@@ -339,6 +339,64 @@ export function MetadataCard({
   );
 }
 
+/** A switch row for one request setting; why, when it is disabled, shows where the status does. */
+function RequestSwitch({
+  s,
+  name,
+  label,
+  caption,
+  disabled,
+  why,
+}: {
+  s: Settings;
+  name: "requestsEnabled" | "requestsAutoApprove";
+  label: string;
+  caption: string;
+  disabled: boolean;
+  why: string;
+}) {
+  const save = useSaveSettings();
+  const [status, setStatus] = useState("");
+  return (
+    <Setting label={label} caption={caption}>
+      <Sub>{disabled ? why : status}</Sub>
+      <SaveSwitch
+        label={label}
+        checked={s[name]}
+        disabled={disabled}
+        failed={(m) => setStatus(m ?? "")}
+        save={async (on) => {
+          await save({ [name]: on });
+          setStatus("Saved");
+        }}
+      />
+    </Setting>
+  );
+}
+
+export function RequestsCard({ s }: { s: Settings }) {
+  return (
+    <Card title="Requests">
+      <RequestSwitch
+        s={s}
+        name="requestsEnabled"
+        label="Requests"
+        caption="Adults can browse TMDB in Discover and ask for movies and shows. Kids cannot."
+        disabled={!s.metadata.ownTmdbKey}
+        why="Save your own TMDB key first"
+      />
+      <RequestSwitch
+        s={s}
+        name="requestsAutoApprove"
+        label="Approve requests automatically"
+        caption="New requests start approved instead of waiting for an admin."
+        disabled={!s.requestsEnabled}
+        why="Turn on requests first"
+      />
+    </Card>
+  );
+}
+
 export function AdminCard() {
   const { api, me } = useAdmin();
   const signedInAs = `Signed in as ${me.account.email ?? me.account.name}`;

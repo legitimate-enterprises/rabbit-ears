@@ -311,9 +311,11 @@ export function SaveSwitch({
   checked,
   save,
   failed,
+  disabled,
 }: {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   save: (on: boolean) => Promise<unknown>;
   /** Called with the refusal's message, and with none as a flip begins. */
   failed: (message?: string) => void;
@@ -331,6 +333,7 @@ export function SaveSwitch({
       role="switch"
       aria-label={label}
       checked={on}
+      disabled={disabled}
       onChange={async (e) => {
         const next = e.currentTarget.checked;
         failed();

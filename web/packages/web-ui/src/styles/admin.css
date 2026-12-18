@@ -387,6 +387,12 @@
     width: auto;
     background: var(--card);
   }
+  textarea.in {
+    height: auto;
+    min-height: 84px;
+    padding: 8px 10px;
+    resize: vertical;
+  }
   .field {
     display: flex;
     flex-direction: column;

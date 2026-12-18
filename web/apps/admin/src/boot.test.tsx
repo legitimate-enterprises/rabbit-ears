@@ -90,6 +90,7 @@ describe("the frame", () => {
       "Stations",
       "Occasions",
       "Households",
+      "Requests",
       "Single sign-on",
       "Tasks",
       "Logs",

@@ -8,6 +8,7 @@ const Stations = lazy(() => import("./pages/stations"));
 const Occasions = lazy(() => import("./pages/occasions"));
 const OccasionEdit = lazy(() => import("./pages/occasion-edit"));
 const Households = lazy(() => import("./pages/households"));
+const Requests = lazy(() => import("./pages/requests"));
 const Sso = lazy(() => import("./pages/sso"));
 const Tasks = lazy(() => import("./pages/tasks"));
 const Logs = lazy(() => import("./pages/logs"));
@@ -32,6 +33,7 @@ export const ROUTES: AdminRoute[] = [
   // "new" for an occasion not yet saved.
   { path: "occasions/:id", title: "Occasions", element: <OccasionEdit /> },
   { path: "households", title: "Households", element: <Households />, nav: true },
+  { path: "requests", title: "Requests", element: <Requests />, nav: true },
   { path: "sso", title: "Single sign-on", element: <Sso />, nav: true },
   { path: "tasks", title: "Tasks", element: <Tasks />, nav: true },
   { path: "logs", title: "Logs", element: <Logs />, nav: true },
