@@ -456,6 +456,7 @@ func run() error {
 		return err
 	}
 	svc.Items.Images, svc.Items.ImageDir = client, filepath.Join(data, "images")
+	svc.Items.DiscoverDir = filepath.Join(data, "cache", "discover-images")
 	svc.Avatars = gravatar.New(filepath.Join(data, "cache", "gravatar"))
 	svc.Channels.IdentDir = filepath.Join(data, "cache", "idents")
 	defer svc.Playback.Engine.Close()

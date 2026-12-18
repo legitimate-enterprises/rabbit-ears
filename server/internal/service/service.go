@@ -3,7 +3,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -258,6 +257,10 @@ type ItemService struct {
 	// Images caches provider artwork under ImageDir; nil serves none.
 	Images   ImageCache
 	ImageDir string
+	// DiscoverDir holds the posters and backdrops of titles outside the
+	// library, served only while DiscoverOn reports true; nil is off.
+	DiscoverDir string
+	DiscoverOn  func() bool
 }
 
 // ImageCache downloads a provider image into dir unless it is already there.
@@ -313,8 +316,8 @@ func (s *ItemService) Artwork(ctx context.Context, it *item.Item, a item.Audienc
 }
 
 // Stored is the file of the image at the address store/name, a TMDB one
-// downloaded on first use while the data shows it; db.ErrNotFound
-// otherwise.
+// downloaded on first use while the data shows it, or, for a poster or
+// backdrop, while discovery is on; db.ErrNotFound otherwise.
 func (s *ItemService) Stored(ctx context.Context, store, name string) (string, error) {
 	var p string
 	tmdb := store == item.HeadshotSize || store == item.PosterSize || store == item.BackdropSize
@@ -334,10 +337,29 @@ func (s *ItemService) Stored(ctx context.Context, store, name string) (string, e
 	if !tmdb || s.Images == nil {
 		return "", db.ErrNotFound
 	}
-	if shown, err := s.repo.NamesTMDB(store, "/"+name); err != nil || !shown {
-		return "", cmp.Or(err, db.ErrNotFound)
+	shown, err := s.repo.NamesTMDB(store, "/"+name)
+	if err != nil {
+		return "", err
+	}
+	if !shown {
+		return s.discoverImage(ctx, store, name)
 	}
 	return s.Images.CacheImage(ctx, s.ImageDir, store, "/"+name)
+}
+
+// discoverImage serves a poster or backdrop from DiscoverDir, downloading it
+// first when absent. The file's modification time is when it was last used.
+func (s *ItemService) discoverImage(ctx context.Context, store, name string) (string, error) {
+	if s.DiscoverOn == nil || !s.DiscoverOn() || s.DiscoverDir == "" || s.Images == nil || (store != item.PosterSize && store != item.BackdropSize) {
+		return "", db.ErrNotFound
+	}
+	p, err := s.Images.CacheImage(ctx, s.DiscoverDir, store, "/"+name)
+	if err != nil {
+		return "", err
+	}
+	now := time.Now()
+	_ = os.Chtimes(p, now, now) // best effort: only the next prune reads it
+	return p, nil
 }
 
 // artistArt finds an artist's newest album with art; artists have no
