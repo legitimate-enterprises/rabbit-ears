@@ -69,7 +69,7 @@ func Fetch(ctx context.Context, client *http.Client, baseURL string) (*Manifest,
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, "", fmt.Errorf("manifest: status %d", resp.StatusCode)
 	}

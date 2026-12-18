@@ -150,3 +150,19 @@ func TestDeletingAKeyDeletesItsOperations(t *testing.T) {
 		t.Fatalf("%d rows left: %v", n, err)
 	}
 }
+
+func TestRenameChangesOnlyTheNameAndAudit(t *testing.T) {
+	r, k, a, _ := scopedFixture(t)
+	time.Sleep(5 * time.Millisecond)
+	if err := r.Rename(k.ID, "Renamed", &a.ID); err != nil {
+		t.Fatal(err)
+	}
+	g, err := r.Get(k.ID)
+	if err != nil || g.Name != "Renamed" || g.TokenHash != "h1" || !slices.Equal(g.Operations, []string{"getItem", "listItems"}) ||
+		g.ModifiedBy == nil || *g.ModifiedBy != a.ID || !g.ModifiedAt.After(k.ModifiedAt) {
+		t.Fatalf("%+v %v", g, err)
+	}
+	if err := r.Rename(uid.New(), "X", nil); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("unknown key: %v", err)
+	}
+}

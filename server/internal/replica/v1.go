@@ -514,7 +514,7 @@ var V1 = Schema{
 		"sso_provider", "task", "task_run", "throughput_sample", "watch_together", "watch_together_member", "keyframe_probe", "keyframe",
 		"schema_migration", "sync_clock", "sync_scope", "sync_tombstone", "sync_action", "smart_group", "smart_condition",
 		"play", "default_playlist_given", "password_reset", "api_key", "media_request", "media_request_season", "media_request_requester",
-		"api_key_operation", "webhook", "webhook_kind",
+		"api_key_operation", "webhook", "webhook_kind", "extension", "extension_nav",
 	},
 }
 

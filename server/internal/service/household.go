@@ -45,7 +45,8 @@ func join(d db.DBTX, a *account.Account, householdID uid.ID) error {
 	return accounts.AddMember(householdID, a.ID)
 }
 
-// Leave takes a out of a household that is not its only one.
+// Leave takes a out of a household that is not its only one. An adult an
+// extension's key acts as keeps its own household (*ExtensionsActError).
 func (s *HouseholdService) Leave(a *account.Account, householdID uid.ID, by *uid.ID) (*SignedOut, error) {
 	out := &SignedOut{}
 	return out, db.InTx(s.d, func(d db.DBTX) error { return leave(d, a, householdID, out, by) })
@@ -175,6 +176,11 @@ func rehomeOut(d db.DBTX, a *account.Account, householdID uid.ID, hs []uid.ID, b
 	case a.Kind == account.Kid:
 		return accounts.Rehome(a, &hs[1], by)
 	}
+	homeless := *a
+	homeless.HouseholdID = nil
+	if err := keepingKeys(d, &homeless); err != nil {
+		return err
+	}
 	return accounts.Rehome(a, nil, by)
 }
 
@@ -204,7 +210,8 @@ func newHousehold(d db.DBTX, name string, adult *account.Account, id, by *uid.ID
 // Delete removes a household with its devices and everyone whose own
 // household it is, signing out the devices acting as them; those it holds
 // whose own household is another only leave it. Deleting the last active
-// admin with it is ErrLastAdmin.
+// admin with it is ErrLastAdmin, and one an extension's key acts as is
+// *ExtensionsActError.
 func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 	out := &SignedOut{}
 	return out, db.InTx(s.d, func(d db.DBTX) error {
@@ -217,6 +224,9 @@ func (s *HouseholdService) Delete(id uid.ID, by *uid.ID) (*SignedOut, error) {
 		}
 		staying, err := stayers(d, id, gone)
 		if err != nil {
+			return err
+		}
+		if err := refuseActingExtensions(d, gone, "an account in this household"); err != nil {
 			return err
 		}
 		if err := removing(d, gone, out); err != nil {

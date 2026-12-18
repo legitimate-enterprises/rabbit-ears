@@ -133,6 +133,11 @@ func (r *Repo) SetOperations(id uid.ID, ops []string, by *uid.ID) error {
 	})
 }
 
+// Rename replaces a key's name.
+func (r *Repo) Rename(id uid.ID, name string, by *uid.ID) error {
+	return db.ExecOne(r.d, `UPDATE api_key SET name = ?, modified_at = ?, modified_by = ? WHERE id = ?`, name, db.Ms(time.Now()), by, id)
+}
+
 // Get returns one key or db.ErrNotFound.
 func (r *Repo) Get(id uid.ID) (*Key, error) {
 	return r.one(scan(r.d.QueryRow(`SELECT `+cols+` FROM api_key WHERE id = ?`, id)))

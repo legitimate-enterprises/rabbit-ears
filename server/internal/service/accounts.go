@@ -442,9 +442,12 @@ func endSessions(d db.DBTX, deviceID uid.ID, now time.Time, out *SignedOut) erro
 }
 
 // Update saves a; demoting or revoking the last active admin is
-// ErrLastAdmin.
+// ErrLastAdmin, and one an extension's key acts as *ExtensionsActError.
 func (s *AccountService) Update(a *account.Account, by *uid.ID) error {
 	return db.InTx(s.d, func(d db.DBTX) error {
+		if err := keepingKeys(d, a); err != nil {
+			return err
+		}
 		return keepingAnAdmin(d, func() error { return account.New(d).Update(a, by) })
 	})
 }
@@ -464,10 +467,14 @@ func (s *AccountService) SetPreferences(a *account.Account, home []homerow.Row, 
 func (s *AccountService) HomeRows(id uid.ID) ([]homerow.Row, error) { return homerow.New(s.d).List(id) }
 
 // Revoke saves a, which the caller has revoked, and signs out every device
-// of it or acting as it; revoking the last active admin is ErrLastAdmin.
+// of it or acting as it; revoking the last active admin is ErrLastAdmin,
+// and one an extension's key acts as *ExtensionsActError.
 func (s *AccountService) Revoke(a *account.Account, by *uid.ID) (*SignedOut, error) {
 	out := &SignedOut{}
 	return out, db.InTx(s.d, func(d db.DBTX) error {
+		if err := keepingKeys(d, a); err != nil {
+			return err
+		}
 		if err := keepingAnAdmin(d, func() error { return account.New(d).Update(a, by) }); err != nil {
 			return err
 		}
@@ -498,6 +505,9 @@ func deleteAccount(d db.DBTX, id uid.ID, out *SignedOut) error {
 	accounts := account.New(d)
 	gone, err := accounts.DeletedWith(id)
 	if err != nil {
+		return err
+	}
+	if err := refuseActingExtensions(d, gone, "this account"); err != nil {
 		return err
 	}
 	if err := removing(d, gone, out); err != nil {

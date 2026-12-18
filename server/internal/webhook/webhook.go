@@ -133,6 +133,11 @@ func (r *Repo) Update(w *Webhook) error {
 	})
 }
 
+// Enable turns a webhook on and leaves the rest of it as it is.
+func (r *Repo) Enable(id uid.ID, by *uid.ID) error {
+	return db.ExecOne(r.d, `UPDATE webhook SET enabled = 1, modified_at = ?, modified_by = ? WHERE id = ?`, db.Ms(time.Now()), by, id)
+}
+
 // SetSecret replaces a webhook's secret.
 func (r *Repo) SetSecret(id uid.ID, secret string, by *uid.ID) error {
 	return db.ExecOne(r.d, `UPDATE webhook SET secret = ?, modified_at = ?, modified_by = ? WHERE id = ?`, secret, db.Ms(time.Now()), by, id)

@@ -12,11 +12,13 @@ import (
 // Deletion is what deleting an adult's own account takes with it: the
 // accounts in Gone. When the adult owns a household, NewOwner takes it
 // over; without another adult to, Household is set and it goes too, with
-// every member.
+// every member. Extensions names those whose keys act as an account in
+// Gone, which refuses the deletion.
 type Deletion struct {
-	Gone      []*account.Account
-	NewOwner  *account.Account
-	Household bool
+	Gone       []*account.Account
+	NewOwner   *account.Account
+	Household  bool
+	Extensions []string
 }
 
 // PlanDeletion says what deleting a, an adult, takes with it.
@@ -25,6 +27,15 @@ func (s *AccountService) PlanDeletion(a *account.Account) (*Deletion, error) {
 }
 
 func planDeletion(d db.DBTX, a *account.Account) (*Deletion, error) {
+	out, err := planGone(d, a)
+	if err != nil {
+		return nil, err
+	}
+	out.Extensions, err = actingExtensions(d, out.Gone)
+	return out, err
+}
+
+func planGone(d db.DBTX, a *account.Account) (*Deletion, error) {
 	out := &Deletion{Gone: []*account.Account{a}}
 	if a.HouseholdID == nil {
 		return out, nil

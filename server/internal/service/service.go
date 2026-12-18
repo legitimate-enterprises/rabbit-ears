@@ -18,6 +18,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/device"
 	"github.com/rabbitears-media/server/server/internal/download"
 	"github.com/rabbitears-media/server/server/internal/edition"
+	"github.com/rabbitears-media/server/server/internal/extension"
 	"github.com/rabbitears-media/server/server/internal/favorite"
 	"github.com/rabbitears-media/server/server/internal/genre"
 	"github.com/rabbitears-media/server/server/internal/gravatar"
@@ -97,6 +98,7 @@ type Services struct {
 	Requests     *RequestService
 	Discover     *DiscoverService
 	Webhooks     *WebhookService
+	Extensions   *ExtensionService
 	Smart        *smart.Service
 	// Events is the stream every signed-in client follows; EventHold is
 	// how long a poll of it waits for something to tell.
@@ -189,8 +191,9 @@ func New(d *sql.DB) *Services {
 	items.DiscoverOn = s.TMDB.RequestsOn
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail
-	s.Webhooks = NewWebhookService(webhook.New(d), events)
-	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth)
+	s.Webhooks = NewWebhookService(webhook.New(d), events, extension.New(d))
+	s.APIKeys = NewAPIKeyService(apikey.New(d), account.New(d), s.Auth, extension.New(d))
+	s.Extensions = NewExtensionService(d, s.Webhooks)
 	s.Progress = NewProgressService(d, s.Playlists)
 	s.Progress.Events = events
 	playback.progress, playback.together, playback.playlists, playback.watch = s.Progress, watching, playlist.New(d), watchstate.New(d)

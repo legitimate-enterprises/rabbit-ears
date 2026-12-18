@@ -7,6 +7,7 @@ import (
 	"github.com/rabbitears-media/server/server/internal/account"
 	"github.com/rabbitears-media/server/server/internal/apikey"
 	"github.com/rabbitears-media/server/server/internal/db"
+	"github.com/rabbitears-media/server/server/internal/extension"
 	"github.com/rabbitears-media/server/server/internal/uid"
 )
 
@@ -18,12 +19,13 @@ type APIKeyService struct {
 	repo     *apikey.Repo
 	accounts *account.Repo
 	auth     *AuthService
+	ext      *extension.Repo
 }
 
 // NewAPIKeyService returns an APIKeyService whose wrong keys count against
 // auth's sign-in limit.
-func NewAPIKeyService(repo *apikey.Repo, accounts *account.Repo, auth *AuthService) *APIKeyService {
-	return &APIKeyService{repo, accounts, auth}
+func NewAPIKeyService(repo *apikey.Repo, accounts *account.Repo, auth *AuthService, ext *extension.Repo) *APIKeyService {
+	return &APIKeyService{repo, accounts, auth, ext}
 }
 
 // Repo returns the key repository.
@@ -41,8 +43,11 @@ func (s *APIKeyService) Create(k *apikey.Key, admin uid.ID) (string, error) {
 }
 
 // Rotate gives a key that has not expired a new secret and returns it; the
-// old one stops working at once.
+// old one stops working at once. An extension's key is ErrManaged.
 func (s *APIKeyService) Rotate(id uid.ID, by *uid.ID) (string, *apikey.Key, error) {
+	if err := refuseManaged(s.ext.ByAPIKey, id); err != nil {
+		return "", nil, err
+	}
 	k, err := s.repo.Get(id)
 	if err != nil {
 		return "", nil, err
@@ -59,6 +64,21 @@ func (s *APIKeyService) Rotate(id uid.ID, by *uid.ID) (string, *apikey.Key, erro
 	}
 	k, err = s.repo.Get(id)
 	return secret, k, err
+}
+
+// Delete removes a key; its secret stops working at once. An extension's key
+// is ErrManaged.
+func (s *APIKeyService) Delete(id uid.ID) error {
+	if err := refuseManaged(s.ext.ByAPIKey, id); err != nil {
+		return err
+	}
+	return s.repo.Delete(id)
+}
+
+// keyMayActAs reports an account a key may act as: an admin who may sign in,
+// with a household to act in.
+func keyMayActAs(a *account.Account) bool {
+	return maySignIn(a) && a.IsAdmin && a.HouseholdID != nil
 }
 
 func keySecret() (string, error) {
@@ -86,7 +106,7 @@ func (s *APIKeyService) Authenticate(secret string) (*apikey.Key, *account.Accou
 	if err != nil {
 		return nil, nil, err
 	}
-	if !maySignIn(a) || !a.IsAdmin || a.HouseholdID == nil {
+	if !keyMayActAs(a) {
 		return nil, nil, ErrUnauthenticated
 	}
 	if k.LastUsedAt == nil || now.Sub(*k.LastUsedAt) >= touchEvery {
