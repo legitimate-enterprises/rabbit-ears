@@ -18,19 +18,7 @@ import { calls, json, me, none, page, renderApp, shell } from "../test-support";
 const PL = `/profiles/${uid(1)}/playlists/${uid(9)}`;
 const text = (els: Iterable<Element>) => [...els].map((e) => e.textContent);
 
-// The playlist's own list and rules editor, which their own tests cover, as what the page hands them.
-vi.mock("../components/entry-list", () => ({
-  useEntryEdits: (_id: string, changed: () => void) => ({ remove: async () => changed() }),
-  EntryList: (p: { playlistId: string; canEdit: boolean; edits: { remove(): Promise<void> } }) => (
-    <>
-      <p>contents of {p.playlistId}</p>
-      <p>{p.canEdit ? "editable" : "read only"}</p>
-      <button type="button" onClick={() => void p.edits.remove()}>
-        edit
-      </button>
-    </>
-  ),
-}));
+// The rules editor, which its own tests cover, as what the page hands it.
 vi.mock("../components/rule-editor", () => ({
   RuleEditor: (p: {
     heading: string;
@@ -150,9 +138,14 @@ describe("Station page", () => {
     expect(screen.getByRole("link", { name: "Tune in" }).getAttribute("href")).toBe(
       `/tune/${uid(4)}`,
     );
-    expect(screen.getByRole("link", { name: "Edit station" }).getAttribute("href")).toBe(
-      `/station-edit/${uid(4)}`,
-    );
+    const edit = screen.getByRole("link", { name: "Edit station" });
+    expect(edit.getAttribute("href")).toBe(`/station-edit/${uid(4)}`);
+    // A pencil icon button: no text, and no wide button class.
+    expect([edit.className, edit.textContent, !!edit.querySelector("svg")]).toEqual([
+      "btn s ico",
+      "",
+      true,
+    ]);
     expect(document.querySelector("main a.back")!.getAttribute("href")).toBe(
       "/movies?view=stations",
     );
@@ -168,9 +161,11 @@ describe("Station page", () => {
     expect(rows[1].getAttribute("aria-current")).toBe("true");
     expect(rows[1].textContent).toContain("On now");
     expect(rows[0].hasAttribute("aria-current")).toBe(false);
-    expect(document.querySelector(".info .sub")!.textContent).toMatch(
-      /^On now: The Lantern Keeper/,
-    );
+    // What is on now and what is next are two lines, not one.
+    expect(text(document.querySelectorAll(".info .lines > .sub"))).toEqual([
+      "On now: The Lantern Keeper",
+      expect.stringMatching(/^Next: Salt and Ember at /),
+    ]);
   });
 
   it("lists a music station's day from now, a page at a time", async () => {
@@ -192,9 +187,10 @@ describe("Station page", () => {
       }),
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Kitchen Radio" })).toBeTruthy();
-    expect(document.querySelector(".info .sub")!.textContent).toBe(
-      "On now: Paper Lanterns · Next: Slow Tide",
-    );
+    expect(text(document.querySelectorAll(".info .lines > .sub"))).toEqual([
+      "On now: Paper Lanterns",
+      "Next: Slow Tide",
+    ]);
     expect(document.querySelector(".art.sq240")).toBeTruthy();
     const today = await screen.findByRole("region", { name: "Today" });
     const asked = new URLSearchParams(
@@ -237,7 +233,7 @@ describe("Station page", () => {
     expect(document.querySelector(".info .meta")!.textContent).toContain("YouTube station");
   });
 
-  it("shows the rating and offers no Edit, contents or rules to another adult of the household", async () => {
+  it("shows the rating and offers no Edit or rules to another adult of the household", async () => {
     renderApp(`/station/${uid(4)}`, routes({ rating: "PG-13", mine: false }));
     expect(await screen.findByRole("heading", { level: 1, name: "The Big Screen" })).toBeTruthy();
     expect(text(document.querySelectorAll(".info .meta > *"))).toEqual([
@@ -246,36 +242,16 @@ describe("Station page", () => {
       "Household",
     ]);
     expect(screen.queryByRole("link", { name: "Edit station" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Contents" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Set image" })).toBeNull();
     expect(calls.some((c) => c.key.includes("/playlists/"))).toBe(false);
   });
 
-  it("hands its owner the playlist's contents, editable as the playlist allows", async () => {
+  it("has no Contents section, and reads no playlist entries, even for its owner", async () => {
     renderApp(`/station/${uid(4)}`, routes());
-    expect(await screen.findByText(`contents of ${uid(9)}`)).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Contents" })).toBeTruthy();
-    expect(screen.getByText("editable")).toBeTruthy();
-  });
-
-  it("shows a smart station's contents as read only", async () => {
-    renderApp(
-      `/station/${uid(4)}`,
-      routes({ smart: true }, { [`GET ${PL}`]: playlist(9, "Rules", "movies", { smart: true }) }),
-    );
-    expect(await screen.findByText("read only")).toBeTruthy();
-  });
-
-  it("asks to reschedule after the owner edits the contents, and reads the station again on an answer", async () => {
-    renderApp(`/station/${uid(4)}`, routes({}, { [`POST /stations/${uid(4)}/reschedule`]: none }));
-    const u = userEvent.setup();
-    await u.click(await screen.findByRole("button", { name: "edit" }));
-    const dlg = await screen.findByRole("dialog", { name: "Reschedule now?" });
-    calls.length = 0;
-    await u.click(within(dlg).getByRole("button", { name: "Now" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls.map((c) => c.key)).toContain(`POST /stations/${uid(4)}/reschedule`);
-    await waitFor(() => expect(calls.map((c) => c.key)).toContain(`GET /stations/${uid(4)}`));
+    await screen.findByRole("region", { name: "Today" });
+    expect(screen.queryByRole("region", { name: "Contents" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Contents" })).toBeNull();
+    expect(calls.some((c) => c.key.endsWith("/entries"))).toBe(false);
   });
 
   describe("rules", () => {

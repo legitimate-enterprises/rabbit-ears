@@ -1085,6 +1085,14 @@
     gap: 14px;
     flex: 1 1 320px;
   }
+  .lines {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lines p {
+    margin: 0;
+  }
   .meta {
     display: flex;
     flex-wrap: wrap;

@@ -1,24 +1,18 @@
-// A station: what it is and what is on, today's schedule, and for its owner the playlist it
-// plays. The server decides the order and what is on; this shows onAir as given.
+// A station: what it is and what is on, and today's schedule. The server decides the order and
+// what is on; this shows onAir as given.
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useInfiniteQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ok, paged, type Schemas } from "@rabbit-ears/core";
 import { KIND, minutes, VIS } from "@rabbit-ears/core/format";
 import { caption, clockAt, localDate, programTitle } from "@rabbit-ears/core/stations";
 import { Dialog, ErrorLine, Icon, messageOf, toast } from "@rabbit-ears/web-ui";
-import { EntryList, useEntryEdits } from "../components/entry-list";
 import { RuleEditor } from "../components/rule-editor";
 import { StationArt } from "../components/station-tile";
 import { useReschedule } from "../components/station-dialogs";
 import { ImageButtons } from "../components/station-image";
 import { BackLink, Section } from "../components/tile";
 import { useSession } from "../session";
-
-type Playlist = Schemas["Playlist"];
-
-/** Whether the profile adds, removes and reorders the playlist's entries; a smart one's follow its rules. */
-const editable = (adult: boolean, p: Playlist) => adult && p.access !== "read" && !p.smart;
 
 type Program = Schemas["StationProgram"];
 
@@ -82,31 +76,6 @@ function SongSchedule({ stationId, on }: { stationId: string; on?: Program }) {
   );
 }
 
-/** The station's playlist, as a playlist's entries are listed; each edit runs changed. */
-function Contents({
-  playlistId,
-  editable,
-  changed,
-}: {
-  playlistId: string;
-  editable: boolean;
-  changed: () => void;
-}) {
-  const navigate = useNavigate();
-  const edits = useEntryEdits(playlistId, changed);
-  return (
-    <>
-      <ErrorLine message={edits.error} />
-      <EntryList
-        playlistId={playlistId}
-        canEdit={editable}
-        edits={edits}
-        on={(_e, href) => href && void navigate(href)}
-      />
-    </>
-  );
-}
-
 export default function StationPage() {
   const stationId = useParams().id!;
   const { api, profile } = useSession();
@@ -148,7 +117,6 @@ export default function StationPage() {
   const own = { params: { path: { profileId: profile.id, playlistId: s.playlistId } } };
   const music = s.kind === "music";
   const on = s.onAir.now;
-  const changed = () => ask(s.id, () => void refresh());
 
   const editRules = async () => {
     try {
@@ -178,8 +146,13 @@ export default function StationPage() {
               Tune in
             </Link>
             {s.mine ? (
-              <Link className="btn s" to={`/station-edit/${s.id}`}>
-                Edit station
+              <Link
+                className="btn s ico"
+                to={`/station-edit/${s.id}`}
+                aria-label="Edit station"
+                title="Edit station"
+              >
+                <Icon name="edit" size={16} />
               </Link>
             ) : null}
             {pl?.access === "owner" ? (
@@ -202,7 +175,13 @@ export default function StationPage() {
               />
             ) : null}
           </div>
-          <p className="sub">{caption(s).join(" · ")}</p>
+          <div className="lines">
+            {caption(s).map((l) => (
+              <p key={l} className="sub">
+                {l}
+              </p>
+            ))}
+          </div>
         </div>
       </div>
       <Section label="Today">
@@ -215,16 +194,6 @@ export default function StationPage() {
           <p className="sub">Nothing scheduled today.</p>
         )}
       </Section>
-      {pl ? (
-        <Section label="Contents">
-          <h2 className="sec">Contents</h2>
-          <Contents
-            playlistId={s.playlistId}
-            editable={editable(profile.kind === "adult", pl)}
-            changed={changed}
-          />
-        </Section>
-      ) : null}
       {confirm ? (
         <Dialog title="Use rules?" onClose={() => setConfirm(false)}>
           <p className="sub">Replaces this station’s titles with those the rules match.</p>

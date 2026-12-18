@@ -22,6 +22,7 @@ const PATHS: Record<string, string> = {
     "M5 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1M12 15l5 6H7z",
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   plus: "M12 5v14M5 12h14",
+  edit: "M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z",
   chev: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   filter: "M4 6h16M7 12h10M10 18h4",
