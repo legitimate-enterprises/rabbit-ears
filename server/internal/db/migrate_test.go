@@ -113,7 +113,7 @@ func TestIn(t *testing.T) {
 var (
 	userTables = []string{"library", "library_folder", "household", "account", "join_code", "playlist",
 		"playlist_entry", "station", "station_time", "sso_provider", "cover", "download",
-		"profile_offer", "occasion", "friend_request", "smart_list", "api_key", "watch_together", "device", "task",
+		"profile_offer", "occasion", "friend_request", "smart_list", "api_key", "webhook", "watch_together", "device", "task",
 		"identity_review", "media_request"}
 	systemTables = []string{"track", "chapter", "playback_session", "task_run",
 		"throughput_sample", "log_entry", "genre", "person", "credit", "seek_preview", "device_link", "item",
@@ -125,7 +125,8 @@ var (
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "favorite_collection", "favorite_playlist", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible",
-		"playlist_progress", "collection_progress", "identity_evidence_country", "media_request_season", "media_request_requester"}
+		"playlist_progress", "collection_progress", "identity_evidence_country", "media_request_season", "media_request_requester",
+		"webhook_kind"}
 	bookTables = []string{"server_info", "sync_clock",
 		"sync_tombstone", "sync_action", "schema_migration", "sync_scope"}
 	syncedTables = []string{"account", "account_allow", "adult_link", "chapter", "collection",
