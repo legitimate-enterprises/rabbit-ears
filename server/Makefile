@@ -38,16 +38,17 @@ DIST_PLATFORMS := darwin/arm64 linux/amd64 linux/arm64
 # Without cgo every platform builds on any host. macOS ties a permission it
 # granted the server, such as reading the media volume, to the binary's
 # signature, and asks again for every unsigned build.
-dist: build ## Release archives into build/dist/ (CODESIGN_IDENTITY signs the macOS binary)
+dist: build ## Release archives into build/dist/ (CODESIGN_P12 and CODESIGN_P12_PASSWORD_FILE sign the macOS binary)
 	rm -rf build/dist build/stage
 	mkdir -p build/dist
 	@set -e; for p in $(DIST_PLATFORMS); do \
 		os=$${p%/*}; arch=$${p#*/}; name=rabbit-ears-server-v$(VERSION)-$$os-$$arch; \
 		mkdir -p build/stage/$$name; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags='-s -w' -o build/stage/$$name/rabbit-ears ./cmd/rabbit-ears; \
-		if [ $$os = darwin ] && [ -n "$$CODESIGN_IDENTITY" ]; then \
-			codesign --force --identifier enterprises.legitimate.rabbit-ears.server \
-				--sign "$$CODESIGN_IDENTITY" build/stage/$$name/rabbit-ears; \
+		if [ $$os = darwin ] && [ -n "$$CODESIGN_P12" ]; then \
+			rcodesign sign --binary-identifier enterprises.legitimate.rabbit-ears.server \
+				--p12-file "$$CODESIGN_P12" --p12-password-file "$$CODESIGN_P12_PASSWORD_FILE" \
+				build/stage/$$name/rabbit-ears; \
 		fi; \
 		cp ../LICENSE build/stage/$$name/; \
 		COPYFILE_DISABLE=1 tar -C build/stage -czf build/dist/$$name.tar.gz $$name; \
