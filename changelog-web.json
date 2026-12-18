@@ -8,7 +8,9 @@
       "Live updates keep retrying after any refusal except a sign-out.",
       "Home keeps the rows from a full reload while it refreshes what you are watching.",
       "A resumed video's seek bar and time start where it resumes, instead of at 0:00 before jumping there.",
-      "Discover: browse, search and request titles."
+      "Discover: browse, search and request titles.",
+      "Admin: a Webhooks card in Settings to add, test, edit and rotate webhooks; API keys show scoped access and which extension manages a key.",
+      "Admin: an Extensions page to add, update and remove extensions, whose pages appear in the sidebar."
     ]
   },
   {
