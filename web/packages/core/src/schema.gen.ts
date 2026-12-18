@@ -4736,6 +4736,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests for titles outside the library, newest first.
+         * @description An admin reads every request, anyone else only their own. `mine` narrows an admin's to their own too. `requesters` is present only for an admin. Kids get 403, and so does everyone, `requests_off`, while requests are off.
+         */
+        get: operations["listRequests"];
+        put?: never;
+        /**
+         * Asks for a movie, or seasons of a show, the library does not have.
+         * @description The active profile becomes a requester. A title with a request already answers that request, 200, with the caller added as a requester and any new seasons added; a show gaining seasons, or a movie whose title has left the library after it was `available`, starts again as `approved` for an admin or under automatic approval and `pending` for anyone else. Otherwise the request is new, 201, `approved` for an admin or under automatic approval and `pending` for anyone else. A show needs `seasons`, each one TMDB lists for it and none of them season 0; a movie takes none. Seasons the library already has are dropped. 409 `in_library` when nothing is left to ask for, and 409 `request_declined` when an admin declined the title's request. 404 when TMDB does not know the title, and 503 `upstream_unavailable` when TMDB cannot be asked. Kids get 403, and so does everyone, `requests_off`, while requests are off.
+         */
+        post: operations["createRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** One request; one the caller neither asked for nor administers is 404. */
+        get: operations["getRequest"];
+        put?: never;
+        post?: never;
+        /**
+         * An admin deletes a request; any other requester withdraws their ask.
+         * @description A requester's withdrawal deletes the request only when no requester is left and its status is `pending`. Anyone else who is not an admin gets 404.
+         */
+        delete: operations["deleteRequest"];
+        options?: never;
+        head?: never;
+        /**
+         * An admin's change to a request's status, reason, external reference or import time.
+         * @description `status` may be only `approved`, `declined`, `processing` or `failed`; `pending` and `available` are the server's, and 400. `approved` clears `reason` and `importedAt`. `reason`, at most 500 characters, is kept only with `declined` and `failed`; `externalRef`, at most 200, is whatever the updater stores.
+         */
+        patch: operations["updateRequest"];
+        trace?: never;
+    };
     "/events": {
         parameters: {
             query?: never;
@@ -8429,6 +8480,75 @@ export interface components {
             items: components["schemas"]["AccountIdentity"][];
             nextOffset?: number;
         };
+        /** @enum {string} */
+        TitleKind: "movie" | "show";
+        /**
+         * @description `pending` and `approved` start a request, by the server; `declined`, `processing` and `failed`, and `approved` again, are an admin's; `available` is the server's, once its own scan finds the title.
+         * @enum {string}
+         */
+        MediaRequestStatus: "pending" | "approved" | "declined" | "processing" | "failed" | "available";
+        MediaRequestSeason: {
+            number: number;
+            /** @description The library has an episode of the season. */
+            available: boolean;
+        };
+        MediaRequestRequester: {
+            accountId: components["schemas"]["Id"];
+            name: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        MediaRequest: {
+            id: components["schemas"]["Id"];
+            kind: components["schemas"]["TitleKind"];
+            /** Format: int64 */
+            tmdbId: number;
+            /**
+             * Format: int64
+             * @description Absent when TMDB has none for the show.
+             */
+            tvdbId?: number;
+            /** @description TMDB's, when the request was made. */
+            title: string;
+            /** @description TMDB's, as `YYYY-MM-DD`. */
+            releaseDate?: string;
+            /** @description The server's artwork address of the poster. */
+            posterUrl?: string;
+            status: components["schemas"]["MediaRequestStatus"];
+            /** @description Only with `declined` and `failed`. */
+            reason?: string;
+            /** @description Whatever the updater stored. */
+            externalRef?: string;
+            /** Format: date-time */
+            importedAt?: string;
+            /** @description A show's requested seasons, by number; empty for a movie. */
+            seasons: components["schemas"]["MediaRequestSeason"][];
+            /** @description The active profile is a requester. */
+            mine: boolean;
+            /** @description Present only for an admin. */
+            requesters?: components["schemas"]["MediaRequestRequester"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            modifiedAt: string;
+        };
+        MediaRequestList: {
+            items: components["schemas"]["MediaRequest"][];
+        };
+        MediaRequestInput: {
+            kind: components["schemas"]["TitleKind"];
+            /** Format: int64 */
+            tmdbId: number;
+            /** @description A show's seasons to ask for; none for a movie. */
+            seasons?: number[];
+        };
+        MediaRequestUpdate: {
+            status?: components["schemas"]["MediaRequestStatus"];
+            reason?: string;
+            externalRef?: string;
+            /** Format: date-time */
+            importedAt?: string;
+        };
         /**
          * @description watch_state: the profile's position or watched mark on `itemId`
          *     changed, by hand, by a video's first position report, seek or end.
@@ -8444,10 +8564,11 @@ export interface components {
          *     device household's profiles, a profile's preferences or profile
          *     offers changed, or the offers made to the profile. progress: the
          *     profile's progress through `playlistId` or `collectionId` moved or
-         *     was cleared.
+         *     was cleared. request: the status of `requestId` changed, heard
+         *     only by an admin who names the kind.
          * @enum {string}
          */
-        EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household" | "progress";
+        EventKind: "watch_state" | "playback" | "station" | "watch_together" | "playlist" | "library" | "household" | "progress" | "request";
         Event: {
             kind: components["schemas"]["EventKind"];
             /** @description What happened. On a playback event: started, moved or ended. On a watch_together event: opened, joined, left or ended. Not a closed set: a client ignores a change it does not know. */
@@ -8462,6 +8583,8 @@ export interface components {
             collectionId?: components["schemas"]["Id"];
             watchTogetherId?: components["schemas"]["Id"];
             libraryId?: components["schemas"]["Id"];
+            /** @description The request of a request event; `change` is its new status. */
+            requestId?: components["schemas"]["Id"];
         };
         EventPage: {
             /** @description Where the next poll continues from. */
@@ -8881,6 +9004,15 @@ export interface components {
         };
         /** @description The write collides with existing state. */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description TMDB could not be asked and nothing earlier answers; code `upstream_unavailable`. */
+        UpstreamUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -16957,6 +17089,150 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listRequests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["MediaRequestStatus"];
+                /** @description Only requests the active profile asked for. */
+                mine?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaRequestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The title already had a request; the caller is one of its requesters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaRequest"];
+                };
+            };
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["UpstreamUnavailable"];
+        };
+    };
+    getRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted, or withdrawn from. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MediaRequestUpdate"];
+            };
+        };
+        responses: {
+            /** @description The request as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

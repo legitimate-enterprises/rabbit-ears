@@ -48,7 +48,7 @@ func (s *Server) hears(ctx context.Context, e live.Event) (bool, error) {
 func toEvent(e live.Event) api.Event {
 	return api.Event{Kind: api.EventKind(e.Kind), Change: optStr(e.Change), ItemId: e.ItemID, SessionId: e.SessionID,
 		DeviceId: e.DeviceID, StationId: e.StationID, PlaylistId: e.PlaylistID, CollectionId: e.CollectionID,
-		WatchTogetherId: e.WatchTogetherID, LibraryId: e.LibraryID}
+		WatchTogetherId: e.WatchTogetherID, LibraryId: e.LibraryID, RequestId: e.RequestID}
 }
 
 // ListEvents answers what the active profile is to hear since a cursor,
@@ -59,7 +59,12 @@ func (s *Server) ListEvents(ctx context.Context, r api.ListEventsRequestObject) 
 	for _, k := range or(r.Params.Kinds, nil) {
 		follows[string(k)] = true
 	}
-	events, cursor, resync, err := s.follow(ctx, r.Params.After, func(e live.Event) (bool, error) { return follows[e.Kind] && e.Kind != live.Session, nil },
+	// A request event names no household, so hears would pass it to every
+	// profile: only an admin who names the kind is sent it.
+	admin := caller(ctx).asAdmin()
+	events, cursor, resync, err := s.follow(ctx, r.Params.After, func(e live.Event) (bool, error) {
+		return follows[e.Kind] && e.Kind != live.Session && (e.Kind != live.Request || admin), nil
+	},
 		func(e live.Event) (bool, error) { return s.hears(ctx, e) })
 	return api.ListEvents200JSONResponse{Cursor: cursor, Resync: resync, Events: mapAll(events, toEvent)}, err
 }

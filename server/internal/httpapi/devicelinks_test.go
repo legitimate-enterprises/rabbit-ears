@@ -58,7 +58,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 	}
 	var p api.DeviceLinkPoll
 	e.expect(200, "GET", poll(c), "", nil, &p)
-	if p.Status != api.Pending || p.SignIn != nil || !p.ExpiresAt.Equal(c.ExpiresAt) {
+	if p.Status != api.DeviceLinkStatusPending || p.SignIn != nil || !p.ExpiresAt.Equal(c.ExpiresAt) {
 		t.Fatalf("%+v", p)
 	}
 	e.expect(404, "GET", "/device-links/"+itoa(c.Id)+"?token=wrong", "", nil, nil)
@@ -80,7 +80,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 	}
 	var l api.DeviceLink
 	e.expect(200, "POST", "/link/"+c.Code+"/approve", e.plain.token, nil, &l)
-	if l.Status != api.Approved || *l.AccountId != e.plain.account.ID || *l.HouseholdId != e.plain.household.ID || l.DecidedAt == nil || l.DeviceId != nil {
+	if l.Status != api.DeviceLinkStatusApproved || *l.AccountId != e.plain.account.ID || *l.HouseholdId != e.plain.household.ID || l.DecidedAt == nil || l.DeviceId != nil {
 		t.Fatalf("%+v", l)
 	}
 	e.expect(404, "POST", "/link/"+c.Code+"/approve", e.admin.token, nil, nil)
@@ -88,7 +88,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 	e.expect(404, "GET", "/link/"+c.Code, e.plain.token, nil, nil)
 
 	e.expect(200, "GET", poll(c), "", nil, &p)
-	if p.Status != api.Approved || p.SignIn == nil || p.SignIn.Token == "" {
+	if p.Status != api.DeviceLinkStatusApproved || p.SignIn == nil || p.SignIn.Token == "" {
 		t.Fatalf("%+v", p)
 	}
 	me := p.SignIn.Me
@@ -102,7 +102,7 @@ func TestDeviceLinkSignsTheTVInOnce(t *testing.T) {
 
 	var page api.DeviceLinkPage
 	e.expect(200, "GET", "/household/device-links", e.plain.token, nil, &page)
-	if len(page.Items) != 1 || page.Items[0].DeviceId == nil || *page.Items[0].DeviceId != me.Device.Id || page.Items[0].Status != api.Approved {
+	if len(page.Items) != 1 || page.Items[0].DeviceId == nil || *page.Items[0].DeviceId != me.Device.Id || page.Items[0].Status != api.DeviceLinkStatusApproved {
 		t.Fatalf("%+v", page)
 	}
 	e.expect(200, "GET", "/household/device-links", e.admin.token, nil, &page)
@@ -144,7 +144,7 @@ func TestDeviceLinkExpiresAndDenies(t *testing.T) {
 	var p api.DeviceLinkPoll
 	for _, c := range []api.DeviceLinkCreated{late, collectLate} {
 		e.expect(200, "GET", poll(c), "", nil, &p)
-		if p.Status != api.Expired || p.SignIn != nil {
+		if p.Status != api.DeviceLinkStatusExpired || p.SignIn != nil {
 			t.Fatalf("%s: %+v", c.Code, p)
 		}
 	}
@@ -156,7 +156,7 @@ func TestDeviceLinkExpiresAndDenies(t *testing.T) {
 	e.expect(404, "POST", "/link/"+c.Code+"/approve", e.plain.token, nil, nil)
 	advance(time.Hour)
 	e.expect(200, "GET", poll(c), "", nil, &p)
-	if p.Status != api.Denied || p.SignIn != nil {
+	if p.Status != api.DeviceLinkStatusDenied || p.SignIn != nil {
 		t.Fatalf("%+v", p)
 	}
 	// An admin delete stops a pending link.
@@ -180,7 +180,7 @@ func TestKidCannotApproveALink(t *testing.T) {
 	e.expect(403, "DELETE", "/household/device-links/"+itoa(c.Id), e.plain.token, nil, nil)
 	var p api.DeviceLinkPoll
 	e.expect(200, "GET", poll(c), "", nil, &p)
-	if p.Status != api.Pending {
+	if p.Status != api.DeviceLinkStatusPending {
 		t.Fatalf("%+v", p)
 	}
 }

@@ -64,6 +64,7 @@ func responseError(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *apiError
 	var limited *service.RateLimitedError
 	var unsent *service.SendError
+	var bad *service.InvalidError
 	switch {
 	case errors.As(err, &ae):
 		writeError(w, ae)
@@ -88,6 +89,14 @@ func responseError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, service.ErrMailOff), errors.Is(err, service.ErrMailUnset), errors.Is(err, service.ErrNoAddress),
 		errors.As(err, &unsent):
 		writeError(w, fail(http.StatusConflict, api.ErrorCodeConflict, err.Error()))
+	case errors.As(err, &bad):
+		responseError(w, r, invalid(bad.Field, bad.Message))
+	case errors.Is(err, service.ErrNotAllowed):
+		writeError(w, errForbidden)
+	case errors.Is(err, service.ErrInLibrary):
+		writeError(w, fail(http.StatusConflict, api.ErrorCodeInLibrary, err.Error()))
+	case errors.Is(err, service.ErrRequestDeclined):
+		writeError(w, fail(http.StatusConflict, api.ErrorCodeRequestDeclined, err.Error()))
 	case errors.Is(err, service.ErrRequestsOff):
 		writeError(w, fail(http.StatusForbidden, api.ErrorCodeRequestsOff, err.Error()))
 	case errors.Is(err, service.ErrPINRequired):

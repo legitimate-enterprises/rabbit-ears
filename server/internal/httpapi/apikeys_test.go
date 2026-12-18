@@ -68,7 +68,8 @@ func TestAPIKeyAccessFollowsTheSpec(t *testing.T) {
 					t.Errorf("%s %s with a %s key = %d %s, want 403", method, path, access, status, raw)
 				case status >= 500:
 					t.Errorf("%s %s with a %s key = %d %s", method, path, access, status, raw)
-				case !denied && (status == http.StatusUnauthorized || status == http.StatusForbidden):
+				// requests_off is the operation's own answer, past the key's check.
+				case !denied && (status == http.StatusUnauthorized || status == http.StatusForbidden) && errorCode(t, raw) != "requests_off":
 					t.Errorf("%s %s with a %s key = %d %s, want it allowed", method, path, access, status, raw)
 				}
 			}

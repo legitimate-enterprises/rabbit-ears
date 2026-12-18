@@ -81,6 +81,7 @@ tags:
   - name: together
   - name: stations
   - name: events
+  - name: requests
   - name: sync
   - name: downloads
   - name: admin
@@ -6968,6 +6969,135 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /requests:
+    get:
+      operationId: listRequests
+      tags: [requests]
+      summary: Requests for titles outside the library, newest first.
+      description: >-
+        An admin reads every request, anyone else only their own. `mine`
+        narrows an admin's to their own too. `requesters` is present only
+        for an admin. Kids get 403, and so does everyone, `requests_off`,
+        while requests are off.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/MediaRequestStatus" }
+        - name: mine
+          in: query
+          description: Only requests the active profile asked for.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Requests.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaRequestList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      operationId: createRequest
+      tags: [requests]
+      summary: Asks for a movie, or seasons of a show, the library does not have.
+      description: >-
+        The active profile becomes a requester. A title with a request
+        already answers that request, 200, with the caller added as a
+        requester and any new seasons added; a show gaining seasons, or a
+        movie whose title has left the library after it was `available`,
+        starts again as `approved` for an admin or under automatic approval
+        and `pending` for anyone else. Otherwise the request is new, 201,
+        `approved` for an admin or under automatic approval and `pending`
+        for anyone else. A show needs `seasons`, each one TMDB lists for it
+        and none of them season 0; a movie takes none. Seasons the library
+        already has are dropped. 409 `in_library` when nothing is left to
+        ask for, and 409 `request_declined` when an admin declined the
+        title's request. 404 when TMDB does not know the title, and 503
+        `upstream_unavailable` when TMDB cannot be asked. Kids get 403, and
+        so does everyone, `requests_off`, while requests are off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaRequestInput" }
+      responses:
+        "200":
+          description: The title already had a request; the caller is one of its requesters.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaRequest" }
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/UpstreamUnavailable" }
+
+  /requests/{requestId}:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Id" }
+    get:
+      operationId: getRequest
+      tags: [requests]
+      summary: One request; one the caller neither asked for nor administers is 404.
+      responses:
+        "200":
+          description: The request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      operationId: updateRequest
+      tags: [requests]
+      summary: An admin's change to a request's status, reason, external reference or import time.
+      description: >-
+        `status` may be only `approved`, `declined`, `processing` or
+        `failed`; `pending` and `available` are the server's, and 400.
+        `approved` clears `reason` and `importedAt`. `reason`, at most 500
+        characters, is kept only with `declined` and `failed`;
+        `externalRef`, at most 200, is whatever the updater stores.
+      security:
+        - device: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaRequestUpdate" }
+      responses:
+        "200":
+          description: The request as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaRequest" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteRequest
+      tags: [requests]
+      summary: An admin deletes a request; any other requester withdraws their ask.
+      description: >-
+        A requester's withdrawal deletes the request only when no requester
+        is left and its status is `pending`. Anyone else who is not an admin
+        gets 404.
+      responses:
+        "204": { description: "Deleted, or withdrawn from." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /events:
     get:
       operationId: listEvents
@@ -7620,6 +7750,11 @@ components:
           schema: { type: string }
     Conflict:
       description: The write collides with existing state.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UpstreamUnavailable:
+      description: TMDB could not be asked and nothing earlier answers; code `upstream_unavailable`.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -12157,6 +12292,88 @@ components:
         nextOffset: { type: integer }
 
     # Live updates and handoff.
+    TitleKind:
+      type: string
+      enum: [movie, show]
+
+    MediaRequestStatus:
+      type: string
+      enum: [pending, approved, declined, processing, failed, available]
+      description: >-
+        `pending` and `approved` start a request, by the server; `declined`,
+        `processing` and `failed`, and `approved` again, are an admin's;
+        `available` is the server's, once its own scan finds the title.
+
+    MediaRequestSeason:
+      type: object
+      required: [number, available]
+      properties:
+        number: { type: integer, minimum: 1 }
+        available: { type: boolean, description: The library has an episode of the season. }
+
+    MediaRequestRequester:
+      type: object
+      required: [accountId, name, requestedAt]
+      properties:
+        accountId: { $ref: "#/components/schemas/Id" }
+        name: { type: string }
+        requestedAt: { type: string, format: date-time }
+
+    MediaRequest:
+      type: object
+      required: [id, kind, tmdbId, title, status, seasons, mine, createdAt, modifiedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        kind: { $ref: "#/components/schemas/TitleKind" }
+        tmdbId: { type: integer, format: int64 }
+        tvdbId: { type: integer, format: int64, description: Absent when TMDB has none for the show. }
+        title: { type: string, description: "TMDB's, when the request was made." }
+        releaseDate: { type: string, description: "TMDB's, as `YYYY-MM-DD`." }
+        posterUrl: { type: string, description: The server's artwork address of the poster. }
+        status: { $ref: "#/components/schemas/MediaRequestStatus" }
+        reason: { type: string, maxLength: 500, description: Only with `declined` and `failed`. }
+        externalRef: { type: string, maxLength: 200, description: Whatever the updater stored. }
+        importedAt: { type: string, format: date-time }
+        seasons:
+          type: array
+          description: A show's requested seasons, by number; empty for a movie.
+          items: { $ref: "#/components/schemas/MediaRequestSeason" }
+        mine: { type: boolean, description: The active profile is a requester. }
+        requesters:
+          type: array
+          description: Present only for an admin.
+          items: { $ref: "#/components/schemas/MediaRequestRequester" }
+        createdAt: { type: string, format: date-time }
+        modifiedAt: { type: string, format: date-time }
+
+    MediaRequestList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/MediaRequest" }
+
+    MediaRequestInput:
+      type: object
+      required: [kind, tmdbId]
+      properties:
+        kind: { $ref: "#/components/schemas/TitleKind" }
+        tmdbId: { type: integer, format: int64, minimum: 1 }
+        seasons:
+          type: array
+          description: A show's seasons to ask for; none for a movie.
+          maxItems: 200
+          items: { type: integer, minimum: 0 }
+
+    MediaRequestUpdate:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/MediaRequestStatus" }
+        reason: { type: string, maxLength: 500 }
+        externalRef: { type: string, maxLength: 200 }
+        importedAt: { type: string, format: date-time }
+
     EventKind:
       type: string
       description: |
@@ -12174,8 +12391,9 @@ components:
         device household's profiles, a profile's preferences or profile
         offers changed, or the offers made to the profile. progress: the
         profile's progress through `playlistId` or `collectionId` moved or
-        was cleared.
-      enum: [watch_state, playback, station, watch_together, playlist, library, household, progress]
+        was cleared. request: the status of `requestId` changed, heard
+        only by an admin who names the kind.
+      enum: [watch_state, playback, station, watch_together, playlist, library, household, progress, request]
 
     Event:
       type: object
@@ -12202,6 +12420,7 @@ components:
         collectionId: { $ref: "#/components/schemas/Id" }
         watchTogetherId: { $ref: "#/components/schemas/Id" }
         libraryId: { $ref: "#/components/schemas/Id" }
+        requestId: { $ref: "#/components/schemas/Id", description: "The request of a request event; `change` is its new status." }
 
     EventPage:
       type: object
