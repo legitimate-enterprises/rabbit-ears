@@ -92,6 +92,7 @@ func NewHandler(version string, svc *service.Services) (http.Handler, error) {
 	mux.Handle("/", gzipJSON(s.replay))
 	(&streams{svc}).register(mux)
 	(&downloadFiles{svc}).register(mux)
+	(&extProxy{svc, g}).register(mux)
 	return castCORS(mux), nil
 }
 

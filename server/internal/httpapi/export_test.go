@@ -26,6 +26,7 @@ func Routes() []string {
 	api.HandlerWithOptions(nil, api.StdHTTPServerOptions{BaseURL: BasePath, BaseRouter: r})
 	(&streams{}).register(r)
 	(&downloadFiles{}).register(r)
+	(&extProxy{}).register(r)
 	return r.patterns
 }
 
@@ -46,3 +47,11 @@ var SessionEncoder = sessionEncoder
 
 // ToTrack is the API form of a stored track.
 var ToTrack = toTrack
+
+// SetExtensionTimeouts sets how long a proxied extension has to answer,
+// until t ends.
+func SetExtensionTimeouts(t testing.TB, ui, api time.Duration) {
+	oldUI, oldAPI := extUITimeout, extAPITimeout
+	extUITimeout, extAPITimeout = ui, api
+	t.Cleanup(func() { extUITimeout, extAPITimeout = oldUI, oldAPI })
+}

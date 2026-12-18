@@ -23,6 +23,9 @@ type extensionServer struct {
 	status     int
 	registered chan map[string]string
 	delivered  chan delivered
+	// proxied answers the requests the proxy forwards: those under /ui/ and
+	// /api/.
+	proxied http.HandlerFunc
 }
 
 func newExtensionServer(t *testing.T) *extensionServer {
@@ -47,6 +50,10 @@ func newExtensionServer(t *testing.T) *extensionServer {
 			b, _ := io.ReadAll(r.Body)
 			x.delivered <- delivered{r.Header.Get("X-Rabbit-Ears-Signature"), b}
 		default:
+			if x.proxied != nil && (strings.HasPrefix(r.URL.Path, "/ui/") || strings.HasPrefix(r.URL.Path, "/api/")) {
+				x.proxied(w, r)
+				return
+			}
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
 	}))
