@@ -102,9 +102,9 @@ func (e *env) reviews(reason string) []*review.Review {
 	return rs
 }
 
-// A movie whose folder and file are both renamed, as Radarr renames them,
-// is the same movie with the same file record at the new path, and takes
-// the new name's title and year.
+// A movie whose folder and file are both renamed, as a media manager
+// renames them, is the same movie with the same file record at the new
+// path, and takes the new name's title and year.
 func TestRenamedMovieKeepsItsRecords(t *testing.T) {
 	e := newEnv(t, library.Movies, "")
 	old := filepath.Join(e.root, "Lantern (2001)", "Lantern.2001.1080p.mp4")
@@ -206,8 +206,8 @@ func TestEarlierCopyInTheSameMovieIsMerged(t *testing.T) {
 	}
 }
 
-// Sonarr renames a show's folder to another title with its TVDB id and
-// its files to match, with no season folders. The show, its season, its
+// A media manager renames a show's folder to another title with its TVDB
+// id and its files to match, with no season folders. The show, its season, its
 // episodes and their files are the ones there were.
 func TestRenamedShowAndEpisodesKeepTheirRecords(t *testing.T) {
 	e := newEnv(t, library.TV, "")
