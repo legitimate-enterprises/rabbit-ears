@@ -20,11 +20,7 @@ describe("statsOf", () => {
       ],
     ]);
     const s = stat(list, ws as never);
-    expect([1, 2, 3].map((n) => [s.get(uid(n))!.unwatched, s.get(uid(n))!.started])).toEqual([
-      [1, false],
-      [0, false],
-      [1, true],
-    ]);
+    expect([1, 2, 3].map((n) => s.get(uid(n))!.unwatched)).toEqual([1, 0, 1]);
     expect(s.get(uid(3))!.played).toBe(Date.parse("2026-01-02T00:00:00Z"));
     expect(s.get(uid(1))!.played).toBe(0);
   });
@@ -47,11 +43,10 @@ describe("statsOf", () => {
     const s = statsOf(true, shows as never, progress as never, undefined);
     expect(s.get(uid(1))).toEqual({
       unwatched: 4,
-      started: true,
       seasons: 3,
       played: Date.parse("2026-02-01T00:00:00Z"),
     });
-    expect(s.get(uid(2))).toEqual({ unwatched: 0, started: false, seasons: 0, played: 0 });
+    expect(s.get(uid(2))).toEqual({ unwatched: 0, seasons: 0, played: 0 });
   });
 });
 
@@ -79,9 +74,9 @@ describe("arrange", () => {
     }),
   ];
   const stats = new Map([
-    [uid(1), { unwatched: 1, started: true, seasons: 0, played: 5 }],
-    [uid(2), { unwatched: 0, started: false, seasons: 0, played: 9 }],
-    [uid(3), { unwatched: 1, started: false, seasons: 0, played: 0 }],
+    [uid(1), { unwatched: 1, seasons: 0, played: 5 }],
+    [uid(2), { unwatched: 0, seasons: 0, played: 9 }],
+    [uid(3), { unwatched: 1, seasons: 0, played: 0 }],
   ]);
   const ids = (s: Partial<State>, starred?: Set<string>, genre?: Set<string>) =>
     arrange(list as never, stats, { ...none, ...s }, starred, genre).map((i) =>
@@ -97,9 +92,9 @@ describe("arrange", () => {
 
   it("keeps what every filter on keeps", () => {
     expect(ids({ on: new Set(["unwatched"]) })).toEqual([3, 1]);
-    expect(ids({ on: new Set(["inProgress"]) })).toEqual([1]);
-    expect(ids({ on: new Set(["unwatched", "inProgress"]) })).toEqual([1]);
     expect(ids({ on: new Set(["favorites"]) }, new Set([uid(2), uid(3)]))).toEqual([2, 3]);
+    // In progress is no filter: a stale one keeps everything.
+    expect(ids({ on: new Set(["inProgress"]) })).toEqual([2, 3, 1]);
     expect(ids({ pick2: "kids" })).toEqual([3, 1]);
     expect(ids({ pick: "g" }, undefined, new Set([uid(1), uid(2)]))).toEqual([2, 1]);
     expect(ids({ pick: "g", pick2: "kids" }, undefined, new Set([uid(1), uid(2)]))).toEqual([1]);

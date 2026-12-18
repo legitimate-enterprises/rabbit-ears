@@ -98,7 +98,7 @@ describe("a show grid", () => {
   it("hides the For pick on a kid profile and keeps it for an adult", async () => {
     renderApp("/tv", tv(1));
     await screen.findByRole("link", { name: /Severance/ });
-    expect(tags().map((b) => b.textContent)).toEqual(["Unwatched", "In progress", "Favorites"]);
+    expect(tags().map((b) => b.textContent)).toEqual(["Unwatched", "Favorites"]);
     expect(screen.getByRole("button", { name: "For" })).toBeTruthy();
     document.body.replaceChildren();
   });
@@ -106,7 +106,7 @@ describe("a show grid", () => {
   it("gives a kid no For pick", async () => {
     renderApp("/tv", tv(2));
     await screen.findByRole("link", { name: /Severance/ });
-    expect(tags().map((b) => b.textContent)).toEqual(["Unwatched", "In progress", "Favorites"]);
+    expect(tags().map((b) => b.textContent)).toEqual(["Unwatched", "Favorites"]);
     expect(screen.queryByRole("button", { name: /^For/ })).toBeNull();
   });
 });
@@ -205,12 +205,22 @@ describe("a movie grid", () => {
 
   it("opens on a sort and filters from the address, and the sort wins over the remembered one", async () => {
     localStorage.setItem(`rabbit-ears.sort.${uid(1)}.movies`, "Released");
-    renderApp("/movies?sort=Title&inProgress=1", movies());
+    renderApp("/movies?sort=Title&unwatched=1", movies());
     await screen.findByText("No movies match.");
     expect(screen.getByRole("button", { name: /^Sort: Title/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "In progress" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: "Unwatched" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
+  });
+
+  it("has no In progress filter: an address that asks for it filters nothing, and its first change drops it", async () => {
+    const user = userEvent.setup();
+    renderApp("/movies?inProgress=1", movies());
+    await screen.findByRole("link", { name: /T30/ });
+    expect(screen.queryByRole("button", { name: "In progress" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Filter, 1 on" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Unwatched" }));
+    expect(location.search).toBe("?unwatched=1");
   });
 });
 
@@ -430,8 +440,9 @@ describe("the Filter menu", () => {
     await user.click(filter);
     const menu = screen.getByRole("menu", { name: "Filter" });
     const row = (name: string | RegExp) => within(menu).getByRole("menuitemcheckbox", { name });
-    await user.click(row("In progress"));
-    expect(row("In progress").getAttribute("aria-checked")).toBe("true");
+    expect(within(menu).queryByRole("menuitemcheckbox", { name: "In progress" })).toBeNull();
+    await user.click(row("Unwatched"));
+    expect(row("Unwatched").getAttribute("aria-checked")).toBe("true");
     expect(menu.hidden).toBe(false);
     expect(screen.getByRole("button", { name: "Filter, 1 on" })).toBeTruthy();
 
@@ -441,7 +452,7 @@ describe("the Filter menu", () => {
     // Back at the first level, which now names the pick.
     expect(within(menu).getByRole("menuitem", { name: /^Genre\s*Comedy/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Filter, 2 on" })).toBeTruthy();
-    expect(location.search).toBe(`?inProgress=1&genre=${uid(3)}`);
+    expect(location.search).toBe(`?unwatched=1&genre=${uid(3)}`);
 
     await user.click(within(menu).getByRole("menuitem", { name: "Clear all" }));
     expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();

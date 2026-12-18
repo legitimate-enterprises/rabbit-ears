@@ -46,11 +46,11 @@ test("the Movies control line folds by width and its menus work from the keyboar
   await openMovies(page);
   const filters = page.getByRole("group", { name: "Filter" });
   const sort = page.getByRole("button", { name: /^Sort: / });
-  await expect(filters.getByRole("button", { name: "In progress" })).toBeVisible();
+  await expect(filters.getByRole("button", { name: "Favorites" })).toBeVisible();
   await expect(sort).toContainText("Sort:");
   // Sort shares the chips' row: same height, centers within 1px, inside the toolbar's edge.
   const box = async (l: typeof sort) => (await l.boundingBox())!;
-  const chip = await box(filters.getByRole("button", { name: "In progress" }));
+  const chip = await box(filters.getByRole("button", { name: "Favorites" }));
   const sorted = await box(sort);
   const bar = (await page.locator(".ctl .tb").boundingBox())!;
   expect(Math.abs(sorted.y + sorted.height / 2 - (chip.y + chip.height / 2))).toBeLessThanOrEqual(
@@ -61,7 +61,7 @@ test("the Movies control line folds by width and its menus work from the keyboar
 
   // 620px of content: the lesser filters fold into Filter, and Sort is an icon.
   await page.setViewportSize({ width: 700, height: 800 });
-  await expect(filters.getByRole("button", { name: "In progress" })).toBeHidden();
+  await expect(filters.getByRole("button", { name: "Favorites" })).toBeHidden();
   await expect(filters.getByRole("button", { name: "Unwatched" })).toBeVisible();
   await expect(sort.locator(".sv")).toBeHidden();
   const filter = page.locator(".ctl .fbtn");
@@ -73,7 +73,7 @@ test("the Movies control line folds by width and its menus work from the keyboar
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitemcheckbox", { name: "In progress" })).toHaveAttribute(
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Favorites" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
@@ -88,7 +88,7 @@ test("the Movies control line folds by width and its menus work from the keyboar
   await page.keyboard.press("Enter");
   await expect(sort).toHaveAccessibleName("Sort: Title");
   await expect(sort).toBeFocused();
-  await expect(page).toHaveURL(/\/movies\?inProgress=1&sort=Title$/);
+  await expect(page).toHaveURL(/\/movies\?favorites=1&sort=Title$/);
 
   // Under 600px of content every filter folds, and the bar's links fold into a section menu.
   await page.setViewportSize({ width: 500, height: 800 });

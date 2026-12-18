@@ -140,7 +140,6 @@ function Library({ kind }: { kind: Kind }) {
     list: kind,
     toggles: [
       ["unwatched", "Unwatched"],
-      ["inProgress", "In progress"],
       ["favorites", "Favorites"],
     ],
     pick: genres.length
@@ -158,8 +157,7 @@ function Library({ kind }: { kind: Kind }) {
     sorts: SORTS.map((x) => [x, x]),
   };
   const { state, applied, change } = useControls(spec, profile.id, upgrade);
-  const sorting =
-    applied.sort === "Last watched" || applied.on.has("unwatched") || applied.on.has("inProgress");
+  const sorting = applied.sort === "Last watched" || applied.on.has("unwatched");
   useEffect(() => void (byWatching.current = sorting), [sorting]);
 
   // With Hide on, the unfiltered lists leave kids' titles out; the Kids filter asks for them by kidsContent.

@@ -43,7 +43,6 @@ function Lists({ videos }: { videos: boolean }) {
         list: "videos",
         toggles: [
           ["unwatched", "Unwatched"],
-          ["inProgress", "In progress"],
           ["favorites", "Favorites"],
         ],
         pick: {
@@ -85,7 +84,6 @@ function Lists({ videos }: { videos: boolean }) {
               {
                 channelId: applied.pick,
                 unwatched: unwatched || undefined,
-                inProgress: applied.on.has("inProgress") || undefined,
                 sort: applied.sort as Sort,
               } satisfies VideoQuery
             }

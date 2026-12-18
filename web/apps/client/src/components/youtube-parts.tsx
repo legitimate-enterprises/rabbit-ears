@@ -29,7 +29,6 @@ export type Sort = Schemas["YouTubeVideoSort"];
 export type VideoQuery = {
   channelId?: string;
   unwatched?: boolean;
-  inProgress?: boolean;
   sort?: Sort;
 };
 
@@ -37,9 +36,7 @@ const PAGE = 60;
 
 /** What watching changes in a list of videos: their own marks, and, where the list is picked or ordered by watching, which they are. */
 const videosWatch = (query: VideoQuery, shown: Video[]): WatchScope =>
-  query.unwatched || query.inProgress || query.sort === "played"
-    ? "aggregate"
-    : shown.map((v) => v.id);
+  query.unwatched || query.sort === "played" ? "aggregate" : shown.map((v) => v.id);
 const RING = "M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16z";
 const HALF = "M12 4a8 8 0 0 0 0 16z";
 
@@ -167,7 +164,7 @@ export function useStartedChannels(enabled = true) {
 
 const Empty = () => <p className="sub">No videos match.</p>;
 
-/** Few videos are in progress or favorites, so all of them load. */
+/** Few videos are favorites, so all of them load. */
 function AllVideos({ query, favorite }: { query: VideoQuery; favorite: boolean }) {
   const session = useSession();
   const { api } = session;
@@ -275,7 +272,7 @@ function PagedVideos({
   );
 }
 
-/** Videos per the query: all of them for a few in progress or favorites, else a page at a time. */
+/** Videos per the query: all of them for the few favorites, else a page at a time. */
 export function VideoList({
   query,
   withChannel,
@@ -287,7 +284,7 @@ export function VideoList({
   favorite?: boolean;
   shown?: number;
 }) {
-  return favorite || query.inProgress ? (
+  return favorite ? (
     <AllVideos query={query} favorite={favorite} />
   ) : (
     <PagedVideos query={query} withChannel={withChannel} shown={shown} />

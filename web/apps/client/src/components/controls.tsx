@@ -125,6 +125,7 @@ export function useControls(
     const written = writeQuery(spec, next, url.searchParams);
     // An older address's marks leave with the first change.
     written.delete("kids");
+    written.delete("inProgress");
     url.search = written.toString();
     history.replaceState(history.state, "", url);
     setAsked(next);

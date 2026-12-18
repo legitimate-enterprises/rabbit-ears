@@ -64,7 +64,7 @@ describe("YouTube section", () => {
       [...document.querySelectorAll(".fcs > button.tag")].map((b) =>
         b.getAttribute("aria-pressed"),
       ),
-    ).toEqual(["true", "false", "false"]);
+    ).toEqual(["true", "false"]);
     calls.length = 0;
     await userEvent.setup().click(screen.getByRole("button", { name: "Unwatched" }));
     expect(location.search).toBe(`?channel=${uid(41)}&sort=length`);
@@ -158,7 +158,7 @@ describe("YouTube section", () => {
     expect(localStorage.getItem(`rabbit-ears.sort.${uid(1)}.channels`)).toBe("latest");
   });
 
-  it("reads every in-progress video and keeps the favorite ones, never a favorite of another kind", async () => {
+  it("reads every video and keeps the favorite ones, never a favorite of another kind, with no In progress filter", async () => {
     renderApp(
       "/youtube?inProgress=1&favorites=1",
       base({
@@ -176,11 +176,12 @@ describe("YouTube section", () => {
     );
     await screen.findByRole("link", { name: /Second/ });
     expect(text(document.querySelectorAll(".grid.vids b"))).toEqual(["Second"]);
-    const asked = calls.filter((c) => c.key === "GET /youtube/videos");
-    expect(asked.map((c) => new URLSearchParams(c.query).get("inProgress"))).toEqual([
-      "true",
-      "true",
+    expect(text(document.querySelectorAll(".fcs > button.tag"))).toEqual([
+      "Unwatched",
+      "Favorites",
     ]);
+    const asked = calls.filter((c) => c.key === "GET /youtube/videos");
+    expect(asked.map((c) => new URLSearchParams(c.query).get("inProgress"))).toEqual([null, null]);
     expect(calls.find((c) => c.key.endsWith("/favorites"))!.query).toContain("kind=video");
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     const u = userEvent.setup();
