@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { API_BASE } from "./packages/core/src/api.ts";
+import { tmdbStubPort } from "./playwright/tmdb-stub.ts";
 
 // Real server (built from ../server, fresh database, the fixtures as media) behind the client's
 // Vite dev server, which proxies /api to it and /admin to the admin app's dev server.
@@ -44,7 +45,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `rm -rf ${data} && mkdir -p ${data} && (cd ../server && go build -o ${data}/rabbit-ears ./cmd/rabbit-ears) && RABBIT_EARS_PORT=${API} RABBIT_EARS_DB=${data}/re.db RABBIT_EARS_DATA=${data} ${data}/rabbit-ears`,
+      command: `rm -rf ${data} && mkdir -p ${data} && (cd ../server && go build -o ${data}/rabbit-ears ./cmd/rabbit-ears) && RABBIT_EARS_PORT=${API} RABBIT_EARS_DB=${data}/re.db RABBIT_EARS_DATA=${data} RABBIT_EARS_TMDB_URL=http://127.0.0.1:${tmdbStubPort} ${data}/rabbit-ears`,
       url: `http://localhost:${API}${API_BASE}/health`,
       timeout: 180_000,
     },
