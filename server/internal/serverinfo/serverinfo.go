@@ -24,6 +24,12 @@ type Info struct {
 	// TMDBKey is the saved TMDB API key, empty when none is saved. It is a
 	// secret: never served or logged.
 	TMDBKey string
+	// RequestsEnabled lets adults browse TMDB and request titles. It can be
+	// on only while TMDBKey is saved.
+	RequestsEnabled bool
+	// RequestsAutoApprove makes every new request start approved. It
+	// stands whether or not requests are on.
+	RequestsAutoApprove bool
 	// Metadata is where titles' metadata and artwork come from.
 	Metadata Sources
 	// ReadAheadSeconds is how far past the newest segment a player fetched
@@ -50,10 +56,10 @@ func (r *Repo) Get() (*Info, error) {
 	var i Info
 	var created, modified int64
 	e := &i.Email
-	if err := r.d.QueryRow(`SELECT name, tasks_paused, gravatar, COALESCE(tmdb_key, ''), metadata_source, metadata_mode, read_ahead_seconds, max_transcodes,
+	if err := r.d.QueryRow(`SELECT name, tasks_paused, gravatar, COALESCE(tmdb_key, ''), requests_enabled, requests_auto_approve, metadata_source, metadata_mode, read_ahead_seconds, max_transcodes,
 		transcode_cache_cap_bytes, email_enabled, COALESCE(smtp_host, ''), smtp_port, smtp_encryption, COALESCE(smtp_username, ''),
 		COALESCE(smtp_password, ''), COALESCE(email_from, ''), created_at, modified_at FROM server_info WHERE id = 1`).
-		Scan(&i.Name, &i.TasksPaused, &i.Gravatar, &i.TMDBKey, &i.Metadata.Source, &i.Metadata.Mode, &i.ReadAheadSeconds, &i.MaxTranscodes,
+		Scan(&i.Name, &i.TasksPaused, &i.Gravatar, &i.TMDBKey, &i.RequestsEnabled, &i.RequestsAutoApprove, &i.Metadata.Source, &i.Metadata.Mode, &i.ReadAheadSeconds, &i.MaxTranscodes,
 			&i.TranscodeCacheCapBytes, &e.Enabled, &e.Host, &e.Port, &e.Encryption, &e.Username, &e.Password, &e.From, &created, &modified); err != nil {
 		return nil, db.Wrap(err)
 	}
@@ -97,6 +103,17 @@ func (r *Repo) Update(i *Info, by *uid.ID) error {
 // db.ErrNotFound before first run.
 func (r *Repo) SetTMDBKey(key string) error {
 	return db.ExecOne(r.d, `UPDATE server_info SET tmdb_key = NULLIF(?, ''), modified_at = ? WHERE id = 1`, key, db.Ms(time.Now().UTC()))
+}
+
+// SetRequests turns requests on or off; db.ErrNotFound before first run.
+func (r *Repo) SetRequests(on bool) error {
+	return db.ExecOne(r.d, `UPDATE server_info SET requests_enabled = ?, modified_at = ? WHERE id = 1`, on, db.Ms(time.Now().UTC()))
+}
+
+// SetRequestsAutoApprove turns automatic approval of new requests on or
+// off; db.ErrNotFound before first run.
+func (r *Repo) SetRequestsAutoApprove(on bool) error {
+	return db.ExecOne(r.d, `UPDATE server_info SET requests_auto_approve = ?, modified_at = ? WHERE id = 1`, on, db.Ms(time.Now().UTC()))
 }
 
 // Metadata sources and modes.

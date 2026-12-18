@@ -395,7 +395,7 @@ var V1 = Schema{
 		"chapter":         {"thumbnail_path", "created_at", "modified_at"},
 		"station_program": {"created_at", "modified_at"},
 		"server_info": {"created_at", "modified_at", "tasks_paused", "tmdb_key", "gravatar", "read_ahead_seconds", "max_transcodes",
-			"transcode_cache_cap_bytes", "email_enabled", "smtp_host", "smtp_port", "smtp_encryption", "smtp_username", "smtp_password",
+			"transcode_cache_cap_bytes", "requests_enabled", "requests_auto_approve", "email_enabled", "smtp_host", "smtp_port", "smtp_encryption", "smtp_username", "smtp_password",
 			"email_from", "server_id", "tls_key", "tls_certificate", "created_by", "modified_by"},
 		"account":          {"pin_failures", "pin_locked_until"},
 		"household_member": {"created_at"},

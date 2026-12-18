@@ -364,3 +364,92 @@ func TestNewAdminOperationsAreAdminOnly(t *testing.T) {
 		e.expect(401, c.method, c.path, "", map[string]any{"serverName": "x"}, nil)
 	}
 }
+
+// Requests need a TMDB key saved in Settings; one from the environment does
+// not count, and removing the saved key turns requests off.
+func TestRequestsNeedOwnKey(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Sampler = &fakeSampler{}
+	srv, _ := fakeTMDB(t, "good", "env")
+	e.svc.TMDB.Client, e.svc.TMDB.FallbackKey = tmdb.New(tmdb.Config{BaseURL: srv.URL}), "env"
+	must(t, e.svc.Server.Save("Den"))
+	must(t, e.svc.TMDB.Load())
+	raw := e.expect(400, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "requestsEnabled": true}, nil)
+	var bad api.Error
+	must(t, json.Unmarshal(raw, &bad))
+	if bad.Fields == nil || len(*bad.Fields) != 1 || (*bad.Fields)[0].Field != "requestsEnabled" {
+		t.Fatalf("a field error on requestsEnabled: %s", raw)
+	}
+	var got api.Settings
+	e.expect(200, "GET", "/settings", e.admin.token, nil, &got)
+	if got.RequestsEnabled || got.Metadata.OwnTmdbKey || !got.Metadata.HasTmdbKey {
+		t.Fatalf("a fallback key is not an own key: %+v", got)
+	}
+}
+
+func TestRequestsOnWithKeyInSameCall(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Sampler = &fakeSampler{}
+	srv, _ := fakeTMDB(t, "good")
+	e.svc.TMDB.Client = tmdb.New(tmdb.Config{BaseURL: srv.URL})
+	must(t, e.svc.Server.Save("Den"))
+	var got api.Settings
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "good", "requestsEnabled": true}, &got)
+	if !got.RequestsEnabled || !got.Metadata.OwnTmdbKey {
+		t.Fatalf("%+v", got)
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den"}, &got)
+	if !got.RequestsEnabled {
+		t.Fatal("absent keeps the setting")
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "requestsEnabled": false}, &got)
+	if got.RequestsEnabled || !got.Metadata.OwnTmdbKey {
+		t.Fatalf("false turns requests off and keeps the key: %+v", got)
+	}
+}
+
+func TestRemovingKeyTurnsRequestsOff(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Sampler = &fakeSampler{}
+	srv, _ := fakeTMDB(t, "good")
+	e.svc.TMDB.Client = tmdb.New(tmdb.Config{BaseURL: srv.URL})
+	must(t, e.svc.Server.Save("Den"))
+	var got api.Settings
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "good", "requestsEnabled": true}, &got)
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": ""}, &got)
+	if got.RequestsEnabled || got.Metadata.OwnTmdbKey {
+		t.Fatalf("%+v", got)
+	}
+	if e.svc.TMDB.RequestsOn() {
+		t.Fatal("requests are on with no key")
+	}
+	e.expect(400, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "", "requestsEnabled": true}, nil)
+}
+
+// Auto-approve is its own setting: it needs neither requests on nor a key,
+// and removing the key leaves it.
+func TestRequestsAutoApproveIndependent(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Sampler = &fakeSampler{}
+	srv, _ := fakeTMDB(t, "good")
+	e.svc.TMDB.Client = tmdb.New(tmdb.Config{BaseURL: srv.URL})
+	must(t, e.svc.Server.Save("Den"))
+	var got api.Settings
+	e.expect(200, "GET", "/settings", e.admin.token, nil, &got)
+	if got.RequestsAutoApprove || e.svc.TMDB.AutoApprove() {
+		t.Fatal("starts off")
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "requestsAutoApprove": true}, &got)
+	if !got.RequestsAutoApprove || got.RequestsEnabled || got.Metadata.OwnTmdbKey || !e.svc.TMDB.AutoApprove() {
+		t.Fatalf("%+v", got)
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "good", "requestsEnabled": true}, &got)
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": ""}, &got)
+	if !got.RequestsAutoApprove || got.RequestsEnabled {
+		t.Fatalf("removing the key leaves auto-approve: %+v", got)
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "requestsAutoApprove": false}, &got)
+	if got.RequestsAutoApprove || e.svc.TMDB.AutoApprove() {
+		t.Fatalf("false turns it off: %+v", got)
+	}
+}

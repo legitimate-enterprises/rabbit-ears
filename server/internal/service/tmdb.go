@@ -14,6 +14,9 @@ import (
 // ErrKeyRejected is a TMDB key TMDB itself refused.
 var ErrKeyRejected = errors.New("TMDB rejected this key")
 
+// ErrRequestsOff is a discovery or request operation while requests are off.
+var ErrRequestsOff = errors.New("requests are off")
+
 // TMDBService keeps the running TMDB client on the key saved in Settings,
 // or on FallbackKey while none is saved.
 type TMDBService struct {
@@ -29,6 +32,25 @@ func NewTMDBService(repo *serverinfo.Repo) *TMDBService { return &TMDBService{re
 
 // Configured reports whether the client has a key.
 func (s *TMDBService) Configured() bool { return s.Client != nil && s.Client.Enabled() }
+
+// OwnKey reports whether a key is saved in Settings; the fallback does not
+// count.
+func (s *TMDBService) OwnKey() bool {
+	info, err := s.repo.Get()
+	return err == nil && info.TMDBKey != ""
+}
+
+// RequestsOn reports whether requests are on and a saved key backs them.
+func (s *TMDBService) RequestsOn() bool {
+	info, err := s.repo.Get()
+	return err == nil && info.RequestsEnabled && info.TMDBKey != ""
+}
+
+// AutoApprove reports whether new requests start approved, as stored.
+func (s *TMDBService) AutoApprove() bool {
+	info, err := s.repo.Get()
+	return err == nil && info.RequestsAutoApprove
+}
 
 // Load puts the saved key, else the fallback, on the client. Before first
 // run nothing is saved.

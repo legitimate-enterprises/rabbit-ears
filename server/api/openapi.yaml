@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Rabbit Ears API
-  version: 0.55.1
+  version: 0.56.0
   description: |
     REST API of the Rabbit Ears media server. This document's version is the
     server's. A breaking change takes a new path; additive changes bump the
@@ -7672,6 +7672,10 @@ components:
             - not_implemented
             - internal
             - off_air
+            - requests_off
+            - in_library
+            - request_declined
+            - upstream_unavailable
         message: { type: string }
         fields:
           type: array
@@ -7879,7 +7883,7 @@ components:
 
     Me:
       type: object
-      required: [device, account, activeProfileId, profiles]
+      required: [device, account, activeProfileId, profiles, requests]
       properties:
         device: { $ref: "#/components/schemas/Device" }
         account: { $ref: "#/components/schemas/Account" }
@@ -7899,6 +7903,11 @@ components:
         serverKey:
           $ref: "#/components/schemas/ServerKey"
           description: On every Me from 0.40.0.
+        requests:
+          type: boolean
+          description: >-
+            Requests are on and the active profile is an adult. Clients show
+            Discover only while it is true.
 
     ServerKey:
       type: object
@@ -10169,8 +10178,9 @@ components:
       description: |
         Server settings. Only serverName, tasksPaused, gravatar, the
         read-ahead, the transcode limit and cache cap, the metadata source
-        and mode, the write-only TMDB key and email are editable.
-      required: [serverName, tasksPaused, dataDir, port, databasePath, storage, hardware, metadata, maxTranscodes, transcodeCacheCapBytes, readAheadSeconds, email]
+        and mode, the write-only TMDB key, requests, automatic approval and
+        email are editable.
+      required: [serverName, tasksPaused, dataDir, port, databasePath, storage, hardware, metadata, maxTranscodes, transcodeCacheCapBytes, readAheadSeconds, requestsEnabled, requestsAutoApprove, email]
       properties:
         serverName: { type: string }
         tasksPaused:
@@ -10216,6 +10226,18 @@ components:
             Always present. Whether adults with a Gravatar show it as their
             picture (Account.avatarUrl). The server fetches and caches each
             picture; clients never contact gravatar.com.
+        requestsEnabled:
+          type: boolean
+          description: >-
+            Whether adults may browse TMDB and request titles. Starts off. It
+            is on only while an own TMDB key is saved (metadata.ownTmdbKey);
+            removing the key turns it off.
+        requestsAutoApprove:
+          type: boolean
+          description: >-
+            Whether a new request starts approved instead of pending. Starts
+            off. It stands whether or not requests are on, and removing the
+            TMDB key leaves it. Turning it on leaves pending requests pending.
         email: { $ref: "#/components/schemas/EmailSettings" }
 
     SettingsInput:
@@ -10256,6 +10278,15 @@ components:
         metadataMode:
           $ref: "#/components/schemas/MetadataMode"
           description: Absent keeps the setting.
+        requestsEnabled:
+          type: boolean
+          description: >-
+            Absent keeps the setting. True needs a TMDB key saved in Settings,
+            or sent in the same call; otherwise it is a bad_request on
+            requestsEnabled. Removing the key turns requests off.
+        requestsAutoApprove:
+          type: boolean
+          description: Absent keeps the setting. Needs neither requests on nor a TMDB key.
         email: { $ref: "#/components/schemas/EmailSettingsInput" }
 
     EmailSettings:
@@ -10329,11 +10360,14 @@ components:
 
     MetadataSources:
       type: object
-      required: [hasTmdbKey, tmdbConfigured]
+      required: [hasTmdbKey, ownTmdbKey, tmdbConfigured]
       properties:
         hasTmdbKey:
           type: boolean
           description: A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served.
+        ownTmdbKey:
+          type: boolean
+          description: A TMDB key is saved in Settings; one from the server's environment does not count. Requests need it.
         tmdbConfigured:
           type: boolean
           deprecated: true

@@ -5007,7 +5007,7 @@ export interface components {
         Id: string;
         Error: {
             /** @enum {string} */
-            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air";
+            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air" | "requests_off" | "in_library" | "request_declined" | "upstream_unavailable";
             message: string;
             /** @description Per-field problems for bad_request. */
             fields?: components["schemas"]["FieldError"][];
@@ -5167,6 +5167,8 @@ export interface components {
             locked?: boolean;
             /** @description On every Me from 0.40.0. */
             serverKey?: components["schemas"]["ServerKey"];
+            /** @description Requests are on and the active profile is an adult. Clients show Discover only while it is true. */
+            requests: boolean;
         };
         /** @description The server's identity and TLS key, the same for the server's lifetime. The server's one port takes TLS with this certificate as well as plain HTTP. A client keeps this at sign in, trusts only this key over TLS, and finds the server again on the local network by serverId: Bonjour's TXT record id, then Health.serverId over a connection with this key. */
         ServerKey: {
@@ -6896,7 +6898,8 @@ export interface components {
         /**
          * @description Server settings. Only serverName, tasksPaused, gravatar, the
          *     read-ahead, the transcode limit and cache cap, the metadata source
-         *     and mode, the write-only TMDB key and email are editable.
+         *     and mode, the write-only TMDB key, requests, automatic approval and
+         *     email are editable.
          */
         Settings: {
             serverName: string;
@@ -6927,6 +6930,10 @@ export interface components {
             readAheadSeconds: number;
             /** @description Always present. Whether adults with a Gravatar show it as their picture (Account.avatarUrl). The server fetches and caches each picture; clients never contact gravatar.com. */
             gravatar?: boolean;
+            /** @description Whether adults may browse TMDB and request titles. Starts off. It is on only while an own TMDB key is saved (metadata.ownTmdbKey); removing the key turns it off. */
+            requestsEnabled: boolean;
+            /** @description Whether a new request starts approved instead of pending. Starts off. It stands whether or not requests are on, and removing the TMDB key leaves it. Turning it on leaves pending requests pending. */
+            requestsAutoApprove: boolean;
             email: components["schemas"]["EmailSettings"];
         };
         SettingsInput: {
@@ -6956,6 +6963,10 @@ export interface components {
             metadataSource?: components["schemas"]["MetadataSource"];
             /** @description Absent keeps the setting. */
             metadataMode?: components["schemas"]["MetadataMode"];
+            /** @description Absent keeps the setting. True needs a TMDB key saved in Settings, or sent in the same call; otherwise it is a bad_request on requestsEnabled. Removing the key turns requests off. */
+            requestsEnabled?: boolean;
+            /** @description Absent keeps the setting. Needs neither requests on nor a TMDB key. */
+            requestsAutoApprove?: boolean;
             email?: components["schemas"]["EmailSettingsInput"];
         };
         /** @description The mail server the server sends invites, password resets, friend requests and profile offers through, as from serverName at `from`. Mail goes only while enabled and the server has a publicUrl, which its links need. */
@@ -7025,6 +7036,8 @@ export interface components {
         MetadataSources: {
             /** @description A TMDB key is in use, saved in Settings or else from the server's environment; the key itself is never served. */
             hasTmdbKey: boolean;
+            /** @description A TMDB key is saved in Settings; one from the server's environment does not count. Requests need it. */
+            ownTmdbKey: boolean;
             /**
              * @deprecated
              * @description hasTmdbKey.

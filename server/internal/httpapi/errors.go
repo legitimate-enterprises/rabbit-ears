@@ -88,6 +88,8 @@ func responseError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, service.ErrMailOff), errors.Is(err, service.ErrMailUnset), errors.Is(err, service.ErrNoAddress),
 		errors.As(err, &unsent):
 		writeError(w, fail(http.StatusConflict, api.ErrorCodeConflict, err.Error()))
+	case errors.Is(err, service.ErrRequestsOff):
+		writeError(w, fail(http.StatusForbidden, api.ErrorCodeRequestsOff, err.Error()))
 	case errors.Is(err, service.ErrPINRequired):
 		writeError(w, fail(http.StatusForbidden, api.ErrorCodePinRequired, err.Error()))
 	case errors.Is(err, service.ErrPINLocked):

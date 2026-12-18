@@ -29,10 +29,11 @@ func (s *Server) settings() (api.Settings, error) {
 	}
 	out := api.Settings{ServerName: info.Name, TasksPaused: info.TasksPaused, Gravatar: &info.Gravatar, DataDir: s.svc.DataDir, Port: s.svc.Port, DatabasePath: s.svc.DatabasePath, PublicUrl: optStr(s.svc.PublicURL),
 		MaxTranscodes: info.MaxTranscodes, TranscodeCacheCapBytes: info.TranscodeCacheCapBytes, ReadAheadSeconds: info.ReadAheadSeconds,
+		RequestsEnabled: info.RequestsEnabled, RequestsAutoApprove: info.RequestsAutoApprove,
 		Storage: api.StorageFacts{TranscodeCacheBytes: s.svc.Playback.Engine.Usage(), TranscodeCacheCapBytes: info.TranscodeCacheCapBytes,
 			DiskFreeBytes: int64(f.DiskFree), DiskTotalBytes: int64(f.DiskTotal)}, //nolint:gosec // disk sizes fit int64
 		Hardware: api.HardwareFacts{CpuModel: f.CPUModel, Cores: f.Cores, MemoryBytes: int64(f.MemoryTotal), VideoToolbox: f.VideoToolbox}, //nolint:gosec // memory fits int64
-		Metadata: api.MetadataSources{HasTmdbKey: s.svc.TMDB.Configured(), Source: optEnum[api.MetadataSource](info.Metadata.Source),
+		Metadata: api.MetadataSources{HasTmdbKey: s.svc.TMDB.Configured(), OwnTmdbKey: info.TMDBKey != "", Source: optEnum[api.MetadataSource](info.Metadata.Source),
 			Mode: optEnum[api.MetadataMode](info.Metadata.Mode)}, Email: toEmailSettings(info.Email)}
 	out.Metadata.TmdbConfigured = out.Metadata.HasTmdbKey
 	return out, nil
@@ -78,6 +79,17 @@ func (s *Server) ReplaceSettings(ctx context.Context, r api.ReplaceSettingsReque
 		Mode: string(or(r.Body.MetadataMode, api.MetadataMode(info.Metadata.Mode)))}
 	if !sources.Valid() {
 		return nil, invalid("metadataSource", "metadata comes from local or remote, only or preferred")
+	}
+	ownKey := info.TMDBKey != ""
+	if key := r.Body.TmdbKey; key != nil {
+		ownKey = *key != ""
+	}
+	requests := or(r.Body.RequestsEnabled, info.RequestsEnabled)
+	if requests && !ownKey {
+		if r.Body.RequestsEnabled != nil {
+			return nil, invalid("requestsEnabled", "needs a TMDB key saved in Settings")
+		}
+		requests = false // removing the key turns requests off
 	}
 	email := emailFrom(r.Body.Email, info.Email)
 	if field, msg := email.Invalid(); field != "" {
@@ -129,6 +141,18 @@ func (s *Server) ReplaceSettings(ctx context.Context, r api.ReplaceSettingsReque
 		}
 		s.svc.Playback.Engine.SetLimits(transcode.Limits{CacheCap: cacheCap, MaxVideo: maxVideo})
 		audit(ctx, fmt.Sprintf("Set the transcode limit to %d and the cache cap to %d bytes", maxVideo, cacheCap))
+	}
+	if requests != info.RequestsEnabled {
+		if err := s.svc.Server.SetRequests(requests); err != nil {
+			return nil, err
+		}
+		audit(ctx, fmt.Sprintf("Turned requests %s", map[bool]string{true: "on", false: "off"}[requests]))
+	}
+	if auto := or(r.Body.RequestsAutoApprove, info.RequestsAutoApprove); auto != info.RequestsAutoApprove {
+		if err := s.svc.Server.SetRequestsAutoApprove(auto); err != nil {
+			return nil, err
+		}
+		audit(ctx, fmt.Sprintf("Turned automatic request approval %s", map[bool]string{true: "on", false: "off"}[auto]))
 	}
 	if email != info.Email {
 		if err := s.svc.Server.SetEmail(email); err != nil {

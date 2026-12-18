@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/rabbitears-media/server/server/api"
+	"github.com/rabbitears-media/server/server/internal/tmdb"
 	"github.com/rabbitears-media/server/server/internal/uid"
 	"github.com/rabbitears-media/server/server/internal/watchstate"
 )
@@ -469,5 +470,34 @@ func TestWatchStatesUnderAShowOrSeason(t *testing.T) {
 	}
 	if got := under(c.g); len(got) != 0 {
 		t.Fatalf("a movie has nothing under it: %v", got)
+	}
+}
+
+// Me.requests is true only for an adult profile while requests are on.
+func TestMeRequests(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Sampler = &fakeSampler{}
+	srv, _ := fakeTMDB(t, "good")
+	e.svc.TMDB.Client = tmdb.New(tmdb.Config{BaseURL: srv.URL})
+	must(t, e.svc.Server.Save("Den"))
+	kid := e.kidDevice(e.plain, e.kid(e.plain, "Kit").Id)
+	requests := func(token string) bool {
+		var me api.Me
+		e.expect(200, "GET", "/me", token, nil, &me)
+		return me.Requests
+	}
+	if requests(e.plain.token) {
+		t.Fatal("requests start off")
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "tmdbKey": "good", "requestsEnabled": true}, nil)
+	if !requests(e.plain.token) || !requests(e.admin.token) {
+		t.Fatal("an adult sees requests when they are on")
+	}
+	if requests(kid) {
+		t.Fatal("a kid profile never does")
+	}
+	e.expect(200, "PUT", "/settings", e.admin.token, map[string]any{"serverName": "Den", "requestsEnabled": false}, nil)
+	if requests(e.plain.token) {
+		t.Fatal("not while requests are off")
 	}
 }
