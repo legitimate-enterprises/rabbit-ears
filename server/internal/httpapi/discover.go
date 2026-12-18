@@ -69,7 +69,7 @@ func (s *Server) details(ctx context.Context, kind string, tmdbID int64) (api.Di
 		return api.DiscoverDetails{}, fromTMDB(err)
 	}
 	out := api.DiscoverDetails{Genres: d.Genres, Seasons: mapAll(d.Seasons, func(v service.DiscoverSeason) api.DiscoverSeason {
-		return api.DiscoverSeason{Number: v.Number, Name: v.Name, Episodes: v.Episodes, AirDate: optStr(v.AirDate), InLibrary: v.InLibrary, Requested: v.Requested}
+		return api.DiscoverSeason{Number: v.Number, Name: v.Name, Episodes: v.Episodes, AirDate: optStr(v.AirDate), Available: v.Available, Requested: v.Requested}
 	})}
 	if out.Genres == nil {
 		out.Genres = []string{}

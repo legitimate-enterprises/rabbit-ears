@@ -65,8 +65,8 @@ func (e *env) ask(token string, id int64) api.MediaRequest {
 	return q
 }
 
-// inLibrary puts a movie matched to a TMDB id in the library.
-func (e *env) inLibrary(tmdbID int64) {
+// available puts a movie matched to a TMDB id in the library.
+func (e *env) available(tmdbID int64) {
 	e.t.Helper()
 	id := e.movie(e.library("movies"), "Dune")
 	must(e.t, e.svc.Items.Repo().SetMetadata(&item.Metadata{ItemID: id, Provider: "tmdb", ProviderID: &tmdbID, Status: item.Matched, Title: "Dune"}))
@@ -139,9 +139,9 @@ func TestCreateRequestCodes(t *testing.T) {
 	e.expect(400, "POST", "/requests", e.plain.token, map[string]any{"kind": "movie", "tmdbId": heistID, "seasons": []int{1}}, nil)
 	e.expect(404, "POST", "/requests", e.plain.token, map[string]any{"kind": "movie", "tmdbId": 999}, nil)
 
-	e.inLibrary(heistID)
+	e.available(heistID)
 	raw := e.expect(409, "POST", "/requests", e.plain.token, map[string]any{"kind": "movie", "tmdbId": heistID}, nil)
-	if errorCode(t, raw) != "in_library" {
+	if errorCode(t, raw) != "available" {
 		t.Fatalf("%s", raw)
 	}
 

@@ -104,7 +104,7 @@ func TestSearchDiscoverUnavailable(t *testing.T) {
 func TestGetDiscoverShape(t *testing.T) {
 	e := newEnv(t)
 	src := e.withDiscover()
-	e.inLibrary(heistID)
+	e.available(heistID)
 	q := e.ask(e.plain.token, duneID)
 	src.feeds["trending"] = []tmdb.Title{
 		{Kind: "movie", ID: duneID, Name: "Dune", Overview: "Sand.", ReleaseDate: "2021-10-22", PosterPath: "/dune.jpg", BackdropPath: "/dune-wide.jpg"},

@@ -141,8 +141,8 @@ func TestDetailsMarksSeasons(t *testing.T) {
 	if len(got.Seasons) != 3 || got.Name != "Lost" {
 		t.Fatalf("%+v", got)
 	}
-	for i, want := range []struct{ inLibrary, requested bool }{{true, false}, {false, true}, {false, false}} {
-		if s := got.Seasons[i]; s.InLibrary != want.inLibrary || s.Requested != want.requested || s.Number != i+1 {
+	for i, want := range []struct{ available, requested bool }{{true, false}, {false, true}, {false, false}} {
+		if s := got.Seasons[i]; s.Available != want.available || s.Requested != want.requested || s.Number != i+1 {
 			t.Errorf("season %d: %+v", i+1, s)
 		}
 	}

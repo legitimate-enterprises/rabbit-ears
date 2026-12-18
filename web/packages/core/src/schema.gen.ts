@@ -4835,7 +4835,7 @@ export interface paths {
         put?: never;
         /**
          * Asks for a movie, or seasons of a show, the library does not have.
-         * @description The active profile becomes a requester. A title with a request already answers that request, 200, with the caller added as a requester and any new seasons added; a show gaining seasons, or a movie whose title has left the library after it was `available`, starts again as `approved` for an admin or under automatic approval and `pending` for anyone else. Otherwise the request is new, 201, `approved` for an admin or under automatic approval and `pending` for anyone else. A show needs `seasons`, each one TMDB lists for it and none of them season 0; a movie takes none. Seasons the library already has are dropped. 409 `in_library` when nothing is left to ask for, and 409 `request_declined` when an admin declined the title's request. 404 when TMDB does not know the title, and 503 `upstream_unavailable` when TMDB cannot be asked. Kids get 403, and so does everyone, `requests_off`, while requests are off.
+         * @description The active profile becomes a requester. A title with a request already answers that request, 200, with the caller added as a requester and any new seasons added; a show gaining seasons, or a movie whose title has left the library after it was `available`, starts again as `approved` for an admin or under automatic approval and `pending` for anyone else. Otherwise the request is new, 201, `approved` for an admin or under automatic approval and `pending` for anyone else. A show needs `seasons`, each one TMDB lists for it and none of them season 0; a movie takes none. Seasons the library already has are dropped. 409 `available` when nothing is left to ask for, and 409 `request_declined` when an admin declined the title's request. 404 when TMDB does not know the title, and 503 `upstream_unavailable` when TMDB cannot be asked. Kids get 403, and so does everyone, `requests_off`, while requests are off.
          */
         post: operations["createRequest"];
         delete?: never;
@@ -5142,7 +5142,7 @@ export interface components {
         Id: string;
         Error: {
             /** @enum {string} */
-            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air" | "requests_off" | "in_library" | "request_declined" | "upstream_unavailable";
+            code: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "pin_required" | "pin_locked" | "device_locked" | "too_many_requests" | "payload_too_large" | "not_implemented" | "internal" | "off_air" | "requests_off" | "available" | "request_declined" | "upstream_unavailable";
             message: string;
             /** @description Per-field problems for bad_request. */
             fields?: components["schemas"]["FieldError"][];
@@ -8660,7 +8660,7 @@ export interface components {
             /** @description `YYYY-MM-DD`. */
             airDate?: string;
             /** @description The library has an episode of the season. */
-            inLibrary: boolean;
+            available: boolean;
             /** @description The title's request holds the season. */
             requested: boolean;
         };

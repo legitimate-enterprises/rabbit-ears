@@ -237,10 +237,10 @@ func TestCreateShowNeedsValidSeasons(t *testing.T) {
 	}
 }
 
-func TestCreateMovieInLibrary(t *testing.T) {
+func TestCreateMovieAvailable(t *testing.T) {
 	e := newReqEnv(t)
 	e.libraryMovie(dune)
-	if _, _, err := e.s.Create(t.Context(), e.ann, "movie", dune, nil); !errors.Is(err, service.ErrInLibrary) {
+	if _, _, err := e.s.Create(t.Context(), e.ann, "movie", dune, nil); !errors.Is(err, service.ErrAvailable) {
 		t.Fatal(err)
 	}
 }
@@ -254,7 +254,7 @@ func TestCreateShowDropsLibrarySeasons(t *testing.T) {
 	}
 	e2 := newReqEnv(t)
 	e2.libraryShow(lost, 1)
-	if _, _, err := e2.s.Create(t.Context(), e2.ann, "show", lost, []int{1}); !errors.Is(err, service.ErrInLibrary) {
+	if _, _, err := e2.s.Create(t.Context(), e2.ann, "show", lost, []int{1}); !errors.Is(err, service.ErrAvailable) {
 		t.Errorf("%v", err)
 	}
 }

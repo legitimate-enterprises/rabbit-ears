@@ -93,8 +93,8 @@ func responseError(w http.ResponseWriter, r *http.Request, err error) {
 		responseError(w, r, invalid(bad.Field, bad.Message))
 	case errors.Is(err, service.ErrNotAllowed):
 		writeError(w, errForbidden)
-	case errors.Is(err, service.ErrInLibrary):
-		writeError(w, fail(http.StatusConflict, api.ErrorCodeInLibrary, err.Error()))
+	case errors.Is(err, service.ErrAvailable):
+		writeError(w, fail(http.StatusConflict, api.ErrorCodeAvailable, err.Error()))
 	case errors.Is(err, service.ErrRequestDeclined):
 		writeError(w, fail(http.StatusConflict, api.ErrorCodeRequestDeclined, err.Error()))
 	case errors.Is(err, service.ErrRequestsOff):

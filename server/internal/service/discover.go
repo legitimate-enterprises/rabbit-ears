@@ -44,7 +44,7 @@ type DiscoverRow struct {
 // whether a request holds it.
 type DiscoverSeason struct {
 	tmdb.SeasonRef
-	InLibrary, Requested bool
+	Available, Requested bool
 }
 
 // DiscoverDetails is a title page.
@@ -180,7 +180,7 @@ func (s *DiscoverService) Details(ctx context.Context, who uid.ID, kind string, 
 	if kind != "show" {
 		return out, nil
 	}
-	have, err := s.requests.SeasonsInLibrary(tmdbID)
+	have, err := s.requests.SeasonsAvailable(tmdbID)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (s *DiscoverService) Details(ctx context.Context, who uid.ID, kind string, 
 	}
 	out.Seasons = make([]DiscoverSeason, 0, len(det.Seasons))
 	for _, v := range det.Seasons {
-		out.Seasons = append(out.Seasons, DiscoverSeason{SeasonRef: v, InLibrary: have[v.Number], Requested: asked[v.Number]})
+		out.Seasons = append(out.Seasons, DiscoverSeason{SeasonRef: v, Available: have[v.Number], Requested: asked[v.Number]})
 	}
 	return out, nil
 }

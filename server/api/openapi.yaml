@@ -7103,7 +7103,7 @@ paths:
         `approved` for an admin or under automatic approval and `pending`
         for anyone else. A show needs `seasons`, each one TMDB lists for it
         and none of them season 0; a movie takes none. Seasons the library
-        already has are dropped. 409 `in_library` when nothing is left to
+        already has are dropped. 409 `available` when nothing is left to
         ask for, and 409 `request_declined` when an admin declined the
         title's request. 404 when TMDB does not know the title, and 503
         `upstream_unavailable` when TMDB cannot be asked. Kids get 403, and
@@ -7906,7 +7906,7 @@ components:
             - internal
             - off_air
             - requests_off
-            - in_library
+            - available
             - request_declined
             - upstream_unavailable
         message: { type: string }
@@ -12498,13 +12498,13 @@ components:
 
     DiscoverSeason:
       type: object
-      required: [number, name, episodes, inLibrary, requested]
+      required: [number, name, episodes, available, requested]
       properties:
         number: { type: integer, minimum: 1 }
         name: { type: string }
         episodes: { type: integer }
         airDate: { type: string, description: "`YYYY-MM-DD`." }
-        inLibrary: { type: boolean, description: The library has an episode of the season. }
+        available: { type: boolean, description: The library has an episode of the season. }
         requested: { type: boolean, description: The title's request holds the season. }
 
     DiscoverDetails:

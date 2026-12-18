@@ -16,8 +16,8 @@ import (
 )
 
 var (
-	// ErrInLibrary is a request for a title the library already has.
-	ErrInLibrary = errors.New("the library already has it")
+	// ErrAvailable is a request for a title the library already has.
+	ErrAvailable = errors.New("it is already available")
 	// ErrRequestDeclined is a request for a title whose request an admin declined.
 	ErrRequestDeclined = errors.New("an admin declined the request for this title")
 	// ErrNotAllowed is a request operation by a kid, or an admin-only one by
@@ -155,16 +155,16 @@ func (s *RequestService) Create(ctx context.Context, who Caller, kind string, tm
 			return nil, false, err
 		}
 		if len(ids) > 0 {
-			return nil, false, ErrInLibrary
+			return nil, false, ErrAvailable
 		}
 	} else {
-		have, err := s.SeasonsInLibrary(tmdbID)
+		have, err := s.SeasonsAvailable(tmdbID)
 		if err != nil {
 			return nil, false, err
 		}
 		seasons = slices.DeleteFunc(seasons, func(n int) bool { return have[n] })
 		if len(seasons) == 0 {
-			return nil, false, ErrInLibrary
+			return nil, false, ErrAvailable
 		}
 	}
 
@@ -372,9 +372,9 @@ func (s *RequestService) libraryItems(kind string, tmdbIDs []int64) (map[int64]u
 	return out, err
 }
 
-// SeasonsInLibrary reports which seasons of the show matched to tmdbID have
+// SeasonsAvailable reports which seasons of the show matched to tmdbID have
 // an episode in the library.
-func (s *RequestService) SeasonsInLibrary(tmdbID int64) (map[int]bool, error) {
+func (s *RequestService) SeasonsAvailable(tmdbID int64) (map[int]bool, error) {
 	rows, err := s.d.Query(`SELECT DISTINCT se.season_number FROM item sh
 		JOIN item_metadata m ON m.item_id = sh.id AND m.provider = 'tmdb' AND m.status = 'matched' AND m.provider_id = ?
 		JOIN item se ON se.parent_id = sh.id AND se.kind = 'season' AND se.season_number IS NOT NULL
@@ -453,7 +453,7 @@ func (s *RequestService) reconcile(q *mediarequest.Request) (bool, error) {
 			return false, err
 		}
 	} else {
-		have, err := s.SeasonsInLibrary(q.TMDBID)
+		have, err := s.SeasonsAvailable(q.TMDBID)
 		if err != nil {
 			return false, err
 		}
