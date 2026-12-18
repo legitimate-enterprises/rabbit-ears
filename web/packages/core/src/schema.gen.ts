@@ -4736,6 +4736,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fixed discovery rows of TMDB titles, each marked with what the library and the requests say of it.
+         * @description Rows are `trending`, `popular_movies`, `popular_shows`, `upcoming_movies` and `upcoming_shows`, refreshed daily and read from the last good answer when TMDB is down. A row TMDB cannot answer and has nothing stored for is left out; with every row gone the answer is 503 `upstream_unavailable`. Kids get 403, and so does everyone, `requests_off`, while requests are off.
+         */
+        get: operations["getDiscover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Searches TMDB's movies and shows by title.
+         * @description Each title is marked as getDiscover marks it. 503 `upstream_unavailable` when TMDB cannot be asked and has no stored answer. Kids get 403, and so does everyone, `requests_off`, while requests are off.
+         */
+        get: operations["searchDiscover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/movies/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdbId: components["parameters"]["TmdbTitleId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A movie's page from TMDB, marked as getDiscover marks it.
+         * @description A TMDB id TMDB does not know is 404.
+         */
+        get: operations["getDiscoverMovie"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discover/shows/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdbId: components["parameters"]["TmdbTitleId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A show's page from TMDB with its seasons, specials left out.
+         * @description Each season says whether the library has an episode of it and whether the title's request holds it. A TMDB id TMDB does not know is 404.
+         */
+        get: operations["getDiscoverShow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/requests": {
         parameters: {
             query?: never;
@@ -8532,6 +8616,61 @@ export interface components {
             /** Format: date-time */
             modifiedAt: string;
         };
+        /** @description The request for a title, as far as the caller may read it. */
+        DiscoverTitleRequest: {
+            id: components["schemas"]["Id"];
+            status: components["schemas"]["MediaRequestStatus"];
+            /** @description The active profile is a requester. */
+            mine: boolean;
+        };
+        DiscoverTitle: {
+            kind: components["schemas"]["TitleKind"];
+            /** Format: int64 */
+            tmdbId: number;
+            title: string;
+            overview?: string;
+            /** @description As TMDB gives it, `YYYY-MM-DD`. */
+            releaseDate?: string;
+            /** @description The server's artwork address of the poster. */
+            posterUrl?: string;
+            /** @description The server's artwork address of the backdrop. */
+            backdropUrl?: string;
+            /** @description The library's item for the title, when it has one matched to it. */
+            itemId?: components["schemas"]["Id"];
+            request?: components["schemas"]["DiscoverTitleRequest"];
+        };
+        DiscoverRow: {
+            /** @description The feed: `trending`, `popular_movies`, `popular_shows`, `upcoming_movies` or `upcoming_shows`. */
+            id: string;
+            titles: components["schemas"]["DiscoverTitle"][];
+        };
+        DiscoverRows: {
+            rows: components["schemas"]["DiscoverRow"][];
+        };
+        DiscoverSearchPage: {
+            titles: components["schemas"]["DiscoverTitle"][];
+            page: number;
+            /** @description TMDB's count of result pages. */
+            pages: number;
+        };
+        DiscoverSeason: {
+            number: number;
+            name: string;
+            episodes: number;
+            /** @description `YYYY-MM-DD`. */
+            airDate?: string;
+            /** @description The library has an episode of the season. */
+            inLibrary: boolean;
+            /** @description The title's request holds the season. */
+            requested: boolean;
+        };
+        DiscoverDetails: components["schemas"]["DiscoverTitle"] & {
+            /** @description A movie's, or a show's usual episode's. */
+            runtimeMinutes?: number;
+            genres: string[];
+            /** @description A show's, by number, specials left out; empty for a movie. */
+            seasons: components["schemas"]["DiscoverSeason"][];
+        };
         MediaRequestList: {
             items: components["schemas"]["MediaRequest"][];
         };
@@ -9064,6 +9203,7 @@ export interface components {
         LogQuery: string;
         Limit: number;
         Offset: number;
+        TmdbTitleId: number;
         ProfileId: components["schemas"]["Id"];
         LibraryId: components["schemas"]["Id"];
         ItemId: components["schemas"]["Id"];
@@ -17092,6 +17232,108 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getDiscover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverRows"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["UpstreamUnavailable"];
+        };
+    };
+    searchDiscover: {
+        parameters: {
+            query: {
+                q: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of titles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverSearchPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["UpstreamUnavailable"];
+        };
+    };
+    getDiscoverMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdbId: components["parameters"]["TmdbTitleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The movie. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverDetails"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["UpstreamUnavailable"];
+        };
+    };
+    getDiscoverShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tmdbId: components["parameters"]["TmdbTitleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The show. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverDetails"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["UpstreamUnavailable"];
         };
     };
     listRequests: {

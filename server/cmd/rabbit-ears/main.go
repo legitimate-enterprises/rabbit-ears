@@ -116,7 +116,7 @@ func publicURL() (string, error) {
 // reports each finished loop on wg. While client has no TMDB key, metadata
 // runs skip TMDB, and while the metadata settings use no remote data they
 // call no provider.
-func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *tmdb.Client, data string, stations, smart func(context.Context) (string, error),
+func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *tmdb.Client, data string, stations, smart, discover, requests func(context.Context) (string, error),
 	events *live.Hub, engine *transcode.Manager, paces *task.Paces) error {
 	if !client.Enabled() {
 		logstore.Log("server").Info("No TMDB key is set; no metadata will be fetched from TMDB until one is saved in Settings")
@@ -133,7 +133,7 @@ func startScanning(ctx context.Context, wg *sync.WaitGroup, d *sql.DB, client *t
 			return err
 		}})
 	runner := scan.NewRunner(sc, task.New(d))
-	runner.Stations, runner.Smart, runner.Events, runner.Paces = stations, smart, events, paces
+	runner.Stations, runner.Smart, runner.Discover, runner.Requests, runner.Events, runner.Paces = stations, smart, discover, requests, events, paces
 	runner.Purge = func(context.Context) (string, error) { return replica.Purge(d, time.Now()) }
 	runner.Paused = func() bool {
 		i, err := info.Get()
@@ -458,6 +458,8 @@ func run() error {
 	svc.Items.Images, svc.Items.ImageDir = client, filepath.Join(data, "images")
 	svc.Items.DiscoverDir = filepath.Join(data, "cache", "discover-images")
 	svc.Requests.Titles = client
+	svc.Discover.Source, svc.Discover.Images = client, client
+	svc.Discover.ImageDir, svc.Discover.ResponseDir = svc.Items.DiscoverDir, filepath.Join(data, "cache", "tmdb")
 	svc.Avatars = gravatar.New(filepath.Join(data, "cache", "gravatar"))
 	svc.Channels.IdentDir = filepath.Join(data, "cache", "idents")
 	defer svc.Playback.Engine.Close()
@@ -476,7 +478,7 @@ func run() error {
 	go func() { defer bg.Done(); expire(ctx, svc.Friends, svc.Offers, svc.Auth) }()
 	go func() { defer bg.Done(); air(ctx, svc.Stations) }()
 	go func() { defer bg.Done(); svc.Downloads.Run(ctx) }()
-	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Events, svc.Playback.Engine, svc.Tasks.Paces); err != nil {
+	if err := startScanning(ctx, &bg, d, client, data, svc.Channels.Schedule, svc.Smart.Run, svc.Discover.Refresh, svc.Requests.Reconcile, svc.Events, svc.Playback.Engine, svc.Tasks.Paces); err != nil {
 		stop()
 		bg.Wait()
 		return err

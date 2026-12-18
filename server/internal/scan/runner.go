@@ -40,6 +40,10 @@ const (
 	// reads; the hour keeps rules that count days current.
 	SmartKind = "smart"
 	smartName = "Smart lists"
+
+	DiscoverKind  = "discover" // kind of the Refresh discovery task
+	discoverName  = "Refresh discovery"
+	discoverEvery = 24 * time.Hour
 )
 
 // Runner owns the scan and metadata tasks: it keeps their rows in step with
@@ -62,6 +66,13 @@ type Runner struct {
 	// Smart, when set, is the hourly Smart lists task: it applies every
 	// smart list's rules again and reports what changed.
 	Smart func(context.Context) (string, error)
+	// Discover, when set, is the daily Refresh discovery task, and reports
+	// what it did.
+	Discover func(context.Context) (string, error)
+	// Requests, when set, runs after every library scan and Refresh
+	// metadata run, to mark the requests the library now answers. Its
+	// failure is logged and never fails the run.
+	Requests func(context.Context) (string, error)
 	// Events, when set, hears of each scan that changed its library.
 	Events *live.Hub
 	// Paces follows each running run's progress for its estimate of the
@@ -91,7 +102,8 @@ func ScanKind(libraryID uid.ID) string { return scanKindPrefix + libraryID.Strin
 // library scans promptly), the hourly metadata task, the on-demand Seek
 // previews and Local metadata tasks, with Stations set the hourly Schedule
 // stations task, with Purge set the daily Purge sync history task and with
-// Smart set the hourly Smart lists task, and removes the scan tasks of
+// Smart set the hourly Smart lists task, with Discover set the daily Refresh
+// discovery task, and removes the scan tasks of
 // deleted libraries.
 func (r *Runner) Sync() error {
 	libs, err := r.S.Libraries.List()
@@ -140,6 +152,11 @@ func (r *Runner) Sync() error {
 	}
 	if r.Purge != nil && byKind[PurgeKind] == nil {
 		if err := r.Tasks.Create(&task.Task{Name: purgeName, Kind: PurgeKind, IntervalSeconds: new(int(purgeEvery.Seconds())), Enabled: true, NextRunAt: &now}, nil); err != nil {
+			return err
+		}
+	}
+	if r.Discover != nil && byKind[DiscoverKind] == nil {
+		if err := r.Tasks.Create(&task.Task{Name: discoverName, Kind: DiscoverKind, IntervalSeconds: new(int(discoverEvery.Seconds())), Enabled: true, NextRunAt: &now}, nil); err != nil {
 			return err
 		}
 	}
@@ -287,6 +304,7 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 	}
 	report(0)
 	summary, more, runErr := r.work(ctx, t, report)
+	r.reconcileRequests(ctx, t)
 	if runErr == nil && !more {
 		report(1)
 	}
@@ -301,6 +319,17 @@ func (r *Runner) execute(ctx context.Context, t *task.Task) error {
 		logstore.Log("task").Error("Task failed", "task", t.Name, "err", runErr)
 	}
 	return r.Tasks.FinishRun(run.ID, msg, r.S.Now().UTC())
+}
+
+// reconcileRequests marks the requests the library now answers after a scan
+// or a metadata run, which may have added titles.
+func (r *Runner) reconcileRequests(ctx context.Context, t *task.Task) {
+	if r.Requests == nil || t.Kind != MetadataKind && !strings.HasPrefix(t.Kind, scanKindPrefix) {
+		return
+	}
+	if _, err := r.Requests(ctx); err != nil && ctx.Err() == nil {
+		logstore.Log("task").Warn("Could not mark available requests", "task", t.Name, "err", err)
+	}
 }
 
 // carried is where a run of a task that carries its work over between runs
@@ -349,6 +378,8 @@ func (r *Runner) work(ctx context.Context, t *task.Task, progress func(float64))
 		return plain(r.Purge(ctx))
 	case t.Kind == SmartKind && r.Smart != nil:
 		return plain(r.Smart(ctx))
+	case t.Kind == DiscoverKind && r.Discover != nil:
+		return plain(r.Discover(ctx))
 	case t.Kind == MetadataKind || t.Kind == PreviewsKind || t.Kind == LocalKind:
 		makeAll := r.S.MakePreviews
 		switch t.Kind {

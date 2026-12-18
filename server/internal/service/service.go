@@ -94,6 +94,7 @@ type Services struct {
 	Related      *RelatedService
 	Downloads    *DownloadService
 	Requests     *RequestService
+	Discover     *DiscoverService
 	Smart        *smart.Service
 	// Events is the stream every signed-in client follows; EventHold is
 	// how long a poll of it waits for something to tell.
@@ -182,6 +183,7 @@ func New(d *sql.DB) *Services {
 	}
 	s.Requests = NewRequestService(d, s.TMDB)
 	s.Requests.Events = events
+	s.Discover = NewDiscoverService(s.Requests, s.TMDB)
 	items.DiscoverOn = s.TMDB.RequestsOn
 	s.Mail = NewMailService(d, &s.PublicURL)
 	s.Auth.Mail, s.Friends.Mail, s.Offers.Mail = s.Mail, s.Mail, s.Mail

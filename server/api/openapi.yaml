@@ -82,6 +82,7 @@ tags:
   - name: stations
   - name: events
   - name: requests
+  - name: discover
   - name: sync
   - name: downloads
   - name: admin
@@ -6969,6 +6970,98 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /discover:
+    get:
+      operationId: getDiscover
+      tags: [discover]
+      summary: The fixed discovery rows of TMDB titles, each marked with what the library and the requests say of it.
+      description: >-
+        Rows are `trending`, `popular_movies`, `popular_shows`,
+        `upcoming_movies` and `upcoming_shows`, refreshed daily and read
+        from the last good answer when TMDB is down. A row TMDB cannot
+        answer and has nothing stored for is left out; with every row
+        gone the answer is 503 `upstream_unavailable`. Kids get 403, and so
+        does everyone, `requests_off`, while requests are off.
+      responses:
+        "200":
+          description: Rows.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverRows" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/UpstreamUnavailable" }
+
+  /discover/search:
+    get:
+      operationId: searchDiscover
+      tags: [discover]
+      summary: Searches TMDB's movies and shows by title.
+      description: >-
+        Each title is marked as getDiscover marks it. 503
+        `upstream_unavailable` when TMDB cannot be asked and has no stored
+        answer. Kids get 403, and so does everyone, `requests_off`, while
+        requests are off.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 1 }
+      responses:
+        "200":
+          description: One page of titles.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverSearchPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/UpstreamUnavailable" }
+
+  /discover/movies/{tmdbId}:
+    parameters:
+      - $ref: "#/components/parameters/TmdbTitleId"
+    get:
+      operationId: getDiscoverMovie
+      tags: [discover]
+      summary: A movie's page from TMDB, marked as getDiscover marks it.
+      description: A TMDB id TMDB does not know is 404.
+      responses:
+        "200":
+          description: The movie.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverDetails" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/UpstreamUnavailable" }
+
+  /discover/shows/{tmdbId}:
+    parameters:
+      - $ref: "#/components/parameters/TmdbTitleId"
+    get:
+      operationId: getDiscoverShow
+      tags: [discover]
+      summary: A show's page from TMDB with its seasons, specials left out.
+      description: >-
+        Each season says whether the library has an episode of it and
+        whether the title's request holds it. A TMDB id TMDB does not know is
+        404.
+      responses:
+        "200":
+          description: The show.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscoverDetails" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/UpstreamUnavailable" }
+
   /requests:
     get:
       operationId: listRequests
@@ -7506,6 +7599,11 @@ components:
       name: offset
       in: query
       schema: { type: integer, minimum: 0, default: 0 }
+    TmdbTitleId:
+      name: tmdbId
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
     ProfileId:
       name: profileId
       in: path
@@ -12345,6 +12443,84 @@ components:
           items: { $ref: "#/components/schemas/MediaRequestRequester" }
         createdAt: { type: string, format: date-time }
         modifiedAt: { type: string, format: date-time }
+
+    DiscoverTitleRequest:
+      type: object
+      description: The request for a title, as far as the caller may read it.
+      required: [id, status, mine]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        status: { $ref: "#/components/schemas/MediaRequestStatus" }
+        mine: { type: boolean, description: The active profile is a requester. }
+
+    DiscoverTitle:
+      type: object
+      required: [kind, tmdbId, title]
+      properties:
+        kind: { $ref: "#/components/schemas/TitleKind" }
+        tmdbId: { type: integer, format: int64 }
+        title: { type: string }
+        overview: { type: string }
+        releaseDate: { type: string, description: "As TMDB gives it, `YYYY-MM-DD`." }
+        posterUrl: { type: string, description: The server's artwork address of the poster. }
+        backdropUrl: { type: string, description: The server's artwork address of the backdrop. }
+        itemId:
+          $ref: "#/components/schemas/Id"
+          description: The library's item for the title, when it has one matched to it.
+        request: { $ref: "#/components/schemas/DiscoverTitleRequest" }
+
+    DiscoverRow:
+      type: object
+      required: [id, titles]
+      properties:
+        id: { type: string, description: "The feed: `trending`, `popular_movies`, `popular_shows`, `upcoming_movies` or `upcoming_shows`." }
+        titles:
+          type: array
+          items: { $ref: "#/components/schemas/DiscoverTitle" }
+
+    DiscoverRows:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/DiscoverRow" }
+
+    DiscoverSearchPage:
+      type: object
+      required: [titles, page, pages]
+      properties:
+        titles:
+          type: array
+          items: { $ref: "#/components/schemas/DiscoverTitle" }
+        page: { type: integer }
+        pages: { type: integer, description: TMDB's count of result pages. }
+
+    DiscoverSeason:
+      type: object
+      required: [number, name, episodes, inLibrary, requested]
+      properties:
+        number: { type: integer, minimum: 1 }
+        name: { type: string }
+        episodes: { type: integer }
+        airDate: { type: string, description: "`YYYY-MM-DD`." }
+        inLibrary: { type: boolean, description: The library has an episode of the season. }
+        requested: { type: boolean, description: The title's request holds the season. }
+
+    DiscoverDetails:
+      allOf:
+        - $ref: "#/components/schemas/DiscoverTitle"
+        - type: object
+          required: [genres, seasons]
+          properties:
+            runtimeMinutes: { type: integer, description: "A movie's, or a show's usual episode's." }
+            genres:
+              type: array
+              items: { type: string }
+            seasons:
+              type: array
+              description: A show's, by number, specials left out; empty for a movie.
+              items: { $ref: "#/components/schemas/DiscoverSeason" }
 
     MediaRequestList:
       type: object

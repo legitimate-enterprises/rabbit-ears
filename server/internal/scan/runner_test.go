@@ -740,3 +740,51 @@ func TestUnsavedProgressAndSummaryAreLogged(t *testing.T) {
 		}
 	}
 }
+
+// A library scan or a metadata run is followed by one Requests run, whose
+// failure never fails the run; other tasks are not.
+func TestRunnerReconcilesAfterScan(t *testing.T) {
+	e := newEnv(t, library.Movies, "")
+	r, tasks := newRunner(t, e)
+	runs := 0
+	r.Requests = func(context.Context) (string, error) { runs++; return "", errors.New("reconcile broke") }
+	must(t, r.Sync())
+	exec := func(name string) *task.Run {
+		t.Helper()
+		tk, err := tasks.ByName(name)
+		must(t, err)
+		must(t, r.execute(context.Background(), tk))
+		last, err := tasks.LastRun(tk.ID)
+		must(t, err)
+		return last
+	}
+	if last := exec("Scan L"); runs != 1 || last.Status != task.Succeeded {
+		t.Fatalf("scan: %d Requests runs, run %+v", runs, last)
+	}
+	if last := exec("Refresh metadata"); runs != 2 || last.Status != task.Succeeded {
+		t.Fatalf("metadata: %d Requests runs, run %+v", runs, last)
+	}
+	exec("Local metadata")
+	if runs != 2 {
+		t.Fatalf("a Local metadata run reconciled: %d", runs)
+	}
+}
+
+func TestDiscoverTaskRunsDaily(t *testing.T) {
+	e := newEnv(t, library.Movies, "")
+	r, tasks := newRunner(t, e)
+	runs := 0
+	r.Discover = func(context.Context) (string, error) { runs++; return "5 feeds refreshed", nil }
+	must(t, r.Sync())
+	d, err := tasks.ByName("Refresh discovery")
+	if err != nil || d.Kind != DiscoverKind || d.IntervalSeconds == nil || *d.IntervalSeconds != 86400 || d.NextRunAt == nil {
+		t.Fatalf("%+v %v", d, err)
+	}
+	must(t, r.Tick(context.Background()))
+	if d, _ = tasks.ByName("Refresh discovery"); runs != 1 || !d.NextRunAt.Equal(e.clock.Add(24*time.Hour)) {
+		t.Fatalf("runs %d, next %v", runs, d.NextRunAt)
+	}
+	if last, err := tasks.LastRun(d.ID); err != nil || last.Summary != "5 feeds refreshed" || last.Status != task.Succeeded {
+		t.Fatalf("%+v %v", last, err)
+	}
+}
