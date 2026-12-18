@@ -121,7 +121,7 @@ var (
 		"identity_evidence", "smart_group", "smart_condition", "collection", "password_reset"}
 	keyedTables = []string{"account_allow", "session_plan_entry", "watch_state", "collection_movie",
 		"edition_file", "station_day", "station_loop", "playlist_share", "watch_together_member",
-		"item_metadata", "item_genre", "household_member", "adult_link", "playlist_household_share",
+		"item_metadata", "item_genre", "household_member", "adult_link", "api_key_operation", "playlist_household_share",
 		"item_keyword", "occasion_keyword", "occasion_item", "occasion_exclusion", "occasion_phrase",
 		"occasion_date", "song_release", "favorite", "favorite_collection", "favorite_playlist", "friendship", "friend_request_decline", "profile_offer_decline", "keyframe_probe", "keyframe",
 		"client_log_entry", "log_part", "play", "default_playlist_given", "home_row", "account_visible",
@@ -147,7 +147,8 @@ var (
 		"sso_provider.client_id": "TEXT", "item_metadata.external_id": "TEXT",
 		"identity_evidence.external_id": "TEXT", "song_release.release_id": "TEXT",
 		"song_release.release_group_id": "TEXT", "server_info.id": "INTEGER",
-		"sync_clock.id": "INTEGER", "media_request.tmdb_id": "INTEGER", "media_request.tvdb_id": "INTEGER"}
+		"sync_clock.id": "INTEGER", "media_request.tmdb_id": "INTEGER", "media_request.tvdb_id": "INTEGER",
+		"api_key_operation.operation_id": "TEXT"}
 )
 
 type column struct {

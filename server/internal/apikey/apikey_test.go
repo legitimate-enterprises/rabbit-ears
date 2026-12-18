@@ -1,7 +1,9 @@
 package apikey_test
 
 import (
+	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -81,5 +83,70 @@ func TestAPIKey(t *testing.T) {
 	}
 	if _, err := r.Get(other.ID); !errors.Is(err, db.ErrNotFound) {
 		t.Fatalf("a key outlived its account: %v", err)
+	}
+}
+
+func scopedFixture(t *testing.T) (*apikey.Repo, *apikey.Key, *account.Account, *sql.DB) {
+	t.Helper()
+	d := dbtest.Open(t)
+	a := &account.Account{Kind: account.Adult, Email: "a@example.test", Name: "A", IsAdmin: true, PasswordHash: "x"}
+	if err := account.New(d).Create(a, nil); err != nil {
+		t.Fatal(err)
+	}
+	r := apikey.New(d)
+	k := &apikey.Key{Name: "Ext", Access: apikey.Scoped, TokenHash: "h1", AccountID: a.ID, Operations: []string{"listItems", "getItem"}}
+	if err := r.Create(k, &a.ID); err != nil {
+		t.Fatal(err)
+	}
+	return r, k, a, d
+}
+
+func TestScopedKeyKeepsItsOperations(t *testing.T) {
+	r, k, a, _ := scopedFixture(t)
+	plain := &apikey.Key{Name: "Plain", Access: apikey.Read, TokenHash: "h2", AccountID: a.ID}
+	if err := r.Create(plain, &a.ID); err != nil {
+		t.Fatal(err)
+	}
+	g, err := r.Get(k.ID)
+	if err != nil || !slices.Equal(g.Operations, []string{"getItem", "listItems"}) {
+		t.Fatalf("%+v %v", g, err)
+	}
+	if g, err = r.Get(plain.ID); err != nil || g.Operations != nil {
+		t.Fatalf("an unscoped key has operations: %+v %v", g, err)
+	}
+	list, err := r.List()
+	if err != nil || len(list) != 2 {
+		t.Fatalf("%d %v", len(list), err)
+	}
+	for _, l := range list {
+		if l.ID == k.ID && !slices.Equal(l.Operations, []string{"getItem", "listItems"}) {
+			t.Fatalf("list: %v", l.Operations)
+		}
+	}
+	if g, err = r.ByTokenHash("h1"); err != nil || len(g.Operations) != 2 {
+		t.Fatalf("by hash: %+v %v", g, err)
+	}
+	time.Sleep(5 * time.Millisecond)
+	if err := r.SetOperations(k.ID, []string{"getItem"}, &a.ID); err != nil {
+		t.Fatal(err)
+	}
+	h, err := r.Get(k.ID)
+	if err != nil || !slices.Equal(h.Operations, []string{"getItem"}) || h.ModifiedBy == nil || *h.ModifiedBy != a.ID ||
+		!h.ModifiedAt.After(g.ModifiedAt) {
+		t.Fatalf("%+v %v", h, err)
+	}
+	if err := r.SetOperations(uid.New(), []string{"getItem"}, nil); !errors.Is(err, db.ErrNotFound) {
+		t.Fatalf("unknown key: %v", err)
+	}
+}
+
+func TestDeletingAKeyDeletesItsOperations(t *testing.T) {
+	r, k, _, d := scopedFixture(t)
+	if err := r.Delete(k.ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM api_key_operation`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d rows left: %v", n, err)
 	}
 }
